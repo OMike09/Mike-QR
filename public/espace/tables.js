@@ -1,0 +1,560 @@
+/* Rubrique « Mes tables » de l'espace marchand.
+   Objectif : lisible en un coup d'œil, utilisable au pouce.
+     • une carte par table : TABLE 2 · Statut · QR actif · actions ;
+     • le statut vient du serveur (occupée = une commande a été enregistrée, jamais un scan) ;
+     • libérer une table demande confirmation, avertit s'il reste une dette, et ne supprime rien ;
+     • le QR ne contient jamais le numéro de table : uniquement un code opaque servi par le serveur.
+   Aucune donnée n'est inventée : tout ce qui s'affiche vient de /api/venues/:id/... */
+
+window.TABLES = (() => {
+  'use strict';
+
+  const { echapper, fcfa, dateHeure, message, chargement, vide, modale, demanderMotif, copier } = UI;
+  let etatLocal = { venueId: null, tables: [], stats: null };
+
+  const STATUT_TABLE = {
+    disponible: { libelle: 'Disponible', classe: 'disponible', couleur: '#12805c' },
+    occupee: { libelle: 'Occupée', classe: 'occupee', couleur: '#b3261e' },
+    desactivee: { libelle: 'Désactivée', classe: 'desactivee', couleur: '#6b7280' },
+  };
+
+  const base = (venueId) => `/api/venues/${venueId}`;
+
+  // ---------------------------------------------------------------- lecture
+  async function charger(venueId) {
+    etatLocal.venueId = venueId;
+    const tables = await API.get(`${base(venueId)}/tables`);
+    etatLocal.tables = tables;
+    return tables;
+  }
+
+  async function chargerStats(venueId) {
+    try {
+      etatLocal.stats = await API.get(`${base(venueId)}/qr-stats`);
+    } catch (_) { etatLocal.stats = null; } // les stats ne bloquent jamais la rubrique
+    return etatLocal.stats;
+  }
+
+  async function qrDeTable(venueId, tableId) {
+    const qrs = await API.get(`${base(venueId)}/qr-codes`);
+    return (qrs || []).find((qr) => qr.service_point_id === tableId && qr.is_active) || null;
+  }
+
+  // ---------------------------------------------------------------- rendu
+  function urlImageQr(venueId, tableId, taille = 480, format = 'png') {
+    return `${base(venueId)}/tables/${tableId}/qr-image?format=${format}&taille=${taille}`;
+  }
+
+  function carteTable(table, venueId) {
+    const statut = STATUT_TABLE[table.statut] || STATUT_TABLE.disponible;
+    const qrActif = Boolean(table.public_code && table.qr_active);
+    const detailOccupation = table.statut === 'occupee'
+      ? `<dl class="detail-table">
+           <div><dt>Client</dt><dd>${table.customer_name ? echapper(table.customer_name) : 'Non communiqué'}</dd></div>
+           <div><dt>Commande</dt><dd>${table.commande_reference ? echapper(table.commande_reference) : '—'}</dd></div>
+           <div><dt>Début</dt><dd>${dateHeure(table.opened_at)}</dd></div>
+           <div><dt>Montant</dt><dd>${fcfa(table.montant_actif)}</dd></div>
+           <div><dt>Paiement</dt><dd>${libellePaiement(table.payment_status)}</dd></div>
+           <div><dt>Commandes actives</dt><dd>${Number(table.commandes_actives) || 0}</dd></div>
+         </dl>
+         ${Number(table.reste_du) > 0
+    ? `<div class="message avertissement" style="margin:10px 0 0">Reste à payer sur cette table : <strong>${fcfa(table.reste_du)}</strong>. Libérer la table ne supprime ni la dette ni l’historique.</div>`
+    : ''}`
+      : '';
+
+    return `
+      <article class="carte-table statut-${statut.classe}" data-table="${echapper(table.id)}">
+        <header class="entete-table">
+          <div>
+            <div class="numero">${echapper(table.label || `Table ${table.number}`)}</div>
+            <div class="sous-titre">Table n° ${echapper(table.number)}${table.seats ? ` · ${table.seats} places` : ''}${table.zone ? ` · ${echapper(table.zone)}` : ''}</div>
+          </div>
+          <div class="pastille-statut ${statut.classe}" data-statut="${echapper(table.statut)}">
+            <span class="point" aria-hidden="true"></span>${echapper(statut.libelle)}
+          </div>
+        </header>
+        ${detailOccupation}
+        <div class="ligne-qr">
+          ${qrActif
+    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy">`
+    : '<span class="vignette-qr muette" aria-hidden="true"></span>'}
+          <span class="etat-qr">${qrActif
+    ? `QR actif${table.last_scan_at ? ` · dernier scan ${dateHeure(table.last_scan_at)}` : ' · pas encore scanné'}`
+    : 'Aucun QR généré'}</span>
+        </div>
+        <div class="actions-table">
+          ${table.statut === 'occupee'
+    ? `<button class="bouton principale-libre" type="button" data-action="liberer">RENDRE DISPONIBLE</button>`
+    : table.statut === 'disponible'
+      ? `<button class="bouton secondaire petit" type="button" data-action="occuper">Marquer occupée</button>`
+      : ''}
+          <button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>
+          <details class="menu-plus">
+            <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(table.label || `la table ${table.number}`)}">Plus ▾</summary>
+            <div class="menu-plus-liste">
+              <button type="button" data-action="stats">Statistiques de scans</button>
+              <button type="button" data-action="modifier">Modifier la table</button>
+              <button type="button" data-action="basculer">${table.is_active ? 'Désactiver' : 'Réactiver'}</button>
+              <button type="button" data-action="archiver" class="danger-texte">Archiver</button>
+            </div>
+          </details>
+        </div>
+      </article>`;
+  }
+
+  function libellePaiement(code) {
+    return ({ unpaid: 'Non payée', partial: 'Partiellement payée', paid: 'Payée', refunded: 'Remboursée' })[code]
+      || (code ? echapper(code) : '—');
+  }
+
+  function resume(tables) {
+    const compter = (statut) => tables.filter((table) => table.statut === statut).length;
+    return `<div class="resume-tables">
+      <div class="resume-item disponible"><strong>${compter('disponible')}</strong><span>disponible(s)</span></div>
+      <div class="resume-item occupee"><strong>${compter('occupee')}</strong><span>occupée(s)</span></div>
+      <div class="resume-item desactivee"><strong>${compter('desactivee')}</strong><span>désactivée(s)</span></div>
+      <div class="resume-item"><strong>${tables.length}</strong><span>au total</span></div>
+    </div>`;
+  }
+
+  function barreOutils(tables, venueId) {
+    return `<div class="barre-outils">
+      <button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>
+      <a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
+         ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>
+      <a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>
+    </div>`;
+  }
+
+  // ---------------------------------------------------------------- actions
+  async function recharger(conteneur) {
+    const tables = await charger(etatLocal.venueId);
+    afficherListe(conteneur, tables);
+  }
+
+  function afficherListe(conteneur, tables) {
+    const venueId = etatLocal.venueId;
+    const zone = conteneur.querySelector('#liste-tables');
+    if (!zone) return;
+    zone.innerHTML = tables.length
+      ? tables.map((table) => carteTable(table, venueId)).join('')
+      : vide({ titre: 'Aucune table pour le moment',
+        texte: 'Créez votre première table : un QR code lui sera associé pour que vos clients accèdent au menu.',
+        action: '<button class="bouton" type="button" id="ajouter-table-vide">+ Ajouter une table</button>' });
+    const resumeZone = conteneur.querySelector('#resume-tables');
+    if (resumeZone) resumeZone.innerHTML = resume(tables);
+    brancherActions(conteneur, tables);
+  }
+
+  function brancherActions(conteneur, tables) {
+    const venueId = etatLocal.venueId;
+    conteneur.querySelectorAll('[data-table]').forEach((carte) => {
+      const table = tables.find((ligne) => ligne.id === carte.dataset.table);
+      if (!table) return;
+      const action = async (nom) => {
+        if (nom === 'liberer') return liberer(table, conteneur);
+        if (nom === 'occuper') return occuper(table, conteneur);
+        if (nom === 'qr') return ouvrirQr(table, conteneur);
+        if (nom === 'stats') return ouvrirStatsTable(table);
+        if (nom === 'modifier') return modifier(table, conteneur);
+        if (nom === 'basculer') return basculer(table, conteneur);
+        if (nom === 'archiver') return archiver(table, conteneur);
+        return null;
+      };
+      carte.querySelectorAll('[data-action]').forEach((bouton) => {
+        bouton.addEventListener('click', async () => {
+          carte.querySelectorAll('details.menu-plus[open]').forEach((d) => { d.open = false; });
+          const tous = carte.querySelectorAll('button');
+          tous.forEach((b) => { b.disabled = true; });
+          try { await action(bouton.dataset.action); } catch (erreur) {
+            if (erreur.code !== 'SESSION') message(erreur.message, 'erreur');
+          } finally { tous.forEach((b) => { b.disabled = false; }); }
+          // Un seul menu ouvert à la fois : sinon deux listes se chevauchent.
+          conteneur.querySelectorAll('details.menu-plus[open]').forEach((d) => { if (!carte.contains(d)) d.open = false; });
+        });
+      });
+    });
+  }
+
+  /** Confirmation simple, sans confirm() natif : le texte est explicite et le bouton nommé. */
+  function confirmer({ titre, texte, libelle, danger = false }) {
+    return new Promise((resoudre) => {
+      let termine = false;
+      modale({
+        titre,
+        corps: `<p>${texte}</p>`,
+        actions: [
+          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => { termine = true; fermer(); resoudre(false); } },
+          { cle: 'valider', libelle, classe: danger ? 'danger' : '', auClic: ({ fermer }) => { termine = true; fermer(); resoudre(true); } },
+        ],
+        auFermer: () => { if (!termine) resoudre(false); },
+      });
+    });
+  }
+
+  async function liberer(table, conteneur) {
+    const daccord = await confirmer({
+      titre: `Libérer ${table.label || `la table ${table.number}`} ?`,
+      texte: 'Voulez-vous vraiment libérer cette table ? L’occupation en cours sera clôturée. '
+        + 'Les commandes et les paiements de cette table sont conservés : rien n’est supprimé, rien n’est annulé.',
+      libelle: 'Oui, libérer la table',
+    });
+    if (!daccord) return;
+    try {
+      await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: false });
+    } catch (erreur) {
+      if (erreur.code !== 'UNPAID_ORDERS') throw erreur;
+      const details = erreur.details || {};
+      const continuer = await confirmer({
+        titre: 'Cette table a une commande impayée',
+        texte: `<strong>${Number(details.commandesImpayees) || 1} commande(s) non payée(s)</strong> pour `
+          + `<strong>${fcfa(details.montantDu)}</strong>.<br><br>Libérer la table ne supprime pas la commande et `
+          + 'n’annule pas la dette : elle reste dans l’historique et dans les commandes à encaisser. '
+          + 'Voulez-vous vraiment libérer cette table ?',
+        libelle: 'Libérer malgré la dette',
+        danger: true,
+      });
+      if (!continuer) return;
+      await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: true });
+    }
+    message(`${table.label || `Table ${table.number}`} est de nouveau disponible. L’historique est conservé.`, 'succes');
+    await recharger(conteneur);
+  }
+
+  async function occuper(table, conteneur) {
+    const daccord = await confirmer({
+      titre: `Marquer ${table.label || `la table ${table.number}`} occupée ?`,
+      texte: 'La table passera en « Occupée » sans commande associée. Le statut se met ensuite à jour automatiquement à chaque commande.',
+      libelle: 'Marquer occupée',
+    });
+    if (!daccord) return;
+    await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/occupy`, {});
+    message(`${table.label || `Table ${table.number}`} est maintenant occupée.`, 'succes');
+    await recharger(conteneur);
+  }
+
+  async function basculer(table, conteneur) {
+    const activer = !table.is_active;
+    if (!activer) {
+      const confirme = await confirmer({
+        titre: `Désactiver ${table.label || `la table ${table.number}`} ?`,
+        texte: 'Le QR de cette table ne donnera plus accès au menu et aucune commande ne sera acceptée. '
+          + 'L’historique reste conservé et vous pourrez la réactiver à tout moment.',
+        libelle: 'Désactiver',
+        danger: true,
+      });
+      if (!confirme) return;
+    }
+    await API.patch(`${base(etatLocal.venueId)}/tables/${table.id}`, { isActive: activer });
+    message(activer ? 'Table réactivée.' : 'Table désactivée : son QR ne fonctionne plus.', 'succes');
+    await recharger(conteneur);
+  }
+
+  async function archiver(table, conteneur) {
+    const motif = await demanderMotif({
+      titre: `Archiver ${table.label || `la table ${table.number}`} ?`,
+      texte: 'La table disparaîtra de la liste et son QR cessera de fonctionner. Aucune commande, '
+        + 'aucun paiement et aucun historique n’est supprimé. Une table archivée n’est pas restaurable depuis l’interface.',
+      libelleConfirmation: 'Archiver la table',
+      obligatoire: true,
+    });
+    if (motif === null) return;
+    await API.del(`${base(etatLocal.venueId)}/tables/${table.id}`, { motif });
+    message('Table archivée. L’historique de ses commandes est conservé.', 'succes');
+    await recharger(conteneur);
+  }
+
+  function formulaireTable(table = null) {
+    return `
+      <div class="champ">
+        <label for="table-numero">Numéro de la table</label>
+        <input type="number" id="table-numero" min="1" max="9999" inputmode="numeric"
+          value="${table ? echapper(table.number) : ''}" placeholder="Laisser vide pour le numéro suivant">
+        <span class="aide">Visible par vos clients. Il doit être unique dans votre établissement ; deux établissements peuvent avoir chacun leur table 1.</span>
+      </div>
+      <div class="champ">
+        <label for="table-nom">Nom affiché</label>
+        <input type="text" id="table-nom" maxlength="80" value="${table ? echapper(table.label) : ''}" placeholder="Table 1, Terrasse 2, Salon…">
+      </div>
+      <div class="grille-deux">
+        <div class="champ"><label for="table-places">Places (facultatif)</label>
+          <input type="number" id="table-places" min="1" max="100" inputmode="numeric" value="${table && table.seats ? echapper(table.seats) : ''}"></div>
+        <div class="champ"><label for="table-zone">Zone (facultatif)</label>
+          <input type="text" id="table-zone" maxlength="80" value="${table && table.zone ? echapper(table.zone) : ''}" placeholder="Salle, terrasse…"></div>
+      </div>
+      <p class="erreur-champ" id="table-erreur" role="alert" hidden></p>`;
+  }
+
+  function ajouter(conteneur) {
+    const { dialogue } = modale({
+      titre: 'Ajouter une table',
+      corps: formulaireTable(),
+      actions: [
+        { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'creer', libelle: 'Créer la table', auClic: async ({ dialogue: boite, fermer }) => {
+          const erreur = boite.querySelector('#table-erreur');
+          const corps = {
+            number: boite.querySelector('#table-numero').value || null,
+            label: boite.querySelector('#table-nom').value,
+            seats: boite.querySelector('#table-places').value || null,
+            zone: boite.querySelector('#table-zone').value,
+          };
+          try {
+            const table = await API.post(`${base(etatLocal.venueId)}/tables`, corps);
+            fermer();
+            message(`${table.label} créée. Générez son QR code pour vos clients.`, 'succes');
+            await recharger(conteneur);
+            // Enchaînement naturel : on propose le QR tout de suite.
+            ouvrirQr(table, conteneur);
+          } catch (e) {
+            erreur.textContent = e.message; erreur.hidden = false;
+          }
+        } },
+      ],
+    });
+    return dialogue;
+  }
+
+  function modifier(table, conteneur) {
+    modale({
+      titre: `Modifier ${table.label}`,
+      corps: formulaireTable(table),
+      actions: [
+        { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'enregistrer', libelle: 'Enregistrer', auClic: async ({ dialogue: boite, fermer }) => {
+          const erreur = boite.querySelector('#table-erreur');
+          try {
+            await API.patch(`${base(etatLocal.venueId)}/tables/${table.id}`, {
+              number: boite.querySelector('#table-numero').value,
+              label: boite.querySelector('#table-nom').value,
+              seats: boite.querySelector('#table-places').value || null,
+              zone: boite.querySelector('#table-zone').value,
+            });
+            fermer();
+            message('Table mise à jour.', 'succes');
+            await recharger(conteneur);
+          } catch (e) { erreur.textContent = e.message; erreur.hidden = false; }
+        } },
+      ],
+    });
+  }
+
+  // ---------------------------------------------------------------- QR d'une table
+  async function ouvrirQr(table, conteneur) {
+    const venueId = etatLocal.venueId;
+    let qr = await qrDeTable(venueId, table.id);
+    if (!qr) {
+      // Génération demandée explicitement : on annonce ce qui se passe.
+      qr = await API.post(`${base(venueId)}/tables/${table.id}/qr-code`, {});
+      message(`QR code généré pour ${table.label}.`, 'succes');
+      await recharger(conteneur);
+    }
+    const lien = qr.url || '';
+    const corps = `
+      <div class="qr-apercu">
+        <img id="apercu-qr" src="${urlImageQr(venueId, table.id, 640, 'png')}?v=${encodeURIComponent(qr.public_code)}"
+             alt="QR code de ${echapper(table.label)}" width="260" height="260">
+        <div class="qr-infos">
+          <div class="nom-etab">${echapper((window.APP && APP.etat.etablissement && APP.etat.etablissement.name) || 'Votre établissement')}</div>
+          <div class="numero-qr">${echapper(table.label || `Table ${table.number}`)}</div>
+          <div class="petit-texte">Table n° ${echapper(table.number)}</div>
+          <div class="champ" style="margin-top:12px">
+            <label for="lien-qr">Lien public encodé</label>
+            <input type="text" id="lien-qr" readonly value="${echapper(lien)}">
+            <span class="aide">Un seul lien par table, un seul établissement. Le numéro de table n’est pas dans le code : il est reconnu par le serveur.</span>
+          </div>
+        </div>
+      </div>
+      <div class="qr-actions">
+        <a class="bouton" href="${urlImageQr(venueId, table.id, 1200, 'png')}?v=${encodeURIComponent(qr.public_code)}" download="qr-${echapper(qr.public_code)}.png">Télécharger</a>
+        <button class="bouton secondaire" type="button" data-qr="imprimer">Imprimer</button>
+        <button class="bouton secondaire" type="button" data-qr="copier">Copier le lien</button>
+        <button class="bouton danger" type="button" data-qr="regenerer">Régénérer</button>
+      </div>
+      <div class="message info" style="margin-top:14px">
+        <strong>Imprimer :</strong> la planche imprimable ci-dessous contient le nom de l’établissement, le numéro de table
+        et la consigne « Scannez pour consulter le menu et commander ». Le QR est vectoriel, donc net à l’impression.
+        <a href="${urlImageQr(venueId, table.id, 1000, 'svg')}" target="_blank" rel="noopener">Ouvrir le QR en grand</a> ·
+        <a href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener">Planche de toutes les tables</a>
+      </div>
+      <p class="petit-texte">Aucune donnée personnelle n’est encodée dans ce QR : uniquement l’adresse publique de votre menu et le repère de la table.</p>`;
+
+    modale({
+      titre: `QR code — ${table.label}`,
+      corps,
+      taille: 'min(680px, 94vw)',
+      actions: [{ cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() }],
+    });
+
+    const dialogue = document.querySelector('dialog[aria-label^="QR code"]');
+    if (!dialogue) return;
+    dialogue.querySelector('[data-qr="copier"]').addEventListener('click', async () => {
+      try {
+        await copier(lien);
+        message('Lien copié.', 'succes');
+        const bouton = dialogue.querySelector('[data-qr="copier"]');
+        bouton.textContent = 'Lien copié ✓';
+        setTimeout(() => { bouton.textContent = 'Copier le lien'; }, 2500);
+      } catch (_) {
+        const champ = dialogue.querySelector('#lien-qr');
+        champ.focus(); champ.select();
+        message('Copie automatique impossible : le lien est sélectionné, utilisez Ctrl+C.', 'info');
+      }
+    });
+    dialogue.querySelector('[data-qr="imprimer"]').addEventListener('click', () => {
+      // Impression ciblée : seule la fiche (nom, numéro, QR, consigne) part sur le papier.
+      imprimerQr(table, lien, venueId);
+    });
+    dialogue.querySelector('[data-qr="regenerer"]').addEventListener('click', async () => {
+      const daccord = await confirmer({
+        titre: 'Régénérer le QR code ?',
+        texte: 'L’ancien lien sera immédiatement invalidé : les affiches déjà imprimées ne fonctionneront plus. '
+          + 'Le nouveau QR sera à réimprimer. Cette action est enregistrée dans le journal.',
+        libelle: 'Régénérer maintenant',
+        danger: true,
+      });
+      if (!daccord) return;
+      const nouveau = await API.post(`${base(venueId)}/tables/${table.id}/qr-code`, { rotate: true });
+      message('Nouveau QR généré. L’ancien lien est invalidé.', 'succes');
+      await recharger(conteneur);
+      dialogue.close();
+      ouvrirQr(table, conteneur);
+      return nouveau;
+    });
+  }
+
+  /** Impression d'une fiche : fenêtre dédiée, QR en grand, rien d'autre. */
+  function imprimerQr(table, lien, venueId) {
+    const nom = (window.APP && APP.etat.etablissement && APP.etat.etablissement.name) || 'Établissement';
+    const source = `${urlImageQr(venueId, table.id, 900, 'svg')}`;
+    const fenetre = window.open('', '_blank');
+    if (!fenetre) {
+      message('Votre navigateur a bloqué la fenêtre d’impression. Autorisez les fenêtres pour ce site, puis réessayez.', 'avertissement');
+      return;
+    }
+    fenetre.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8">
+      <title>QR — ${echapper(table.label)}</title>
+      <style>
+        @page { size: A4; margin: 14mm; }
+        body { font-family: system-ui, Arial, sans-serif; color: #0f172a; text-align: center; margin: 0; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        .sous { color: #64748b; font-size: 13px; margin-bottom: 18px; }
+        .num { font-size: 38px; font-weight: 800; margin: 10px 0 2px; }
+        .num-sous { color: #64748b; font-size: 14px; margin-bottom: 16px; }
+        img { width: 120mm; height: 120mm; image-rendering: pixelated; }
+        .consigne { font-size: 17px; font-weight: 700; margin-top: 14px; }
+        .lien { font-size: 11px; color: #64748b; margin-top: 6px; word-break: break-all; }
+      </style></head><body>
+      <h1>${echapper(nom)}</h1>
+      <div class="sous">Menu et commande à table</div>
+      <div class="num">${echapper(table.label || `Table ${table.number}`)}</div>
+      <div class="num-sous">Table n° ${echapper(table.number)}</div>
+      <img src="${source}" alt="QR code">
+      <div class="consigne">Scannez pour consulter le menu et commander</div>
+      <div class="lien">${echapper(lien)}</div>
+      <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };
+      <\/script></body></html>`);
+    fenetre.document.close();
+  }
+
+  // ---------------------------------------------------------------- statistiques
+  function blocStats(stats) {
+    if (!stats) return '<div class="message info">Statistiques indisponibles pour le moment.</div>';
+    return `
+      <div class="stats-grille">
+        <div class="stat-carte"><strong>${stats.totaux.scans_bruts}</strong><span>ouvertures de menu (scans bruts)</span></div>
+        <div class="stat-carte"><strong>${stats.totaux.visiteurs_uniques}</strong><span>visiteurs uniques estimés</span></div>
+        <div class="stat-carte"><strong>${stats.totaux.dernier_scan ? dateHeure(stats.totaux.dernier_scan) : '—'}</strong><span>dernier scan</span></div>
+      </div>
+      <p class="petit-texte">Un visiteur qui recharge la page n’est pas compté deux fois : « visiteurs uniques » ne compte qu’une visite
+        par appareil et par QR. Les scans bruts, eux, comptent chaque ouverture du menu.</p>`;
+  }
+
+  async function ouvrirStatsTable(table) {
+    const stats = await chargerStats(etatLocal.venueId);
+    const ligne = stats && stats.parTable ? stats.parTable.find((l) => l.id === table.id) : null;
+    modale({
+      titre: `Scans — ${table.label}`,
+      corps: ligne
+        ? `<div class="stats-grille">
+             <div class="stat-carte"><strong>${ligne.scans_bruts}</strong><span>ouvertures de menu</span></div>
+             <div class="stat-carte"><strong>${ligne.visiteurs_uniques}</strong><span>visiteurs uniques estimés</span></div>
+             <div class="stat-carte"><strong>${ligne.dernier_scan ? dateHeure(ligne.dernier_scan) : '—'}</strong><span>dernier scan</span></div>
+           </div>
+           <p class="petit-texte">${ligne.qr_actif ? 'QR actif.' : 'Aucun QR actif pour cette table.'} Aucune donnée personnelle n’est enregistrée : seulement un identifiant de visite anonyme.</p>`
+        : '<div class="message info">Aucun scan enregistré pour cette table.</div>',
+      actions: [{ cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() }],
+    });
+  }
+
+  // ---------------------------------------------------------------- vue principale
+  async function vue(conteneur) {
+    const etablissement = (window.APP && APP.etat.etablissement) || {};
+    if (!etablissement.id) {
+      conteneur.innerHTML = '<div class="carte"><div class="message avertissement">Aucun établissement n’est rattaché à votre compte.</div></div>';
+      return;
+    }
+    conteneur.innerHTML = chargement('Chargement de vos tables…');
+    const tables = await charger(etablissement.id);
+    conteneur.innerHTML = `
+      <div class="entete-page">
+        <div>
+          <div class="fil">Salle</div>
+          <h1>Mes tables</h1>
+          <p class="petit-texte">Créez vos tables, suivez leur statut et imprimez leur QR code. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.</p>
+        </div>
+      </div>
+      <div id="resume-tables">${resume(tables)}</div>
+      ${barreOutils(tables, etablissement.id)}
+      <div id="liste-tables" class="grille-tables"></div>
+      <p class="petit-texte" style="margin-top:18px">
+        <a href="#/tables-stats">Statistiques de scans par table</a> ·
+        <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>
+      </p>`;
+    afficherListe(conteneur, tables);
+    conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
+    conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));
+    conteneur.querySelectorAll('[data-sans-qr]').forEach((lien) => {
+      lien.addEventListener('click', (evenement) => {
+        evenement.preventDefault();
+        message('Générez d’abord le QR d’au moins une table.', 'info');
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- statistiques globales
+  async function vueStats(conteneur) {
+    const etablissement = (window.APP && APP.etat.etablissement) || {};
+    if (!etablissement.id) return;
+    conteneur.innerHTML = chargement('Calcul des scans…');
+    const stats = await chargerStats(etablissement.id);
+    conteneur.innerHTML = `
+      <div class="entete-page">
+        <div><div class="fil">Salle</div><h1>Statistiques de scans</h1>
+          <p class="petit-texte">Chiffres lus dans la base, établissement par établissement et table par table.</p></div>
+        <a class="bouton secondaire" href="#/tables">Retour aux tables</a>
+      </div>
+      ${blocStats(stats)}
+      <div class="carte">
+        <h2>Par table</h2>
+        ${stats && stats.parTable.length
+    ? `<div class="tableau-defilant"><table class="tableau">
+         <thead><tr><th>Table</th><th>Scans bruts</th><th>Visiteurs uniques</th><th>Dernier scan</th></tr></thead>
+         <tbody>${stats.parTable.map((ligne) => `<tr>
+           <td>${echapper(ligne.label)} <span class="petit-texte">(n° ${echapper(ligne.number)})</span>${ligne.deleted_at ? ' <span class="etiquette">archivée</span>' : ''}</td>
+           <td>${ligne.scans_bruts}</td><td>${ligne.visiteurs_uniques}</td><td>${ligne.dernier_scan ? dateHeure(ligne.dernier_scan) : '—'}</td>
+         </tr>`).join('')}</tbody></table></div>`
+    : vide({ titre: 'Aucun scan pour le moment', texte: 'Les scans apparaîtront ici dès qu’un client ouvrira le menu depuis un QR.' })}
+      </div>
+      <div class="carte">
+        <h2>Trente derniers jours</h2>
+        ${stats && stats.parJour.length
+    ? `<div class="tableau-defilant"><table class="tableau">
+         <thead><tr><th>Jour</th><th>Scans bruts</th><th>Visiteurs uniques</th></tr></thead>
+         <tbody>${stats.parJour.map((ligne) => `<tr><td>${echapper(ligne.jour)}</td><td>${ligne.scans_bruts}</td><td>${ligne.visiteurs_uniques}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="petit-texte">Aucun scan sur les trente derniers jours.</p>'}
+      </div>`;
+  }
+
+  return { vue, vueStats, charger, chargerStats, urlImageQr };
+})();

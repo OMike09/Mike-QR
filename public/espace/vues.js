@@ -612,8 +612,6 @@ window.VUES = (() => {
 
   return {
     tableauDeBord, etablissement, categories, produits, theme, compte,
-    tables: aVenir('Tables', 'La gestion des tables et des QR codes arrive à la phase suivante.',
-      ['Créer vos tables et générer un QR par table', 'Suivre les tables libres et occupées', 'Imprimer vos QR codes']),
     commandes: aVenir('Commandes', 'Le suivi des commandes arrive à la phase suivante.',
       ['Recevoir les commandes passées par les clients', 'Confirmer, préparer, servir', 'Encaisser et suivre les paiements']),
     equipe: aVenir('Mon équipe', 'La gestion des employés arrive à la phase suivante.',

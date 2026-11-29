@@ -240,3 +240,82 @@ dialog .pied { padding: 14px 18px; border-top: 1px solid var(--bord); display: f
 .petit-texte { font-size: .84rem; color: var(--texte-doux); }
 .evitement { position: absolute; left: -9999px; }
 .evitement:focus { left: 8px; top: 8px; z-index: 100; background: var(--carte); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--accent); }
+
+/* ---------------------------------------------------------------- mes tables (phase 4) */
+.resume-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.resume-item { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon-petit); padding: 10px 12px; }
+.resume-item strong { display: block; font-size: 1.5rem; line-height: 1.1; }
+.resume-item span { font-size: .82rem; color: var(--texte-doux); }
+.resume-item.disponible strong { color: #12805c; }
+.resume-item.occupee strong { color: #b3261e; }
+.resume-item.desactivee strong { color: #6b7280; }
+
+.barre-outils { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.grille-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+
+.carte-table { container-name: carte; container-type: inline-size; background: var(--carte); border: 1px solid var(--bord); border-left: 6px solid #12805c; border-radius: var(--rayon); padding: 14px 16px 10px; box-shadow: var(--ombre); }
+.carte-table.statut-occupee { border-left-color: #b3261e; }
+.carte-table.statut-desactivee { border-left-color: #9ca3af; background: #f8fafc; }
+.entete-table { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.carte-table .numero { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+.carte-table .sous-titre { font-size: .84rem; color: var(--texte-doux); }
+
+.pastille-statut { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.pastille-statut .point { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.pastille-statut.disponible { color: #0f6b4c; background: #e3f5ec; }
+.pastille-statut.occupee { color: #a01f19; background: #fde8e6; }
+.pastille-statut.desactivee { color: #4b5563; background: #eceff3; }
+
+.detail-table { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; margin: 12px 0 6px; font-size: .88rem; }
+/* Carte occupée en colonne étroite : une seule colonne, plus de valeur écrasée. */
+@container carte (max-width: 330px) { .detail-table { grid-template-columns: 1fr; } }
+.detail-table div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  border-bottom: 1px dotted var(--bord); padding: 4px 0; min-width: 0; }
+.detail-table dt { color: var(--texte-doux); white-space: nowrap; flex: none; }
+.detail-table dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+.ligne-qr { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: .84rem; color: var(--texte-doux); }
+.vignette-qr { border: 1px solid var(--bord); border-radius: 6px; background: #fff; width: 48px; height: 48px; flex: none; }
+.vignette-qr.muette { background: repeating-linear-gradient(45deg, #f3f3f1 0 4px, #faf9f6 4px 8px); border-style: dashed; }
+
+.actions-table { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.actions-table .bouton { min-height: 42px; }
+.actions-table .principale-libre { background: #b3261e; color: #fff; flex: 1 1 100%; font-size: .95rem; letter-spacing: .02em; }
+.actions-table .principale-libre:hover:not(:disabled) { background: #8f1e18; }
+.actions-table .danger-texte { color: var(--danger); }
+
+.qr-apercu { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.qr-apercu img { border: 1px solid var(--bord); border-radius: 10px; background: #fff; width: 260px; height: 260px; }
+.qr-apercu .qr-infos { flex: 1 1 240px; min-width: 220px; }
+.qr-apercu .nom-etab { font-weight: 700; }
+.qr-apercu .numero-qr { font-size: 1.5rem; font-weight: 800; }
+.qr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+@media (max-width: 560px) {
+  .qr-apercu img { width: 100%; max-width: 320px; height: auto; }
+  .detail-table { grid-template-columns: 1fr; }
+}
+
+.stats-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.stat-carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon-petit); padding: 12px; }
+.stat-carte strong { display: block; font-size: 1.35rem; }
+.stat-carte span { font-size: .82rem; color: var(--texte-doux); }
+.tableau-defilant { overflow-x: auto; }
+.tableau { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tableau th, .tableau td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--bord); }
+.tableau th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texte-doux); }
+
+/* Menu « Plus » d'une carte table : replié par défaut, une seule liste ouverte à la fois. */
+.menu-plus { position: relative; display: inline-block; }
+.menu-plus > summary { list-style: none; cursor: pointer; }
+.menu-plus > summary::-webkit-details-marker { display: none; }
+.menu-plus-liste {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon-petit);
+  box-shadow: var(--ombre); padding: 6px; display: flex; flex-direction: column;
+}
+.menu-plus-liste button {
+  appearance: none; background: transparent; border: 0; text-align: left; font: inherit;
+  padding: 10px 12px; min-height: 42px; border-radius: 8px; cursor: pointer; color: var(--texte);
+}
+.menu-plus-liste button:hover { background: var(--fond-2); }
+.menu-plus-liste .danger-texte { color: var(--danger); }

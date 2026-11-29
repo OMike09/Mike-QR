@@ -22,7 +22,8 @@ window.APP = (() => {
     { cle: 'etablissement', titre: 'Mon établissement', vue: () => VUES.etablissement },
     { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories },
     { cle: 'produits', titre: 'Mes produits', vue: () => VUES.produits },
-    { cle: 'tables', titre: 'Tables', vue: () => VUES.tables, bientot: true },
+    { cle: 'tables', titre: 'Mes tables', vue: () => TABLES.vue },
+    { cle: 'tables-stats', titre: 'Statistiques de scans', vue: () => TABLES.vueStats, horsMenu: true },
     { cle: 'commandes', titre: 'Commandes', vue: () => VUES.commandes, bientot: true },
     { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES.equipe, bientot: true },
     { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme },
@@ -40,7 +41,7 @@ window.APP = (() => {
 
   function construireMenu() {
     const menu = document.getElementById('menu');
-    menu.innerHTML = RUBRIQUES.map((rubrique) => `
+    menu.innerHTML = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu).map((rubrique) => `
       <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}">${ICONE}<span>${echapper(rubrique.titre)}</span>
         ${rubrique.bientot ? '<span class="puce-bientot">bientôt</span>' : ''}</a>`).join('')
       + '<div class="separateur"></div>'

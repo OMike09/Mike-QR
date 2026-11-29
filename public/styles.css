@@ -127,7 +127,11 @@ button.principal[disabled] { opacity: .6; cursor: progress; }
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: #7f1d1d; color: #fee2e2; text-align: center; font-size: .86rem;
   transform: translateY(100%); transition: transform .2s;
+  /* Hors écran tant que le réseau est disponible : sans cela, le bandeau resterait posé sur
+     les boutons « + » du menu et empêcherait de composer la commande sur téléphone. */
+  visibility: hidden; pointer-events: none;
 }
+.drapeau-reseau.visible { visibility: visible; pointer-events: auto; }
 .drapeau-reseau.visible { transform: translateY(0); }
 
 .banniere-maj {
