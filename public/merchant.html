@@ -738,8 +738,18 @@
         <div class="account-grid">
           <section class="account-card">
             <h3>Identité du compte</h3>
-            <dl class="account-facts"><div><dt>Nom affiché</dt><dd id="accountDisplayName">—</dd></div><div><dt>Identifiant</dt><dd id="accountUsername">—</dd></div><div><dt>Boutique</dt><dd id="accountStore">—</dd></div><div><dt>Statut</dt><dd id="accountStatus">—</dd></div></dl>
-            <p class="muted small-note">La création de QR et la gestion des comptes restent réservées à l’Administrateur général et aux gestionnaires autorisés.</p>
+            <form id="accountIdentityForm" class="stack-form">
+              <label for="accountDisplayNameInput">Nom affiché *</label>
+              <input id="accountDisplayNameInput" maxlength="120" required placeholder="Nom de votre commerce">
+              <label for="accountPhoneInput">Téléphone</label>
+              <input id="accountPhoneInput" type="tel" maxlength="32" placeholder="+225 07 00 00 00 00">
+              <label for="accountEmailInput">E-mail</label>
+              <input id="accountEmailInput" type="email" maxlength="254" placeholder="nom@exemple.ci">
+              <p id="accountIdentityMessage" class="message" role="status" hidden></p>
+              <button class="button primary" type="submit">Enregistrer ma fiche</button>
+            </form>
+            <dl class="account-facts"><div><dt>Identifiant</dt><dd id="accountUsername">—</dd></div><div><dt>Boutique</dt><dd id="accountStore">—</dd></div><div><dt>Statut</dt><dd id="accountStatus">—</dd></div></dl>
+            <p class="muted small-note">Toute modification est immédiatement visible par l’Administrateur général et par votre gestionnaire. La création de QR et la gestion des comptes restent réservées à l’Administrateur général et aux gestionnaires autorisés.</p>
           </section>
           <section class="account-card">
             <h3>Modifier mon code à 6 chiffres</h3>

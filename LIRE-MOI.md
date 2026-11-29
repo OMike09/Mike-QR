@@ -75,6 +75,20 @@ rouges d'une ligne d'équipe sont distingués (seul « Supprimer » reste rouge)
 boutons d'installation, un seul par espace connecté : PDG 1, marchand 1, gestionnaire 1,
 équipe 1, fournisseur 1. Détail complet : `RAPPORT-M15-REFONTE.md` §11.6.
 
+**Deuxième complément du 29/11 (ce colis).**
+
+1. **Les fiches longues défilent enfin.** « Modifier un gestionnaire » (et les fiches du
+   gestionnaire : bénéficiaire, commande, déclaration d'espèces) ne défilaient pas : la molette
+   faisait bouger la page derrière. Le formulaire est maintenant la zone qui défile, le pied
+   « Annuler / Enregistrer » reste visible, et la page du dessous ne bouge plus.
+2. **Une modification faite sur un compte marchand se répercute vraiment.** Avant, enregistrer une
+   correction déconnectait le marchand (session révoquée) : il ne voyait donc jamais la
+   modification. Désormais la session est conservée, l'espace marchand se met à jour en direct
+   (nom, e-mail, téléphone), et le marchand peut lui-même corriger sa fiche depuis
+   **Paramètres → Mon compte → Identité du compte** ; le PDG voit la correction au rechargement.
+
+Détail technique : `RAPPORT-M15-REFONTE.md` §12. Deux tests de non-régression ont été ajoutés.
+
 ---
 
 ## Ce qui a changé depuis le dernier envoi

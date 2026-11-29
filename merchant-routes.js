@@ -1326,6 +1326,30 @@ module.exports = function registerMerchantRoutes(deps) {
     } catch (error) { apiError(res, error, 'Impossible de charger l’apparence de l’interface.'); }
   });
   // Écriture : le choix du marchand, conservé en base (donc après déconnexion).
+  // Mission 15 — §« propagation » : le marchand peut corriger lui-même son nom, son téléphone et son
+  // e-mail. La correction est visible du PDG et du gestionnaire au rechargement de la fiche.
+  app.put('/api/merchant/account', requireMerchant, checkSameOrigin, async (req, res) => {
+    try {
+      const before = await commerce.getMerchant(req.merchant.id);
+      if (!before) return res.status(404).json({ error: 'Compte marchand introuvable.' });
+      const displayName = safeText(req.body?.displayName ?? before.displayName, 120);
+      if (!displayName) return res.status(400).json({ error: 'Le nom affiché est obligatoire.' });
+      const email = safeText(req.body?.email ?? before.email, 254).toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'L’adresse e-mail n’est pas valide.' });
+      let phone = before.phone || '';
+      if (req.body?.phone !== undefined) {
+        phone = safeText(req.body.phone, 32);
+        if (phone && (!/^[0-9+().\s-]{7,32}$/.test(phone) || phone.replace(/\D/g, '').length < 7)) return res.status(400).json({ error: 'Le numéro de téléphone n’est pas valide.' });
+      }
+      const updated = await commerce.updateMerchant(before.id, { ...before, displayName, email, phone });
+      await audit('merchant', req, { action: 'account_updated_by_merchant', merchantId: before.id, entityId: before.id,
+        summary: `Le marchand a mis à jour sa fiche (${updated.displayName}).`,
+        beforeData: accountSnapshot(before), afterData: accountSnapshot(updated) });
+      merchantEvent(before.id, 'account_updated', { displayName: updated.displayName, email: updated.email || '', phone: updated.phone || '', managerId: updated.managerId || null });
+      res.json({ data: { id: updated.id, username: updated.username, displayName: updated.displayName, email: updated.email || '', phone: updated.phone || '', managerId: updated.managerId || null } });
+    } catch (error) { apiError(res, error, 'Impossible d’enregistrer votre fiche.'); }
+  });
+
   app.put('/api/merchant/appearance', requireMerchant, checkSameOrigin, async (req, res) => {
     try {
       const theme = String(req.body?.theme || '');
@@ -1997,6 +2021,20 @@ module.exports = function registerMerchantRoutes(deps) {
   app.get('/api/manager/merchants/events', requireManager, async (req, res) => {
     const merchants = await listManagerMerchants(req); const ids = new Set(merchants.map((m) => m.id)); sendSse(res, (event) => ids.has(event.merchantId));
   });
+  // Mission 15 — §« propagation » : le marchand qui ouvre son espace récupère TOUJOURS la fiche à
+  // jour écrite par le PDG ou le gestionnaire (nom, e-mail, téléphone, responsable), même si une
+  // session précédente avait gardé une copie en mémoire.
+  app.get('/api/merchant/account', requireMerchant, async (req, res) => {
+    try {
+      const fresh = await commerce.getMerchant(req.merchant.id);
+      if (!fresh) return res.status(404).json({ error: 'Compte marchand introuvable.' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ data: { id: fresh.id, username: fresh.username, displayName: fresh.displayName,
+        email: fresh.email || '', phone: fresh.phone || '', managerId: fresh.managerId || null,
+        status: fresh.status, mustChangePassword: Boolean(fresh.mustChangePassword), updatedAt: fresh.updatedAt || null } });
+    } catch (error) { return apiError(res, error, 'Impossible de charger votre fiche.'); }
+  });
+
   app.get('/api/merchant/events', requireMerchant, async (req, res) => sendSse(res, (event) => event.merchantId === req.merchant.id));
 
   async function createMerchantAccount(req, res, role) {
@@ -2043,7 +2081,15 @@ module.exports = function registerMerchantRoutes(deps) {
       if (role === 'manager' && managerId !== before.managerId) throw new Error('Un gestionnaire ne peut pas réattribuer un compte marchand.');
       if (managerId) await ensureManagerExists(managerId);
       const updated = await commerce.updateMerchant(merchantId, { ...before, displayName, email, phone, managerId });
-      await audit(role, req, { action: 'account_updated', merchantId, entityId: merchantId, summary: `Profil marchand « ${updated.displayName} » modifié; sessions révoquées.`, beforeData: accountSnapshot(before), afterData: accountSnapshot(updated) });
+      await audit(role, req, { action: 'account_updated', merchantId, entityId: merchantId, summary: `Profil marchand « ${updated.displayName} » modifié; diffusé immédiatement au compte concerné.`, beforeData: accountSnapshot(before), afterData: accountSnapshot(updated) });
+      // Mission 15 — §« propagation » : une modification faite par le PDG (ou un gestionnaire autorisé)
+      // doit être visible dans l'espace du marchand SANS le déconnecter. Avant, `updateMerchant`
+      // incrémentait le jeton de session : le marchand était éjecté (401) et devait se reconnecter.
+      // Désormais la session est conservée et le marchand reçoit un événement qui rafraîchit son écran.
+      merchantEvent(merchantId, 'account_updated', {
+        changes: Object.keys(accountSnapshot(updated)).filter((key) => accountSnapshot(before)[key] !== accountSnapshot(updated)[key]),
+        displayName: updated.displayName, email: updated.email || '', phone: updated.phone || '', managerId: updated.managerId || null,
+      });
       res.json({ data: updated });
     } catch (error) { if (error.message && !error.code) return res.status(400).json({ error: error.message }); apiError(res, error, 'Impossible de modifier le compte marchand.'); }
   }

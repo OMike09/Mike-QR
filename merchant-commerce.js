@@ -521,19 +521,27 @@ class MerchantCommerceStore {
     }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
+  // Mission 15 — une correction d'identité (nom, e-mail, téléphone, responsable) ne doit pas
+  // déconnecter le marchand : c'est une précision, pas un événement de sécurité. Le jeton de session
+  // n'est donc incrémenté que si le compte change réellement d'état (suspension, blocage, réactivation),
+  // car un compte suspendu doit perdre son accès immédiatement.
   async updateMerchant(id, data) {
     if (this.pg) {
       const { rows } = await this.base.pool.query(
         `UPDATE merchant_accounts SET display_name=$2, email=$3, phone=$4, manager_id=$5, status=$6,
-          status_reason=$7, token_version=token_version+1, updated_at=NOW()
+          status_reason=$7, updated_at=NOW(),
+          token_version = token_version + CASE WHEN $6 IS DISTINCT FROM status THEN 1 ELSE 0 END
          WHERE id=$1 AND deleted_at IS NULL RETURNING id`,
         [id, data.displayName, data.email || '', data.phone || '', data.managerId || null, data.status || 'active', data.statusReason || '']);
       return rows[0] ? this.getMerchant(id) : null;
     }
     const row = this.base.state.merchants.find((item) => item.id === id && !item.deletedAt);
     if (!row) return null;
+    const nextStatus = data.status || 'active';
+    const statusChanged = nextStatus !== row.status;
     Object.assign(row, { displayName: data.displayName, email: data.email || '', phone: data.phone || '', managerId: data.managerId || null,
-      status: data.status || 'active', statusReason: data.statusReason || '', tokenVersion: (Number(row.tokenVersion) || 0) + 1, updatedAt: new Date().toISOString() });
+      status: nextStatus, statusReason: data.statusReason || '', updatedAt: new Date().toISOString() });
+    if (statusChanged) row.tokenVersion = (Number(row.tokenVersion) || 0) + 1;
     await this.base.save(); return withoutSecrets(row);
   }
 

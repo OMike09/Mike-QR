@@ -273,3 +273,67 @@ Contrôles rejoués après ces corrections : `npm test` **191 · 189 · 0 · 2**
 (boutons d'installation uniques), `public/merchant-shell-m14.css`, `public/theme-simplicity.css`
 (nouveau), les 6 fichiers HTML des espaces (lien de la feuille), `public/admin.js` (ligne Codes QR),
 `test/mission14-structure-menus.test.js` (la couche de finition est autorisée en dernier).
+
+## 12. Passe du 29/11 (deuxième envoi) — défilement des fiches et propagation des modifications
+
+Deux défauts signalés après le premier colis correctif.
+
+### 12.1 « Je n'arrive pas à faire défiler le compte d'un marchand » — la page derrière défilait
+
+Cause exacte : la feuille `admin.css` donnait `overflow: hidden` à la **carte** de la modale et
+`overflow: auto` seulement au bloc `.modal-body`. Or la fiche « Modifier un gestionnaire » place le
+formulaire (`<form>`) **entre** ces deux éléments : le formulaire n'avait donc aucun défilement
+propre, il grandissait à 1 151 px dans une carte de 589 px, le surplus était coupé, et la molette
+allait jusqu'à la page du dessous — d'où l'impression que « le compte reste intact et que c'est
+l'arrière-plan qui défile ».
+
+Correction, en trois endroits :
+
+| Fichier | Correction |
+|---|---|
+| `public/admin.css` | `.modal-card > form` devient une colonne flex qui ne peut pas grandir ; `.modal-body` (dans le formulaire) est la seule zone qui défile |
+| `public/manager.css` | même correction pour les fiches du gestionnaire (bénéficiaire, commande, déclaration d'espèces) ; le pied « Annuler / Enregistrer » reste collé en bas |
+| `public/theme-simplicity.css` | `overscroll-behavior: contain` sur les modales : la page derrière ne bouge plus du tout, ni à la molette, ni au clavier, ni au doigt |
+
+Mesure au navigateur, fiche gestionnaire dans une fenêtre de 620 px de haut : le corps de la modale
+défile de **520 px** et `window.scrollY` reste à **0** (auparavant : 0 px de défilement interne et
+20 px de page). Les cases à cocher des permissions, qui s'étiraient sur toute la largeur et
+repoussaient leur libellé hors du panneau, sont redevenues des cases de 16 px alignées à gauche.
+
+### 12.2 « Les permissions ou modifications faites sur un compte marchand se répercutent sur ce compte »
+
+Le mécanisme existait côté données (ce que le PDG enregistre est bien écrit en base), mais il était
+inutilisable en pratique : **chaque enregistrement révoquait la session du marchand**. `updateMerchant`
+incrémentait `token_version` ; le marchand recevait `401` et devait se reconnecter — et avec la règle
+de session unique, il devait d'abord attendre la fin de son ancienne session. Vu de son côté, « la
+modification ne se répercute pas ».
+
+Ce qui change :
+
+1. **La correction d'identité ne déconnecte plus.** `token_version` n'est incrémenté que si le
+   **statut** du compte change réellement (suspension, blocage, réactivation) — car là, la coupure
+   est voulue. Nom, e-mail, téléphone, responsable : la session reste valide.
+2. **La modification arrive en direct.** Le serveur publie un événement `account_updated` sur le flux
+   déjà ouvert par l'espace marchand ; son nom, son en-tête et sa fiche « Mon compte » se mettent à
+   jour sans actualisation. Une veille de secours vérifie toutes les 2 minutes si le direct est coupé.
+3. **Le marchand peut corriger sa propre fiche** (nom, téléphone, e-mail) depuis Paramètres → Mon
+   compte → Identité du compte. La correction est écrite en base, journalisée, et le PDG la voit au
+   rechargement de la fiche marchand.
+4. **Nouvelles routes** : `GET /api/merchant/account` (lecture fraîche) et `PUT /api/merchant/account`
+   (écriture par le marchand, même origine exigée, validation identique à celle du PDG).
+
+Vérifié par un parcours réel à deux navigateurs : le marchand garde le nom « Awa Koné » ; le PDG
+enregistre « Awa Koné · propagation auto » ; **sans aucune action du marchand**, l'en-tête de son
+espace affiche le nouveau nom ; sa session répond toujours `200` ; il corrige ensuite sa fiche, et le
+PDG relit « Awa Koné ». Deux tests de non-régression ajoutés
+(`test/mission15-propagation-modales.test.js`).
+
+### Résultats après cette passe
+
+| Contrôle | Résultat |
+|---|---|
+| `npm test` | **193 tests · 191 réussis · 0 échec · 2 ignorés** |
+| Recette par rôle (5 espaces) | **70/70** |
+| Audit de contraste | **29/29** |
+| Boutons sans effet | **0** |
+| Défilement de la fiche gestionnaire | corps défilant 520 px, page 0 px |

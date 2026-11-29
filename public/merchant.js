@@ -1242,7 +1242,42 @@
       gain.gain.setValueAtTime(.0001, context.currentTime); gain.gain.exponentialRampToValueAtTime(.12, context.currentTime + .02); gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .22);
       oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + .24); oscillator.onended = () => context.close(); } catch (_) {}
   }
+  // Mission 15 — §« propagation » : quand le PDG (ou un gestionnaire autorisé) corrige la fiche du
+  // compte marchand (nom, e-mail, téléphone, responsable), l'espace du marchand se met à jour tout
+  // seul. Le marchand n'est ni déconnecté, ni obligé d'actualiser la page.
+  function applyAccountUpdate(data) {
+    if (!state.merchant) return;
+    const before = String(state.merchant.displayName || '');
+    Object.assign(state.merchant, {
+      displayName: data.displayName ?? state.merchant.displayName,
+      email: data.email ?? state.merchant.email,
+      phone: data.phone ?? state.merchant.phone,
+      managerId: data.managerId ?? state.merchant.managerId,
+    });
+    $('#merchantName').textContent = state.merchant.displayName || 'Marchand';
+    window.WorkspaceUI?.setGreeting?.(state.merchant.displayName || '');
+    // La fiche « Compte » du menu (nom, identifiant, téléphone) est rechargée depuis le serveur.
+    try { loadInterfaceSettings?.(); } catch (_) {}
+    if (before !== state.merchant.displayName) toast('Votre fiche a été mise à jour par la direction.');
+  }
+  // Veille de secours : si le direct est coupé (réseau instable, onglet en veille), on vérifie toutes
+  // les 2 minutes que la fiche n'a pas changé ailleurs. Aucune donnée n'est écrasée localement.
+  function startAccountWatch() {
+    clearInterval(state.accountWatchTimer);
+    state.accountWatchTimer = setInterval(async () => {
+      if (document.hidden || !state.merchant) return;
+      try {
+        const result = await api('/api/merchant/account').catch(() => null);
+        const fresh = result && result.data;
+        if (!fresh) return;
+        if (fresh.displayName !== state.merchant.displayName || (fresh.email || '') !== (state.merchant.email || '') || (fresh.phone || '') !== (state.merchant.phone || '')) {
+          applyAccountUpdate({ displayName: fresh.displayName, email: fresh.email, phone: fresh.phone, managerId: fresh.managerId });
+        }
+      } catch (_) { /* une session expirée est déjà traitée par api() */ }
+    }, 120000);
+  }
   function handleLiveEvent(data) {
+    if (data.type === 'account_updated') { applyAccountUpdate(data); return; }
     if (data.type === 'new_order') {
       const id = String(data.orderId || ''); if (!id || !state.seenOrderEvents.has(id)) { if (id) { state.seenOrderEvents.add(id); if (state.seenOrderEvents.size > 200) state.seenOrderEvents.delete(state.seenOrderEvents.values().next().value); }
         toast(`Nouvelle commande reçue${data.reference ? ` : ${data.reference}` : ''}.`); playNotificationSound(); }
@@ -1254,7 +1289,7 @@
     // pour que le compteur de nouvelles commandes soit juste au retour sur la rubrique.
     Promise.all([loadStats(), loadNotifications(), loadOrders(), state.activeTab === 'orders' ? loadCustomerBlocks() : Promise.resolve()]).catch(() => {});
   }
-  function closeEvents() { if (state.eventSource) { state.eventSource.close(); state.eventSource = null; } }
+  function closeEvents() { if (state.eventSource) { state.eventSource.close(); state.eventSource = null; } clearInterval(state.accountWatchTimer); state.accountWatchTimer = 0; }
   function connectEvents() {
     closeEvents(); if (!('EventSource' in window)) { $('#liveStatus').textContent = 'Le direct n’est pas pris en charge; actualisation périodique active.'; return; }
     state.eventSource = new EventSource('/api/merchant/events');
@@ -1305,7 +1340,7 @@
     // tout l'écran. Le contenu est le même, seul l'ordre d'affichage change.
     showApp(merchant);
     const dataReady = Promise.all([loadStore(), loadPushConfig()]).catch((error) => toast(error.message));
-    registerMerchantPwa().catch(() => {}); connectEvents();
+    registerMerchantPwa().catch(() => {}); connectEvents(); startAccountWatch();
     await dataReady;
     const target = new URLSearchParams(location.search).get('order');
     if (target) { state.deepLinkOrderId = target; await tab('orders'); history.replaceState(null, '', '/merchant/'); }
@@ -1350,12 +1385,38 @@
   function accountMessage(text, ok = false) { const node = $('#accountPasswordMessage'); node.textContent = text; node.className = `message${ok ? ' success' : ' error'}`; node.hidden = !text; }
   async function renderAccount() {
     const me = state.merchant || {}; const store = state.store || {};
-    $('#accountDisplayName').textContent = me.displayName || '—';
-    $('#accountUsername').textContent = me.username ? `@${me.username}` : '—';
+    // La fiche est relue au serveur : ce que le PDG a corrigé s'affiche ici, sans reconnexion.
+    const fresh = await api('/api/merchant/account').then((result) => result.data).catch(() => null);
+    if (fresh) { state.merchant = { ...me, ...fresh }; }
+    const current = state.merchant || {};
+    if ($('#accountDisplayNameInput') && document.activeElement !== $('#accountDisplayNameInput')) $('#accountDisplayNameInput').value = current.displayName || '';
+    if ($('#accountPhoneInput') && document.activeElement !== $('#accountPhoneInput')) $('#accountPhoneInput').value = current.phone || '';
+    if ($('#accountEmailInput') && document.activeElement !== $('#accountEmailInput')) $('#accountEmailInput').value = current.email || '';
+    $('#accountUsername').textContent = current.username ? `@${current.username}` : '—';
     $('#accountStore').textContent = store.name || '—';
-    $('#accountStatus').textContent = me.status === 'suspended' ? 'Suspendu' : 'Actif';
+    $('#accountStatus').textContent = current.status === 'suspended' ? 'Suspendu' : 'Actif';
     return true;
   }
+  function accountIdentityMessage(text, ok = false) {
+    const node = $('#accountIdentityMessage'); if (!node) return;
+    node.textContent = text; node.className = `message${ok ? ' success' : ' error'}`; node.hidden = !text;
+  }
+  $('#accountIdentityForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); accountIdentityMessage('');
+    const button = $('button[type="submit"]', event.currentTarget); button.disabled = true;
+    try {
+      const result = await api('/api/merchant/account', { method: 'PUT', body: JSON.stringify({
+        displayName: $('#accountDisplayNameInput').value.trim(),
+        phone: $('#accountPhoneInput').value.trim(),
+        email: $('#accountEmailInput').value.trim(),
+      }) });
+      state.merchant = { ...(state.merchant || {}), ...(result.data || {}) };
+      $('#merchantName').textContent = state.merchant.displayName || 'Marchand';
+      accountIdentityMessage('Fiche enregistrée. Elle est déjà visible par la direction.', true);
+      toast('Fiche enregistrée.');
+    } catch (error) { accountIdentityMessage(error.message, false); }
+    finally { button.disabled = false; }
+  });
   $$('[data-toggle-password]').forEach((button) => button.addEventListener('click', () => {
     const input = $(`#${button.dataset.togglePassword}`); if (!input) return;
     const show = input.type === 'password'; input.type = show ? 'text' : 'password';

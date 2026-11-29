@@ -126,3 +126,23 @@ body:not([data-pwa-context]) .page-heading [data-pwa-install],
 [data-pwa-install] > span,
 [data-pwa-install] .pwa-install-label { white-space: nowrap; }
 [data-pwa-install]:empty { display: none !important; }
+
+/* 13. Modales : le contenu de la fiche défile, jamais la page derrière.
+       Bug constaté : sur « Modifier un gestionnaire » (et les autres fiches longues), la molette
+       faisait défiler le tableau de bord au lieu du formulaire, qui restait coupé. */
+.modal-root, .control-modal { overscroll-behavior: contain; }
+.modal-root .modal-body, .control-modal-card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.control-modal { overflow: auto; }
+.control-modal-card { max-height: calc(100vh - 36px); overflow-y: auto; }
+/* Le corps de la modale garde toujours de la place pour la barre de défilement : plus de saut
+   de mise en page quand on ouvre une fiche longue. */
+.modal-root .modal-body { scrollbar-gutter: stable; }
+
+/* 14. Cases à cocher : dans une fiche, une case ne doit jamais être étirée sur toute la largeur
+       (elle apparaissait énorme au milieu du texte, et le libellé était repoussé hors du panneau). */
+.manager-permissions label,
+.form-field label:has(> input[type="checkbox"]),
+.check-option { display: flex; align-items: center; gap: 8px; }
+.manager-permissions input[type="checkbox"],
+.form-field label > input[type="checkbox"],
+.check-option input[type="checkbox"] { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; align-self: center; }
