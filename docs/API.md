@@ -57,18 +57,24 @@ Légende des accès : `public` = sans session ; `connecté` = session valide ; `
 
 | Méthode | Chemin | Accès | Description |
 |---|---|---|---|
-| GET | `/api/venues/:venueId/tables` | `tables.view` | Tables + occupation ouverte éventuelle. |
-| POST | `/api/venues/:venueId/tables` | `tables.manage` | `{ label?, seats?, zone? }` — **le numéro est calculé par le serveur** (verrou par établissement). |
+| GET | `/api/venues/:venueId/tables` | `tables.view` | Tables + statut (`disponible`/`occupee`/`desactivee`) et, si occupée, la commande réelle : client, référence, montant, paiement, nombre de commandes actives, reste dû. |
+| GET | `/api/venues/:venueId/tables/:tableId` | `tables.view` | Détail + historique des occupations (30 dernières) avec commandes et montants. |
+| POST | `/api/venues/:venueId/tables` | `tables.manage` | `{ number?, label?, seats?, zone? }` — numéro facultatif, **unique par établissement** (`409 TABLE_NUMBER_TAKEN`) ; sans numéro, le suivant est calculé par le serveur. |
+| PATCH | `/api/venues/:venueId/tables/:tableId` | `tables.manage` | `{ number?, label?, seats?, zone?, isActive? }`. Numéro contrôlé côté serveur (entier 1–9999, non déjà pris). Désactivation refusée si la table est occupée (`409 TABLE_OCCUPIED`). |
+| DELETE | `/api/venues/:venueId/tables/:tableId` | `tables.manage` | **Archivage** (jamais de suppression) : `{ motif }` facultatif. La table et son QR sortent du service ; commandes, paiements et historique conservés. `409 TABLE_OCCUPIED` si une occupation est ouverte. |
 | POST | `/api/venues/:venueId/tables/:tableId/occupy` | `tables.occupy` | **409** si la table est déjà occupée. |
-| POST | `/api/venues/:venueId/tables/:tableId/release` | `tables.release` | **400** si la table n'est pas occupée. |
+| POST | `/api/venues/:venueId/tables/:tableId/release` | `tables.release` | `{ force?: true, reason? }`. **400** si la table n'est pas occupée ; **409 `UNPAID_ORDERS`** avec `details.montantDu` s'il reste une dette et que `force` n'est pas transmis. Ne supprime aucune commande, n'annule aucun paiement. |
+| GET | `/api/venues/:venueId/qr-stats` | `venue.view_stats` | Scans **bruts** et **visiteurs uniques** : totaux, par table, par jour (30 jours). |
 
 ## QR codes — module `qr`
 
 | Méthode | Chemin | Accès | Description |
 |---|---|---|---|
 | GET | `/api/venues/:venueId/qr-codes` | `venue.manage_qr` | QR de l'établissement, avec URL publique `/q/<code>`. |
-| POST | `/api/venues/:venueId/tables/:tableId/qr-code` | `venue.manage_qr` | `{ rotate?: true }`. Un seul QR actif par table ; sans `rotate`, renvoie le QR existant (200) ; avec, désactive l'ancien et en crée un nouveau (201). |
-| GET | `/api/public/qr/:code` | **public** | Menu de l'établissement + table imposée par le QR. Compte les scans. |
+| POST | `/api/venues/:venueId/tables/:tableId/qr-code` | `venue.manage_qr` | `{ rotate?: true }`. Un seul QR actif par table ; sans `rotate`, renvoie le QR existant (200) ; avec, désactive l'ancien (jamais supprimé) et en crée un nouveau (201). L'opération est journalisée (`qr.created` / `qr.rotated`). |
+| GET | `/api/venues/:venueId/tables/:tableId/qr-image` | `venue.manage_qr` | Image du QR : `?format=svg` (défaut, vectoriel, pour l'impression) ou `png`, `?taille=120…2000`. Le lien encodé est toujours l'URL publique calculée par le serveur. |
+| GET | `/api/venues/:venueId/qr-planche.pdf` | `venue.manage_qr` | Planche A4 : une page par table (nom, numéro, QR vectoriel, consigne, URL). PDF construit sans bibliothèque. |
+| GET | `/api/public/qr/:code` | **public** | Menu de l'établissement + table imposée par le QR. Compte le scan brut et la visite unique (cookie `md_visitor`). **404** si le QR est remplacé, ou si la table est désactivée/archivée. |
 | POST | `/api/public/qr/:code/orders` | **public** | Commande du client **sans compte** : la table vient du QR, la clé d'idempotence évite les doublons. |
 
 ## Commandes — module `orders`
@@ -131,7 +137,7 @@ d'une catégorie active ou sans catégorie.
 
 `BAD_REQUEST`, `UNAUTHORIZED`, `VENUE_NOT_ACTIVE`, `ACCOUNT_PENDING`, `ACCOUNT_REFUSED`, `ACCOUNT_SUSPENDED`,
 `IMAGE_REQUIRED`, `IMAGE_TYPE`, `IMAGE_INVALID`, `IMAGE_TOO_LARGE`, `CATEGORY_NOT_EMPTY`, `CATEGORY_FOREIGN`,
-`DUPLICATE_CATEGORY`, `PRODUCT_PRICE`, `THEME_INVALID`, `SLUG_BUSY`, `EMAIL_TAKEN`, `FORBIDDEN` / `MISSING_PERMISSION`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_PRODUCT`, `TABLE_ALREADY_OCCUPIED`, `TABLE_NOT_OCCUPIED`, `INVALID_TRANSITION`, `ORDER_PAID`, `INSUFFICIENT_STOCK`, `WEAK_PASSWORD`, `IDENTIFIER_TAKEN`, `IDEMPOTENCY_KEY_REQUIRED`, `PAYLOAD_TOO_LARGE`, `INVALID_JSON`, `OFFLINE` (côté service worker), `INTERNAL_ERROR`.
+`DUPLICATE_CATEGORY`, `PRODUCT_PRICE`, `THEME_INVALID`, `SLUG_BUSY`, `EMAIL_TAKEN`, `FORBIDDEN` / `MISSING_PERMISSION`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_PRODUCT`, `TABLE_ALREADY_OCCUPIED`, `TABLE_NOT_OCCUPIED`, `TABLE_NUMBER`, `TABLE_NUMBER_TAKEN`, `TABLE_SEATS`, `TABLE_LABEL`, `TABLE_LIMIT`, `TABLE_OCCUPIED`, `TABLE_DISABLED`, `TABLE_NOT_FOUND`, `UNPAID_ORDERS`, `QR_NOT_FOUND`, `NO_QR`, `INVALID_TRANSITION`, `ORDER_PAID`, `INSUFFICIENT_STOCK`, `WEAK_PASSWORD`, `IDENTIFIER_TAKEN`, `IDEMPOTENCY_KEY_REQUIRED`, `PAYLOAD_TOO_LARGE`, `INVALID_JSON`, `OFFLINE` (côté service worker), `INTERNAL_ERROR`.
 
 ## Convention d'isolation (à respecter par tout nouveau module)
 

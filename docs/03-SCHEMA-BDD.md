@@ -66,6 +66,9 @@ platform_settings (clé/valeur, sans rattachement)
 - `products (venue_id, lower(name)) UNIQUE WHERE deleted_at IS NULL` — anti-doublon au niveau base.
 - `table_occupations (service_point_id) UNIQUE WHERE closed_at IS NULL` — une occupation à la fois.
 - `qr_codes (service_point_id) UNIQUE WHERE is_active AND deleted_at IS NULL` — un QR actif par table.
+- `qr_scans (qr_code_id, scanned_at DESC)` et `qr_scans (venue_id, scanned_at DESC)` — statistiques par table et par établissement.
+- `qr_scans (qr_code_id, visitor_key) UNIQUE WHERE visitor_key IS NOT NULL AND is_repeat = false` — une visite unique par appareil.
+- `table_occupations (order_id)` — retrouver la commande qui a ouvert la table.
 - `sessions (token_hash)`, `sessions (user_id, revoked_at)` — authentification en une requête.
 - `audit_log (venue_id, occurred_at DESC)`, `(actor_id, occurred_at DESC)`, `(action, occurred_at DESC)`.
 
@@ -85,3 +88,27 @@ platform_settings (clé/valeur, sans rattachement)
 - **29 permissions** réparties en 9 catégories (catalogue, tables, commandes, paiements, établissement, QR, plateforme, notifications, accès public).
 - **Attributions par moindre privilège** : `merchant` 22, `venue_manager` 18, `waiter`/`waitress` 11, `customer` 2, **`platform_manager` 0** (tout droit doit être accordé explicitement par le PDG), `platform_admin` = tout par construction.
 - **3 plans** d'abonnement et les paramètres de plateforme par défaut (devise XOF, fuseau Africa/Abidjan, prix en rouge italique).
+
+## Ajouts de la phase 4 (migration 010) — tables et QR codes
+
+Trois ajouts ciblés, sans remodelage :
+
+| Table | Colonne | Rôle |
+|---|---|---|
+| `table_occupations` | `order_id` | quelle commande a ouvert la table (traçabilité de l'occupation) |
+| `qr_codes` | `version`, `rotated_at`, `rotated_by` | version du QR ; une régénération laisse une trace et invalide l'ancien code |
+| `qr_scans` | `scan_kind` (`unique` / `repeat`) | distingue les **visiteurs uniques** des **scans bruts** (rechargements) |
+
+Règles vérifiables en base (et testées) :
+
+1. **Numéro de table unique par établissement** : `service_points (venue_id, kind, number) UNIQUE WHERE deleted_at IS NULL`.
+   Deux établissements peuvent chacun avoir leur « Table 1 ».
+2. **Un seul QR actif par table** : index partiel `qr_codes (service_point_id) WHERE is_active`.
+   Une régénération désactive l'ancien (jamais de suppression) : ses scans restent dans l'historique.
+3. **Un scan n'occupe jamais une table** : l'occupation est créée par l'insertion d'une commande
+   (table `orders`), jamais par la route publique de scan.
+4. **Table désactivée ou archivée** : commande refusée (`TABLE_DISABLED`) et QR qui ne résout plus (404).
+5. **Libération** : `UPDATE table_occupations SET closed_at = now()` — aucune ligne de `orders` ni de
+   `payments` n'est touchée ; la dette éventuelle est signalée avant l'action.
+6. **Codes publics opaques** : 10 caractères tirés dans un alphabet sans caractères ambigus
+   (`abcdefghijkmnpqrstuvwxyz23456789`), ni numéro de table, ni UUID, ni identifiant prévisible.

@@ -1,0 +1,174 @@
+{
+  "date": "2026-11-29T12:32:31.494Z",
+  "base": "http://127.0.0.1:4000",
+  "reussis": 33,
+  "echoues": 0,
+  "resultats": [
+    {
+      "etape": "connexion marchand et ouverture de l’espace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "rubrique « Mes tables » : cartes affichées",
+      "ok": true,
+      "detail": "4 cartes"
+    },
+    {
+      "etape": "le menu annonce la rubrique (plus de « bientôt »)",
+      "ok": true,
+      "detail": "Mes tables"
+    },
+    {
+      "etape": "statuts affichés en clair",
+      "ok": true,
+      "detail": "Disponible"
+    },
+    {
+      "etape": "création d’une table + QR proposé dans la foulée",
+      "ok": true,
+      "detail": "4 → 5"
+    },
+    {
+      "etape": "aperçu du QR avec nom d’établissement et numéro",
+      "ok": true,
+      "detail": "QR code — Terrasse recette 38685"
+    },
+    {
+      "etape": "lien encodé sur le domaine public",
+      "ok": true,
+      "detail": "https://mikedigital.com/q/bviqr7ipa3"
+    },
+    {
+      "etape": "aucune adresse d’hébergement dans le lien",
+      "ok": true,
+      "detail": "https://mikedigital.com/q/bviqr7ipa3"
+    },
+    {
+      "etape": "image du QR chargée dans l’aperçu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "téléchargement du QR (PNG lisible)",
+      "ok": true,
+      "detail": "585×585, qr-bviqr7ipa3.png"
+    },
+    {
+      "etape": "copie du lien dans le presse-papiers",
+      "ok": true,
+      "detail": "https://mikedigital.com/q/bviqr7ipa3"
+    },
+    {
+      "etape": "fiche d’impression : nom, numéro, consigne",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "régénération demandée avec confirmation explicite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "nouveau QR différent et ancien lien invalidé",
+      "ok": true,
+      "detail": "bviqr7ipa3 → ssersfir9b"
+    },
+    {
+      "etape": "l’ancien lien ne fonctionne plus (404)",
+      "ok": true,
+      "detail": "API HTTP 404"
+    },
+    {
+      "etape": "la page de l’ancien lien répond 404 (et non un 200 trompeur)",
+      "ok": true,
+      "detail": "page HTTP 404"
+    },
+    {
+      "etape": "scan réel : le menu s’ouvre, table reconnue automatiquement",
+      "ok": true,
+      "detail": "Maquis Le Baobab / Vous êtes à : Terrasse recette 38685"
+    },
+    {
+      "etape": "commande passée depuis le menu du QR",
+      "ok": true,
+      "detail": "Commande envoyée. Elle est transmise à l’établissement."
+    },
+    {
+      "etape": "la table devient occupée après la commande (et seulement là)",
+      "ok": true,
+      "detail": "Terrasse recette 38685 / Table n° 5 · 4 places / Occupée"
+    },
+    {
+      "etape": "détail de la table occupée : référence, montant, paiement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "bouton « RENDRE DISPONIBLE » et confirmation",
+      "ok": true,
+      "detail": "Voulez-vous vraiment libérer cette table ? L’occupation en cours sera clôturée. Les comman"
+    },
+    {
+      "etape": "avertissement avant libération d’une table avec dette",
+      "ok": true,
+      "detail": "1 commande(s) non payée(s) pour 1 500 FCFA. Libérer la table ne supprime pas la commande et n’annule pas la de"
+    },
+    {
+      "etape": "table libérée : statut Disponible",
+      "ok": true,
+      "detail": "Terrasse recette 38685 / Table n° 5 · 4 places"
+    },
+    {
+      "etape": "QR toujours utilisable après libération",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "désactivation : statut grisé « Désactivée »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "QR d’une table désactivée : accès refusé",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "etape": "réactivation possible et effective",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "statistiques : scans bruts et visiteurs uniques distincts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "statistiques par table et par jour",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "planche PDF de tous les QR générée",
+      "ok": true,
+      "detail": "54 Ko"
+    },
+    {
+      "etape": "actions utilisables au pouce (hauteur ≥ 38 px)",
+      "ok": true,
+      "detail": "42 px"
+    },
+    {
+      "etape": "aucune erreur JavaScript côté marchand",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "etape": "aucune erreur JavaScript côté client",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "erreursJs": []
+}
