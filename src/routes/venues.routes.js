@@ -71,19 +71,8 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
   });
 
   // ---------------------------------------------------------------- personnel
-  app.get('/api/venues/:venueId/staff', async (context) => {
-    const venue = await venues.getVenueOr404(context.auth?.access, context.params.venueId);
-    if (!context.auth.access.can('venue.manage_staff') && !context.auth.access.can('venue.view')) {
-      throw require('../http/http').forbidden('Permission manquante.', 'MISSING_PERMISSION');
-    }
-    const { rows } = await context.app.pool.query(
-      `SELECT vm.id, vm.role_code, vm.status, vm.employee_code, vm.created_at,
-              u.id AS user_id, u.display_name, u.username, u.phone, u.status AS user_status
-         FROM venue_members vm JOIN users u ON u.id = vm.user_id
-        WHERE vm.venue_id = $1 AND vm.status <> 'removed'
-        ORDER BY vm.role_code, u.display_name`, [venue.id]);
-    return { data: rows };
-  });
+  // Géré par la phase 5 (src/routes/orders-staff.routes.js) : la liste complète exige
+  // `venue.manage_staff`, et les autres routes (/staff/:id/…) y vivent aussi.
 
   // ---------------------------------------------------------------- tables
   app.post('/api/venues/:venueId/tables', async (context) => {

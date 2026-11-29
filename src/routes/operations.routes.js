@@ -15,6 +15,17 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
     if (!context.auth) throw unauthorized();
     if (!context.auth.access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
   };
+  /** « CMD-00012 » ou identifiant technique → identifiant de la commande. */
+  const resoudreCommande = async (venueId, valeur) => {
+    const texte = String(valeur || '');
+    if (/^[0-9a-f-]{36}$/i.test(texte)) return texte;
+    const trouve = texte.match(/^(?:CMD-)?(\d{1,9})$/i);
+    if (!trouve) throw badRequest('Identifiant de commande invalide.', 'ORDER_ID');
+    const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id = $1 AND order_number = $2',
+      [venueId, Number(trouve[1])]);
+    if (!rows.length) throw notFound('Commande introuvable dans cet établissement.', 'ORDER_NOT_FOUND');
+    return rows[0].id;
+  };
   // Isolation : un établissement d'autrui est traité comme inexistant (404 uniforme, règle 04.2).
   const venueFor = (context, permission) => venues.getVenueOr404(context.auth?.access, context.params.venueId, permission);
 
@@ -180,21 +191,18 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
     return { data: result, status: result.duplicated ? 200 : 201 };
   });
 
-  app.get('/api/venues/:venueId/orders/:orderId', async (context) => {
-    const venue = await venueFor(context, 'orders.view');
-    return { data: await orders.getOrder(venue.id, context.params.orderId) };
-  });
-
   app.post('/api/venues/:venueId/orders/:orderId/status', async (context) => {
     const venue = await venueFor(context, 'orders.update_status');
-    const result = await orders.updateStatus(venue.id, context.params.orderId, {
+    const result = await orders.updateStatus(venue.id, await resoudreCommande(venue.id, context.params.orderId), {
       status: context.body?.status, actorUserId: context.auth.access.userId, reason: context.body?.reason });
     return { data: result };
   });
 
+  // Le règlement d'une commande distincte de son traitement : c'est ici que l'espèce reçue est
+  // enregistrée, puis confirmée séparément (permission payments.confirm).
   app.post('/api/venues/:venueId/orders/:orderId/payments', async (context) => {
     const venue = await venueFor(context, 'payments.record');
-    const result = await orders.recordPayment(venue.id, context.params.orderId, {
+    const result = await orders.recordPayment(venue.id, await resoudreCommande(venue.id, context.params.orderId), {
       amount: context.body?.amount, method: context.body?.method, reference: context.body?.reference,
       actorUserId: context.auth.access.userId });
     return { data: result, status: 201 };

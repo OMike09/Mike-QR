@@ -21,6 +21,8 @@ const { createTableService } = require('./modules/tables/service');
 const { createQrService } = require('./modules/qr/service');
 const { createOrderService } = require('./modules/orders/service');
 const { registerOperationsRoutes } = require('./routes/operations.routes');
+const { registerOrdersStaffRoutes } = require('./routes/orders-staff.routes');
+const { createStaffService } = require('./modules/staff/service');
 const { registerAdminRoutes } = require('./routes/admin.routes');
 const { createMerchantService } = require('./modules/admin/merchants');
 const { createManagerService } = require('./modules/admin/managers');
@@ -65,6 +67,7 @@ function createApplication({ pool }) {
   const media = createMediaService({ pool });
   const registration = createRegistrationService({ pool, media });
   const workspace = createMerchantWorkspace({ pool, media });
+  const staff = createStaffService({ pool });
 
   // Middleware d'authentification : attache `context.auth` si un cookie valide est présent.
   // Aucune route ne lit le cookie directement.
@@ -77,6 +80,8 @@ function createApplication({ pool }) {
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config });
+  // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
+  registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions, auth, config });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
   registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config });
 
@@ -138,7 +143,7 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
     const codeQr = estQr ? demande.split('/')[2] : null;
     // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
     if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
-    if (demande === '/espace' || demande === '/inscription') {
+    if (demande === '/espace' || demande === '/inscription' || demande === '/equipe') {
       res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
     }
     // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).

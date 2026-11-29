@@ -11,6 +11,8 @@ const PERMISSIONS = [
   'catalog.view', 'catalog.manage', 'catalog.delete',
   'tables.view', 'tables.manage', 'tables.occupy', 'tables.release',
   'orders.view', 'orders.create', 'orders.update_status', 'orders.cancel',
+  // Phase 5 — traitement d'une commande : accepter / refuser, et lever le signalement d'un produit.
+  'orders.accept', 'orders.refuse', 'orders.edit',
   'payments.view', 'payments.record', 'payments.confirm', 'payments.refund',
   'notifications.view', 'qr.scan_public',
   // Phase 2 — administration de la plateforme (délégables au cas par cas par le PDG).

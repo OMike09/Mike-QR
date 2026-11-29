@@ -143,6 +143,9 @@ class App {
         if (res.writableEnded) break;
       }
       if (!res.writableEnded) {
+        // Flux déjà écrit par le handler (Server-Sent Events) : la réponse reste ouverte,
+        // le handler la fermera lui-même. Sans ce cas, un flux serait refermé aussitôt.
+        if (result && result.streamed) return;
         // Réponse binaire (image, PDF) : le handler fournit le contenu et son type.
         if (result && result.raw) {
           res.statusCode = result.status || 200;

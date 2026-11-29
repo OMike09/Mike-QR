@@ -35,7 +35,12 @@ async function startServer(pool) {
   const server = createHttpServer({ app, pool });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { server, base, app, close: () => new Promise((resolve) => server.close(resolve)) };
+  // `closeAllConnections` : un flux temps réel (SSE) laissé ouvert ne doit pas bloquer la fin
+  // des tests. Sans cela, la suite reste suspendue après le dernier test.
+  return { server, base, app, close: () => new Promise((resolve) => {
+    server.closeAllConnections?.();
+    server.close(resolve);
+  }) };
 }
 
 /** Client HTTP minimal : conserve les cookies, renvoie statut + corps JSON. */

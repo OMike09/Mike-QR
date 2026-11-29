@@ -51,7 +51,12 @@ npm run dev                        # http://localhost:4000
 | Marchand — Restaurant Le Palmier (phase 3) | `resto.palmier` | `Demo-Marche-2026!` |
 
 Adresses : `/` (connexion) · `/inscription/` (créer un établissement) · `/espace/` (espace marchand) ·
-`/admin/` (administration) · `/reinitialiser/` (nouveau mot de passe par lien).
+`/equipe/` (espace du personnel) · `/admin/` (administration) · `/reinitialiser/` (nouveau mot de passe par lien).
+
+Le compte `awa.serveuse` montre ce que voit un serveur : `Mes tables`, `Commandes`, `Commandes
+validées et payées`, `Historique des commandes`, `Mon compte`, et « Se déconnecter » en bas. Il ne
+peut pas encaisser, ne peut pas confirmer un paiement, n'a pas accès à l'équipe ni au catalogue :
+ces droits lui ont été **explicitement retirés**, et le serveur refuse l'appel direct à l'API.
 
 Les QR de démonstration (phase 3) sont générés aléatoirement par `tools/seed-phase3.js` : leurs
 adresses publiques s'affichent dans l'espace marchand (rubrique « Mes tables » → « Voir le QR »).
@@ -63,24 +68,26 @@ Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.
 
 ```bash
 createdb mikedigital_test
-npm test                           # 142 tests réels sur PostgreSQL, base recréée à chaque exécution
+npm test                           # 173 tests réels sur PostgreSQL, base recréée à chaque exécution
 npm run test:preuves               # même chose, sortie enregistrée dans docs/PREUVES-TESTS.txt
 ```
 
 Les tests utilisent **`mikedigital_test`** (variable `DATABASE_URL_TEST`), jamais la base de développement
 ni celle de production.
 
-## Recette navigateur (phase 4)
+## Recettes navigateur
 
 ```bash
 npm i --no-save playwright@1.65.1     # outil de recette seulement, jamais en dépendance
-node tools/recette-phase4.js          # serveur actif sur le port 4000, base de démonstration prête
+node tools/recette-phase4.js          # phases 1 à 4 : tables, QR, scan, commande, libération
+node tools/recette-phase5.js          # phase 5 : commandes, encaissement, équipe, espace du personnel
 ```
 
-La recette crée une table, génère son QR, le télécharge, l'imprime, le copie, le régénère, ouvre le
-lien du QR dans un navigateur, passe une commande, libère la table et vérifie les statistiques.
-Captures et bilan : `docs/preuves-phase-4/`. Elle **ne remplace pas** un scan physique par un
-appareil photo sur papier : ce contrôle reste à faire sur le terrain.
+La recette de la phase 5 crée **deux établissements** et **trois comptes de personnel**, passe de
+vraies commandes depuis les QR, clique sur les vrais boutons (accepter, refuser, préparer, prête,
+servie, encaisser, droits, suspension) et vérifie **en base** ce qui a été écrit. Elle se nettoie
+ensuite entièrement. Captures : `tools/captures-phase5/` ; bilan : `RAPPORT-VALIDATION-PHASE-5.md`.
+Aucune de ces recettes ne remplace un essai sur le terrain (téléphone réel, papier imprimé).
 
 ## Sauvegardes
 

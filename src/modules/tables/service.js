@@ -32,14 +32,18 @@ function createTableService({ pool }) {
     const { rows } = await pool.query(
       `SELECT sp.id, sp.kind, sp.label, sp.number, sp.seats, sp.zone, sp.is_active, sp.created_at,
               o.id AS occupation_id, o.opened_at, o.guest_count,
-              c.id AS commande_id, c.reference AS commande_reference, c.customer_name,
+              c.id AS commande_id, c.reference AS commande_reference, c.order_number, c.customer_name,
               c.total_xof, c.payment_status, c.status AS commande_statut,
               (SELECT count(*)::int FROM orders oc
                 WHERE oc.service_point_id = sp.id AND oc.status NOT IN ('completed','cancelled')) AS commandes_actives,
               (SELECT COALESCE(sum(oc.total_xof),0)::bigint FROM orders oc
-                WHERE oc.service_point_id = sp.id AND oc.status NOT IN ('completed','cancelled')) AS montant_actif,
+                WHERE oc.service_point_id = sp.id AND oc.status NOT IN ('completed','cancelled','refused')) AS montant_actif,
               (SELECT COALESCE(sum(oc.total_xof),0)::bigint FROM orders oc
-                WHERE oc.service_point_id = sp.id AND oc.payment_status <> 'paid' AND oc.status <> 'cancelled') AS reste_du,
+                WHERE oc.service_point_id = sp.id AND oc.payment_status <> 'paid'
+                  AND oc.status NOT IN ('cancelled','refused')) AS reste_du,
+              (SELECT count(*)::int FROM orders oh WHERE oh.service_point_id = sp.id) AS commandes_historique,
+              (SELECT count(*)::int FROM orders od WHERE od.service_point_id = sp.id
+                 AND od.status IN ('pending','confirmed','preparing','ready')) AS commandes_a_traiter,
               qr.public_code, qr.is_active AS qr_active, qr.last_scan_at, qr.scan_count
          FROM service_points sp
          LEFT JOIN table_occupations o ON o.service_point_id = sp.id AND o.closed_at IS NULL
@@ -260,7 +264,7 @@ function createTableService({ pool }) {
                 COALESCE(sum(o.total_xof - COALESCE((SELECT sum(p.amount_xof) FROM payments p
                             WHERE p.order_id = o.id AND p.status = 'confirmed'), 0)), 0)::bigint AS montant
            FROM orders o WHERE o.venue_id = $1 AND o.service_point_id = $2
-            AND o.status NOT IN ('completed','cancelled') AND o.payment_status <> 'paid'`, [venueId, tableId]);
+            AND o.status NOT IN ('completed','cancelled','refused') AND o.payment_status <> 'paid'`, [venueId, tableId]);
       if (dette[0].nombre > 0 && !force) {
         const erreur = conflict(
           `${dette[0].nombre} commande(s) non payée(s) sur cette table (${dette[0].montant} F CFA). Confirmez la libération : rien ne sera effacé.`,
