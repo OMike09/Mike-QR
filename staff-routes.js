@@ -599,10 +599,13 @@ module.exports = function staffRoutes({ app, store, commerce, team, ops, extras,
       const shop = await shopContext(req.staff);
       if (!shop) return res.status(409).json({ error: 'Boutique introuvable.' });
       const [points, assignments, usage] = await Promise.all([
-        extras.listServicePoints(shop.id), ops.listServicePointAssignments(shop.id), commerce.getServicePointUsage(shop.id).catch(() => []),
+        extras.listServicePoints(shop.id), ops.listServicePointAssignments(shop.id), commerce.getServicePointUsage(shop.id).catch(() => ({})),
       ]);
       const assignedByPoint = new Map((assignments || []).map((a) => [a.servicePointId, a]));
-      const usageMap = new Map((usage || []).map((u) => [u.servicePointId, Number(u.activeOrderCount) || 0]));
+      // `getServicePointUsage` renvoie un DICTIONNAIRE { pointId: nombre de commandes actives },
+      // pas un tableau. L'ancien code le parcourait avec `.map` et renvoyait 400
+      // « (usage || []).map is not a function » : l'écran « Tables » de l'équipe restait vide.
+      const usageMap = new Map(Object.entries(usage || {}).map(([pointId, count]) => [pointId, Number(count) || 0]));
       return res.json({ data: { tables: (points || []).map((point) => ({
         id: point.id, name: point.name, zone: point.zone, type: point.type, status: point.status, publicCode: point.publicCode,
         occupied: (usageMap.get(point.id) || 0) > 0, activeOrders: usageMap.get(point.id) || 0,

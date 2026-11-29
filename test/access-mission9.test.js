@@ -156,17 +156,19 @@ test('M9-9. aucune route sensible ne fuit un mot de passe ou un hachage', async 
     'la réservation du code terrain est vérifiée à la consommation');
 });
 
-test('M9-10. la fenêtre de code précède le formulaire dans le parcours public', async () => {
-  const [html, gate, signup] = await Promise.all([
+test('M9-10. §5.1 : l’inscription publique est autonome, sans code d’autorisation', async () => {
+  // Le client a demandé la suppression complète de l’inscription par code : la page ne doit plus
+  // contenir de fenêtre de code, et le formulaire doit pouvoir être envoyé directement. La
+  // sécurité est assurée par la validation obligatoire du dossier côté serveur.
+  const [html, signup] = await Promise.all([
     fsp.readFile(path.join(root, 'public/merchant-signup.html'), 'utf8'),
-    fsp.readFile(path.join(root, 'public/signup-gate.js'), 'utf8'),
     fsp.readFile(path.join(root, 'public/merchant-signup.js'), 'utf8'),
   ]);
-  assert.ok(html.indexOf('id="codeGate"') < html.indexOf('id="signupForm"'), 'la fenêtre de code est placée avant le formulaire');
-  assert.ok(gate.includes('lockForm()'), 'le formulaire est verrouillé sans code vérifié');
-  assert.ok(gate.includes('/api/public/field-codes/reserve'), 'la vérification passe par la réservation serveur');
-  assert.ok(!gate.includes('localStorage.setItem(TOKEN_KEY'), 'la réservation n’est pas stockée durablement sur l’appareil');
-  assert.ok(signup.includes('Vérifiez d’abord votre code d’autorisation'), 'aucun envoi possible sans autorisation');
+  assert.ok(!html.includes('id="codeGate"'), 'aucune fenêtre de code d’autorisation');
+  assert.ok(!/code d’autorisation/i.test(html), 'aucun libellé « code d’autorisation »');
+  assert.ok(!signup.includes('fieldCode'), 'aucun code transmis avec la demande');
+  assert.ok(signup.includes("$('#startButton').addEventListener('click', () => openForm())"), 'le bouton ouvre le formulaire');
+  assert.ok(signup.includes('statut « En attente de validation »') || html.includes('En attente de validation'), 'le statut d’attente est annoncé');
 });
 
 test('M9-11. les quotas ne sont plus librement modifiables par le marchand', async () => {

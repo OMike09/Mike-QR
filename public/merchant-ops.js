@@ -50,6 +50,12 @@
     const map = { staff_assisted: 'Serveuse / Serveur', manager_assisted: 'Gérant général', merchant_manual: 'Marchand', customer_qr: 'Client (QR boutique)', customer_table_qr: 'Client (QR table)', customer_link: 'Client (lien)', admin: 'Administrateur général' };
     return map[source] || source || '—';
   }
+  // Le numéro de table est l'information la plus utile au comptoir : on l'extrait du nom
+  // d'emplacement enregistré (« Table 1 », « Table A3 »…), sans rien inventer.
+  function tableOf(row) {
+    const fromName = String(row.servicePointName || '').match(/Table\s*([A-Za-z0-9-]+)/i);
+    return row.tableNumber || row.table || (fromName ? fromName[1] : '');
+  }
   function orderPill(status) {
     const map = { pending: ['À confirmer', 'warn'], confirmed: ['Confirmée', 'brand'], preparing: ['En préparation', 'brand'], ready: ['Prête', 'brand'], completed: ['Terminée', 'ok'], cancelled: ['Annulée', 'danger'], rejected: ['Refusée', 'danger'] };
     const [label, tone] = map[status] || [status || '—', ''];
@@ -202,7 +208,7 @@
       ${rows.map((row) => `<tr><td>${esc(row.reference)}<span class="sub">${esc(dateFr(row.createdAt))} · ${row.itemCount} article(s)</span></td>
         <td>${esc(row.sourceLabel)}<span class="sub">${esc(row.createdBy?.label || '—')}</span></td>
         <td>${esc(row.assignedDesignation || 'Non affectée')}</td>
-        <td>${esc(row.servicePointName || '—')}</td>
+        <td>${esc(row.servicePointName || '—')}${tableOf(row) ? `<span class="sub">Table ${esc(tableOf(row))}</span>` : ''}</td>
         <td>${orderPill(row.status)}</td>
         <td class="num">${money(row.totalAmountXof)}</td>
         <td><select data-order-assign="${esc(row.id)}" aria-label="Serveuse / Serveur responsable"><option value="">— Aucune —</option>

@@ -1,0 +1,41 @@
+OYMIKE — CORRECTIFS CIBLES MISSION 15 (29/11/2026)
+=================================================
+
+CE DOSSIER N'EST PAS UN COLIS COMPLET.
+Il ne contient que les 50 fichiers qui diffèrent de OYMIKE-MISSION15-COLIS-COMPLET-2026-10-10.zip,
+plus les 2 documents (LIRE-MOI.md, RAPPORT-M15-REFONTE.md).
+
+Quand l'utiliser
+----------------
+OUI, si votre dépôt contient déjà exactement le colis du 10/10 et que personne n'y a touché.
+NON, si vous avez modifié du code à la main, ou si vous n'êtes pas sûr de l'état du dépôt :
+dans ce cas, utilisez le colis complet (OYMIKE-M15-COLIS-COMPLET-2026-11-29-b.zip).
+
+Comment l'appliquer (depuis la racine du dépôt)
+-----------------------------------------------
+  unzip -o OYMIKE-M15-CORRECTIFS-CIBLES-2026-11-29.zip
+  rm -f public/signup-gate.js        <-- OBLIGATOIRE, voir ci-dessous
+  git add -A && git commit -m "Mission 15 — correctifs §1-§18 + simplicité"
+  git push
+
+Puis sur Render : Manual Deploy.
+
+Le fichier à supprimer, et pourquoi
+-----------------------------------
+public/signup-gate.js n'existe PLUS dans la version corrigée : l'inscription marchand se fait
+sans code d'autorisation (§5.1). Si vous le laissez, il peut encore être chargé et redemander
+un code. C'est la SEULE suppression de fichier du correctif.
+
+Vérifier que tout est en place (5 commandes)
+--------------------------------------------
+  grep -c "theme-simplicity" public/index.html              -> 1
+  grep -c "usageMap = new Map(Object.entries" staff-routes.js -> 1
+  grep -c "schema-mission15-occupation.sql" store.js          -> 1
+  test -f order-settlement.js && test -f table-occupancy.js && test -f table-qr-artwork.js && echo OK
+  npm test                                                    -> 0 échec
+
+NB : package.json est IDENTIQUE entre les deux versions. Aucune nouvelle dépendance npm,
+donc pas besoin de retoucher le build sur Render.
+
+Ce dossier a été vérifié : appliqué sur le colis du 10/10, il produit exactement le même
+arbre que le colis complet (diff récursif vide), et npm test y donne 189 réussis / 0 échec.

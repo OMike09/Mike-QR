@@ -83,6 +83,8 @@ class MerchantCommerceExtras {
   _safeServicePoint(row) {
     if (!row) return null;
     return { id: row.id, storeId: row.storeId ?? row.store_id, type: row.type ?? row.pointType ?? row.point_type,
+      // §3 : numéro de table décidé par le marchand et restitué par le serveur (jamais saisi par le client).
+      number: row.tableNumber ?? row.table_number ?? '', tableNumber: row.tableNumber ?? row.table_number ?? '',
       name: row.name, zone: row.zone || '', instructions: row.instructions || '', publicCode: row.publicCode ?? row.public_code,
       status: row.status, qrScanCount: Number(row.qrScanCount ?? row.qr_scan_count) || 0,
       createdAt: row.createdAt ?? row.created_at, updatedAt: row.updatedAt ?? row.updated_at };
@@ -369,7 +371,7 @@ class MerchantCommerceExtras {
     if (!code || String(code).length > 100) return null;
     if (this.pg) {
       const { rows } = await this.base.pool.query(
-        `SELECT p.id,p.store_id AS "storeId",p.point_type AS type,p.name,p.zone,p.instructions,p.public_code AS "publicCode",p.status,p.qr_scan_count AS "qrScanCount",
+        `SELECT p.id,p.store_id AS "storeId",p.point_type AS type,p.table_number AS "tableNumber",p.name,p.zone,p.instructions,p.public_code AS "publicCode",p.status,p.qr_scan_count AS "qrScanCount",
           p.created_at AS "createdAt",p.updated_at AS "updatedAt",s.slug AS "storeSlug",s.name AS "storeName",s.merchant_id AS "merchantId",s.sector
          FROM merchant_service_points p JOIN merchant_stores s ON s.id=p.store_id JOIN merchant_accounts m ON m.id=s.merchant_id
          WHERE p.public_code=$1 AND p.status='active' AND s.status='active' AND s.is_published=TRUE AND m.status='active' AND m.deleted_at IS NULL`, [code]);

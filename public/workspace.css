@@ -1023,3 +1023,65 @@ html.qr-camera-open, html.qr-camera-open body { overflow: hidden; }
 .merchant-app .page-intro { display: none; }
 /* Le menu est le premier élément utile : il ne doit pas être poussé par des marges héritées. */
 #workspaceMenu { position: relative; z-index: 2; }
+
+/* ==========================================================================================
+   MISSION 15 — §2 fiche d'occupation des tables (lisible sur mobile, contraste vérifié).
+   ========================================================================================== */
+.table-occupation {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px;
+  margin: 10px 0 8px; padding: 10px; border-radius: 12px;
+  background: #f3f8f5; border: 1px solid #d8e6df;
+}
+.table-occupation div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.table-occupation span { font-size: 10.5px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: #4A4A4A; }
+.table-occupation strong { font-size: 13.5px; color: #12281f; overflow-wrap: anywhere; }
+.table-occupation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.table-occupation-actions .button { min-height: 38px; }
+
+.table-detail { max-width: 640px; width: calc(100% - 28px); max-height: 86vh; overflow: auto; }
+.table-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.table-detail-head h2 { margin: 2px 0 4px; font-size: 21px; }
+.table-state { font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
+.table-state.is-busy { background: #fdf1dc; color: #7a4d05; }
+.table-state.is-free { background: #e3f4ec; color: #0b5f4c; }
+.table-detail-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 14px 0; }
+.table-detail-facts dt { font-size: 10.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; color: #4A4A4A; }
+.table-detail-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 750; color: #12281f; }
+.table-detail-orders { overflow-x: auto; margin-bottom: 12px; }
+.table-detail-orders table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-detail-orders th, .table-detail-orders td { padding: 7px 8px; text-align: left; border-bottom: 1px solid #e4ece8; white-space: nowrap; }
+.table-detail-orders th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #4A4A4A; }
+.table-detail-orders td.num, .table-detail-orders th.num { text-align: right; }
+.table-detail-warning { padding: 9px 11px; border-radius: 10px; background: #fdf1dc; color: #6d4403; font-size: 12.5px; font-weight: 600; }
+.table-release-form { display: grid; gap: 7px; margin-top: 10px; }
+.table-release-form label { font-size: 12.5px; font-weight: 700; color: #33423c; }
+.table-release-form input { padding: 10px 11px; border: 1px solid #cfdcd5; border-radius: 10px; font: inherit; }
+.table-release-error { margin: 0; color: #b3261e; font-size: 12.5px; font-weight: 600; }
+.table-release-confirm { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: #fdf1dc; border: 1px solid #f0d9ab; }
+.table-release-confirm p { margin: 0 0 8px; font-size: 12.5px; color: #6d4403; font-weight: 600; }
+
+/* Priorité donnée à l'action de validation : elle ne doit jamais être comprimée par le bouton
+   « Détail » et doit rester sur une ligne lisible, y compris sur mobile. */
+.ws-order-foot .ws-order-actions { flex: 1 1 320px; justify-content: flex-end; }
+.ws-order-actions .is-primary { white-space: normal; text-align: center; line-height: 1.25; padding-inline: 16px; }
+@media (max-width: 640px) {
+  .ws-order-foot .ws-order-actions { justify-content: stretch; }
+  .ws-order-actions .is-primary { flex: 1 1 100%; }
+}
+
+/* ==========================================================================================
+   §3 — le numéro de table vient du QR : il est affiché en grand et en lecture seule.
+   ========================================================================================== */
+.table-number-locked {
+  display: grid; gap: 3px; padding: 12px 14px; border-radius: 12px; margin-bottom: 8px;
+  background: #eef7f2; border: 1px solid #bfe0cf;
+}
+.table-number-locked span { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #2c5546; }
+.table-number-locked strong { font-size: 30px; line-height: 1.05; font-weight: 850; color: #0b3f33; }
+.table-number-locked small { font-size: 12px; color: #41604f; }
+
+/* §9 — les prix de l'espace marchand suivent aussi le réglage du PDG (rouge italique par défaut). */
+.ws-order-total, .ws-product-price, .price-value, .order-total strong, .tables-kpi strong.price {
+  font-style: italic;
+  color: var(--ui-price, #b3261e);
+}

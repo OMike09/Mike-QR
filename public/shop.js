@@ -34,9 +34,19 @@
       const value=typography[key];if(!value)continue;
       for(const selector of selectors)for(const node of root.querySelectorAll(selector)){
         node.style.fontSize=`${Math.max(16,Math.min(30,Number(value.size)||16))}px`;node.style.fontWeight=String(Math.max(300,Math.min(900,Number(value.weight)||400)));
-        node.style.fontStyle=value.italic===true?'italic':'normal';node.style.textDecoration=value.decoration==='underline'?'underline':'none';node.style.lineHeight=String(Math.max(.9,Math.min(2.2,Number(value.lineHeight)||1.4)));
+        node.style.textDecoration=value.decoration==='underline'?'underline':'none';node.style.lineHeight=String(Math.max(.9,Math.min(2.2,Number(value.lineHeight)||1.4)));
         node.style.letterSpacing=`${Math.max(-.05,Math.min(.3,Number(value.letterSpacing)||0))}em`;node.style.textAlign=['left','center','right'].includes(value.align)?value.align:'left';
-        node.style.textTransform=['none','uppercase','lowercase','capitalize'].includes(value.transform)?value.transform:'none';node.style.color=/^#[0-9a-f]{6}$/i.test(value.color||'')?value.color:'#162622';node.style.opacity=String(Math.max(.35,Math.min(1,Number(value.opacity)||1)));
+        node.style.textTransform=['none','uppercase','lowercase','capitalize'].includes(value.transform)?value.transform:'none';node.style.opacity=String(Math.max(.35,Math.min(1,Number(value.opacity)||1)));
+        // §9 : les PRIX restent en rouge italique même quand le PDG règle la typographie de ce
+        // bloc (une règle de style en ligne écraserait la feuille de style). La couleur choisie
+        // par le PDG s'applique ; à défaut, le rouge de référence.
+        if (key === 'price') {
+          node.style.color = /^#[0-9a-f]{6}$/i.test(value.color || '') ? value.color : '#b3261e';
+          node.style.fontStyle = 'italic';
+        } else {
+          node.style.fontStyle = value.italic === true ? 'italic' : 'normal';
+          node.style.color = /^#[0-9a-f]{6}$/i.test(value.color || '') ? value.color : '#162622';
+        }
       }
     }
   }
@@ -143,9 +153,21 @@
     for (const radio of $$('#orderModeOptions input', root)) radio.addEventListener('change', () => { state.orderMode = radio.value; renderOrderMode(); });
     const tableMode = mode === 'dine_in';
     $('#tableFields').hidden = !tableMode;
-    $('#tableNumber').required = tableMode;
-    if (tableMode && !state.tableNo && state.servicePoint) state.tableNo = String(state.servicePoint.name || '').replace(/^table\s+/i, '').slice(0, 40);
-    $('#tableNumber').value = tableMode ? state.tableNo : '';
+    // §3 : si la commande vient d'un QR de table, le numéro est FOURNI PAR LE SERVEUR et affiché en
+    // lecture seule. Aucun champ, aucun select, aucun paramètre d'URL ne permet de le changer.
+    const fromQr = Boolean(state.servicePoint && (state.servicePoint.type === 'table' || state.servicePoint.name));
+    if (tableMode && !state.tableNo && state.servicePoint) state.tableNo = serverTableNumber();
+    const locked = $('#tableNumberLocked'), manual = $('#tableNumber');
+    if (tableMode && fromQr) {
+      if (locked) { locked.hidden = false; }
+      const value = $('#tableNumberValue'); if (value) value.textContent = serverTableNumber() || '—';
+      if (manual) { manual.value = serverTableNumber(); manual.type = 'hidden'; manual.required = false; }
+      const label = $('#tableNumberLabel'); if (label) label.hidden = true;
+    } else {
+      if (locked) locked.hidden = true;
+      if (manual) { manual.type = 'text'; manual.required = tableMode; manual.value = tableMode ? state.tableNo : ''; }
+      const label = $('#tableNumberLabel'); if (label) label.hidden = false;
+    }
     $('#tableNote').value = tableMode ? state.tableExtra : '';
     const addressField = $('#addressField'); addressField.hidden = tableMode;
     const address = $('#deliveryAddress');
@@ -221,6 +243,9 @@
     root.style.setProperty('--shop-primary', safeColor(colors.primary, '#0d725c')); root.style.setProperty('--shop-secondary', safeColor(colors.secondary, '#d4af37'));
     const background = safeColor(colors.background, '#f3f7f4'); root.style.setProperty('--shop-background', background); document.documentElement.style.setProperty('--shop-background', background);
     root.style.setProperty('--shop-text', safeColor(colors.text, '#162622')); root.style.setProperty('--shop-button', safeColor(colors.button, '#0d725c')); root.style.setProperty('--shop-card', safeColor(colors.card, '#ffffff'));
+    // §9 : couleur des PRIX décidée par le PDG (réglages d'apparence). Rouge par défaut, italique
+    // imposé par la feuille de style : le prix doit être immédiatement identifiable.
+    root.style.setProperty('--shop-price', safeColor(colors.price, '#b3261e'));
     const font = FONT_FAMILIES.has(theme.font) ? theme.font : 'Inter'; root.style.fontFamily = '"'+font+'", sans-serif';
     root.dataset.template = ['modern','minimal','elegant','professional','boutique','restaurant'].includes(theme.template) ? theme.template : 'modern';
     root.dataset.buttonShape = ['square','rounded','pill'].includes(theme.buttonShape) ? theme.buttonShape : 'rounded';
@@ -281,6 +306,14 @@
     root.innerHTML = state.rewardCampaigns.map((campaign) => `<article class="reward-card"><div><h3>${esc(campaign.title)}</h3><p>${esc(campaign.description || '')}</p><small>${Number(campaign.remainingParticipants) || 0} participation(s) disponible(s) · fin ${esc(new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(campaign.endsAt)))}</small><small>Référence d’autorisation ARJH : ${esc(campaign.authorizationReference || 'non communiquée')}</small><small>${esc(campaign.rules || 'Participation gratuite, sans achat ni paiement. Une seule participation par numéro et dans la limite des stocks.')}</small></div><form class="reward-claim-form" data-claim-campaign="${esc(campaign.id)}"><label for="reward-phone-${esc(campaign.id)}">Téléphone pour limiter les participations</label><div><input id="reward-phone-${esc(campaign.id)}" type="tel" maxlength="32" required placeholder="+225 07 00 00 00 00"><button class="button primary" type="submit">Participer gratuitement</button></div><p class="reward-result" data-reward-result="${esc(campaign.id)}" role="status" aria-live="polite"></p></form></article>`).join('');
     applyTypography();
   }
+  // Numéro de table tel que le serveur le connaît (servicePoint.number, sinon le nom « Table X »).
+  function serverTableNumber() {
+    const point = state.servicePoint; if (!point) return String(state.tableNo || '').trim();
+    const number = String(point.number || point.tableNumber || '').trim();
+    if (number) return number.slice(0, 40);
+    return String(point.name || '').replace(/^table\s+/i, '').trim().slice(0, 40);
+  }
+
   async function loadServicePoint(pendingOrder) {
     const banner = $('#shopServicePoint'); banner.hidden = true;
     if (!state.servicePointCode) return;
@@ -336,7 +369,14 @@
       state.ads = Array.isArray(result.data.ads) ? result.data.ads : []; state.rewardCampaigns = Array.isArray(result.data.rewardCampaigns) ? result.data.rewardCampaigns : [];
       renderRewards();
       const logo = $('#shopLogo'); const fallback = $('#shopLogoFallback');
-      if (store.logo) { logo.src = store.logo; logo.hidden = false; fallback.hidden = true; } else { logo.hidden = true; fallback.hidden = false; }
+      if (store.logo) {
+        // Certaines images de secours contiennent déjà un texte « PHOTO » : il ne doit jamais
+        // rester visible par-dessus le vrai logo (défaut constaté sur les captures du client).
+        logo.src = store.logo; logo.hidden = false; logo.style.background = 'transparent'; logo.style.color = 'transparent'; logo.style.fontSize = '0';
+        if (fallback) { fallback.hidden = true; fallback.style.display = 'none'; }
+      } else {
+        logo.hidden = true; if (fallback) { fallback.hidden = false; fallback.style.display = ''; }
+      }
       const cover = $('#shopCover'); if (store.coverImageUrl) { cover.src = store.coverImageUrl; $('#shopSectionCover').hidden = false; } else { cover.removeAttribute('src'); $('#shopSectionCover').hidden = true; }
       const contacts = []; const contactActions = [];
       const contactActionsEnabled = store.theme?.sections?.contacts !== false && store.theme?.sections?.contact !== false;
@@ -482,7 +522,8 @@
       if (!state.cart.size) { error.textContent = 'Ajoutez au moins un produit au panier.'; error.hidden = false; return; }
       if(state.store?.requireTablePhoto===true&&!state.tablePhotoData){error.textContent='Cette boutique exige une photo prise directement avec la caméra. Ouvrez la caméra, prenez puis confirmez la photo; la galerie n’est pas acceptée.';error.hidden=false;updateCheckoutControls();return;}
       const mode = activeOrderMode();
-      state.tableNo = $('#tableNumber').value.trim(); state.tableExtra = $('#tableNote').value.trim();
+      state.tableNo = state.servicePoint ? serverTableNumber() : $('#tableNumber').value.trim();
+      state.tableExtra = $('#tableNote').value.trim();
       const tableText = deliveredTableText();
       const address = mode === 'dine_in' ? (tableText || 'Sur place') : mode === 'pickup' ? 'Retrait à la boutique' : $('#deliveryAddress').value.trim();
       if (mode === 'dine_in' && !state.tableNo.trim() && !state.servicePoint) { error.textContent = 'Indiquez votre numéro de table pour cette commande sur place.'; error.hidden = false; return; }

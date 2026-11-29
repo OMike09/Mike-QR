@@ -82,7 +82,7 @@ function safeZone(value) {
 }
 
 module.exports = function tableManagementRoutes(deps) {
-  const { app, team, extras, requireMerchant, checkSameOrigin, apiError, audit, store, assignments = null } = deps;
+  const { app, team, extras, requireMerchant, checkSameOrigin, apiError, audit, store, assignments = null, occupancy = null } = deps;
   const pg = () => team.pg && team.base && team.base.pool;
   const q = (sql, params) => team.base.pool.query(sql, params);
 
@@ -105,6 +105,13 @@ module.exports = function tableManagementRoutes(deps) {
       publicCode: row.publicCode || '', path: row.publicCode ? `/t/${row.publicCode}` : '',
       qrScanCount: Number(row.qrScanCount) || 0, occupied: Boolean(row.occupied),
       activeOrders: Number(row.activeOrderCount) || 0, assignedTo: row.assignedTo || null,
+      // §2.2 : le personnel doit voir qui occupe la table, depuis quand, et pour quel montant.
+      occupancy: row.occupancy ? {
+        customerName: row.occupancy.customerName || '',
+        occupiedAt: row.occupancy.occupiedAt || null,
+        ordersTotalXof: Number(row.occupancy.ordersTotalXof) || 0,
+        openOrders: Number(row.occupancy.openOrders) || 0,
+      } : null,
       createdAt: row.createdAt, updatedAt: row.updatedAt,
     };
   }
@@ -133,7 +140,32 @@ module.exports = function tableManagementRoutes(deps) {
           WHERE a.store_id=$1`, [storeId]);
       assignedMap = new Map(assigned.rows.map((row) => [row.servicePointId, { memberId: row.memberId, designation: row.designation || '' }]));
     } catch (_) { assignedMap = new Map(); }
-    return rows.map((row) => publicPoint({ ...row, occupied: Number(row.activeOrderCount) > 0, assignedTo: assignedMap.get(row.id) || null }));
+    // §2.2 : l'occupation vient de la table d'occupation (elle survit à une actualisation et
+    // distingue « libérée par le personnel » de « plus aucune commande en cours »).
+    let occupancyMap = new Map();
+    let trackedPoints = new Set();
+    try {
+      const open = await q(
+        `SELECT tc.service_point_id AS "servicePointId", tc.customer_name AS "customerName",
+                tc.occupied_at AS "occupiedAt", tc.orders_total_xof AS "ordersTotalXof",
+                (SELECT COUNT(*)::int FROM merchant_orders o
+                  WHERE o.service_point_id=tc.service_point_id AND o.status NOT IN ('completed','cancelled','rejected')) AS "openOrders"
+           FROM table_occupations tc WHERE tc.store_id=$1 AND tc.released_at IS NULL`, [storeId]);
+      occupancyMap = new Map(open.rows.map((row) => [row.servicePointId, row]));
+      // Une table qui a DÉJÀ un historique d'occupation est pilotée par cet historique : après une
+      // libération volontaire, elle est disponible même s'il reste des commandes non réglées
+      // (celles-ci ne sont jamais supprimées, elles restent dans l'historique — §2.3).
+      const ever = await q('SELECT DISTINCT service_point_id AS id FROM table_occupations WHERE store_id=$1', [storeId]);
+      trackedPoints = new Set(ever.rows.map((row) => row.id));
+    } catch (_) { occupancyMap = new Map(); trackedPoints = new Set(); }
+    return rows.map((row) => {
+      const live = occupancyMap.get(row.id) || null;
+      // Repli pour les occupations antérieures à la mission 15 (aucune ligne d'occupation) :
+      // des commandes en cours suffisent à considérer la table occupée.
+      const legacyBusy = !trackedPoints.has(row.id) && Number(row.activeOrderCount) > 0;
+      const occupied = Boolean(live) || legacyBusy;
+      return publicPoint({ ...row, occupied, assignedTo: assignedMap.get(row.id) || null, occupancy: live });
+    });
   }
 
   async function zonesOf(storeId) {
@@ -394,5 +426,56 @@ module.exports = function tableManagementRoutes(deps) {
     } catch (error) { return respondError(res, error, 'Impossible de lire la table de cette commande.'); }
   });
 
-  return { loadPoints };
+  // ------------------------------------------------------------------ occupation d'une table (§2.2-§2.4)
+  //   GET  /api/merchant/table-management/points/:pointId/occupation      fiche détaillée
+  //   POST /api/merchant/table-management/points/:pointId/release         « Marquer comme disponible »
+  //   GET  /api/merchant/table-management/occupations                     historique par table et période
+  // Toutes les routes vérifient que la table appartient à la boutique du compte connecté.
+  async function ownPoint(shop, pointId) {
+    const { rows } = await q(`SELECT id, name, table_number AS number, zone, capacity, status FROM merchant_service_points WHERE id=$1 AND store_id=$2`, [String(pointId), shop.id]);
+    return rows[0] || null;
+  }
+
+  app.get('/api/merchant/table-management/points/:pointId/occupation', requireMerchant, async (req, res) => {
+    try {
+      const shop = await ownStore(req);
+      if (!occupancy) return res.status(503).json({ error: 'Le suivi d’occupation est indisponible.' });
+      const info = await occupancy.detail({ storeId: shop.id, pointId: String(req.params.pointId) });
+      if (!info) return res.status(404).json({ error: 'Cette table n’appartient pas à votre établissement.' });
+      return res.json({ data: info });
+    } catch (error) { return respondError(res, error, 'Impossible de lire l’occupation de cette table.'); }
+  });
+
+  app.post('/api/merchant/table-management/points/:pointId/release', requireMerchant, checkSameOrigin, async (req, res) => {
+    try {
+      const shop = await ownStore(req);
+      if (!occupancy) return res.status(503).json({ error: 'La libération des tables est indisponible.' });
+      const point = await ownPoint(shop, req.params.pointId);
+      if (!point) return res.status(404).json({ error: 'Cette table n’appartient pas à votre établissement.' });
+      const rawReason = String(req.body?.reason || '').trim();
+      const reason = rawReason || (req.body?.force === true ? 'Libération confirmée par le personnel.' : '');
+      const result = await occupancy.release({ storeId: shop.id, pointId: point.id,
+        actor: { type: 'merchant', id: req.merchant.id, label: req.merchant.displayName || req.merchant.username || 'Marchand' },
+        force: req.body?.force === true, reason });
+      // Un motif vide est une erreur de saisie (400) : on ne le transforme pas en libération forcée.
+      if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || '', warning: result.warning || '',
+        blocking: result.blocking || [], needsConfirmation: result.code === 'TABLE_NOT_SETTLED' });
+      // §2.3 : la libération est auditée avec l'ancien état et le nouvel état.
+      await auditAction(req, 'table_released', point.id,
+        `Table ${point.number || point.name} marquée disponible.`, { before: { status: 'occupied' }, after: { status: 'free', reason }, occupationId: result.occupationId });
+      return res.json({ data: result });
+    } catch (error) { return respondError(res, error, 'Impossible de libérer cette table.'); }
+  });
+
+  app.get('/api/merchant/table-management/occupations', requireMerchant, async (req, res) => {
+    try {
+      const shop = await ownStore(req);
+      if (!occupancy) return res.json({ data: [] });
+      const rows = await occupancy.history({ storeId: shop.id, pointId: String(req.query.pointId || ''),
+        from: String(req.query.from || ''), to: String(req.query.to || ''), limit: req.query.limit });
+      return res.setHeader('Cache-Control', 'no-store').json({ data: rows });
+    } catch (error) { return respondError(res, error, 'Impossible de lire l’historique des tables.'); }
+  });
+
+  return { loadPoints, ownStore };
 };

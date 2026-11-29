@@ -27,7 +27,7 @@
 
 const { overviewStats } = require('./team-analytics');
 
-module.exports = function merchantOpsRoutes({ app, store, commerce, team, ops, extras, requireMerchant, checkSameOrigin, apiError, notifyMerchant }) {
+module.exports = function merchantOpsRoutes({ app, store, commerce, team, ops, extras, requireMerchant, checkSameOrigin, apiError, notifyMerchant, settlement = null }) {
   const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ').slice(0, max);
   const actorOf = (req) => ({ type: 'merchant', id: req.merchant.id, label: req.merchant.displayName || req.merchant.username });
 
@@ -216,6 +216,29 @@ module.exports = function merchantOpsRoutes({ app, store, commerce, team, ops, e
       try { module.exports.onOrderAssigned?.({ merchantId: req.merchant.id, orderId: order.id, memberId: result.memberId }); } catch (_) {}
       return res.json({ data: { order: await commerce.getOrder(order.id), assignment: result } });
     } catch (error) { return fail(res, error, 'Impossible d’affecter cette commande.'); }
+  });
+
+  // ------------------------------------------------------------------ 8 bis. règlement (§4.3)
+  //   POST /api/merchant/orders/:orderId/settle
+  //   Une seule action : validation + confirmation du paiement réellement reçu.
+  //   Refus explicite si le prestataire n'a pas confirmé un paiement électronique.
+  app.post('/api/merchant/orders/:orderId/settle', requireMerchant, guard, async (req, res) => {
+    try {
+      if (!settlement) return res.status(503).json({ error: 'La validation des paiements est indisponible.' });
+      const shop = await resolveStore(req);
+      const order = await commerce.getOrder(String(req.params.orderId)).catch(() => null);
+      if (!order || order.merchantId !== req.merchant.id) return res.status(404).json({ error: 'Commande introuvable dans votre boutique.' });
+      const result = await settlement.settle({ storeId: shop.id, orderId: order.id, method: req.body?.method,
+        receivedXof: req.body?.receivedXof, reason: clean(req.body?.reason, 300),
+        actor: { type: 'merchant', id: req.merchant.id, label: `${req.merchant.displayName || 'Marchand'} (@${req.merchant.username || ''})` } });
+      if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code || '',
+        expectedXof: result.expectedXof, receivedXof: result.receivedXof, canValidateOnly: Boolean(result.canValidateOnly) });
+      await store.addAudit({ actor: `${req.merchant.displayName} (@${req.merchant.username})`, actorType: 'merchant', actorId: req.merchant.id,
+        action: 'order_settled', entityType: 'merchant_order', entityId: order.id, result: 'success',
+        summary: `Commande ${order.reference} validée, paiement confirmé (${result.methodLabel || result.method}, ${result.receivedXof} XOF).`,
+        metadata: { paymentStatus: result.paymentStatus, totalXof: result.totalXof, receivedXof: result.receivedXof } }).catch(() => {});
+      return res.json({ data: result });
+    } catch (error) { return fail(res, error, 'Impossible de valider cette commande.'); }
   });
 
   // ------------------------------------------------------------------ 9. tables et emplacements

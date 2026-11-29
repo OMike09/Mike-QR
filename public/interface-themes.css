@@ -380,7 +380,21 @@ html[data-interface-theme] .ws-order-actions .is-quiet {
   border-color: var(--ui-highlight);
   color: var(--ui-highlight);
 }
-html[data-interface-theme] .ws-order-actions .is-primary { color: var(--ui-accent-text); }
+/* Deuxième déclaration volontairement plus forte : le bouton principal d'une commande doit rester
+   blanc sur fond vert (ou noir sur or), quel que soit l'ordre des feuilles de style. Un bouton
+   « Valider et confirmer le paiement » illisible serait un défaut fonctionnel, pas cosmétique. */
+html[data-interface-theme] .ws-order-actions .is-primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-text);
+  font-weight: 800;
+}
+html[data-interface-theme] .ws-order-actions .is-primary:hover,
+html[data-interface-theme] .ws-order-actions .is-primary:focus-visible {
+  background: var(--ui-accent-dark);
+  border-color: var(--ui-accent-dark);
+  color: var(--ui-accent-text);
+}
 
 /* --- scanner : la carte d'appel garde un contraste fort ---------------- */
 html[data-interface-theme] .ws-scan-cta {

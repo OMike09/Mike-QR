@@ -20,7 +20,7 @@
     outdoor: [['surface', 'Surface ou espace'], ['services', 'Prestations']],
     general: [],
   };
-  const state = { busy: false, logo: '', cover: '', reference: '', photos: [], fieldCode: '', fieldCodeValid: false };
+  const state = { busy: false, logo: '', cover: '', reference: '', photos: [] };
   const MAX_PHOTOS = 6;
   const DRAFT_KEY = 'oymike-merchant-signup-draft-v1';
 
@@ -150,9 +150,6 @@
       logo: state.logo, coverImageUrl: state.cover,
       // Mission 8 : photos de l'établissement + code terrain (consommé côté serveur à l'envoi).
       photos: state.photos.map((photo) => ({ dataUri: photo.data, label: photo.label })),
-      // Mission 9 : le code et sa réservation viennent de la fenêtre d'autorisation dédiée.
-      fieldCode: (window.QRIASignupGate?.code || '').trim().toUpperCase(),
-      fieldCodeToken: window.QRIASignupGate?.token || '',
       password: $('#password').value, passwordConfirm: $('#passwordConfirm').value,
     };
   }
@@ -227,30 +224,24 @@
     if (result?.data) renderTrack(result.data);
   }
 
-  // « Commencer ma demande » ouvre la FENÊTRE DE CODE, jamais directement le formulaire.
-  $('#startButton').addEventListener('click', () => {
-    setStep('introCard');
-    const gate = $('#codeGate');
-    if (gate) {
-      gate.hidden = false;
-      lockFormForGate();
-      gate.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const prefill = new URLSearchParams(location.search).get('code');
-      if (prefill && $('#gateCode')) { $('#gateCode').value = prefill.trim().toUpperCase(); $('#gateVerify')?.click(); }
-      else $('#gateCode')?.focus();
-      return;
+  // §5.2 : inscription AUTONOME. Aucun code d'autorisation n'est demandé : le marchand remplit
+  // son dossier et le dépose. La validation reste obligatoire côté serveur (statut « En attente
+  // de validation »), donc ouvrir le formulaire n'accorde aucun droit.
+  $('#startButton').addEventListener('click', () => openForm());
+  function openForm() {
+    setStep('formCard');
+    renderSectorDetails();
+    const hadDraft = restoreDraft();
+    if (hadDraft) {
+      const node = $('#formError');
+      node.className = 'message warn';
+      node.textContent = 'Votre saisie précédente a été restaurée (mot de passe non conservé).';
+      node.hidden = false;
     }
-    openFormAfterGate();
-  });
-  function lockFormForGate() {
-    const card = $('#formCard');
-    if (card) { card.setAttribute('data-locked', 'true'); }
+    $('#contactName')?.focus();
   }
-  function openFormAfterGate() { setStep('formCard'); renderSectorDetails(); const hadDraft = restoreDraft(); if (hadDraft) { const node = $('#formError'); node.className = 'message warn'; node.textContent = 'Votre saisie précédente a été restaurée (mot de passe non conservé).'; node.hidden = false; } $('#contactName').focus(); }
-  window.addEventListener('signup:unlocked', () => { openFormAfterGate(); });
   $('#activityDomain')?.addEventListener('change', () => { syncOtherDomainField(); refreshSecondary(); renderSectorDetails(); });
   loadDomains().then(() => { syncOtherDomainField(); renderSectorDetails(); $('#secondaryDomains').dispatchEvent(new Event('domains-loaded')); });
-  renderReservation();
   // ---------------------------------------------------------------- photos de l'établissement
   function renderPhotos() {
     const list = $('#photoGalleryList'); if (!list) return;
@@ -289,30 +280,6 @@
   $('#photoCameraInput')?.addEventListener('change', (event) => { addPhotos(event.target.files).finally(() => { event.target.value = ''; }); });
   $('#photoLibraryInput')?.addEventListener('change', (event) => { addPhotos(event.target.files).finally(() => { event.target.value = ''; }); });
 
-  // ---------------------------------------------------------------- code d'autorisation (fenêtre dédiée)
-  // La vérification et la réservation vivent dans /signup-gate.js : cette page ne fait que lire
-  // l'état. Aucun formulaire protégé ne s'ouvre sans code vérifié.
-  function fieldStatus(message, tone = 'warn') {
-    const node = $('#gateStatus'); if (!node) return;
-    node.className = `message ${tone}`; node.textContent = message; node.hidden = !message;
-  }
-  function showFieldBanner(text) {
-    const banner = $('#fieldBanner'); if (!banner) return;
-    banner.hidden = !text;
-    $('#fieldBannerText').innerHTML = text || '';
-  }
-  // Le reçu de réservation est affiché dans le formulaire, en lecture seule.
-  function renderReservation() {
-    const row = $('#gateReservation'), label = $('#gateReservationText');
-    if (!row || !label) return;
-    const active = Boolean(window.QRIASignupGate?.token);
-    row.hidden = !active;
-    if (active) label.innerHTML = 'Code d’autorisation vérifié. Votre place est réservée 15 minutes : vous pouvez quitter et revenir sans perdre votre saisie.';
-  }
-  window.addEventListener('signup:unlocked', renderReservation);
-  // Un code saisi dans l'ancien bloc ? Il est vérifié dans la fenêtre dédiée, jamais ici.
-  async function checkFieldCode() { return window.QRIASignupGate?.token ? true : false; }
-
   $('#logoFile').addEventListener('change', (event) => attach('logo', event.target.files[0]).catch((error) => showError(error.message)));
   $('#coverFile').addEventListener('change', (event) => attach('cover', event.target.files[0]).catch((error) => showError(error.message)));
   $$('[data-clear-media]').forEach((button) => button.addEventListener('click', () => {
@@ -328,12 +295,6 @@
     const payload = collect();
     const problem = validate(payload);
     if (problem) { showError(problem); return; }
-    // Aucun envoi sans autorisation vérifiée : la fenêtre de code doit avoir été franchie.
-    if (!payload.fieldCode || !payload.fieldCodeToken) {
-      showError('Vérifiez d’abord votre code d’autorisation d’inscription dans la fenêtre dédiée.');
-      $('#codeGate')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
     state.busy = true; const button = $('#submitButton'); button.disabled = true; button.textContent = 'Envoi en cours…';
     try {
       const result = await request('/api/public/merchant-registrations', { method: 'POST', body: JSON.stringify(payload) });
@@ -344,11 +305,8 @@
       $('#doneMessage').textContent = result.data.message;
       setStep('doneCard');
     } catch (error) {
-      if (['CODE_USED', 'CODE_ALREADY_USED', 'CODE_EXPIRED', 'CODE_REVOKED', 'CODE_NOT_FOUND', 'INVALID_CODE_FORMAT', 'CODE_RESERVED'].includes(error.code)) {
-        state.fieldCodeValid = false;
-        window.QRIASignupGate?.invalidate();
-        showError(`${error.message} Si votre gestionnaire est présent, il peut générer un nouveau code immédiatement.`);
-      } else if (error.code === 'ACCOUNT_EXISTS') showError(`${error.message} Utilisez « J’ai déjà un compte marchand » ou la réinitialisation de mot de passe.`);
+      if (error.code === 'REGISTRATION_CLOSED') showError(error.message);
+      else if (error.code === 'ACCOUNT_EXISTS') showError(`${error.message} Utilisez « J’ai déjà un compte marchand » ou la réinitialisation de mot de passe.`);
       else if (error.code === 'DUPLICATE_OPEN_REGISTRATION') showError(`${error.message} Ouvrez « Suivre ma demande » pour consulter son statut.`);
       else showError(error.message);
     } finally { state.busy = false; button.disabled = false; button.textContent = 'Envoyer ma demande'; }
@@ -371,7 +329,5 @@
   });
 
   renderPhotos();
-  // Code passé dans le lien (le gestionnaire ouvre le formulaire avec ?code=…).
-  if (new URLSearchParams(location.search).get('code')) checkFieldCode();
   init().catch(() => { $('#closedNotice').hidden = false; });
 })();

@@ -48,6 +48,9 @@ const COLOR_KEYS = Object.freeze([
   ['accent', 'Boutons et accents', '#0d725c'],
   ['accentText', 'Texte des boutons', '#ffffff'],
   ['line', 'Bordures', '#dbe6df'],
+  // §9 : le PDG règle la couleur des prix. Rouge par défaut ; l'italique est appliqué par la
+  // feuille de style (choix validé avec le client) et n'est pas modifiable pour rester cohérent.
+  ['price', 'Prix (rouge italique)', '#b3261e'],
 ]);
 
 const DEFAULTS = Object.freeze({
@@ -96,6 +99,7 @@ function readability(colors) {
     ['Texte secondaire sur les cartes', colors.muted, colors.surface, 4.5],
     ['Texte du menu sur le menu', colors.sidebarText, colors.sidebar, 4.5],
     ['Texte des boutons sur le bouton', colors.accentText, colors.accent, 4.5],
+    ['Prix sur les cartes', colors.price || '#b3261e', colors.surface, 4.5],
   ];
   return pairs.map(([label, foreground, background, minimum]) => {
     const ratio = contrast(foreground, background);

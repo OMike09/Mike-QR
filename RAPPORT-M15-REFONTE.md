@@ -118,3 +118,158 @@ corrigés à la source :
 - **Patch de correction rejoué sur le colis M15 complet** : `patch -p1` sort à 0, supprime bien
   `public/signup-gate.js`, et les **45 fichiers** obtenus sont identiques à l'octet au code expédié.
 - `npm test` sur cette copie patchée : **189 réussis · 0 échec · 2 ignorés**. Recette par rôle : **70/70**.
+
+---
+
+## 10. Passe de vérification du 28/11 — trois défauts trouvés et corrigés
+
+Cette passe a consisté à **réinstaller le colis depuis zéro** (PostgreSQL neuf, `npm install` neuf,
+aucune base existante) au lieu de faire confiance aux tests précédents. Trois défauts réels en sont
+sortis.
+
+### 10.1 Changement de mot de passe : le marchand était déconnecté pour de bon
+
+`POST /api/merchant/auth/change-password` réémettait le cookie **sans identifiant de session**
+(`setMerchantSession(res, updated)`), alors que `changeMerchantPassword` incrémente `token_version`.
+Résultat : la requête suivante était refusée (« Session marchand expirée »), la reconnexion était
+bloquée par le verrou de session unique (`409 MERCHANT_SESSION_ACTIVE`), et le compte devenait
+**inutilisable jusqu'à expiration du verrou (30 min)**. C'est exactement le parcours d'un nouveau
+compte (mot de passe temporaire → changement obligatoire).
+
+Correction : le changement de mot de passe libère l'ancien verrou, en prend un neuf et émet le
+cookie avec ce nouvel identifiant. Vérifié : `login → change-password → me → PUT /store → équipe`
+répond 200 à chaque étape.
+
+### 10.2 Réinitialisation par lien : même cause, même conséquence
+
+`completeMerchantPasswordResetByToken` posait aussi un cookie sans identifiant de session, donc une
+session refusée dès la première requête. Correction : acquisition du verrou avant émission du
+cookie ; si un autre appareil détient la session, aucun cookie n'est posé et la réponse l'indique.
+
+### 10.3 Recette `mission11-historiques-postgres` : le test ne testait rien
+
+Son `cookieFrom()` renvoyait **aussi les cookies de rôle effacés** (`nom=`) et, du même coup, le
+cookie marchand ; le serveur répondait « Sessions de rôles différentes détectées » et le test
+s'arrêtait au premier appel. Le filtre a été corrigé **et** le test adapter à la règle de session
+unique (réutiliser la session après changement de mot de passe au lieu de se reconnecter).
+C'est ce test qui a mis au jour 10.1 et 10.2.
+
+### 10.4 Schéma d'occupation jamais appliqué (trouvé à l'installation)
+
+`schema-mission15-occupation.sql` n'était dans aucune liste de migrations : une base neuve
+démarrait **sans `table_occupations`**. Ajouté à `store.js`. Vérifié sur base vide : la table et les
+colonnes `payment_confirmed_*` existent dès le premier démarrage, sans `psql` manuel.
+
+### Résultats après corrections (colis réinstallé depuis zéro)
+
+| Contrôle | Résultat |
+|---|---|
+| `npm test` | **191 tests · 189 réussis · 0 échec · 2 ignorés** |
+| Recette par rôle (5 espaces) | **70/70** |
+| Audit de contraste | **29/29** |
+| Base neuve → schéma complet au 1er démarrage | `table_occupations` + colonnes de paiement présentes |
+| Parcours `login → change-password → store → équipe` | 200 / 200 / 200 |
+
+### Deux tests à connaître avant de relancer `npm test`
+
+- Le test PostgreSQL du catalogue exige `DATABASE_URL_TEST` **et** une base isolée : si on le lance
+  contre la même base que les autres tests, il reste bloqué sur « serveur PostgreSQL de test non
+  démarré » (le port 4851 est alors occupé par un autre test). C'est un défaut de la suite, pas du
+  produit.
+- Plusieurs tests lancent un serveur sur un port fixe : sans `DATABASE_URL`/`DATABASE_URL_TEST`
+  distincts et une base vide, les échecs sont des collisions de ports, pas des régressions.
+
+---
+
+## 11. Passe « simplicité » du 29/11 — corrections après votre capture
+
+### 11.1 Un vrai bug de fonctionnalité : l'écran « Tables » de l'équipe ne s'ouvrait pas
+
+`GET /api/staff/tables` renvoyait **400** `(usage || []).map is not a function`. Cause :
+`getServicePointUsage()` renvoie un **dictionnaire** `{ pointId: nombre }`, et la route le
+parcourait avec `.map` comme un tableau. Conséquence : la rubrique **Tables** de l'espace serveuse
+affichait le message d'erreur au lieu des tables. Corrigé, vérifié : `200`, 1 table listée
+« Occupée · 14 commande(s) », affectation possible.
+
+### 11.2 Le doublon de bouton « Installer l'application » (votre capture)
+
+Deux boutons coexistaient : celui de la barre du haut et un second dans l'en-tête de page.
+Celui de l'en-tête est **supprimé**. Il ne reste qu'un bouton, dans la barre du haut, avec le
+libellé court « Installer l'application » pour ne plus chevaucher « Système opérationnel ».
+
+### 11.3 Le chevauchement des lignes « Codes QR récemment modifiés » (votre capture)
+
+La grille de chaque ligne ne remplissait pas la largeur du panneau : les libellés passaient sous la
+ligne suivante. Chaque ligne est maintenant une carte pleine largeur (`width:100%`, colonnes
+`34px / 1fr / auto`, hauteur minimale 54 px). Plus aucun chevauchement.
+
+### 11.4 Simplification de la manipulation
+
+| Avant | Après |
+|---|---|
+| **10 icônes de 15 px** par ligne de QR (aperçu, modifier, PNG, SVG, lien, imprimer, historique, attribuer, suspendre, supprimer) | **3 boutons lisibles** : « Aperçu », « Télécharger », « ⋯ » (les 8 autres actions dans un menu, groupées, avec « Supprimer » en rouge) |
+| Bouton « Vue d'ensemble » parmi les 3 grosses actions du marchand (ce n'est pas une action) | Retiré de cette rangée ; il reste dans le menu latéral |
+| Rappels décoratifs occupant la place du travail (« Un QR, mille usages », encarts d'information) | Masqués dans les 6 espaces |
+| Cibles tactiles de 29-32 px | 40-44 px minimum (doigt, téléphone, gants) |
+| 4 cartes de chiffres en 2+1+1 avec un trou sur téléphone | 2 × 2, sans trou |
+| Lignes d'actions qui débordaient sur téléphone | Elles passent à la ligne, le menu « ⋯ » s'ouvre en dessous |
+
+Une seule feuille de finition ajoutée, `theme-simplicity.css`, chargée en dernier dans les 6
+espaces. **Aucune donnée n'est masquée, aucune fonction supprimée.**
+
+### 11.5 Audit de tous les boutons, sur les 5 espaces
+
+Chaque bouton et chaque lien visible de chaque vue (21 vues PDG, 8 marchand, 13 gestionnaire,
+12 serveuse, 6 fournisseur) a été cliqué par un navigateur réel : un bouton est déclaré cassé si
+**aucune** requête, aucune fenêtre, aucun changement de vue et aucun message n'en résulte.
+Résultat : **0 bouton sans effet** ; les seules erreurs réseau sont des `401`/`403` attendus
+(cloisonnement des rôles, vérifié par ailleurs).
+
+### Résultats après cette passe
+
+| Contrôle | Résultat |
+|---|---|
+| `npm test` | **191 tests · 189 réussis · 0 échec · 2 ignorés** |
+| Recette par rôle (5 espaces) | **70/70** |
+| Audit de contraste | **29/29** |
+| Boutons sans effet | **0** sur 5 espaces |
+| Débordement horizontal 390 px / 1440 px | aucun sur les 5 espaces |
+
+### 11.6 Deuxième passe du 29/11 — après régénération demandée
+
+Trois défauts restaient visibles sur les captures ; ils sont corrigés ici.
+
+1. **Écran marchand : pastille verte vide en bas du menu.** Le bouton « Télécharger
+   l'application » y perdait son texte (le style de la barre latérale forçait le libellé à la
+   largeur zéro). Il affiche de nouveau « Télécharger l'application » **avec son icône**, et une
+   règle globale empêche désormais tout bouton d'installation de rester à l'écran sans texte.
+2. **Écran PDG : plus aucun bouton d'installation visible.** Ma règle précédente masquait le
+   bouton dès que le navigateur ne proposait pas l'installation directe — le PDG n'avait alors
+   plus aucun moyen de télécharger l'application. La règle est inversée : le bouton reste
+   **toujours visible**, compact (34 px) dans la barre du haut, et le module PWA explique quoi
+   faire quand l'installation directe n'est pas proposée. Sur écran étroit (< 900 px) le badge
+   « Système opérationnel » s'efface pour lui laisser la place.
+3. **Petites touches de lisibilité** : les deux boutons rouges (modifier / supprimer) d'une ligne
+   d'équipe sont désormais distingués (modifier en ton neutre, seul « Supprimer » rouge), et les
+   boutons pleine largeur ne collent plus au texte suivant.
+
+Bilan des boutons d'installation, mesuré au navigateur (`offsetParent !== null`) :
+
+| Espace | Avant la passe | Après |
+|---|---|---|
+| PDG | 2 boutons superposés | **1** (barre du haut, toujours visible) |
+| Marchand (connecté) | 2 (dont 1 pastille vide) | **1** (bas du menu, « Télécharger l'application ») |
+| Gestionnaire | 3 | **1** (menu latéral) |
+| Équipe | 1 | **1** |
+| Fournisseur | 1 | **1** |
+| Connexion (tous espaces) | 1 par écran de connexion — conservé | identique |
+
+Contrôles rejoués après ces corrections : `npm test` **191 · 189 · 0 · 2**, recette 5 espaces
+**70/70**, contraste **29/29**, boutons sans effet **0**.
+
+### Fichiers touchés
+
+`staff-routes.js` (bug tables), `public/index.html`, `public/merchant.html`, `public/manager.html`
+(boutons d'installation uniques), `public/merchant-shell-m14.css`, `public/theme-simplicity.css`
+(nouveau), les 6 fichiers HTML des espaces (lien de la feuille), `public/admin.js` (ligne Codes QR),
+`test/mission14-structure-menus.test.js` (la couche de finition est autorisée en dernier).

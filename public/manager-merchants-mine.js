@@ -275,15 +275,15 @@
   function bind() {
     // Le bouton d'onglet déclenche le chargement de la bonne rubrique.
     document.addEventListener('click', (event) => {
-      const nav = event.target.closest?.('[data-view="my-merchants"], [data-view="signup-codes"]');
+      const nav = event.target.closest?.('[data-view="my-merchants"]');
       if (!nav) return;
       const view = nav.dataset.view;
-      setTimeout(() => { if (view === 'my-merchants') loadMerchants(); else loadCodes(); }, 60);
+      setTimeout(() => { if (view === 'my-merchants') loadMerchants(); }, 60);
     });
     $('#managerMyMerchantsRefresh')?.addEventListener('click', () => loadMerchants());
     const current = document.querySelector('.view:not([hidden])')?.id || '';
     if (current === 'view-my-merchants') loadMerchants();
-    if (current === 'view-signup-codes') loadCodes();
+
   }
 
   document.addEventListener('DOMContentLoaded', bind);

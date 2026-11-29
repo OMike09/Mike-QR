@@ -24,7 +24,11 @@ const DATABASE_URL = process.env.DATABASE_URL_TEST || '';
 
 function cookieFrom(response) {
   const raw = response.headers.getSetCookie ? response.headers.getSetCookie() : [];
-  return raw.map((value) => value.split(';')[0]).filter((part) => !part.endsWith('=')).join('; ');
+  // Ne garder que les cookies porteurs d'une valeur : un cookie de rôle effacé (`nom=`) ne doit pas
+  // être renvoyé, sinon le serveur répond « Sessions de rôles différentes détectées ». Le cookie
+  // marchand, lui, n'était pas vide et DOIT être conservé pour que le test exerce vraiment les routes
+  // marchand (auparavant ce filtre le retirait silencieusement : toute requête partait sans session).
+  return raw.map((value) => value.split(';')[0]).filter((part) => /=.+/.test(part)).join('; ');
 }
 
 async function api(base, route, { method = 'GET', body, cookie } = {}) {
@@ -72,9 +76,13 @@ test('historiques : cloisonnement par rôle et par établissement', { timeout: 1
     let password = created.body.temporaryPassword;
     let login = await api(base, '/api/merchant/auth/login', { method: 'POST', body: { username: suffix, password } });
     if (login.body?.data?.mustChangePassword) {
-      await api(base, '/api/merchant/auth/change-password', { method: 'POST', cookie: login.cookie, body: { currentPassword: password, password: '482913', confirmPassword: '482913' } });
+      // Mission 15 : une seule session par compte. Après le changement de mot de passe, la session
+      // courante reste valable (le serveur réémet son cookie) : on la RÉUTILISE. Une seconde
+      // connexion serait refusée avec 409, ce qui est le comportement voulu.
+      const changed = await api(base, '/api/merchant/auth/change-password', { method: 'POST', cookie: login.cookie, body: { currentPassword: password, password: '482913', confirmPassword: '482913' } });
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      login = { ...login, ...changed, body: changed.body };
       password = '482913';
-      login = await api(base, '/api/merchant/auth/login', { method: 'POST', body: { username: suffix, password } });
     }
     await api(base, '/api/merchant/store', { method: 'PUT', cookie: login.cookie,
       body: { name: `Boutique ${suffix}`, slug: `b-${suffix}`, sector: 'restaurant', phone: '+2250700000101', isPublished: true, acceptsOrders: true } });

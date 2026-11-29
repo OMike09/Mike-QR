@@ -85,7 +85,13 @@ module.exports = function registerMerchantLifecycleRoutes(deps) {
   });
 
   // ------------------------------------------------------------------------------------------
-  // Inscription autonome (aucune session requise, aucune donnée privée renvoyée)
+  // §5.1-§5.2 — INSCRIPTION AUTONOME.
+  //   Le « code d'autorisation d'inscription » a été retiré (demande explicite du client) :
+  //   aucun code n'est exigé, ni dans le formulaire, ni dans les paramètres d'URL, ni côté API.
+  //   La sécurité ne repose pas sur ce code mais sur la validation humaine obligatoire :
+  //   toute demande naît « En attente de validation » et n'ouvre AUCUN accès avant décision.
+  //   Les deux blocs ci-dessous tolèrent encore un code hérité d'un ancien lien : s'il est
+  //   fourni, il est simplement IGNORÉ (jamais rejeté), ce qui évite de casser un lien existant.
   // ------------------------------------------------------------------------------------------
   app.get('/api/public/merchant-registration/status', async (req, res) => {
     const flags = await featureFlags();
@@ -101,25 +107,18 @@ module.exports = function registerMerchantLifecycleRoutes(deps) {
     try {
       const flags = await featureFlags();
       if (!flags.selfServiceRegistration) return res.status(503).json({ error: 'Les inscriptions autonomes sont momentanément fermées. Contactez le PDG pour ouvrir votre compte marchand.', code: 'REGISTRATION_CLOSED' });
-      // Mission 8 : un code terrain doit être VALIDE avant toute écriture, puis il est consommé de
-      // façon atomique : deux envois simultanés ne peuvent pas réussir tous les deux.
+      // §5.1 : l'ancien code d'autorisation n'est plus exigé. Il est seulement repéré pour la trace.
       const fieldCode = String(req.body?.fieldCode || '').trim();
-      // Mission 9 : le jeton de réservation prouve que c'est bien la personne qui a vérifié le code
-      // qui le consomme. Absent, le comportement de la Mission 8 est conservé à l'identique.
-      const reservationToken = String(req.body?.fieldCodeToken || '').trim();
+      // §5.1 : un code residue d'un ancien lien n'empêche plus l'inscription. On le journalise
+      // pour information, sans le consommer ni le vérifier.
       if (fieldCode) {
-        if (!control) return res.status(503).json({ error: 'Les codes terrain ne sont pas disponibles sur cette installation.', code: 'FIELD_CODE_UNAVAILABLE' });
-        try { await control.inspectFieldCode(fieldCode); }
-        catch (error) { return res.status(error.status || 400).json({ error: error.message, code: error.code || 'FIELD_CODE_INVALID' }); }
+        store.addAudit({ actor: 'public', actorType: 'public', action: 'legacy_signup_code_ignored',
+          entityType: 'merchant_registration', entityId: 'new',
+          summary: `Code d'inscription hérité ignoré (${fieldCode.slice(0, 20)}).`, result: 'info' }).catch(() => {});
       }
-      // Consommation ATOMIQUE du code AVANT toute écriture : si deux personnes envoient en même
-      // temps, une seule passe. Un code consommé reste consommé, même si le formulaire échoue
-      // ensuite — c'est la garantie « un code ne sert qu'une fois » demandée par le cahier des charges.
-      let consumed = null;
-      if (fieldCode) {
-        consumed = await control.consumeFieldCode(fieldCode, { context: 'public_signup', req, token: reservationToken });
-        if (!consumed) return res.status(409).json({ error: 'Ce code vient d’être utilisé. Demandez-en un nouveau à votre gestionnaire.', code: 'CODE_ALREADY_USED' });
-      }
+      // §5.1 : plus aucune vérification ni consommation de code. `consumed` reste à null, donc
+      // l'origine du dossier est « demande directe » et les quotas hérités ne s'appliquent pas.
+      const consumed = null;
       // Photos de l'établissement : validées avant la création du dossier, pour qu'une image
       // invalide fasse échouer la demande proprement plutôt que d'être perdue.
       const incomingPhotos = Array.isArray(req.body?.photos) ? req.body.photos.slice(0, 10) : [];
@@ -173,6 +172,20 @@ module.exports = function registerMerchantLifecycleRoutes(deps) {
         await control.journal({ actor: origin ? { type: 'manager', id: origin.managerId, label: origin.managerLabel } : { type: 'system', id: 'public', label: 'Demande directe' },
           action: 'registration_submitted', entityType: 'merchant_registration', entityId: registration.id,
           managerId: origin?.managerId || null, summary: `Demande ${registration.reference} déposée (${origin ? 'terrain' : 'directe'}).`, req });
+        // §5.3 : les GESTIONNAIRES explicitement autorisés par le PDG sont notifiés eux aussi, sinon
+        // ils ne pourraient pas valider « à distance » une demande qu'ils n'ont jamais vue.
+        const validators = await store.listManagers({ includeDeleted: false }).catch(() => []);
+        for (const manager of validators.filter((row) => row.canValidateMerchantRegistrations === true).slice(0, 50)) {
+          await control.notify({
+            recipientType: 'manager', recipientId: manager.id,
+            type: 'registration_new', severity: 'info',
+            title: 'Nouvelle inscription marchand à valider',
+            body: `${registration.businessName} (${registration.phone}) — référence ${registration.reference}.`,
+            linkView: 'merchant-registrations', linkId: registration.id,
+            dedupeKey: `registration:${registration.id}:manager:${manager.id}`,
+            metadata: { reference: registration.reference, businessName: registration.businessName, phone: registration.phone },
+          }).catch(() => {});
+        }
       }
       res.status(201).json({ data: { reference: registration.reference, status: registration.status, businessName: registration.businessName,
         trackingToken: token, message: 'Votre demande d’inscription a bien été reçue. Elle sera examinée par un administrateur avant l’activation de votre espace marchand.' } });

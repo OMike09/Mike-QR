@@ -87,9 +87,12 @@ function timingSafeTextEqual(a, b) {
 const MEDIA_URL_RE = /^\/media\/merchant\/([0-9a-f-]{36})$/i;
 const THEME_FONTS = Object.freeze(['Poppins','Montserrat','Roboto','Open Sans','Lato','Inter','Nunito','Raleway','Ubuntu','Oswald','Playfair Display','Merriweather','Source Sans 3','DM Sans','Manrope','Rubik','Work Sans','Lora','Libre Baskerville','Archivo']);
 const TYPOGRAPHY_LABELS = Object.freeze({ shopName:['Nom de la boutique',30], title:['Titres',24], subtitle:['Sous-titres',18], product:['Produits',16], price:['Prix',17], description:['Descriptions',16], category:['Catégories',16], button:['Boutons',16], advertisement:['Publicités',16], delivery:['Livraison',16], promotion:['Promotions',16], other:['Autres textes importants',16] });
+// §9 : les PRIX sont en rouge italique par défaut (choix du client), tout en restant réglables
+// par le PDG (couleur et taille), puisque le PDG contrôle l'apparence.
+const PRICE_DEFAULT_COLOR = '#b3261e';
 const DEFAULT_TYPOGRAPHY = Object.freeze(Object.fromEntries(Object.entries(TYPOGRAPHY_LABELS).map(([key, [, size]]) => [key, {
-  size, weight: key === 'shopName' || key === 'title' || key === 'price' ? 700 : 400, italic: false, decoration: 'none', lineHeight: 1.4,
-  letterSpacing: 0, align: 'left', transform: 'none', color: '#162622', opacity: 1,
+  size, weight: key === 'shopName' || key === 'title' || key === 'price' ? 700 : 400, italic: key === 'price', decoration: 'none', lineHeight: 1.4,
+  letterSpacing: 0, align: 'left', transform: 'none', color: key === 'price' ? PRICE_DEFAULT_COLOR : '#162622', opacity: 1,
 }])));
 const DEFAULT_THEME = Object.freeze({ template: 'modern', colors: { primary: '#0d725c', secondary: '#d4af37', background: '#f3f7f4', text: '#162622', button: '#0d725c', card: '#ffffff' }, font: 'Inter', textSize: 'normal', typography: DEFAULT_TYPOGRAPHY, buttonShape: 'rounded', cardShape: 'rounded', menuStyle: 'pills', productLayout: 'grid', sections: { description: true, categories: true, contact: true, hours: true, contacts: true }, sectionOrder: ['cover', 'intro', 'categories', 'products', 'contact'] });
 function mediaIdFromUrl(value) { return MEDIA_URL_RE.exec(String(value || ''))?.[1] || ''; }
@@ -285,7 +288,7 @@ function actorInfo(role, req) {
 module.exports = function registerMerchantRoutes(deps) {
   const { notifyClientOrderStatus = null, linkClientOrder = null, app, store, commerce, extras, suppliers, lifecycle, requireAdmin, requireManager, checkSameOrigin, apiError, sessionSecret, isProduction, publicBaseUrl, setMerchantSession, clearMerchantSession,
     setSupplierSession,clearSupplierSession,clearAdminSession,clearManagerSession, sessions = null, newOrderCounter = null,
-    customAppearance = null } = deps;
+    customAppearance = null, occupancy = null } = deps;
   const merchantInterface = require('./merchant-interface');
   const interfaceAppearance = require('./interface-appearance');
   const vapidPublicKey = String(process.env.WEB_PUSH_VAPID_PUBLIC_KEY || '').trim();
@@ -779,7 +782,17 @@ module.exports = function registerMerchantRoutes(deps) {
       }
       await store.addAudit({ actor: updated.displayName || updated.username, actorType: 'merchant', actorId: updated.id, managerId: updated.managerId || null,
         action: 'password_change', entityType: 'merchant', entityId: updated.id, summary: 'Mot de passe marchand redéfini à partir du lien sécurisé remis par un gestionnaire; sessions précédentes révoquées.', metadata: { merchantId: updated.id, method: 'reset_link' } }).catch(() => {});
-      if (updated.status === 'active' && !updated.deletedAt) setMerchantSession(res, updated);
+      // Mission 15 : le cookie doit porter un identifiant de session présent en base, sinon
+      // `requireMerchant` le refuserait au premier appel. On réacquiert donc le verrou avant de poser
+      // le cookie (comme à la connexion), et on n'émet le cookie que si le verrou est obtenu.
+      let resetSid = null;
+      let resetLocked = false;
+      if (updated.status === 'active' && !updated.deletedAt && sessions) {
+        const acquired = await sessions.acquire(updated.id, { device: String(req.get('user-agent') || '').slice(0, 180),
+          ipHash: hashToken(customerFingerprint(sessionSecret, 'reset-ip', req.ip || 'unknown')) }).catch(() => ({ ok: false }));
+        if (acquired.ok) resetSid = acquired.sessionId; else resetLocked = true;
+      }
+      if (updated.status === 'active' && !updated.deletedAt && !resetLocked) setMerchantSession(res, updated, resetSid);
       res.json({ ok: true, authenticated: updated.status === 'active' && !updated.deletedAt, data: publicMerchantAccount(updated) });
     } catch (error) { apiError(res, error, 'Impossible de finaliser la réinitialisation.'); }
   });
@@ -816,7 +829,19 @@ module.exports = function registerMerchantRoutes(deps) {
     if (checkPassword(password, req.merchant.passwordHash)) return res.status(400).json({ error: 'Choisissez un mot de passe différent du mot de passe actuel.' });
     const updated = await commerce.changeMerchantPassword(req.merchant.id, hashPassword(password));
     if (!updated) return res.status(409).json({ error: 'Le changement de mot de passe n’est plus disponible. Reconnectez-vous.' });
-    setMerchantSession(res, updated);
+    // Mission 15 : le changement de mot de passe incrémente `token_version` et ferme les sessions.
+    // Le verrou de session unique doit donc être RENOUVELÉ pour cet appareil : on libère l'ancien,
+    // on en prend un neuf, et on émet le cookie avec ce nouvel identifiant. (Avant, le cookie réémis
+    // ne portait plus de `sid` : la session était refusée dès la requête suivante, et une reconnexion
+    // restait bloquée par le verrou précédent.)
+    let newSid = readMerchantSession(req)?.sid || null;
+    if (sessions) {
+      await sessions.release(req.merchant.id, newSid).catch(() => {});
+      const acquired = await sessions.acquire(req.merchant.id, { device: String(req.get('user-agent') || '').slice(0, 180),
+        ipHash: hashToken(customerFingerprint(sessionSecret, 'password-change-ip', req.ip || 'unknown')) }).catch(() => ({ ok: false }));
+      if (acquired.ok) newSid = acquired.sessionId;
+    }
+    setMerchantSession(res, updated, newSid);
     await store.addAudit({ ...actorInfo('merchant', req), action: 'password_change', entityType: 'merchant', entityId: req.merchant.id, summary: 'Mot de passe marchand remplacé; anciennes sessions révoquées.', metadata: { merchantId: req.merchant.id, method: 'authenticated_change' } }).catch(() => {});
     res.json({ ok: true, data: publicMerchantAccount(updated) });
   });
@@ -956,6 +981,13 @@ module.exports = function registerMerchantRoutes(deps) {
         customerName, customerPhone, customerEmail, deliveryAddress: finalAddress, note, items, tablePhoto, orderType: orderMode || undefined,
         customerBlockPhoneHash: blockHashes.phoneHash, customerBlockRequestHash: blockHashes.requestHash, clientIpHash: blockHashes.ipHash,
         servicePointId: servicePoint?.id || '', servicePointName: servicePoint?.name || '', trackingTokenHash: hashToken(trackingToken) });
+      // §2.2 : une commande sur une table ouvre (ou rejoint) son occupation. La table se souvient
+      // ainsi du client, de l'heure d'occupation et des commandes rattachées — sans jamais
+      // fusionner deux commandes distinctes.
+      if (servicePoint?.id && occupancy) {
+        occupancy.ensureOpen({ storeId: shop.store.id, point: { id: servicePoint.id, name: servicePoint.name, number: servicePoint.tableNumber, zone: servicePoint.zone },
+          order: { id: result.order.id, totalAmountXof: result.order.totalAmountXof }, customerName }).catch(() => {});
+      }
       if (!result.idempotent) {
         await audit('client', req, { action: 'order_received', merchantId: result.order.merchantId, entityId: result.order.id,
           summary: `Commande ${result.order.reference} reçue.`, metadata: { storeId: result.order.storeId, orderReference: result.order.reference,

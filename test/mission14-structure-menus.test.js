@@ -116,5 +116,9 @@ test('9. la déconnexion ne peut pas rester sans effet', () => {
 
 test('10. la feuille de style de la coquille est chargée en dernier', () => {
   const links = [...HTML.matchAll(/href="\/([^"]+\.css)"/g)].map((row) => row[1]);
-  assert.equal(links.at(-1), 'merchant-shell-m14.css', 'sinon les règles de menus historiques la recouvrent');
+  // Une seule couche est autorisée après la coquille : `theme-simplicity.css`, la finition
+  // (lignes de liste, menus « ⋯ », cibles tactiles). Tout le reste doit rester avant.
+  const withoutSimplicity = links.filter((link) => link !== 'theme-simplicity.css');
+  assert.equal(withoutSimplicity.at(-1), 'merchant-shell-m14.css', 'sinon les règles de menus historiques la recouvrent');
+  if (links.includes('theme-simplicity.css')) assert.equal(links.at(-1), 'theme-simplicity.css', 'la couche de finition doit rester la dernière');
 });

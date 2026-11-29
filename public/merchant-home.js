@@ -160,13 +160,16 @@
     });
     const menuEntry = document.querySelector('#workspaceMenu [data-rubric="ops"]');
     if (menuEntry) {
-      let badge = menuEntry.querySelector('.ws-count-badge');
+      // Un seul compteur par entrée : si le compte global (WorkspaceUI) a déjà posé sa pastille,
+      // on met à jour CELLE-CI au lieu d'en ajouter une seconde (§4.6).
+      let badge = menuEntry.querySelector('.ws-new-orders-badge') || menuEntry.querySelector('.ws-count-badge');
       if (!badge) {
         badge = document.createElement('span');
         badge.className = 'ws-count-badge';
         badge.setAttribute('aria-hidden', 'true');
         menuEntry.append(badge);
       }
+      menuEntry.querySelectorAll('.ws-count-badge, .ws-new-orders-badge').forEach((node) => { if (node !== badge) node.remove(); });
       badge.textContent = label;
       badge.hidden = count === 0;
       const text = count === 0 ? 'Commandes' : `Commandes, ${count} nouvelle${count > 1 ? 's' : ''}`;

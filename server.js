@@ -1116,9 +1116,12 @@ const notifyClientOrderStatus = (payload) => (clientNotifier
       orderId: payload.order?.id, reference: payload.order?.reference, storeId: payload.order?.storeId, status: payload.status })
   : Promise.resolve(false));
 const linkClientOrder = (payload) => (clientNotifier ? clientNotifier.linkOrderByPhone(payload) : Promise.resolve(false));
+// Mission 15 §2.2-§2.4 : suivi d'occupation des tables (qui, depuis quand, quelles commandes,
+// libération avec historique). Module additif : il ne remplace aucune donnée existante.
+const tableOccupancy = require('./table-occupancy')({ pool: (store.pool || null), store });
 const merchantRoutes = require('./merchant-routes')({ app, store, commerce: merchantCommerce, extras: merchantExtras, suppliers:supplierCommerce, lifecycle: merchantLifecycle, requireAdmin, requireManager, checkSameOrigin, apiError, notifyClientOrderStatus, linkClientOrder,
   sessionSecret: SESSION_SECRET, isProduction: IS_PRODUCTION, publicBaseUrl: PUBLIC_BASE_URL, setMerchantSession, clearMerchantSession, sessions: merchantSessions, newOrderCounter,
-  customAppearance: require('./interface-custom-appearance'),
+  customAppearance: require('./interface-custom-appearance'), occupancy: tableOccupancy,
   setSupplierSession,clearSupplierSession,clearAdminSession:clearSessionCookie,clearManagerSession,
   // Mission 9 : la réinitialisation PDG émet aussi le code provisoire officiel (même format partout).
   // Le module est créé plus bas ; on transmet une fonction qui le lira au moment de l'appel.
@@ -1152,12 +1155,15 @@ require('./consign-routes')({ app, store, consign, commerce: merchantCommerce, t
 const createClientApp = require('./client-app');
 clientNotifier = createClientApp({ app, store, consign, commerce: merchantCommerce, checkSameOrigin, apiError,
   sessionSecret: SESSION_SECRET, publicBaseUrl: PUBLIC_BASE_URL });
+// Mission 15 §4.3 : « Valider et confirmer le paiement » en une seule action, avec une trace
+// distincte pour la validation et pour le paiement réellement reçu.
+const orderSettlement = require('./order-settlement')({ pool: store.pool || null, commerce: merchantCommerce, store });
 const merchantOps = require('./merchant-ops-routes')({ app, store, commerce: merchantCommerce, team, ops: teamOps,
-  extras: merchantExtras, requireMerchant: merchantRoutes.requireMerchant, checkSameOrigin, apiError });
+  extras: merchantExtras, requireMerchant: merchantRoutes.requireMerchant, checkSameOrigin, apiError, settlement: orderSettlement });
 // MISSION 12 — Gestion des tables et des espaces, et « Mes comptes créés ».
 // Ces deux modules ne créent aucune donnée parallèle : ils lisent/écrivent les tables existantes
 // (merchant_service_points, team_members) via les mêmes services que les rubriques historiques.
-require('./table-management-routes')({ app, team, extras: merchantExtras, ops: teamOps, assignments: teamAssignments,
+require('./table-management-routes')({ app, team, extras: merchantExtras, ops: teamOps, assignments: teamAssignments, occupancy: tableOccupancy,
   resolveStore: merchantOps.resolveStore, requireMerchant: merchantRoutes.requireMerchant, checkSameOrigin,
   apiError, audit: (role, req, entry) => store.addAudit({ actor: `${req.merchant?.displayName || 'Marchand'} (@${req.merchant?.username || ''})`,
     actorType: 'merchant', actorId: req.merchant?.id || '', action: entry.action, entityType: 'merchant_service_point',
@@ -1190,6 +1196,8 @@ const adminControlRoutes2 = require('./admin-control-routes-2')({ app, store, ad
   commerce: merchantCommerce, lifecycle: merchantLifecycle, requireAdmin, requireManager, checkSameOrigin, apiError,
   sessions: merchantSessions,
   customAppearance: require('./interface-custom-appearance') });
+// MISSION 15 — §3.6 : apparence du QR de table (numéro fourni par le serveur, réglages du PDG).
+require('./table-qr-artwork').attach({ app, store, requireAdmin, checkSameOrigin, apiError });
 require('./merchant-lifecycle-routes')({ app, store, commerce: merchantCommerce, extras: merchantExtras, lifecycle: merchantLifecycle,
   requireAdmin, requireManager, requireMerchant: merchantRoutes.requireMerchant, checkSameOrigin, apiError,
   adminControl, team, verifyPointsCode: adminControlRoutes2.verifyPointsCode });

@@ -30,6 +30,8 @@
     state.merchant = merchant; loginView.hidden = true; passwordView.hidden = true; appView.hidden = false;
     restoreAdvancedDrafts(); renderAdPreview(); const draftAdImage=$('#adImageUrl').value;if(draftAdImage){$('#adImagePreview').src=privateMediaUrl(draftAdImage);$('#adImagePreview').hidden=false;$('#removeAdImage').hidden=false;} $('#merchantName').textContent = merchant.displayName || 'Marchand'; $('#merchantUsername').textContent = `@${merchant.username || ''}`;
     window.WorkspaceUI?.setGreeting(merchant.displayName || '');
+    // §4.6 : compteur « Commandes – N nouvelles » dès l'ouverture de la session, sur toutes les pages.
+    window.WorkspaceUI?.refreshOrderCounter?.();
     // Tailles décidées par le PDG, reçues avec la session : appliquées dès la première image.
     if (merchant.interfaceSizes) window.WorkspaceUI?.applyTypography(merchant.interfaceSizes);
     else api('/api/merchant/interface').then((result) => window.WorkspaceUI?.applyTypography(result.data?.sizes)).catch(() => {});
@@ -1424,7 +1426,18 @@
     renderProductCategories();
   });
   $('#cancelProductEdit').addEventListener('click', () => { clearProductForm(); openProductEditor(false); });
-  $('#refreshOrders').addEventListener('click', () => loadOrders().catch((e) => toast(e.message)));
+  // §8 : « Actualiser » recharge la liste des commandes ET le compteur, avec retour visuel.
+  $('#refreshOrders').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true; const label = button.textContent; button.textContent = 'Actualisation…';
+    try {
+      await Promise.all([loadOrders(), loadStats()]);
+      window.WorkspaceUI?.refreshOrderCounter?.();
+      toast('Commandes actualisées.');
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; button.textContent = label; }
+  });
   $('#customerBlockForm').addEventListener('submit', createCustomerBlock);
   $('#refreshCustomerBlocks').addEventListener('click', () => loadCustomerBlocks().catch((e) => toast(e.message)));
   $('#customerBlockStatus').addEventListener('change', () => loadCustomerBlocks().catch((e) => toast(e.message)));
@@ -1469,7 +1482,10 @@
   document.addEventListener('click', (event) => {
     const next = event.target.closest?.('[data-order-next]');
     if (next) {
-      // setOrderStatus demande déjà confirmation et motif : aucune règle métier n'est contournée.
+      // §4.3 : sur une commande non réglée, l'unique action est « Valider et confirmer le
+      // paiement ». Elle ouvre une confirmation qui exige le moyen de paiement réellement reçu :
+      // aucun paiement n'est déclaré sans que l'employé l'ait constaté.
+      if (next.dataset.orderStatus === 'settle') { settleOrder(next.dataset.orderNext); return; }
       setOrderStatus(next.dataset.orderNext, next.dataset.orderStatus);
       return;
     }
@@ -1480,6 +1496,73 @@
       if (card) { if (more) more.open = true; card.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); card.classList.add('is-focused'); setTimeout(() => card.classList.remove('is-focused'), 2200); }
     }
   });
+  // ======================================================================================
+  // §4.3 — « Valider et confirmer le paiement » : une action, deux traces (validation + paiement).
+  // Le dialogue demande le moyen de paiement RÉELLEMENT utilisé et le montant RÉELLEMENT reçu.
+  // Un paiement électronique n'est jamais marqué payé sans confirmation du prestataire : le
+  // serveur refuse alors explicitement, et le message est affiché tel quel.
+  // ======================================================================================
+  async function settleOrder(orderId) {
+    const existing = document.getElementById('orderSettleDialog');
+    existing?.remove();
+    const dialog = document.createElement('div');
+    dialog.id = 'orderSettleDialog';
+    dialog.className = 'ws-dialog-backdrop';
+    dialog.innerHTML = `
+      <div class="ws-dialog order-settle" role="dialog" aria-modal="true" aria-labelledby="settleTitle">
+        <h2 id="settleTitle">Valider et confirmer le paiement</h2>
+        <p class="muted">La commande sera validée et son paiement enregistré en une seule opération. Le montant est celui réellement reçu, pas celui affiché sur le ticket.</p>
+        <form id="orderSettleForm">
+          <label for="settleMethod">Moyen de paiement reçu</label>
+          <select id="settleMethod" required>
+            <option value="">Choisir…</option>
+            <option value="cash">Espèces (comptoir)</option>
+            <option value="mobile_money">Mobile Money</option>
+            <option value="card">Carte bancaire</option>
+            <option value="transfer">Virement</option>
+            <option value="other">Autre moyen confirmé</option>
+          </select>
+          <label for="settleAmount">Montant reçu (XOF)</label>
+          <input id="settleAmount" type="number" min="0" step="1" inputmode="numeric" placeholder="Montant exact de la commande">
+          <label for="settleReason">Motif (si le montant reçu diffère du total)</label>
+          <input id="settleReason" maxlength="300" placeholder="Ex. geste commercial, arrondi">
+          <p class="order-settle-error" id="settleError" role="alert" hidden></p>
+          <div class="ws-dialog-actions">
+            <button type="button" class="button outline" data-settle-cancel>Annuler</button>
+            <button type="submit" class="button primary">Valider et confirmer le paiement</button>
+          </div>
+        </form>
+      </div>`;
+    document.body.appendChild(dialog);
+    const close = () => dialog.remove();
+    dialog.querySelector('[data-settle-cancel]').addEventListener('click', close);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+    const error = dialog.querySelector('#settleError');
+    dialog.querySelector('#orderSettleForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = dialog.querySelector('button[type="submit"]');
+      if (submit.disabled) return;                       // double clic impossible
+      const body = { method: dialog.querySelector('#settleMethod').value,
+        receivedXof: dialog.querySelector('#settleAmount').value === '' ? undefined : Number(dialog.querySelector('#settleAmount').value),
+        reason: dialog.querySelector('#settleReason').value.trim() };
+      if (!body.method) { error.textContent = 'Choisissez le moyen de paiement réellement utilisé.'; error.hidden = false; return; }
+      submit.disabled = true; submit.textContent = 'Enregistrement…';
+      error.hidden = true;
+      try {
+        const result = await api(`/api/merchant/orders/${encodeURIComponent(orderId)}/settle`, { method: 'POST', body: JSON.stringify(body) });
+        close();
+        toast(result.data?.warning ? `Commande validée. ${result.data.warning}` : 'Commande validée et paiement confirmé.', 'success');
+        await Promise.all([loadOrders(), loadStats()]).catch(() => {});
+        document.dispatchEvent(new CustomEvent('qria:orders-changed'));
+      } catch (failure) {
+        error.textContent = failure.message || 'Impossible de valider cette commande.';
+        error.hidden = false;
+        submit.disabled = false; submit.textContent = 'Valider et confirmer le paiement';
+      }
+    });
+    dialog.querySelector('#settleMethod').focus();
+  }
+
   window.addEventListener('online', () => { setNotice('Connexion rétablie. Synchronisation des données…', true); state.pushConfigLoaded = false; if (!appView.hidden) Promise.all([loadStats(), loadNotifications(), loadPushConfig(), state.activeTab === 'orders' ? Promise.all([loadOrders(), loadCustomerBlocks()]) : Promise.resolve()]).finally(() => { if (navigator.onLine) setTimeout(() => setNotice('', false), 1800); }); });
   window.addEventListener('offline', () => { setNotice('Vous êtes hors ligne. L’espace peut s’ouvrir, mais les commandes et changements seront synchronisés au retour du réseau.', true); $('#liveStatus').textContent = 'Hors ligne; les données se resynchronisent après reconnexion.'; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !appView.hidden) { loadStats().catch(() => {}); loadNotifications().catch(() => {}); if (state.activeTab === 'orders') Promise.all([loadOrders(), loadCustomerBlocks()]).catch(() => {}); } });

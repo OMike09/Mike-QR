@@ -713,7 +713,7 @@ class PgStore {
     // Mission 11 : migration ADDITIVE et rejouable, appliquée après les précédentes dont elle dépend
     // (team_members de la mission 5, affectations de la mission 6). Aucune table n'est supprimée.
     for (const file of ['schema-mission11-equipes.sql', 'schema-mission12-tables.sql',
-      'schema-mission15-tables.sql', 'schema-mission15-compteur.sql']) {
+      'schema-mission15-tables.sql', 'schema-mission15-compteur.sql', 'schema-mission15-occupation.sql']) {
       const fullPath = path.join(__dirname, file);
       if (!fs.existsSync(fullPath)) continue;
       await this.pool.query(await fs.promises.readFile(fullPath, 'utf8'));

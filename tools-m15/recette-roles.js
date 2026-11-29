@@ -20,9 +20,18 @@ const ok = (name, extra = '') => { results.push({ ok: true, name }); console.log
 const ko = (name, extra = '') => { results.push({ ok: false, name }); console.log(`  ✗ ${name}${extra ? ' — ' + extra : ''}`); };
 const check = (condition, name, extra = '') => (condition ? ok(name, extra) : ko(name, extra));
 
+// Comptes de recette : lus dans tools-m15/recette-comptes.json (source unique, aucune valeur
+// codée en dur qui dériverait d'une passe à l'autre).
+let CREDENTIALS = {};
+try { CREDENTIALS = require('./recette-comptes.json'); } catch (_) { CREDENTIALS = {}; }
+const cred = (role, fallbackUser, fallbackPass) => ({
+  user: CREDENTIALS[role]?.username || fallbackUser,
+  pass: CREDENTIALS[role]?.password || fallbackPass,
+});
+
 const ROLES = [
   {
-    id: 'pdg', label: 'Administrateur général (PDG)', url: '/', user: 'admin', pass: 'admin1234',
+    id: 'pdg', label: 'Administrateur général (PDG)', url: '/', ...cred('pdg', 'admin', 'admin1234'),
     fields: { user: '#adminUsername', pass: '#adminPassword' },
     // Rubriques réellement présentes dans son menu latéral.
     menu: ['overview', 'codes', 'beneficiaries', 'managers', 'admin-control', 'admin-interface', 'merchant-registrations'],
@@ -30,7 +39,7 @@ const ROLES = [
     panels: { overview: 'view-overview', codes: 'view-codes', beneficiaries: 'view-beneficiaries', managers: 'view-managers', 'admin-control': 'view-admin-control', 'admin-interface': 'view-admin-interface', 'merchant-registrations': 'view-merchant-registrations' },
   },
   {
-    id: 'merchant', label: 'Marchand', url: '/merchant/', user: 'baobab884105', pass: '482913',
+    id: 'merchant', label: 'Marchand', url: '/merchant/', ...cred('merchant', 'baobab445054', '482913'),
     fields: { user: '#loginUsername', pass: '#loginPassword' },
     rubrics: ['home', 'ops', 'scan', 'overview', 'tables', 'team', 'history', 'settings'],
     // « Accueil » n'est pas un panneau mais la coquille d'accueil dédiée (merchantHomeShell).
@@ -38,18 +47,18 @@ const ROLES = [
     forbiddenRubrics: ['codes', 'beneficiaries', 'managers', 'admin-control', 'finance', 'suppliers'],
   },
   {
-    id: 'manager', label: 'Gestionnaire', url: '/manager/', user: 'gestion.recette', pass: 'RecetteGestion2026!',
+    id: 'manager', label: 'Gestionnaire', url: '/manager/', ...cred('manager', 'gestion.recette', 'RecetteGestion2026!'),
     fields: { user: '#managerUsername,#loginUsername', pass: '#managerPassword,#loginPassword' },
     forbiddenPaths: ['/api/admin/control/overview', '/api/admin/managers'],
   },
   {
-    id: 'waitress', label: 'Serveuse', url: '/equipe/', user: 'awa.recette213', pass: '246813',
+    id: 'waitress', label: 'Serveuse', url: '/equipe/', ...cred('waitress', 'awa.recette512', '246813'),
     fields: { user: '#loginUsername', pass: '#loginPassword' },
     appMarkers: '#appView, .staff-app',
     forbiddenPaths: ['/api/merchant/team/members', '/api/admin/control/overview', '/api/manager/points'],
   },
   {
-    id: 'supplier', label: 'Fournisseur', url: '/supplier/', user: 'fournisseur.recette', pass: 'RecetteFournisseur2026!',
+    id: 'supplier', label: 'Fournisseur', url: '/supplier/', ...cred('supplier', 'fournisseur.recette', 'RecetteFournisseur2026!'),
     fields: { user: '#loginUsername', pass: '#loginPassword' },
     appMarkers: '#appRoot',
     forbiddenPaths: ['/api/merchant/team/members', '/api/admin/control/overview', '/api/manager/points', '/api/staff/me'],

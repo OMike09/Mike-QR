@@ -84,14 +84,16 @@
     else if (image && initial) { const token=String(state.manager?.installPath||'').split('/').pop();image.src=token?`/api/manager/install/${encodeURIComponent(token)}/icon`:'/icons/oymike-brand/oymike-192.png';image.hidden=false;initial.hidden=true; }
   }
   function setView(view, load = true) {
-    if (!['overview','beneficiaries','beneficiary-ledger','codes','statistics','orders','notifications','profile','merchant-registrations','merchant-orders','field-codes','field-validation','my-merchants','signup-codes'].includes(view)) view = 'overview';
+    // §5.1 : la vue « codes d'inscription » n'existe plus ; la validation des inscriptions se fait
+    // dans « merchant-registrations », protégée par la permission dédiée.
+    if (!['overview','beneficiaries','beneficiary-ledger','codes','statistics','orders','notifications','profile','merchant-registrations','merchant-orders','field-codes','field-validation','my-merchants'].includes(view)) view = 'overview';
     // Une vue non autorisée retombe sur la vue d'ensemble : jamais d'écran vide ni de bouton décoratif.
     if (view === 'merchant-registrations' && state.manager?.canValidateMerchantRegistrations !== true) view = 'overview';
     if (view === 'merchant-orders' && state.manager?.canManageMerchants !== true) view = 'overview';
     state.view = view;
     $$('.view').forEach((el) => { el.hidden = el.id !== `view-${view}`; });
     $$('.nav-link').forEach((el) => el.classList.toggle('active', el.dataset.view === view));
-    const titles = { overview:'Vue d’ensemble', beneficiaries:'Bénéficiaires', 'beneficiary-ledger':'Bénéficiaires et paiements', codes:'Codes QR', statistics:'Statistiques', orders:'Commandes et paiements', notifications:'Notifications et messages', profile:'Mon profil et paramètres', 'merchant-registrations':'Inscriptions marchands', 'merchant-orders':'Commandes marchands', 'field-codes':'Codes terrain', 'field-validation':'Validation terrain', 'my-merchants':'Mes marchands', 'signup-codes':'Codes d’inscription' };
+    const titles = { overview:'Vue d’ensemble', beneficiaries:'Bénéficiaires', 'beneficiary-ledger':'Bénéficiaires et paiements', codes:'Codes QR', statistics:'Statistiques', orders:'Commandes et paiements', notifications:'Notifications et messages', profile:'Mon profil et paramètres', 'merchant-registrations':'Inscriptions marchands', 'merchant-orders':'Commandes marchands', 'field-codes':'Codes terrain', 'field-validation':'Validation terrain', 'my-merchants':'Mes marchands' };
     $('#managerPageTitle').textContent = titles[view]; $('#managerSidebar').classList.remove('open');
     if (!load) return;
     if (view === 'overview') loadDashboard().catch((e) => showToast(e.message));
@@ -104,7 +106,6 @@
     if (view === 'profile') loadProfile().catch((e) => showToast(e.message));
     if (view === 'merchant-registrations' || view === 'merchant-orders') window.QRIAManagerMerchants?.mount(view).catch((e) => showToast(e.message));
     if (view === 'my-merchants') window.QRIAManagerMine?.loadMerchants();
-    if (view === 'signup-codes') window.QRIAManagerMine?.loadCodes();
     if (view === 'field-codes') window.QRIAManagerField?.mount({ root: $('#managerFieldCodesRoot'), view: 'codes', notify: showToast });
     if (view === 'field-validation') window.QRIAManagerField?.mount({ root: $('#managerFieldRoot'), view: 'terrain', notify: showToast });
   }
@@ -853,7 +854,15 @@
   });
   $('#managerOrderSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{state.orderSearch=$('#managerOrderSearch').value.trim();state.orderPage=1;loadOrders().catch((e)=>showToast(e.message));},220);});
   $('#managerOrderStatus').addEventListener('change',()=>{state.orderStatus=$('#managerOrderStatus').value;state.orderPage=1;loadOrders().catch((e)=>showToast(e.message));});
-  $('#managerRefreshOrders').addEventListener('click',()=>loadOrders().catch((e)=>showToast(e.message)));
+  // §8 : retour visuel pendant l'actualisation, échec affiché.
+  $('#managerRefreshOrders').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true; const label = button.textContent; button.textContent = 'Actualisation…';
+    try { await loadOrders(); showToast('Commandes actualisées.'); }
+    catch (error) { showToast(error.message); }
+    finally { button.disabled = false; button.textContent = label; }
+  });
   $('#managerOrdersPrev').addEventListener('click',()=>{if(state.orderPage>1){state.orderPage--;loadOrders().catch((e)=>showToast(e.message));}});
   $('#managerOrdersNext').addEventListener('click',()=>{if(state.orderPage<pageCount(state.orderTotal,12)){state.orderPage++;loadOrders().catch((e)=>showToast(e.message));}});
   $('#profileAvatarFile').addEventListener('change',async(event)=>{const file=event.target.files?.[0];if(!file)return;try{state.profileAvatarData=await squareAvatarFile(file);$('#profileAvatarPreview').src=state.profileAvatarData;$('#profileAvatarPreview').hidden=false;$('#profileAvatarFallback').hidden=true;$('#saveProfileAvatar').disabled=false;showToast('Photo recadrée au carré. Enregistrez pour appliquer.');}catch(error){showToast(error.message);}finally{event.target.value='';}});

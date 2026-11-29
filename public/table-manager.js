@@ -23,7 +23,13 @@
     const response = await fetch(url, { credentials: 'same-origin', ...options,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) { const error = new Error(payload.error || `Erreur ${response.status}`); error.code = payload.code || ''; throw error; }
+    // Le serveur envoie le code ET le message : on conserve les deux pour adapter l'écran
+    // (ex. TABLE_NOT_SETTLED) sans jamais masquer la cause réelle.
+    if (!response.ok) {
+      const error = new Error(payload.message || payload.error || `Erreur ${response.status}`);
+      error.code = payload.code || payload.error || '';
+      throw error;
+    }
     return payload;
   }
   function toast(message) {
@@ -33,6 +39,9 @@
     setTimeout(() => node.classList.remove('visible'), 3200);
   }
   const pointLabel = (point) => (point.type === 'table' ? `Table ${point.number || point.name.replace(/^Table\s*/i, '') || '—'}` : point.name);
+  const moneyFr = (value) => `${(Number(value) || 0).toLocaleString('fr-FR')} XOF`;
+  const hourFr = (value) => { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.getTime()) ? '—'
+    : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
 
   function root() { return $('#tablesRoot'); }
   function note(message, tone = '') {
@@ -139,7 +148,17 @@
       <div class="table-card-meta">
         <span>${point.assignedTo ? `Servie par ${esc(point.assignedTo.designation || 'un membre')}` : 'Aucune serveuse affectée'}</span>
         ${point.occupied ? `<span>${point.activeOrders} commande(s) en cours</span>` : ''}
+        ${point.occupancy && point.occupancy.customerName ? `<span>Client : ${esc(point.occupancy.customerName)}</span>` : ''}
       </div>
+      ${point.occupied ? `<div class="table-occupation">
+        <div><span>Client</span><strong>${esc(point.occupancy?.customerName || 'Client non identifié')}</strong></div>
+        <div><span>Occupée depuis</span><strong>${esc(hourFr(point.occupancy?.occupiedAt))}</strong></div>
+        <div><span>Montant en cours</span><strong>${moneyFr(point.occupancy?.ordersTotalXof)}</strong></div>
+      </div>
+      <div class="table-occupation-actions">
+        <button type="button" class="button outline" data-table-detail>Voir la fiche de la table</button>
+        <button type="button" class="button primary" data-table-release>Marquer comme disponible</button>
+      </div>` : ''}
       <div class="table-card-edit" hidden>
         <div class="table-edit-grid">
           ${point.type === 'table' ? `<label>Numéro<input data-edit-number value="${esc(point.number || '')}" maxlength="24" inputmode="text"></label>` : ''}
@@ -156,8 +175,155 @@
         <button type="button" class="button outline" data-toggle-edit>${point.type === 'table' ? 'Modifier le numéro' : 'Renommer'}</button>
         <button type="button" class="button outline" data-assign>Affecter</button>
         <button type="button" class="button outline${point.status === 'active' ? ' danger-outline' : ''}" data-toggle-status>${point.status === 'active' ? 'Désactiver' : 'Réactiver'}</button>
+        <button type="button" class="button outline" data-table-history>Historique</button>
       </div>
     </article>`;
+  }
+
+  // ------------------------------------------------------------------ fiche d'une table (§2.2-§2.3)
+  // Le personnel voit QUI occupe la table, DEPUIS QUAND, avec QUELLES commandes et QUEL montant,
+  // puis peut la remettre à disposition. Rien n'est effacé : la libération est une nouvelle ligne
+  // d'historique, et les commandes restent consultables.
+  async function openTableDetail(point, focusRelease = false) {
+    const host = $('#tablesRoot'); if (!host) return;
+    let data = null;
+    try {
+      const result = await api(`/api/merchant/table-management/points/${encodeURIComponent(point.id)}/occupation`);
+      data = result.data;
+    } catch (error) { toast(error.message); return; }
+
+    const dialog = document.createElement('div');
+    dialog.id = 'tableDetailDialog';
+    dialog.className = 'ws-dialog-backdrop';
+    const orders = data.orders || [];
+    const open = orders.filter((row) => !['completed', 'cancelled', 'rejected'].includes(row.status));
+    const payments = { paid: 'Payée', partially_paid: 'Partiel', not_recorded: 'À confirmer', unpaid: 'À confirmer', pending: 'À confirmer' };
+    // Aucun code technique visible à l'écran : le personnel lit des états en français.
+    const states = { pending: 'Nouvelle', confirmed: 'Validée', preparing: 'En préparation', ready: 'Prête',
+      out_for_delivery: 'En livraison', completed: 'Terminée', cancelled: 'Annulée', rejected: 'Refusée' };
+    dialog.innerHTML = `
+      <div class="ws-dialog table-detail" role="dialog" aria-modal="true" aria-labelledby="tableDetailTitle">
+        <header class="table-detail-head">
+          <div><span class="eyebrow">FICHE DE LA TABLE</span><h2 id="tableDetailTitle">${esc(pointLabel(point))}</h2>
+            <p class="muted">${esc(point.zone || 'Sans salon')}${point.capacity ? ` · ${point.capacity} couverts` : ''}</p></div>
+          <span class="table-state ${data.occupied ? 'is-busy' : 'is-free'}">${data.occupied ? 'Occupée' : 'Disponible'}</span>
+        </header>
+        ${data.occupied ? `
+        <dl class="table-detail-facts">
+          <div><dt>Client</dt><dd>${esc(data.customerName || 'Client non identifié')}</dd></div>
+          <div><dt>Occupée depuis</dt><dd>${esc(hourFr(data.occupiedAt))}</dd></div>
+          <div><dt>Commandes en cours</dt><dd>${open.length}</dd></div>
+          <div><dt>Montant cumulé</dt><dd>${esc(moneyFr(data.ordersTotalXof))}</dd></div>
+        </dl>` : '<p class="empty">Cette table est disponible : aucune occupation en cours.</p>'}
+        <h3>Commandes de cette table</h3>
+        ${orders.length ? `<div class="table-detail-orders"><table>
+          <thead><tr><th>Commande</th><th>Client</th><th>État</th><th>Paiement</th><th class="num">Montant</th><th>Heure</th></tr></thead>
+          <tbody>${orders.map((row) => `<tr>
+            <td><strong>${esc(row.reference || '—')}</strong></td>
+            <td>${esc(row.customerName || 'Client non identifié')}</td>
+            <td>${esc(states[row.status] || row.status)}</td>
+            <td>${esc(payments[row.paymentStatus] || row.paymentStatus || '—')}</td>
+            <td class="num">${esc(moneyFr(row.totalAmountXof))}</td>
+            <td>${esc(hourFr(row.createdAt))}</td></tr>`).join('')}</tbody>
+        </table></div>` : '<p class="empty">Aucune commande enregistrée sur cette table.</p>'}
+        ${data.warning && data.occupied ? `<p class="table-detail-warning" role="status">${esc(data.warning)}</p>` : ''}
+        ${data.occupied ? `
+        <form class="table-release-form" id="tableReleaseForm">
+          <label for="tableReleaseReason">Motif de la libération</label>
+          <input id="tableReleaseReason" maxlength="200" placeholder="Ex. client parti, table nettoyée" required>
+          <p class="table-release-error" id="tableReleaseError" role="alert" hidden></p>
+          <div class="ws-dialog-actions">
+            <button type="button" class="button outline" data-detail-close>Fermer</button>
+            <button type="submit" class="button primary">Marquer comme disponible</button>
+          </div>
+        </form>` : '<div class="ws-dialog-actions"><button type="button" class="button outline" data-detail-close>Fermer</button></div>'}
+      </div>`;
+    document.body.appendChild(dialog);
+    const close = () => dialog.remove();
+    dialog.querySelector('[data-detail-close]')?.addEventListener('click', close);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+
+    const form = dialog.querySelector('#tableReleaseForm');
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit.disabled) return;
+      const errorNode = dialog.querySelector('#tableReleaseError');
+      const reason = dialog.querySelector('#tableReleaseReason').value.trim();
+      if (!reason) { errorNode.textContent = 'Indiquez un motif de libération.'; errorNode.hidden = false; return; }
+      submit.disabled = true; submit.textContent = 'Libération…';
+      try {
+        await api(`/api/merchant/table-management/points/${encodeURIComponent(point.id)}/release`, { method: 'POST', body: JSON.stringify({ reason }) });
+        close();
+        note(`Table ${point.number || point.name} marquée disponible. Les commandes restent dans l’historique.`, 'ok');
+        await load({ quiet: true });
+      } catch (failure) {
+        // Commande non payée : on demande une confirmation EXPLICITE dans la fiche elle-même
+        // (pas de fenêtre native, qui peut être bloquée). Le passage en force reste un choix
+        // conscient, tracé côté serveur avec l'auteur et le motif.
+        submit.disabled = false; submit.textContent = 'Marquer comme disponible';
+        if (failure.code === 'TABLE_NOT_SETTLED') {
+          errorNode.textContent = failure.message;
+          errorNode.hidden = false;
+          if (!dialog.querySelector('[data-release-force]')) {
+            const zone = document.createElement('div');
+            zone.className = 'table-release-confirm';
+            zone.innerHTML = `<p>Les commandes non réglées seront conservées et resteront à traiter.</p>
+              <button type="button" class="button primary" data-release-force>Libérer malgré tout</button>`;
+            form.querySelector('.ws-dialog-actions').before(zone);
+            zone.querySelector('[data-release-force]').addEventListener('click', async (event) => {
+              const btn = event.currentTarget;
+              btn.disabled = true; btn.textContent = 'Libération…';
+              try {
+                await api(`/api/merchant/table-management/points/${encodeURIComponent(point.id)}/release`, { method: 'POST', body: JSON.stringify({ reason, force: true }) });
+                close();
+                note('Table libérée. Les commandes non réglées restent dans l’historique et devront être traitées.', 'ok');
+                await load({ quiet: true });
+              } catch (second) {
+                btn.disabled = false; btn.textContent = 'Libérer malgré tout';
+                errorNode.textContent = second.message; errorNode.hidden = false;
+              }
+            });
+          }
+        } else { errorNode.textContent = failure.message; errorNode.hidden = false; }
+      }
+    });
+    if (focusRelease) dialog.querySelector('#tableReleaseReason')?.focus();
+  }
+
+  // ------------------------------------------------------------------ historique des occupations (§2.4)
+  // Chaque passage est une ligne : arrivée, départ, auteur de la libération, motif, commandes et
+  // montant. Les commandes anciennes ne sont jamais supprimées par une libération.
+  async function openTableHistory(point) {
+    let rows = [];
+    try {
+      const result = await api(`/api/merchant/table-management/occupations?pointId=${encodeURIComponent(point.id)}&limit=50`);
+      rows = Array.isArray(result.data) ? result.data : (result.data?.occupations || []);
+    } catch (error) { toast(error.message); return; }
+    const dialog = document.createElement('div');
+    dialog.className = 'ws-dialog-backdrop';
+    dialog.innerHTML = `
+      <div class="ws-dialog table-detail" role="dialog" aria-modal="true" aria-labelledby="tableHistoryTitle">
+        <header class="table-detail-head"><div><span class="eyebrow">HISTORIQUE</span><h2 id="tableHistoryTitle">${esc(pointLabel(point))}</h2>
+          <p class="muted">${rows.length} occupation(s) enregistrée(s). Aucune n'est effacée.</p></div>
+          <span class="table-state ${point.occupied ? 'is-busy' : 'is-free'}">${point.occupied ? 'Occupée' : 'Disponible'}</span></header>
+        ${rows.length ? `<div class="table-detail-orders"><table>
+          <thead><tr><th>Arrivée</th><th>Départ</th><th>Client</th><th class="num">Commandes</th><th class="num">Montant</th><th>Libérée par</th><th>Motif</th></tr></thead>
+          <tbody>${rows.map((row) => `<tr>
+            <td>${esc(hourFr(row.occupiedAt))}</td>
+            <td>${row.releasedAt ? esc(hourFr(row.releasedAt)) : '<strong>en cours</strong>'}</td>
+            <td>${esc(row.customerName || 'Client non identifié')}</td>
+            <td class="num">${Array.isArray(row.orderIds) ? row.orderIds.length : 0}</td>
+            <td class="num">${esc(moneyFr(row.ordersTotalXof))}</td>
+            <td>${esc(row.releasedByLabel || '—')}</td>
+            <td>${esc(row.releaseReason || '—')}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="empty">Aucune occupation enregistrée pour cette table.</p>'}
+        <div class="ws-dialog-actions"><button type="button" class="button outline" data-close-history>Fermer</button></div>
+      </div>`;
+    document.body.appendChild(dialog);
+    const close = () => dialog.remove();
+    dialog.querySelector('[data-close-history]').addEventListener('click', close);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
   }
 
   // ------------------------------------------------------------------ interactions
@@ -180,6 +346,9 @@
       $('[data-save]', card)?.addEventListener('click', () => savePoint(point, card));
       $('[data-toggle-status]', card)?.addEventListener('click', () => toggleStatus(point));
       $('[data-assign]', card)?.addEventListener('click', () => assignPoint(point));
+      $('[data-table-detail]', card)?.addEventListener('click', () => openTableDetail(point));
+      $('[data-table-release]', card)?.addEventListener('click', () => openTableDetail(point, true));
+      $('[data-table-history]', card)?.addEventListener('click', () => openTableHistory(point));
       $('[data-qr-copy]', card)?.addEventListener('click', async () => {
         const url = `${location.origin}/t/${point.publicCode}`;
         try { await navigator.clipboard.writeText(url); toast('Lien du QR copié.'); } catch (_) { window.prompt('Copiez ce lien :', url); }

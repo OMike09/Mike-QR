@@ -32,6 +32,8 @@
       .app-main{padding:12px 12px 18px}
     }
   </style>
+  <link rel="stylesheet" href="/pwa-install.css">
+  <link rel="stylesheet" href="/theme-simplicity.css">
 </head>
 <body>
   <main id="authRoot" class="auth-wrap">
@@ -45,7 +47,7 @@
     </section>
   </main>
   <main id="appRoot" class="app" hidden>
-    <header class="topbar"><div><div class="brand">Oymike Tech · Espace fournisseur</div><small id="supplierIdentity" class="muted"></small></div><div class="top-actions"><a class="button secondary" id="publicProfileLink" target="_blank" rel="noopener" hidden>Profil QR</a><button id="supplierLogout" class="button secondary" type="button">Déconnexion</button></div></header>
+    <header class="topbar"><div><div class="brand">Oymike Tech · Espace fournisseur</div><small id="supplierIdentity" class="muted"></small></div><div class="top-actions"><a class="button secondary" id="publicProfileLink" target="_blank" rel="noopener" hidden>Profil QR</a><button class="button secondary" type="button" id="supplierRefresh">Actualiser</button><button class="button secondary pwa-install-button" type="button" data-pwa-install hidden><span class="pwa-install-label">Télécharger l’application</span></button><button id="supplierLogout" class="button secondary" type="button">Déconnexion</button></div></header>
     <div class="app-body">
       <nav class="nav side-nav" aria-label="Navigation fournisseur"><button class="active" data-view="dashboard">Vue d’ensemble</button><button data-view="products">Catalogue</button><button data-view="requests">Demandes des boutiques</button><button data-view="quotes">Mes devis</button><button data-view="orders">Approvisionnements</button><button data-view="profile">Profil & QR</button></nav>
       <div class="app-main">
@@ -61,5 +63,6 @@
     </div>
   </main>
   <script src="/vendor/qrcode.js"></script><script src="/qr-artwork.js"></script><script src="/supplier.js"></script>
+  <script defer src="/pwa-install.js"></script>
 </body>
 </html>

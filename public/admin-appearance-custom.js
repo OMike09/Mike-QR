@@ -28,6 +28,8 @@
     ['Texte secondaire sur les cartes', 'muted', 'surface'],
     ['Texte du menu sur le menu', 'sidebarText', 'sidebar'],
     ['Texte des boutons sur le bouton', 'accentText', 'accent'],
+    // §9 : le prix doit rester lisible sur les cartes (rouge par défaut).
+    ['Prix sur les cartes', 'price', 'surface'],
   ];
   const MIN_CONTRAST = 4.5;
 
@@ -77,6 +79,7 @@
       '--ui-bg': value.colors.bg, '--ui-surface': value.colors.surface, '--ui-ink': value.colors.ink,
       '--ui-text': value.colors.ink, '--ui-muted': value.colors.muted, '--ui-line': value.colors.line,
       '--ui-accent': value.colors.accent, '--ui-accent-text': value.colors.accentText,
+      '--ui-price': value.colors.price || '#b3261e',
       '--m14-side-bg': value.colors.sidebar, '--aac-side': value.colors.sidebar,
       '--ui-radius': `${value.radius}px`, '--ui-font': FONT_STACKS[value.font] || FONT_STACKS.system,
       '--ui-base-size': `${value.baseSize}px`, '--ui-weight': String(value.weight),
@@ -177,7 +180,7 @@
 
           <section class="card aac-block">
             <h2>Couleurs</h2>
-            <p class="hint">Neuf couleurs : fond, cartes, menu, textes, boutons et bordures. La lisibilité est contrôlée juste en dessous.</p>
+            <p class="hint">Fond, cartes, menu, textes, boutons, bordures et <strong>prix</strong> (rouge italique par défaut). La lisibilité est contrôlée juste en dessous.</p>
             <div class="aac-colors">
               ${state.colors.map(({ key, label }) => `
                 <div class="aac-color-row">
@@ -212,6 +215,57 @@
               <label for="aacRadius">Arrondi des cartes <output id="aacRadiusOut">${state.custom.radius} px</output></label>
               <input type="range" id="aacRadius" min="${ranges.radius[0]}" max="${ranges.radius[1]}" step="1" value="${state.custom.radius}">
               <span class="aac-scale"><span>carré</span><span>très arrondi</span></span>
+            </div>
+          </section>
+
+          <section class="card aac-block" id="aacTableQrBlock">
+            <h2>QR de table et numéro affiché</h2>
+            <p class="hint">Le numéro vient toujours du serveur (il est propre à chaque table) : ces réglages décident seulement de son apparence sur l’affiche imprimée et de la taille du QR.</p>
+            <div class="aac-field aac-field--range">
+              <label for="tqaPoster">Taille de l’affiche <output id="tqaPosterOut">900 px</output></label>
+              <input type="range" id="tqaPoster" min="480" max="1600" step="20" value="900">
+            </div>
+            <div class="aac-field aac-field--range">
+              <label for="tqaQr">Taille du QR <output id="tqaQrOut">620 px</output></label>
+              <input type="range" id="tqaQr" min="240" max="1400" step="20" value="620">
+            </div>
+            <div class="aac-field aac-field--range">
+              <label for="tqaNumberSize">Taille du numéro <output id="tqaNumberSizeOut">120 px</output></label>
+              <input type="range" id="tqaNumberSize" min="40" max="260" step="4" value="120">
+            </div>
+            <div class="aac-field">
+              <label for="tqaNumberWeight">Épaisseur du numéro</label>
+              <select id="tqaNumberWeight">
+                <option value="400">Fin (400)</option><option value="600">Moyen (600)</option>
+                <option value="700">Gras (700)</option><option value="800">Très gras (800)</option><option value="900">Maximum (900)</option>
+              </select>
+            </div>
+            <div class="aac-colors">
+              <div class="aac-color-row"><label for="tqaNumberColor">Couleur du numéro</label>
+                <input type="color" id="tqaNumberColorPicker" value="#14251f" data-tqa-color="numberColor">
+                <input type="text" id="tqaNumberColor" maxlength="7" value="#14251f" spellcheck="false"></div>
+              <div class="aac-color-row"><label for="tqaBackground">Fond de l’affiche</label>
+                <input type="color" id="tqaBackgroundPicker" value="#ffffff" data-tqa-color="background">
+                <input type="text" id="tqaBackground" maxlength="7" value="#ffffff" spellcheck="false"></div>
+            </div>
+            <div class="aac-field">
+              <label for="tqaAlign">Alignement du numéro</label>
+              <select id="tqaAlign"><option value="left">À gauche</option><option value="center" selected>Centré</option><option value="right">À droite</option></select>
+            </div>
+            <div class="aac-field">
+              <label for="tqaPosition">Position du numéro</label>
+              <select id="tqaPosition"><option value="above">Au-dessus du QR</option><option value="below" selected>En dessous du QR</option></select>
+            </div>
+            <div class="aac-field">
+              <label for="tqaCaption">Libellé au-dessus du numéro</label>
+              <input type="text" id="tqaCaption" maxlength="40" value="Table" spellcheck="false">
+            </div>
+            <label class="aac-check"><input type="checkbox" id="tqaShowCaption" checked> <span>Afficher le libellé</span></label>
+            <div class="tqa-preview" id="tqaPreview" aria-label="Aperçu du QR de table"></div>
+            <p class="hint" id="tqaStatus" role="status" aria-live="polite"></p>
+            <div class="aac-actions">
+              <button type="button" class="button primary" id="tqaSave">Enregistrer l’apparence du QR</button>
+              <button type="button" class="button outline" id="tqaReset">Valeurs d’origine</button>
             </div>
           </section>
 
@@ -269,6 +323,133 @@
       });
     $('#aacSave', root)?.addEventListener('click', save);
     $('#aacReset', root)?.addEventListener('click', reset);
+    bindTableQr();
+  }
+
+  // ------------------------------------------------------------------ QR de table (§3.6)
+  // Le PDG règle l'apparence, le SERVEUR fournit le numéro. L'aperçu utilise le numéro de la
+  // première table réelle de l'établissement de démonstration ; à défaut, il affiche « 12 » pour
+  // montrer la taille, sans jamais prétendre qu'il s'agit d'une table existante.
+  const TQA_API = '/api/admin/table-qr-artwork';
+  const tqaState = { value: null, number: '12' };
+  const tqaEl = (id) => document.getElementById(id);
+
+  function tqaRead() {
+    return {
+      posterSize: Number(tqaEl('tqaPoster')?.value) || 900,
+      qrSize: Number(tqaEl('tqaQr')?.value) || 620,
+      numberSize: Number(tqaEl('tqaNumberSize')?.value) || 120,
+      numberWeight: Number(tqaEl('tqaNumberWeight')?.value) || 800,
+      numberColor: (tqaEl('tqaNumberColor')?.value || '#14251f').toLowerCase(),
+      background: (tqaEl('tqaBackground')?.value || '#ffffff').toLowerCase(),
+      align: tqaEl('tqaAlign')?.value || 'center',
+      position: tqaEl('tqaPosition')?.value || 'below',
+      caption: tqaEl('tqaCaption')?.value || '',
+      showCaption: tqaEl('tqaShowCaption')?.checked !== false,
+    };
+  }
+
+  function tqaApply(value) {
+    if (!value) return;
+    tqaState.value = value;
+    const set = (id, val) => { const node = tqaEl(id); if (node) node.value = val; };
+    set('tqaPoster', value.posterSize); set('tqaQr', value.qrSize); set('tqaNumberSize', value.numberSize);
+    set('tqaNumberWeight', value.numberWeight); set('tqaNumberColor', value.numberColor); set('tqaBackground', value.background);
+    set('tqaAlign', value.align); set('tqaPosition', value.position); set('tqaCaption', value.caption);
+    const pickers = { tqaNumberColorPicker: value.numberColor, tqaBackgroundPicker: value.background };
+    for (const [id, color] of Object.entries(pickers)) { const node = tqaEl(id); if (node) node.value = color; }
+    const caption = tqaEl('tqaShowCaption'); if (caption) caption.checked = value.showCaption !== false;
+    tqaRefresh();
+  }
+
+  // Aperçu fidèle : un vrai QR (bibliothèque déjà utilisée par l'espace marchand) et le numéro
+  // composé avec les réglages en cours, à l'échelle de l'affiche choisie.
+  function tqaRefresh() {
+    const value = tqaRead();
+    const out = (id, text) => { const node = tqaEl(id); if (node) node.textContent = text; };
+    out('tqaPosterOut', `${value.posterSize} px`); out('tqaQrOut', `${value.qrSize} px`); out('tqaNumberSizeOut', `${value.numberSize} px`);
+    const host = tqaEl('tqaPreview'); if (!host) return;
+    const scale = Math.min(280 / value.posterSize, 1);
+    const caption = value.showCaption && value.caption ? `<span class="tqa-caption">${esc(value.caption)}</span>` : '';
+    const number = `<strong class="tqa-number">${esc(tqaState.number || '12')}</strong>`;
+    const block = `<div class="tqa-numberblock">${caption}${number}</div>`;
+    host.innerHTML = `<button type="button" class="tqa-poster" style="width:${Math.round(value.posterSize * scale)}px;background:${esc(value.background)};text-align:${esc(value.align)}">
+      ${value.position === 'above' ? block : ''}
+      <canvas class="tqa-canvas" width="200" height="200" aria-label="Aperçu du QR"></canvas>
+      ${value.position === 'below' ? block : ''}
+    </button>`;
+    host.querySelector('.tqa-poster').style.setProperty('--tqa-number-size', `${Math.max(12, Math.round(value.numberSize * scale))}px`);
+    host.querySelector('.tqa-poster').style.setProperty('--tqa-number-weight', String(value.numberWeight));
+    host.querySelector('.tqa-poster').style.setProperty('--tqa-number-color', value.numberColor);
+    const canvas = host.querySelector('.tqa-canvas');
+    const side = Math.round(value.qrSize * scale);
+    canvas.style.width = `${side}px`; canvas.style.height = `${side}px`;
+    try {
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M'); qr.addData(`${location.origin}/t/APERCU-REGLE-PDG`); qr.make();
+        const count = qr.getModuleCount(); const cell = canvas.width / (count + 6);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = '#111111';
+        for (let row = 0; row < count; row += 1) for (let col = 0; col < count; col += 1) {
+          if (qr.isDark(row, col)) ctx.fillRect((col + 3) * cell, (row + 3) * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    } catch (_) { /* un aperçu manquant ne doit jamais bloquer l'enregistrement */ }
+    const status = tqaEl('tqaStatus');
+    if (status && value.qrSize > value.posterSize - 40) { status.textContent = 'Le QR doit rester plus petit que l’affiche.'; status.classList.add('is-error'); }
+    else if (status) { status.textContent = ''; status.classList.remove('is-error'); }
+  }
+
+  async function tqaLoad() {
+    try {
+      const response = await fetch(TQA_API, { credentials: 'same-origin', cache: 'no-store' });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload.data) { tqaApply(payload.data); return; }
+    } catch (_) { /* repli silencieux : les valeurs par défaut restent affichées */ }
+    tqaRefresh();
+  }
+
+  async function tqaSave() {
+    const button = tqaEl('tqaSave'); if (button?.disabled) return;
+    const status = tqaEl('tqaStatus');
+    if (status) { status.textContent = 'Enregistrement…'; status.classList.remove('is-error'); }
+    if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
+    try {
+      const response = await fetch(TQA_API, { method: 'PUT', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tqaRead()) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
+      tqaApply(payload.data);
+      if (status) { status.textContent = `Enregistré. Contraste du numéro : ${payload.data.contrast}:1.`; status.classList.add('is-ok'); }
+    } catch (error) {
+      if (status) { status.textContent = error.message; status.classList.add('is-error'); }
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Enregistrer l’apparence du QR'; }
+    }
+  }
+
+  function bindTableQr() {
+    const root = $('#adminInterfaceRoot'); if (!root || !tqaEl('tqaPoster')) return;
+    ['#tqaPoster', '#tqaQr', '#tqaNumberSize', '#tqaNumberWeight', '#tqaAlign', '#tqaPosition', '#tqaCaption', '#tqaShowCaption']
+      .forEach((selector) => tqaEl(selector.replace('#', ''))?.addEventListener('input', tqaRefresh));
+    ['tqaNumberColorPicker', 'tqaBackgroundPicker'].forEach((id) => {
+      tqaEl(id)?.addEventListener('input', () => {
+        const text = tqaEl(id === 'tqaNumberColorPicker' ? 'tqaNumberColor' : 'tqaBackground');
+        if (text) text.value = tqaEl(id).value.toLowerCase();
+        tqaRefresh();
+      });
+    });
+    ['tqaNumberColor', 'tqaBackground'].forEach((id) => {
+      tqaEl(id)?.addEventListener('input', () => {
+        const value = tqaEl(id).value.trim();
+        if (/^#[0-9a-f]{6}$/i.test(value)) { const picker = tqaEl(id + 'Picker'); if (picker) picker.value = value.toLowerCase(); tqaRefresh(); }
+      });
+    });
+    tqaEl('tqaSave')?.addEventListener('click', tqaSave);
+    tqaEl('tqaReset')?.addEventListener('click', async () => {
+      tqaApply({ posterSize: 900, qrSize: 620, numberSize: 120, numberWeight: 800, numberColor: '#14251f', background: '#ffffff', align: 'center', position: 'below', caption: 'Table', showCaption: true });
+    });
+    tqaLoad();
   }
 
   async function save() {

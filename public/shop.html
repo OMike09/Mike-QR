@@ -32,7 +32,14 @@
             <label for="customerPhone">Téléphone de contact *</label><input id="customerPhone" type="tel" maxlength="32" required autocomplete="tel" placeholder="+225 07 00 00 00 00">
             <label for="customerEmail">E-mail (facultatif)</label><input id="customerEmail" type="email" maxlength="254" autocomplete="email">
             <div id="tableFields" class="table-fields" hidden>
-              <label for="tableNumber">Numéro de table *</label><input id="tableNumber" maxlength="40" autocomplete="off" placeholder="Ex. 4">
+              <!-- §3 : le numéro de table vient du QR (serveur). Aucune saisie, aucun choix, aucun
+                   paramètre d'URL : le client ne peut pas désigner une autre table que la sienne. -->
+              <div id="tableNumberLocked" class="table-number-locked" hidden>
+                <span>Votre table</span>
+                <strong id="tableNumberValue">—</strong>
+                <small>Numéro fourni par le QR de votre table. Il n'est pas modifiable.</small>
+              </div>
+              <label for="tableNumber" id="tableNumberLabel">Numéro de table *</label><input id="tableNumber" maxlength="40" autocomplete="off" placeholder="Ex. 4">
               <label for="tableNote">Informations complémentaires sur la table (facultatif)</label><input id="tableNote" maxlength="160" autocomplete="off" placeholder="Ex. près de la terrasse, 5 personnes">
             </div>
             <div id="addressField"><label for="deliveryAddress">Adresse de livraison *</label><textarea id="deliveryAddress" maxlength="500" rows="2" placeholder="Ex. Cocody, Riviera 3, près de la pharmacie"></textarea></div>

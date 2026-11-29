@@ -11,6 +11,13 @@ body.shop-body{background:var(--shop-background,var(--bg));color:var(--shop-text
 #shopContent h1,#shopContent h2,#shopContent h3,#shopContent p,#shopContent span,#shopContent strong,#shopContent a{overflow-wrap:anywhere}
 #shopContent .public-product-content>div:first-child{flex-wrap:wrap}
 #shopContent .public-price,#shopContent .cart-total{min-width:0;overflow-wrap:anywhere}
+/* §9 — PRIX EN ROUGE ITALIQUE. Règle placée ici (feuille de style principale) pour passer devant
+   la règle générique `.public-price strong{color:...}` : le prix doit être identifiable partout.
+   La couleur est réglable par le PDG via --shop-price (défaut : rouge #b3261e). */
+#shopContent .public-price strong,#shopContent .public-price del,#shopContent .cart-line small,
+#shopContent .cart-total,#cartTotal,.product-price,.price-value,.order-total strong,.public-price strong{
+  color:var(--shop-price,#b3261e);font-style:italic;font-weight:800}
+#shopContent .public-price del{text-decoration:line-through;opacity:.85}
 #shopContent .shop-footer{flex-wrap:wrap}
 
 #shopContent[data-button-shape=square] .button.primary{--shop-button-radius:3px}#shopContent[data-button-shape=pill] .button.primary{--shop-button-radius:99px}#shopContent[data-card-shape=square] .shop-hero,#shopContent[data-card-shape=square] .shop-public-info,#shopContent[data-card-shape=square] .checkout-panel,#shopContent[data-card-shape=square] .public-product,#shopContent[data-card-shape=square] .shop-categories{--shop-card-radius:3px}#shopContent[data-card-shape=rounded] .shop-hero,#shopContent[data-card-shape=rounded] .shop-public-info,#shopContent[data-card-shape=rounded] .checkout-panel,#shopContent[data-card-shape=rounded] .public-product,#shopContent[data-card-shape=rounded] .shop-categories{--shop-card-radius:16px}#shopContent[data-card-shape=soft] .shop-hero,#shopContent[data-card-shape=soft] .shop-public-info,#shopContent[data-card-shape=soft] .checkout-panel,#shopContent[data-card-shape=soft] .public-product,#shopContent[data-card-shape=soft] .shop-categories{--shop-card-radius:25px}#shopContent[data-menu-style=plain] .category-chip{border:0;border-radius:5px;background:transparent;color:var(--shop-text,var(--ink))}#shopContent[data-menu-style=plain] .category-chip.active{background:#e7f2ec;color:var(--shop-primary,var(--green-dark))}#shopContent[data-menu-style=underline] .category-chip{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--shop-text,var(--ink))}#shopContent[data-menu-style=underline] .category-chip.active{border-bottom-color:var(--shop-primary,var(--green));color:var(--shop-primary,var(--green-dark))}
@@ -64,8 +71,13 @@ body.shop-body{background:var(--shop-background,var(--bg));color:var(--shop-text
 .order-mode-field{border:1px solid #e4ece7;border-radius:10px;padding:8px 10px;margin:2px 0}
 .order-mode-field legend{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#5b6f64;padding:0 4px}
 .order-mode-options{display:flex;flex-wrap:wrap;gap:6px}
-.order-mode-option{display:inline-flex;align-items:center;gap:5px;border:1px solid #dbe5de;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:700;background:#fff;cursor:pointer}
-.order-mode-option input{accent-color:var(--shop-primary,#0d725c);margin:0}
+/* Les libellés de mode de remise restent sur une ligne : un mot coupé (« Livrai/son ») rend le
+   choix ambigu. La grille passe à une colonne sur écran étroit plutôt que de casser les mots. */
+.order-mode-option{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;border:1px solid #dbe5de;border-radius:99px;padding:8px 12px;font-size:13.5px;font-weight:700;background:#fff;cursor:pointer;white-space:nowrap;max-width:100%}
+.order-mode-option span{white-space:nowrap}
+/* Le bouton radio héritait de la largeur 100 % des champs du formulaire : il occupait 70 px et
+   poussait le libellé hors de la pastille. Taille explicite, jamais étirée. */
+.order-mode-option input{accent-color:var(--shop-primary,#0d725c);margin:0;flex:0 0 auto;width:16px!important;min-width:16px;height:16px;padding:0}
 .order-mode-option:has(input:checked){border-color:var(--shop-primary,#0d725c);background:#eef7f1;color:#14483a}
 .table-fields{display:grid;gap:6px}
 .order-summary{margin-top:8px;padding:10px 11px;border:1px solid #e4ece7;border-radius:11px;background:#f8fbf9}
@@ -83,3 +95,21 @@ body.shop-body{background:var(--shop-background,var(--bg));color:var(--shop-text
 @media(max-width:480px){/* Photos stay large on phones: the old 104 px row layout is removed. */.public-products{grid-template-columns:1fr;gap:14px}.public-product{display:flex;flex-direction:column}.public-product-image{aspect-ratio:4/3;min-height:0;height:auto}.public-product-content{padding:10px 12px 13px}.product-description{-webkit-line-clamp:2}.public-product-bottom{flex-direction:row;align-items:center}.product-purchase{justify-content:flex-end}}
 @media(prefers-reduced-motion:no-preference){.public-product-image img{transition:opacity .18s ease}}
 .shop-inline-link{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--green-dark);text-decoration:underline;cursor:pointer}.shop-message-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+
+/* §3 — le numéro de table vient du QR : affiché en grand, en lecture seule. */
+.table-fields .table-number-locked { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; margin: 4px 0 8px; background: #eef7f2; border: 1px solid #bfe0cf; }
+.table-fields .table-number-locked > span { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #2c5546; }
+.table-fields .table-number-locked > strong { font-size: 26px; line-height: 1.1; font-weight: 850; color: #0b3f33; }
+.table-fields .table-number-locked > small { font-size: 12px; color: #41604f; }
+
+/* ==========================================================================================
+   §9 — PRIX EN ROUGE ITALIQUE, PARTOUT (boutique publique, panier, récapitulatif).
+   La couleur reste paramétrable par le PDG : la variable --shop-price est prioritaire si elle
+   est définie, sinon le rouge de référence est utilisé. Contraste vérifié sur fond clair.
+   ========================================================================================== */
+.public-price strong, .public-price del, .cart-line small, .cart-total, #cartTotal,
+.ws-order-total, .product-price, .order-total strong, .price-value {
+  font-style: italic;
+  color: var(--shop-price, #b3261e);
+}
+.public-price del { text-decoration: line-through; opacity: .85; }

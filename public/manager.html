@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/pwa-install.css">
   <link rel="stylesheet" href="/brand-theme.css">
   <link rel="stylesheet" href="/interface-themes.css">
+  <link rel="stylesheet" href="/theme-simplicity.css">
 </head>
 <body>
   <main id="loginView" class="login-view" hidden>
@@ -47,7 +48,7 @@
         <button class="button primary wide" type="submit">Se connecter <span>→</span></button>
         <button id="managerForgotPassword" class="button outline wide forgot-password" type="button" data-forgot-password="help">Mot de passe oublié ?</button>
       </form>
-      <button class="button secondary wide pwa-install-button" type="button" data-pwa-install hidden aria-label="Installer l’application Gestionnaire"><span class="pwa-install-label">Installer l’application Gestionnaire</span></button>
+      
       <div class="login-note">Accès limité à vos bénéficiaires et QR attribués. <a href="/">Retour au lien de connexion principal</a></div>
     </section>
   </main>
@@ -82,9 +83,8 @@
         <button class="nav-link" type="button" data-view="codes"><span>▦</span>Codes QR</button>
         <button class="nav-link" type="button" data-view="statistics"><span>↗</span>Statistiques</button>
         <button class="nav-link" type="button" data-view="orders"><span>▤</span>Commandes et paiements</button>
-        <button class="nav-link" type="button" data-view="merchant-registrations" id="navMerchantRegistrations" hidden><span>✓</span>Inscriptions marchands</button>
         <button class="nav-link" type="button" data-view="my-merchants"><span>♟</span>Mes marchands</button>
-        <button class="nav-link" type="button" data-view="signup-codes"><span>◎</span>Codes d’inscription</button>
+        <button class="nav-link" type="button" data-view="merchant-registrations" id="navMerchantRegistrations" hidden><span>✓</span>Inscriptions à valider</button>
         <button class="nav-link" type="button" data-view="field-codes"><span>◎</span>Codes terrain</button>
         <button class="nav-link" type="button" data-view="field-validation"><span>✓</span>Validation terrain</button>
         <button class="nav-link" type="button" data-view="merchant-orders" id="navMerchantOrders" hidden><span>▦</span>Commandes marchands</button>
@@ -94,7 +94,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="security-note"><strong>Accès sécurisé</strong><p>L’Administrateur général peut modifier vos droits. Vos changements importants sont journalisés.</p></div>
-        <a class="admin-link" href="/admin">Espace Administrateur général <span>↗</span></a>
+        <button class="button secondary wide pwa-install-button" type="button" data-pwa-install hidden aria-label="Installer l’application Gestionnaire"><span class="pwa-install-label">Installer l’application</span></button><a class="admin-link" href="/admin">Espace Administrateur général <span>↗</span></a>
         <div class="user-row"><span class="avatar" id="managerAvatar"><img id="managerAvatarImage" alt="" hidden><span id="managerAvatarInitial">G</span></span><span class="user-copy"><strong id="managerName">Gestionnaire</strong><small id="managerUsernameLabel">Compte personnel</small></span><button id="managerLogout" class="logout ws-header-logout" type="button" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/></svg><span class="ws-header-logout-label">Se déconnecter</span></button></div>
       </div>
     </aside>
@@ -102,11 +102,11 @@
       <header class="topbar">
         <button id="managerMenuButton" class="menu-button" type="button" aria-label="Ouvrir le menu">☰</button>
         <div><span class="crumb">Oymike QR /</span> <strong id="managerPageTitle">Vue d’ensemble</strong></div>
-        <div class="top-actions"><span class="access-badge"><i></i>Session active</span><button class="button secondary pwa-install-button" type="button" data-pwa-install hidden aria-label="Installer l’application Gestionnaire"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5v9m0 0 3.2-3.2M10 11.5 6.8 8.3M4 13.2v2.1c0 .8.6 1.4 1.4 1.4h9.2c.8 0 1.4-.6 1.4-1.4v-2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pwa-install-label">Installer l’application Gestionnaire</span></button><button class="button primary" type="button" data-action="new-code">＋ Créer un QR</button></div>
+        <div class="top-actions"><span class="access-badge"><i></i>Session active</span><button class="button primary" type="button" data-action="new-code">＋ Créer un QR</button></div>
       </header>
       <main class="content">
         <section class="view" id="view-overview">
-          <div class="page-head"><div><span class="eyebrow">VOTRE ACTIVITÉ</span><h1>Vue d’ensemble</h1><p>Un espace distinct pour gérer uniquement les éléments qui vous sont attribués.</p></div><div class="page-head-actions"><button class="button secondary pwa-install-button" type="button" data-pwa-install hidden aria-label="Installer l’application Gestionnaire"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5v9m0 0 3.2-3.2M10 11.5 6.8 8.3M4 13.2v2.1c0 .8.6 1.4 1.4 1.4h9.2c.8 0 1.4-.6 1.4-1.4v-2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pwa-install-label">Installer l’application Gestionnaire</span></button><button class="button secondary" type="button" data-action="new-beneficiary">＋ Ajouter un bénéficiaire</button></div></div>
+          <div class="page-head"><div><span class="eyebrow">VOTRE ACTIVITÉ</span><h1>Vue d’ensemble</h1><p>Un espace distinct pour gérer uniquement les éléments qui vous sont attribués.</p></div><div class="page-head-actions"><button class="button secondary" type="button" data-action="new-beneficiary">＋ Ajouter un bénéficiaire</button></div></div>
           <div class="stats-grid">
             <article class="stat"><span>Bénéficiaires</span><strong id="statBeneficiaries">—</strong><small>dans votre espace</small></article>
             <article class="stat"><span>QR au total</span><strong id="statTotalCodes">—</strong><small>tous statuts confondus</small></article>
@@ -187,10 +187,6 @@
           <div class="page-head"><div><span class="eyebrow">MES MARCHANDS</span><h1>Les marchands que j’accompagne</h1><p>Uniquement les marchands créés avec vos codes. Le compte leur appartient : vous consultez, vous accompagnez, et chaque intervention est tracée.</p></div><button class="button button-secondary" type="button" id="managerMyMerchantsRefresh">Actualiser</button></div>
           <div id="managerAccessCodeBox" class="code-result" hidden></div>
           <div id="managerMyMerchantsRoot"><p class="muted">Chargement…</p></div>
-        </section>
-        <section class="view" id="view-signup-codes" hidden>
-          <div class="page-head"><div><span class="eyebrow">CODES À USAGE UNIQUE</span><h1>Codes d’inscription</h1><p>Un code unique ouvre la fenêtre d’inscription d’un futur marchand, une seule fois, et vous le rattache automatiquement.</p></div></div>
-          <div id="managerSignupCodeRoot"><p class="muted">Chargement…</p></div>
         </section>
         <section class="view" id="view-profile" hidden>
           <div class="page-head"><div><span class="eyebrow">IDENTITÉ, SÉCURITÉ ET INSTALLATION</span><h1>Mon profil et paramètres</h1><p>Gérez vos informations, votre photo, vos préférences et la sécurité de votre compte.</p></div></div>

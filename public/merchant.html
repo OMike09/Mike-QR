@@ -41,6 +41,7 @@
   <script defer src="/workspace-shell.js"></script>
   <script defer src="/workspace-ui.js"></script>
   <script defer src="/merchant.js"></script>
+  <link rel="stylesheet" href="/theme-simplicity.css">
 </head>
 <body class="merchant-body">
   <main id="loginView" class="auth-shell" hidden>
@@ -83,7 +84,7 @@
   <div id="appView" class="merchant-app" hidden>
     <header class="app-header">
       <a class="brand merchant-brand" href="/merchant/" aria-label="Oymike Tech — Accueil marchand"><span class="brand-mark"><img src="/icons/oymike-brand/oymike-512.png" srcset="/icons/oymike-brand/oymike-180.png 180w, /icons/oymike-brand/oymike-512.png 512w" sizes="36px" alt="Logo QRia de l’application Marchand" width="36" height="36" fetchpriority="high" decoding="async"><span class="brand-notification-badge" id="headerNotificationBadge" hidden>0</span></span><span>Oymike <b>Tech</b></span></a>
-      <div class="header-right"><span class="merchant-identity" hidden><strong id="merchantName">Marchand</strong><small id="merchantUsername">Compte</small></span><button id="installAppButton" class="button outline pwa-install-button" type="button" data-pwa-install hidden aria-label="Installer l’application Marchand"><span class="pwa-install-label">Installer l’application Marchand</span></button><button id="logoutButton" class="button outline ws-header-logout" type="button" hidden aria-label="Se déconnecter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 8l-4 4 4 4M6 12h9"/></svg><span class="ws-header-logout-label">Se déconnecter</span></button></div>
+      <div class="header-right"><span class="merchant-identity" hidden><strong id="merchantName">Marchand</strong><small id="merchantUsername">Compte</small></span><button id="logoutButton" class="button outline ws-header-logout" type="button" hidden aria-label="Se déconnecter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 8l-4 4 4 4M6 12h9"/></svg><span class="ws-header-logout-label">Se déconnecter</span></button></div>
     </header>
     <!-- Mission 14 : bandeau du téléphone (menu + identité). Le menu latéral devient un tiroir. -->
     <div class="m14-topbar" id="m14Topbar">
@@ -109,11 +110,7 @@
           <div class="m14-side-foot">
       <!-- Mission 15 : installation de l'application, en bas à gauche du menu. Le module PWA
            choisit la bonne conduite (fenêtre native, ou explication Android / iPhone / ordinateur). -->
-      <button type="button" class="mh-download" id="mhDownloadApp" data-pwa-install
-        aria-label="Télécharger l’application Oymike sur cet appareil">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>
-        <span>Télécharger l’application</span>
-      </button>
+      <button type="button" class="mh-download" id="mhDownloadApp" data-pwa-install aria-label="Télécharger l’application Oymike sur cet appareil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg> <span class="pwa-install-label">Télécharger l’application</span></button>
       <button type="button" class="mh-logout" id="mhLogout">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 8l-4 4 4 4M6 12h9"/></svg>
         <span>Se déconnecter</span>
@@ -449,7 +446,7 @@
 
       <section id="panel-orders" class="panel tab-panel" hidden data-ws-rubric="ops">
 <div id="wsOrderBoard" class="ws-board" aria-live="polite"><nav class="ws-board-filters" id="wsOrderFilters" aria-label="Filtrer les commandes"></nav><div class="ws-board-list" id="wsOrderBoardList"></div><p class="ws-empty" id="wsOrderBoardEmpty" hidden>Aucune commande dans ce filtre.</p></div>
-        <div class="panel-head ws-secondary-head"><div><span class="eyebrow">SUIVI CLIENT</span><h3>Options et liste détaillée</h3><p>Les mises à jour apparaissent automatiquement pendant que cette page est ouverte. Les clients commandent sans créer de compte.</p></div><button id="refreshOrders" class="button outline" type="button">Actualiser</button></div>
+        <div class="panel-head ws-secondary-head" data-m15-settings><div><span class="m15-badge">RÉGLAGES — pas l’activité en cours</span><span class="eyebrow">SUIVI CLIENT</span><h3>Options et liste détaillée</h3><p>Les mises à jour apparaissent automatiquement pendant que cette page est ouverte. Les clients commandent sans créer de compte.</p></div><button id="refreshOrders" class="button outline" type="button">Actualiser</button></div>
         <details class="ws-board-more" id="wsOrderBoardMore"><summary>Liste détaillée, recherche et restrictions clients</summary>
         <div class="filters"><select id="orderStatusFilter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="pending">À confirmer</option><option value="confirmed">Confirmées</option><option value="preparing">En préparation</option><option value="ready">Prêtes</option><option value="out_for_delivery">En livraison</option><option value="completed">Terminées</option><option value="cancelled">Annulées</option><option value="rejected">Refusées</option></select><input id="orderSearch" type="search" placeholder="Référence, nom ou téléphone"></div>
         <div id="orderList" class="order-list"><p class="empty">Chargement des commandes…</p></div>

@@ -85,6 +85,13 @@
   function showApp() {
     loginScreen.hidden = true;
     appShell.hidden = false;
+    // §8 : bouton « Actualiser » — branché à l'affichage de l'espace (le bouton n'existe pas
+    // encore au moment du chargement du script), branché une seule fois.
+    const globalRefresh = document.getElementById('adminGlobalRefresh');
+    if (globalRefresh && globalRefresh.dataset.bound !== '1') {
+      globalRefresh.dataset.bound = '1';
+      globalRefresh.addEventListener('click', refreshCurrentView);
+    }
     // Mission 11 (sous-prompt 3) : au rechargement, on revient sur la vue quittée (y compris
     // « Voir les historiques ») au lieu de revenir systématiquement à la vue d'ensemble.
     let startView = 'overview';
@@ -150,6 +157,27 @@
     await Promise.all([loadDashboard(), loadCodes(), loadBeneficiaries(), loadScanAnalytics(), loadDisplaySettings()]);
     if (state.view === 'activity') await loadActivity();
   }
+  // §8 : « Actualiser » global du PDG. Recharge les données de la vue ouverte, sans recharger la
+  // page ; le résultat (ou l'échec) est toujours visible.
+  async function refreshCurrentView() {
+    const button = document.getElementById('adminGlobalRefresh');
+    if (button) { button.disabled = true; button.textContent = 'Actualisation…'; }
+    try {
+      const view = state.view || document.querySelector('.view:not([hidden])')?.id?.replace('view-', '') || '';
+      if (view === 'finance') await loadFinance();
+      else if (view === 'reward-authorizations') await loadRewardAuthorizations();
+      else if (view === 'merchant-ads') await loadAdminMerchantAds();
+      else if (view === 'suppliers') await loadSupplierSupervision();
+      else if (view === 'merchant-registrations') await window.QRIAAdminRegistrations?.mount?.({ root: document.querySelector('#merchantRegistrationsRoot'), notify: showToast });
+      else await loadDashboard();
+      showToast('Données actualisées.');
+    } catch (error) {
+      showToast(error.message || 'Actualisation impossible.');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Actualiser'; }
+    }
+  }
+
   async function loadDashboard() {
     const data = await api('/api/admin/dashboard');
     $('#statBeneficiaries').textContent = number(data.stats.beneficiaries);
@@ -738,16 +766,18 @@
         <td><div class="bene-cell">${beneAvatar({ logo: '', name: row.beneficiaryName })}<span><strong>${esc(row.beneficiaryName)}</strong><small>${esc(typeLabel(row.beneficiaryType))}</small></span></div></td>
         <td><span class="category-pill">${esc(row.categoryName)}</span></td><td>${status}</td><td><span class="scan-count">${number(row.scanCount)}</span></td>
         <td><div class="row-actions">
-          <button class="icon-action" type="button" title="Aperçu" aria-label="Aperçu" data-action="preview" data-id="${esc(row.id)}">${ICONS.eye}</button>
-          <button class="icon-action" type="button" title="Modifier" aria-label="Modifier" data-action="edit" data-id="${esc(row.id)}">${ICONS.edit}</button>
-          <button class="icon-action" type="button" title="Télécharger PNG" aria-label="Télécharger PNG" data-action="png" data-id="${esc(row.id)}">${ICONS.download}</button>
-          <button class="icon-action" type="button" title="Télécharger SVG" aria-label="Télécharger SVG" data-action="svg" data-id="${esc(row.id)}">${ICONS.file}</button>
-          <button class="icon-action" type="button" title="Copier le lien" aria-label="Copier le lien" data-action="copy" data-id="${esc(row.id)}">${ICONS.link}</button>
-          <button class="icon-action" type="button" title="Imprimer" aria-label="Imprimer" data-action="print" data-id="${esc(row.id)}">${ICONS.print}</button>
-          <button class="icon-action" type="button" title="Historique" aria-label="Historique" data-action="history" data-id="${esc(row.id)}">${ICONS.clock}</button>
-          <button class="icon-action" type="button" title="Attribuer à un gestionnaire" aria-label="Attribuer à un gestionnaire" data-action="assign" data-id="${esc(row.id)}"><svg viewBox="0 0 20 20" fill="none"><circle cx="7" cy="6" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M1.8 17c.5-3.2 2.2-4.7 5.2-4.7 3.1 0 4.8 1.5 5.2 4.7M14.5 6.5v6m-3-3h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
-          ${statusActions}
-          <button class="icon-action is-danger" type="button" title="Supprimer" aria-label="Supprimer" data-action="delete" data-id="${esc(row.id)}">${ICONS.trash}</button>
+          <button class="mini-button is-primary-flat" type="button" data-action="preview" data-id="${esc(row.id)}">Aperçu</button>
+          <button class="mini-button" type="button" data-action="png" data-id="${esc(row.id)}">Télécharger</button>
+          <details class="row-more"><summary aria-label="Plus d’actions" title="Plus d’actions">⋯</summary><div class="row-more-menu">
+            <button type="button" data-action="edit" data-id="${esc(row.id)}">Modifier</button>
+            <button type="button" data-action="svg" data-id="${esc(row.id)}">Télécharger en SVG</button>
+            <button type="button" data-action="copy" data-id="${esc(row.id)}">Copier le lien public</button>
+            <button type="button" data-action="print" data-id="${esc(row.id)}">Imprimer</button>
+            <button type="button" data-action="history" data-id="${esc(row.id)}">Voir l’historique</button>
+            <button type="button" data-action="assign" data-id="${esc(row.id)}">Attribuer à un gestionnaire</button>
+            ${statusActions}
+            <button type="button" class="is-danger" data-action="delete" data-id="${esc(row.id)}">Supprimer ce QR</button>
+          </div></details>
         </div></td>
       </tr>`;
     }).join('');
@@ -1787,7 +1817,11 @@
   $('#financeNext').addEventListener('click', () => { if (state.financePage < pageCount(state.financeOrderTotal, 25)) { state.financePage += 1; loadFinanceOrders().catch((error) => showToast(error.message)); } });
 
   $('#codesTableBody').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-action]'); if (button) handleCodeAction(button.dataset.action, button.dataset.id);
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    // Le menu « Plus d'actions » se referme dès qu'une action est choisie (simplicité).
+    const more = button.closest('details.row-more'); if (more) more.open = false;
+    handleCodeAction(button.dataset.action, button.dataset.id);
   });
   $('#overviewRecent').addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="preview"]'); if (button) handleCodeAction('preview', button.dataset.id);

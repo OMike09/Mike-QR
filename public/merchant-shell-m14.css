@@ -66,6 +66,10 @@
   color: #fff;
 }
 .m14-brand-text strong { font-size: 20px; font-weight: 850; letter-spacing: -.02em; }
+/* §8.2 : le nom de la marque ne doit jamais prendre la couleur du menu. Sur un menu vert, un
+   texte vert devient invisible (contraste mesuré 1,12:1 avant correction). */
+.m14-brand, .m14-brand-text, .m14-brand-text strong { color: #fff; }
+.m14-brand:hover, .m14-brand:hover .m14-brand-text, .m14-brand:hover .m14-brand-text strong { color: #fff; }
 
 /* Le menu rendu par workspace-ui.js : vertical, une ligne par rubrique. */
 .m14-side .ws-menu {
@@ -370,4 +374,51 @@ html[data-interface-custom] .mh-btn-primary {
 @media (max-width: 979px) {
   /* Téléphone : dans le tiroir, pleine largeur, jamais au-dessus du contenu. */
   .m14-side .mh-download { width: 100%; }
+}
+
+/* §8.2 — le nom de la marque dans le menu garde toujours un contraste élevé : aucune règle de
+   lien générique (couleur d'accent) ne doit pouvoir repeindre le texte par-dessus le menu. */
+.m14-side a.m14-brand,
+.m14-side a.m14-brand:link,
+.m14-side a.m14-brand:visited { color: #fff !important; }
+.m14-side a.m14-brand .m14-brand-text,
+.m14-side a.m14-brand .m14-brand-text strong { color: #fff !important; }
+
+/* ==========================================================================================
+   MISSION 15 — §4 commandes : deux catégories, numéro de table proéminent, action unique.
+   ========================================================================================== */
+.ws-order-table {
+  display: inline-flex; align-items: baseline; gap: 7px; margin: 2px 0 8px;
+  padding: 5px 11px; border-radius: 10px; background: rgba(13, 114, 92, .1);
+  border: 1px solid rgba(13, 114, 92, .28); color: #0b5f4c;
+}
+.ws-order-table span { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; }
+.ws-order-table strong { font-size: 19px; font-weight: 850; letter-spacing: -.01em; }
+.ws-order-pay { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.ws-order-pay.is-due { background: #fdf1dc; color: #7a4d05; }
+.ws-order-pay.is-paid { background: #e3f4ec; color: #0b5f4c; }
+.ws-order-settled { font-size: 12px; font-weight: 750; color: #0b5f4c; }
+
+/* Dialogue de validation : lisible, au-dessus de tout, sans dépendre d'un composant externe. */
+.order-settle { max-width: 430px; width: calc(100% - 32px); }
+.order-settle h2 { margin: 0 0 6px; font-size: 19px; }
+.order-settle form { display: grid; gap: 8px; margin-top: 12px; }
+.order-settle label { font-size: 12.5px; font-weight: 700; color: #33423c; }
+.order-settle select, .order-settle input { width: 100%; padding: 10px 11px; border: 1px solid #cfdcd5; border-radius: 10px; font: inherit; }
+.order-settle-error { margin: 4px 0 0; color: #b3261e; font-size: 12.5px; font-weight: 600; }
+/* Lisibilité du dialogue : libellés et explications alignés à gauche (un formulaire centré se lit mal). */
+.order-settle, .order-settle p, .order-settle label, .order-settle h2 { text-align: left; }
+.order-settle .ws-dialog-actions { justify-content: flex-end; }
+.table-detail, .table-detail p, .table-detail dt, .table-detail dd { text-align: left; }
+/* Commandes : la liste détaillée et les restrictions clients sont des RÉGLAGES, pas l'activité en
+   cours. Elles restent accessibles, repliées, sous un intitulé clair (§4.1). */
+.ws-board-more { margin: 14px 0 0; border: 1px solid #dbe6df; border-radius: 12px; background: #f8fbf9; }
+.ws-board-more > summary { cursor: pointer; padding: 12px 14px; font-size: 13px; font-weight: 750; color: #164f41; }
+.ws-board-more > summary::-webkit-details-marker { color: #164f41; }
+.m15-badge { display: inline-block; margin-bottom: 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: #4a5a53; }
+
+/* §4.6 — pastille du compteur de nouvelles commandes dans le menu. */
+.ws-menu .ws-new-orders-badge {
+  margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px;
+  display: inline-grid; place-items: center; background: #b3261e; color: #fff; font-size: 12px; font-weight: 800;
 }

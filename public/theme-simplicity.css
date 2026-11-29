@@ -1,0 +1,128 @@
+/* ============================================================================================
+   SIMPLICITÉ — une seule feuille, chargée en dernier.
+   Objectif : moins de choses à l'écran, des lignes qui ne se chevauchent plus, des zones
+   cliquables plus grandes. Aucune donnée n'est masquée : seuls les décors et les doublons le sont.
+   ============================================================================================ */
+
+/* 1. Liste « Codes QR récemment modifiés » — la grille ne remplissait pas la largeur du panneau,
+      les libellés longs passaient sous la ligne suivante. Une ligne = une grille pleine largeur. */
+.recent-list { display: grid; gap: 6px; }
+.recent-list .recent-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid #E9E9E9;
+  border-radius: 10px;
+  background: #FFFFFF;
+  text-align: left;
+}
+.recent-list .recent-row:first-child { border-top: 1px solid #E9E9E9; }
+.recent-list .recent-row:hover { background: #FAFAF7; border-color: #E0DED4; }
+.recent-list .recent-row-text { min-width: 0; overflow: hidden; }
+.recent-list .recent-row-text strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #2E2E2E; }
+.recent-list .recent-row-text > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font-size: 9px; color: #9A9A9A; }
+.recent-list .recent-row-end { text-align: right; white-space: nowrap; }
+
+/* 2. Doublons de boutons : un seul bouton d'installation par espace, dans la barre du haut. */
+body:not([data-pwa-context]) .page-heading [data-pwa-install],
+.page-heading .pwa-install-button { display: none !important; }
+
+/* 3. Moins de bruit : les rappels décoratifs qui prennent la place du travail utile. */
+.sidebar-tip,
+.privacy-callout,
+.legacy-link { display: none !important; }
+
+/* 4. Cibles cliquables plus franches (doigt, téléphone, gants de cuisine). */
+.button, .nav-item, .mini-button, .icon-action, .link-button { min-height: 40px; }
+.icon-action { width: 38px; height: 38px; }
+.nav-item { min-height: 44px; }
+.recent-list .recent-row { min-height: 54px; }
+
+/* 5. Sur téléphone : les rangées d'actions passent à la ligne au lieu de déborder. */
+@media (max-width: 640px) {
+  .recent-list .recent-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .recent-list .recent-row-end { grid-column: 2; text-align: left; }
+  .row-actions { flex-wrap: wrap; }
+}
+
+/* 6. Tableau « Codes QR » : 3 boutons lisibles par ligne, le reste dans un menu « ⋯ ».
+      (Avant : 10 icônes de 15 px, illisibles sur téléphone et impossibles à viser au doigt.) */
+.row-actions { align-items: center; gap: 6px; flex-wrap: nowrap; }
+.row-actions .mini-button { min-height: 32px; padding: 0 10px; font-size: 10px; white-space: nowrap; }
+.row-actions .mini-button.is-primary-flat { border-color: #D8D4C4; background: #FBF8EA; color: #3B3B33; font-weight: 700; }
+.row-more { position: relative; }
+.row-more > summary { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #E2E2E2; border-radius: 8px; background: #FFFFFF; color: #6B6B6B; font-size: 16px; line-height: 1; cursor: pointer; list-style: none; }
+.row-more > summary::-webkit-details-marker { display: none; }
+.row-more[open] > summary { background: #F3F3F3; color: #111111; }
+.row-more-menu { position: absolute; right: 0; top: 36px; z-index: 12; display: grid; min-width: 214px; padding: 6px; border: 1px solid #E2E2E2; border-radius: 10px; background: #FFFFFF; box-shadow: 0 12px 32px rgba(17,17,17,.12); }
+.row-more-menu button { padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: #3F3F3F; font-size: 11px; text-align: left; }
+.row-more-menu button:hover { background: #F3F3F3; }
+.row-more-menu button.is-danger { color: #A64E3E; }
+.row-more-menu .mini-button.danger { border: 0; background: transparent; padding: 9px 10px; text-align: left; }
+@media (max-width: 640px) {
+  .row-actions { flex-wrap: wrap; }
+  .row-more-menu { position: static; margin-top: 6px; box-shadow: none; }
+}
+
+/* 7. Téléphone : 4 cartes de chiffres en 2 × 2, sans trou. */
+@media (max-width: 700px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stats-grid .stat-card, .stats-grid .stat-card:last-child { grid-column: auto; min-height: 96px; }
+  .stat-card { padding: 13px 14px 12px; }
+  .stat-number { font-size: 23px; }
+  .page-heading { gap: 10px; }
+  .page-heading p { display: none; }
+  .overview-grid { grid-template-columns: 1fr; }
+}
+
+/* 8. Marchand : « Vue d'ensemble » n'est PAS une action, c'est une rubrique du menu.
+      Elle prend la place de « Scanner » et casse l'ordre voulu (activité d'abord).
+      On la garde accessible depuis le menu latéral « Vue d'ensemble » uniquement. */
+.mh-action.is-overview { display: none !important; }
+@media (max-width: 700px) {
+  /* Une seule rangée d'actions, deux boutons lisibles. */
+  .mh-actions { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .mh-action { min-height: 84px !important; }
+}
+
+/* 9. Deux actions rouges dans le même menu, c'est une hésitation au moment de cliquer.
+      « Suspendre » est réversible → ton d'avertissement ; seul « Supprimer » reste rouge. */
+.row-more-menu .mini-button.danger { color: #8A6A16; }
+.row-more-menu .mini-button.danger:hover { background: #FBF6E4; }
+
+/* 10. PDG : un seul bouton d'installation, dans la barre du haut, compact pour ne jamais
+       chevaucher « Système opérationnel » ni « Créer un QR code ». Il reste TOUJOURS visible :
+       le module explique quoi faire si le navigateur ne propose pas l'installation. */
+.topbar-actions [data-pwa-install] {
+  display: inline-flex !important;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #E2E2E2;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #4C4C4C;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.topbar-actions [data-pwa-install]:hover { background: #F7F7F4; }
+@media (max-width: 900px) {
+  .topbar-actions .system-status { display: none; }   /* le statut n'a pas besoin de la place du bouton */
+  .topbar-actions [data-pwa-install] .pwa-install-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 700px) {
+  .topbar-actions { gap: 6px; }
+  .topbar-actions [data-pwa-install] { padding: 0 9px; }
+}
+
+/* 11. Partout : un bouton d'installation ne doit JAMAIS rester affiché sous forme de pastille
+       vide (icône seule ou libellé non rendu). Tout le texte reste sur une ligne, centré, et le
+       bouton disparaît s'il n'a rien à montrer. */
+[data-pwa-install] { line-height: 1.15; }
+[data-pwa-install] > span,
+[data-pwa-install] .pwa-install-label { white-space: nowrap; }
+[data-pwa-install]:empty { display: none !important; }

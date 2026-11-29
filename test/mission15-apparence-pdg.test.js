@@ -36,8 +36,10 @@ const LISIBLE = {
   font: 'georgia', baseSize: 18, weight: 500, lineHeight: 1.6, radius: 18,
 };
 
-test('§9 — palette de 9 couleurs et 6 polices, toutes nommées', () => {
-  assert.equal(appearance.COLOR_KEYS.length, 9);
+test('§9 — palette de couleurs et 6 polices, toutes nommées', () => {
+  // §9 : le PDG règle aussi la couleur des PRIX → 10 couleurs réglables.
+  assert.equal(appearance.COLOR_KEYS.length, 10);
+  assert.ok(appearance.COLOR_KEYS.some(([key]) => key === 'price'), 'la couleur des prix est réglable');
   assert.equal(appearance.FONTS.length, 6);
   for (const [, label] of appearance.COLOR_KEYS) assert.ok(label && label.length > 2, 'chaque couleur a un libellé lisible');
   const ids = appearance.FONTS.map(([id]) => id);
@@ -77,7 +79,7 @@ test('§9 — une apparence illisible est refusée, avec la paire fautive nommé
   const pair = bad.pairs.find((p) => p.label === 'Texte du menu sur le menu');
   assert.equal(pair.ok, false);
   assert.ok(pair.ratio < 4.5);
-  assert.equal(bad.pairs.length, 5, 'les 5 paires de texte sont toujours contrôlées');
+  assert.equal(bad.pairs.length, 6, 'les 6 paires de texte sont toujours contrôlées (dont les prix)');
   assert.equal(appearance.readability(LISIBLE.colors).every((p) => p.ok), true, 'la palette par défaut reste lisible');
   assert.equal(appearance.validate(LISIBLE).ok, true);
 });

@@ -171,6 +171,7 @@
     }
     $$('button[data-rubric]', menu).forEach((button) => button.addEventListener('click', () => open(button.dataset.rubric)));
     bindSubMenu();
+    applyOrderCounter();
   }
 
   // Mission 14 : le sous-menu de « Mon équipe » est rendu AVEC le menu (même passage HTML), donc
@@ -559,59 +560,130 @@
     const items = Array.isArray(order.items) ? order.items : [];
     const money = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(value) || 0)} XOF`;
     const time = (value) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(date); };
-    const quick = {
-      pending: [['confirmed', 'Confirmer']], confirmed: [['preparing', 'Préparer']], preparing: [['ready', 'Prête']],
-      ready: [['completed', 'Terminer']], out_for_delivery: [['completed', 'Terminée']],
-    }[order.status] || [];
+    // §4.3 : une SEULE action sur une commande non réglée. Elle valide et confirme le paiement.
+    const settled = PAID.includes(order.paymentStatus) && order.status === 'completed';
+    const quick = settled ? [] : [['settle', 'Valider et confirmer le paiement']];
     const place = order.servicePointName || order.tableName || order.deliveryAddress || 'Retrait';
+    const tableNumber = order.tableNumber || (String(order.servicePointName || '').match(/Table\s*([A-Za-z0-9-]+)/i) || [])[1] || '';
+    const paymentLabel = settled ? 'Payée' : (order.paymentStatus === 'partially_paid' ? 'Paiement partiel'
+      : (UNPAID.includes(order.paymentStatus) ? 'Paiement à confirmer' : 'Paiement à confirmer'));
     return `<article class="ws-order${isNew ? ' is-new' : ''}${order.status === 'ready' ? ' is-ready' : ''}${['cancelled', 'rejected'].includes(order.status) ? ' is-cancelled' : ''}" data-order-card="${esc(order.id)}">
       <header class="ws-order-head">
         <div><span class="ws-order-ref">${esc(order.reference || '—')}</span>
           <span class="ws-order-tag${isNew ? ' is-new' : ''}">${isNew ? 'Nouvelle' : time(order.createdAt)}</span></div>
         <span class="ws-order-status ${esc(order.status)}">${esc(statusLabels[order.status] || order.status)}</span>
       </header>
+      ${tableNumber ? `<div class="ws-order-table" aria-label="Numéro de table"><span>TABLE</span><strong>${esc(tableNumber)}</strong></div>` : ''}
       <div class="ws-order-meta">
-        <span><strong>${esc(order.customerName || 'Client')}</strong></span>
+        <span><strong>${esc(order.customerName || 'Client non identifié')}</strong></span>
         <span>${esc(place)}</span>
         <span>${esc(time(order.createdAt))}</span>
+        <span class="ws-order-pay${settled ? ' is-paid' : ' is-due'}">${esc(paymentLabel)}</span>
       </div>
       <ul class="ws-order-items">${items.slice(0, 4).map((item) => `<li><span><span class="ws-qty">${Number(item.quantity) || 0}×</span> ${esc(item.name)}</span></li>`).join('') || '<li><span>Aucun article détaillé</span></li>'}${items.length > 4 ? `<li><span class="muted">+ ${items.length - 4} autre(s) article(s)</span></li>` : ''}</ul>
       <footer class="ws-order-foot">
         <span class="ws-order-total">${money(order.totalAmountXof)}</span>
         <span class="ws-order-actions">
           ${quick.map(([next, label]) => `<button type="button" class="is-primary" data-order-next="${esc(order.id)}" data-order-status="${esc(next)}">${esc(label)}</button>`).join('')}
+          ${settled ? '<span class="ws-order-settled">✓ Validée et payée</span>' : ''}
           <button type="button" data-order-detail="${esc(order.id)}">Détail</button>
         </span>
       </footer>
     </article>`;
   }
 
+  // §4.1 du prompt : DEUX catégories principales seulement.
+  //   · « Nouvelle commande » : tout ce qui attend une validation (y compris une commande déjà
+  //     acceptée mais pas encore réglée) ;
+  //   · « Validée et payée » : validée ET paiement confirmé.
+  // Une commande validée dont le paiement reste à confirmer n'est jamais présentée comme payée :
+  // elle reste dans « Nouvelle commande » avec un avertissement explicite. Les annulations et
+  // anomalies restent dans l'historique, pas dans ces deux catégories (§4.5).
+  // « not_recorded » = aucun paiement enregistré (valeur par défaut du serveur) : jamais payé.
+  const PAID = ['paid', 'confirmed', 'succeeded'];
+  const UNPAID = ['not_recorded', 'unpaid', 'pending', ''];
   const FILTERS = [
-    { id: 'new', label: 'Nouvelles', statuses: ['pending'] },
-    { id: 'preparing', label: 'En préparation', statuses: ['confirmed', 'preparing'] },
-    { id: 'ready', label: 'Prêtes', statuses: ['ready', 'out_for_delivery'] },
-    { id: 'done', label: 'Terminées', statuses: ['completed'] },
-    { id: 'cancelled', label: 'Annulées', statuses: ['cancelled', 'rejected'] },
+    { id: 'new', label: 'Nouvelle commande', statuses: ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'],
+      match: (order) => !PAID.includes(order.paymentStatus) },
+    { id: 'settled', label: 'Validée et payée', statuses: ['completed'],
+      match: (order) => PAID.includes(order.paymentStatus) },
   ];
-  const board = { filter: 'new', orders: [] };
+  const matchesFilter = (row, order) => row.statuses.includes(order.status) && (!row.match || row.match(order));
+  const board = { filter: 'new', orders: [], pendingCount: 0 };
 
   function renderBoard() {
     const list = $('#wsOrderBoardList'); const filters = $('#wsOrderFilters'); const empty = $('#wsOrderBoardEmpty');
     if (!list || !filters) return;
-    const counts = Object.fromEntries(FILTERS.map((row) => [row.id, board.orders.filter((order) => row.statuses.includes(order.status)).length]));
+    const counts = Object.fromEntries(FILTERS.map((row) => [row.id, board.orders.filter((order) => matchesFilter(row, order)).length]));
     filters.innerHTML = FILTERS.map((row) => `<button type="button" data-board-filter="${row.id}" aria-pressed="${board.filter === row.id}">${esc(row.label)}<span class="ws-count">${counts[row.id]}</span></button>`).join('');
     $$('[data-board-filter]', filters).forEach((button) => button.addEventListener('click', () => { board.filter = button.dataset.boardFilter; renderBoard(); }));
-    const filter = FILTERS.find((row) => row.id === board.filter);
-    const rows = board.orders.filter((order) => filter.statuses.includes(order.status));
+    const filter = FILTERS.find((row) => row.id === board.filter) || FILTERS[0];
+    const rows = board.orders.filter((order) => matchesFilter(filter, order));
     list.innerHTML = rows.map((order) => orderCard(order, window.__wsStatusLabels || {})).join('');
     if (empty) empty.hidden = rows.length > 0;
     const badge = $('#tileOrdersCount');
     if (badge) { badge.textContent = String(counts.new || 0); badge.hidden = !counts.new; }
+    // §4.6 : « Commandes – N nouvelles ». Le compteur est mémorisé puis réappliqué au menu, car
+    // celui-ci est re-rendu à chaque changement de page (une pastille posée une seule fois
+    // disparaîtrait au premier clic).
+    if (board.orders.length) {
+      board.pendingCount = board.orders.filter((order) => !PAID.includes(order.paymentStatus)).length;
+    }
+    applyOrderCounter();
     const hint = $('#tileOrdersHint');
     if (hint) hint.textContent = counts.new ? `${counts.new} nouvelle${counts.new > 1 ? 's' : ''} à traiter` : 'Recevoir et traiter';
   }
 
   function setOrders(orders) { board.orders = Array.isArray(orders) ? orders : []; renderBoard(); }
+
+  // §4.6 — compteur « Commandes – N nouvelles », visible dans le menu sur toutes les pages.
+  function orderCounterLabel() {
+    const count = Number(board.pendingCount) || 0;
+    return count ? ` · ${count} nouvelle${count > 1 ? 's' : ''}` : '';
+  }
+  // Le compteur vient du SERVEUR (jamais du navigateur) : il reste juste même si la liste des
+  // commandes n'a pas encore été chargée (page d'accueil, tables, équipe…).
+  let counterTimer = 0;
+  async function refreshNewOrdersCounter() {
+    try {
+      const response = await fetch('/api/merchant/orders/new-count', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => null);
+      const count = Number(payload?.data?.count);
+      if (Number.isFinite(count)) { board.pendingCount = count; applyOrderCounter(); }
+    } catch (_) { /* hors ligne : on garde la dernière valeur connue */ }
+  }
+  function startOrderCounter() {
+    refreshNewOrdersCounter();
+    clearInterval(counterTimer);
+    counterTimer = setInterval(refreshNewOrdersCounter, 30000);
+  }
+
+  function applyOrderCounter() {
+    const label = orderCounterLabel();
+    document.documentElement.style.setProperty('--ws-new-orders', `"${label}"`);
+    const entry = document.querySelector('.ws-menu button[data-rubric="ops"] .ws-label');
+    if (entry) entry.dataset.counter = label;
+    // Une seule pastille par entrée de menu : on retire les anciennes avant d'en poser une.
+    document.querySelectorAll('.ws-new-orders-badge').forEach((node) => node.remove());
+    // Le badge historique de l'accueil (.ws-count-badge) affiche déjà CE chiffre : on ne le
+    // double pas. Un seul compteur visible par entrée de menu.
+    if (board.pendingCount && !document.querySelector('#workspaceMenu [data-rubric="ops"] .ws-count-badge')) {
+      // Une seule entrée de menu peut être visible (menu latéral OU rail) : on n'ajoute la
+      // pastille qu'à la PREMIÈRE entrée réellement affichée, jamais dans un exemplaire caché.
+      const entries = [...document.querySelectorAll('.ws-menu button[data-rubric="ops"], .ws-menu button[data-tab="orders"]')]
+        .filter((node) => node.offsetParent !== null);
+      const target = entries[0];
+      if (target) {
+        const badge = document.createElement('span');
+        badge.className = 'ws-new-orders-badge';
+        badge.textContent = String(board.pendingCount);
+        badge.setAttribute('aria-label', `${board.pendingCount} commande${board.pendingCount > 1 ? 's' : ''} nouvelle${board.pendingCount > 1 ? 's' : ''}`);
+        target.appendChild(badge);
+      }
+    }
+    document.querySelectorAll('[data-new-orders-count]').forEach((node) => { node.textContent = label; });
+  }
 
   // La prise de commande assistée doit exister pour y rediriger le scan (sinon on reste sur le scan).
   function hasAssistedPanel() { return Boolean(document.getElementById('panel-assisted')); }
@@ -669,6 +741,7 @@
       $$('[data-rail]', rail).forEach((button) => button.addEventListener('click', () => open(button.dataset.rail)));
     }
     renderRail();
+    startOrderCounter();
     // Tuiles d'accueil : toujours présentes, jamais masquées.
     renderHomeTiles();
     $$('[data-home-action]').forEach((button) => button.addEventListener('click', () => {
@@ -782,6 +855,7 @@
     open, openTab, openRubric, openItem, renderMenu, renderHub, togglePin, setOrders, renderScanResult, applyTypography,
     loadAppearance, renderAppearance, applyAppearance, get appearance() { return { ...appearanceState }; },
     scanMessage, setGreeting, orderCard, showBackBar, renderRail, renderHomeTiles, restoreView, toggleTiles,
+    refreshOrderCounter: refreshNewOrdersCounter,
     get active() { return state.active; },
     get pins() { return new Set(state.pins); },
     RUBRICS, FILTERS,

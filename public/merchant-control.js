@@ -864,6 +864,20 @@
   $('#globalOrderSearch').addEventListener('input',(event)=>{clearTimeout(state.globalOrderSearchTimer);state.globalOrderSearchTimer=setTimeout(()=>{state.globalOrderSearch=event.target.value.trim();state.globalOrderPage=1;loadGlobalOrders();},240);});
   $('#globalOrderPrev').addEventListener('click',()=>{if(state.globalOrderPage>1){state.globalOrderPage--;loadGlobalOrders();}});
   $('#globalOrderNext').addEventListener('click',()=>{if(state.globalOrderPage<Math.ceil(state.globalOrderTotal/25)){state.globalOrderPage++;loadGlobalOrders();}});
+  // §8 : « Actualiser » recharge la liste, le détail sélectionné et les commandes, sans
+  // recharger la page ni perdre la sélection. Échec éventuel affiché, jamais masqué.
+  $('#controlRefresh')?.addEventListener('click', async () => {
+    const button = $('#controlRefresh');
+    if (button) { button.disabled = true; button.textContent = 'Actualisation…'; }
+    try {
+      await loadMerchants({ keepSelection: true, refreshSelectedDetail: true, loadSelectedDetail: true });
+      if (document.getElementById('controlGlobalOrders')) await loadGlobalOrders();
+    } catch (error) {
+      if (typeof toast === 'function') toast(`Actualisation impossible : ${error.message}`);
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Actualiser'; }
+    }
+  });
   $('#controlLogout').addEventListener('click',async()=>{try{if(state.role==='admin')await api('/api/auth/logout',{method:'POST',body:'{}'});else await api('/api/manager/auth/logout',{method:'POST',body:'{}'});}catch(_){}clearControlSession();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.role&&canRefreshListInBackground())loadMerchants({keepSelection:true}).catch(()=>{});});
   boot();
