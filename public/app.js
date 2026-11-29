@@ -85,7 +85,12 @@
       if (!reponse.ok) {
         // Messages fournis par le serveur : un seul endroit décide du texte, pas l'interface.
         const motif = donnees?.details?.motif;
-        afficherMessage((donnees.error || 'Connexion impossible. Réessayez.') + (motif ? ` Motif : ${motif}` : ''), 'erreur');
+        // `essais_restants` n'est renseigné que si l'identifiant existe : on l'affiche à part,
+        // sans jamais modifier le message principal (qui reste identique dans tous les cas).
+        const restants = donnees?.details?.essais_restants;
+        afficherMessage((donnees.error || 'Connexion impossible. Réessayez.')
+          + (motif ? ` Motif : ${motif}` : '')
+          + (restants !== undefined ? ` Essais restants avant verrouillage : ${restants}.` : ''), 'erreur');
         champMotDePasse.value = '';
         champMotDePasse.focus();
         return;

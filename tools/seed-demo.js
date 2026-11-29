@@ -24,10 +24,17 @@ async function seed(pool, options = {}) {
   try {
     await client.query('BEGIN');
     const upsertUser = async ({ email, username, displayName }, { admin = false } = {}) => {
-      const existing = await client.query('SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL', [email]);
+      // Un compte peut déjà exister sous le même identifiant sans e-mail (compte créé à la main) :
+      // on le retrouve par e-mail OU par identifiant, sinon l'insertion violerait l'unicité.
+      const existing = await client.query(
+        `SELECT id FROM users WHERE deleted_at IS NULL AND (lower(email) = lower($1) OR lower(username) = lower($2))`,
+        [email, username]);
       if (existing.rowCount) {
-        await client.query('UPDATE users SET display_name = $2, password_hash = $3, status = $4, is_platform_admin = $5 WHERE id = $1',
-          [existing.rows[0].id, displayName, hash, 'active', admin]);
+        await client.query(
+          `UPDATE users SET display_name = $2, password_hash = $3, status = $4, is_platform_admin = $5,
+                  email = COALESCE(NULLIF(email, ''), $6), email_verified_at = COALESCE(email_verified_at, now())
+            WHERE id = $1`,
+          [existing.rows[0].id, displayName, hash, 'active', admin, email]);
         return existing.rows[0].id;
       }
       const { rows } = await client.query(
