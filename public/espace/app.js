@@ -17,18 +17,36 @@ window.APP = (() => {
     vueCourante: '',
   };
 
-  const RUBRIQUES = [
-    { cle: 'tableau-de-bord', titre: 'Tableau de bord', vue: () => VUES.tableauDeBord },
-    { cle: 'etablissement', titre: 'Mon établissement', vue: () => VUES.etablissement },
-    { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories },
-    { cle: 'produits', titre: 'Mes produits', vue: () => VUES.produits },
-    { cle: 'tables', titre: 'Mes tables', vue: () => TABLES.vue },
-    { cle: 'tables-stats', titre: 'Statistiques de scans', vue: () => TABLES.vueStats, horsMenu: true },
-    { cle: 'commandes', titre: 'Commandes', vue: () => VUES.commandes, bientot: true },
-    { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES.equipe, bientot: true },
-    { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme },
-    { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte },
-  ];
+  // L'espace est fixé par la page qui nous sert : /espace/ (marchand) ou /equipe/ (personnel).
+  // Les deux partagent les mêmes scripts et les mêmes routes ; seules les rubriques diffèrent.
+  const ESPACE = (document.getElementById('coquille') || {}).dataset
+    ? (document.getElementById('coquille').dataset.espace || 'marchand') : 'marchand';
+
+  /** Rubriques visibles : on n'affiche que ce que le compte peut réellement ouvrir. */
+  function rubriques() {
+    const peut = (etat.compte && etat.compte.peut) || {};
+    const toutes = [
+      { cle: 'tableau-de-bord', titre: 'Tableau de bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'] },
+      { cle: 'etablissement', titre: 'Mon établissement', vue: () => VUES.etablissement, espaces: ['marchand'] },
+      { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'] },
+      { cle: 'produits', titre: 'Mes produits', vue: () => VUES.produits, espaces: ['marchand'] },
+      { cle: 'tables', titre: 'Mes tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
+      { cle: 'tables-stats', titre: 'Statistiques de scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
+        horsMenu: true, si: () => peut.stats },
+      { cle: 'commandes', titre: 'Commandes', vue: () => VUES_COMMANDES.commandes(), espaces: ['marchand', 'personnel'], si: () => peut.commandes },
+      { cle: 'commandes-payees', titre: 'Commandes validées et payées',
+        vue: () => VUES_COMMANDES.commandesPayees(), espaces: ['marchand', 'personnel'], si: () => peut.commandes },
+      { cle: 'historique', titre: 'Historique des commandes', vue: () => VUES_COMMANDES.historique(),
+        espaces: ['marchand', 'personnel'], si: () => peut.commandes },
+      { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
+      { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand'],
+        si: () => peut.gererTables || peut.equipe },
+      { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
+    ];
+    return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
+      && (!rubrique.si || rubrique.si()));
+  }
+  let RUBRIQUES = [];
 
   const ICONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
 
@@ -40,10 +58,11 @@ window.APP = (() => {
   }
 
   function construireMenu() {
+    RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
     menu.innerHTML = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu).map((rubrique) => `
       <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}">${ICONE}<span>${echapper(rubrique.titre)}</span>
-        ${rubrique.bientot ? '<span class="puce-bientot">bientôt</span>' : ''}</a>`).join('')
+        ${rubrique.cle === 'commandes' && etat.compteurs && etat.compteurs.nouvelles ? `<span class="puce-nombre">${etat.compteurs.nouvelles}</span>` : ''}</a>`).join('')
       + '<div class="separateur"></div>'
       + `<button class="bouton discret" type="button" id="deconnexion" style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
@@ -54,6 +73,17 @@ window.APP = (() => {
       try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) { /* cookie effacé côté serveur de toute façon */ }
       window.location.assign('/?deconnexion=1');
     });
+  }
+
+  /** Relit les droits effectifs (ils peuvent changer pendant la session, côté serveur). */
+  async function rafraichirDroits() {
+    const etatComplet = await API.get('/api/equipe/etat', { silencieux: true });
+    etat.compte = { ...(etat.compte || {}), ...etatComplet.compte, peut: etatComplet.peut,
+      permissions: etatComplet.permissions, espace: etatComplet.espace };
+    if (!etat.etablissement && etatComplet.etablissement) etat.etablissement = etatComplet.etablissement;
+    RUBRIQUES = rubriques();
+    construireMenu();
+    return etatComplet;
   }
 
   function afficherEtablissement() {
@@ -91,6 +121,7 @@ window.APP = (() => {
 
   async function afficherVue() {
     const cle = (window.location.hash.replace(/^#\/?/, '') || 'tableau-de-bord').split('?')[0];
+    if (!RUBRIQUES.length) RUBRIQUES = rubriques();
     const rubrique = RUBRIQUES.find((r) => r.cle === cle) || RUBRIQUES[0];
     const conteneur = document.getElementById('vue');
     viderMessages();
@@ -101,6 +132,12 @@ window.APP = (() => {
     etat.vueCourante = rubrique.cle;
     // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    // Les droits affichés viennent du serveur. On les relit à chaque changement de rubrique
+    // (un droit retiré pendant la session doit disparaître du menu sans reconnexion).
+    try {
+      if (!etat.droitsFrais) await rafraichirDroits();
+      etat.droitsFrais = true;
+    } catch (_) { /* l'erreur réelle sera montrée par la vue elle-même */ }
     conteneur.innerHTML = UI.chargement('Chargement…');
 
     // Chaque affichage porte un numéro. Une vue lente (rafraîchissement d'une liste, réseau)
@@ -118,6 +155,10 @@ window.APP = (() => {
       await rubrique.vue()(cible, etat);
       if (monRendu !== etat.rendu) return;
       conteneur.replaceChildren(cible);
+      // La rubrique ouverte peut avoir changé le contenu du menu (compteurs, droits) : on le
+      // reconstruit et on remet la marque « page courante », sinon deux entrées semblent actives.
+      construireMenu();
+      marquerMenu(rubrique.cle);
     } catch (erreur) {
       if (erreur.code === 'SESSION') return;
       if (monRendu !== etat.rendu) return;
@@ -176,6 +217,7 @@ window.APP = (() => {
   }
 
   async function demarrer() {
+    if (ESPACE === 'personnel') { await demarrerPersonnel(); return; }
     let reponse;
     try {
       reponse = await API.appel('/api/merchant/state', { silencieux: false }).then((data) => ({ ok: true, data }))
@@ -215,6 +257,44 @@ window.APP = (() => {
     THEMES.appliquer(etat.etablissement?.theme || 'vert_blanc');
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
+    construireMenu();
+    afficherEtablissement();
+    menuMobile();
+    await afficherVue();
+    window.addEventListener('hashchange', afficherVue);
+  }
+
+  /** Démarrage de /equipe/ : l'état vient de /api/equipe/etat, qui ne demande aucun droit marchand. */
+  async function demarrerPersonnel() {
+    const demarrage = document.getElementById('demarrage');
+    let donnees;
+    try {
+      donnees = await API.get('/api/equipe/etat');
+    } catch (erreur) {
+      if (erreur.code === 'SESSION' || erreur.status === 401) return;   // redirection déjà lancée
+      demarrage.innerHTML = `<div class="carte-publique"><h1>Espace indisponible</h1>
+        <div class="message erreur">${echapper(erreur.message)}</div>
+        <button class="bouton" type="button" id="reessayer-equipe">Réessayer</button>
+        <p class="petit-texte" style="margin-top:14px"><a href="/">Revenir à la page de connexion</a></p></div>`;
+      demarrage.querySelector('#reessayer-equipe')?.addEventListener('click', () => window.location.reload());
+      return;
+    }
+    etat.compte = { ...donnees.compte, peut: donnees.peut, permissions: donnees.permissions };
+    etat.etablissement = donnees.etablissement;
+    etat.droitsFrais = true;
+    if (!etat.etablissement) {
+      demarrage.innerHTML = `<div class="carte-publique"><h1>Aucun établissement</h1>
+        <div class="message avertissement">Votre compte n’est rattaché à aucun établissement.
+        Demandez à votre responsable de vous ajouter à son équipe.</div>
+        <a class="bouton secondaire" href="/?deconnexion=1">Se déconnecter</a></div>`;
+      return;
+    }
+    THEMES.appliquer((etat.etablissement && etat.etablissement.theme) || 'vert_blanc');
+    demarrage.hidden = true;
+    document.getElementById('coquille').hidden = false;
+    // Les droits effectifs d'abord, le menu ensuite : on n'affiche jamais une rubrique
+    // que le serveur refuserait d'ouvrir.
+    try { await rafraichirDroits(); } catch (_) { /* le menu restera minimal, sans erreur */ }
     construireMenu();
     afficherEtablissement();
     menuMobile();

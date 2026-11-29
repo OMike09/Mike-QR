@@ -1,0 +1,287 @@
+{
+  "date": "2026-11-29T14:16:09.752Z",
+  "resultats": [
+    {
+      "numero": 1,
+      "intitule": "l’administrateur de la plateforme se connecte",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "numero": 2,
+      "intitule": "deux établissements de recette sont créés par le parcours d’inscription",
+      "ok": true,
+      "detail": "maquis HTTP 201 · restaurant HTTP 201"
+    },
+    {
+      "numero": 3,
+      "intitule": "les deux établissements existent en base, avec deux propriétaires distincts",
+      "ok": true,
+      "detail": "maquis-recette5, resto-recette5"
+    },
+    {
+      "numero": 4,
+      "intitule": "trois commandes clients sont enregistrées (deux établissements)",
+      "ok": true,
+      "detail": "HTTP 201/201/201"
+    },
+    {
+      "numero": 5,
+      "intitule": "le serveur calcule le total, sans faire confiance au client",
+      "ok": true,
+      "detail": "6700 F CFA"
+    },
+    {
+      "numero": 6,
+      "intitule": "le gérant du maquis se connecte",
+      "ok": true,
+      "detail": "maquis-recette5"
+    },
+    {
+      "numero": 7,
+      "intitule": "l’espace marchand s’ouvre avec les nouvelles rubriques",
+      "ok": true,
+      "detail": "commandes, validées et payées, historique"
+    },
+    {
+      "numero": 8,
+      "intitule": "la rubrique porte le titre exact « Commandes validées et payées »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 9,
+      "intitule": "aucune rubrique n’est marquée « bientôt »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 10,
+      "intitule": "la commande du client apparaît sans actualisation, avec sa référence",
+      "ok": true,
+      "detail": "CMD-00001 · MAQUIS"
+    },
+    {
+      "numero": 11,
+      "intitule": "le numéro affiché porte le code de l’établissement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 12,
+      "intitule": "l’acceptation est enregistrée en base avec l’auteur et l’heure",
+      "ok": true,
+      "detail": "Gérant Maquis"
+    },
+    {
+      "numero": 13,
+      "intitule": "un produit indisponible sort du total, la ligne reste enregistrée",
+      "ok": true,
+      "detail": "700 F CFA, 1 ligne(s) retirée(s)"
+    },
+    {
+      "numero": 14,
+      "intitule": "passage à « En préparation » enregistré (preparing)",
+      "ok": true,
+      "detail": "preparing"
+    },
+    {
+      "numero": 15,
+      "intitule": "passage à « Prête » enregistré (ready)",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "numero": 16,
+      "intitule": "passage à « Servie / remise » enregistré (served)",
+      "ok": true,
+      "detail": "served"
+    },
+    {
+      "numero": 17,
+      "intitule": "une commande servie mais non payée apparaît dans « Servies, à encaisser »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 18,
+      "intitule": "le paiement est réellement écrit, puis confirmé (commande payée)",
+      "ok": true,
+      "detail": "payment_status=paid, 1 paiement(s)"
+    },
+    {
+      "numero": 19,
+      "intitule": "la commande figure dans « Commandes validées et payées »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 20,
+      "intitule": "le détail du paiement nomme qui a validé et confirmé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 21,
+      "intitule": "le refus exige un motif, conservé avec son auteur",
+      "ok": true,
+      "detail": "Produit épuisé en cuisine"
+    },
+    {
+      "numero": 22,
+      "intitule": "la commande refusée quitte la liste des commandes à traiter",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 23,
+      "intitule": "le mot de passe initial est affiché une seule fois, avec l’identifiant",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 24,
+      "intitule": "le compte de la serveuse existe, rattaché au bon établissement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 25,
+      "intitule": "le changement de mot de passe est imposé à la première connexion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 26,
+      "intitule": "la serveuse n’a aucun droit sensible (équipe, catalogue, confirmation d’argent, établissement)",
+      "ok": true,
+      "detail": "12 droits au total"
+    },
+    {
+      "numero": 27,
+      "intitule": "aucune autorisation d’administration n’a été accordée à la serveuse par défaut",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 28,
+      "intitule": "la serveuse se connecte avec le mot de passe initial",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "numero": 29,
+      "intitule": "l’espace du personnel n’affiche ni catalogue ni équipe",
+      "ok": true,
+      "detail": "Mes tables | Commandes | Commandes validées et payées | Historique des commandes | Mon compte | Se déconnecter"
+    },
+    {
+      "numero": 30,
+      "intitule": "ses boutons de table se limitent à ce qu’il peut faire (libérer / occuper)",
+      "ok": true,
+      "detail": "RENDRE DISPONIBLE / RENDRE DISPONIBLE"
+    },
+    {
+      "numero": 31,
+      "intitule": "aucune image de QR n’est demandée à un compte qui n’a pas le droit QR",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 32,
+      "intitule": "le bouton « Se déconnecter » est présent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 33,
+      "intitule": "« Se déconnecter » est bien en bas du menu",
+      "ok": true,
+      "detail": "21 px sous le dernier lien"
+    },
+    {
+      "numero": 34,
+      "intitule": "une nouvelle commande arrive pendant que la serveuse est connectée",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 35,
+      "intitule": "la serveuse voit la nouvelle commande dans son espace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 36,
+      "intitule": "elle peut accepter (droit accordé)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 37,
+      "intitule": "elle peut enregistrer un paiement (droit du rôle serveuse) mais pas le confirmer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 38,
+      "intitule": "elle ne peut pas annuler une commande (droit absent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 39,
+      "intitule": "le responsable peut retirer un droit que le rôle accorde",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "numero": 40,
+      "intitule": "après le retrait, le bouton d’encaissement disparaît de son écran",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "numero": 41,
+      "intitule": "l’API refuse l’encaissement à la serveuse, même en contournant l’interface",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "numero": 42,
+      "intitule": "l’API lui refuse aussi la confirmation d’un paiement",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "numero": 43,
+      "intitule": "une serveuse du maquis ne voit pas les commandes du restaurant",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "numero": 44,
+      "intitule": "le gérant du restaurant ne voit que les commandes de son établissement",
+      "ok": true,
+      "detail": "CMD-00001 · RESTO- | Table 91 · 14:15 | Nouvelle | En attente | Client Resto | 1× | Poisson "
+    },
+    {
+      "numero": 45,
+      "intitule": "la recherche dans l’historique renvoie la bonne commande",
+      "ok": true,
+      "detail": "1 ligne(s)"
+    },
+    {
+      "numero": 46,
+      "intitule": "aucun débordement horizontal sur téléphone",
+      "ok": true,
+      "detail": "0 px"
+    },
+    {
+      "numero": 47,
+      "intitule": "aucune erreur JavaScript pendant tout le parcours",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

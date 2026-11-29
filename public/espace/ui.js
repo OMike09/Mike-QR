@@ -63,7 +63,11 @@ window.UI = (() => {
 
   /** Modale construite sur <dialog> : fermeture au clavier (Échap) et focus rendu à l'appelant. */
   function modale({ titre, corps, actions = [], taille = null, auFermer = null }) {
+    // Une seule fenêtre à la fois : une nouvelle modale ferme la précédente, sinon deux fenêtres
+    // se superposeraient (deux boutons identiques, clics ambigus).
+    document.querySelectorAll('dialog[data-modale]').forEach((ancienne) => ancienne.close());
     const dialogue = document.createElement('dialog');
+    dialogue.dataset.modale = 'oui';
     if (taille) dialogue.style.width = taille;
     dialogue.setAttribute('aria-label', titre);
     dialogue.innerHTML = `

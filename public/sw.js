@@ -6,12 +6,18 @@
       d'une réponse fraîche quand le réseau est disponible (réseau d'abord).
    3. Une nouvelle version attend l'accord de l'utilisateur : pas de rechargement surprise. */
 
-const VERSION = 'md-v1';
+// Version incrémentée à chaque livraison : les anciens caches sont supprimés à l'activation.
+const VERSION = 'md-v2';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
   '/', '/styles.css', '/app.js', '/offline.html', '/manifest.webmanifest',
   '/icons/icone-192.png', '/icons/icone-512.png', '/icons/icone.svg', '/icons/apple-touch-icon.png',
+  // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
+  // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
+  '/equipe/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
+  '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
+  '/espace/equipe.js', '/espace/app.js',
 ];
 
 self.addEventListener('install', (event) => {

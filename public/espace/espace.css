@@ -319,3 +319,139 @@ dialog .pied { padding: 14px 18px; border-top: 1px solid var(--bord); display: f
 }
 .menu-plus-liste button:hover { background: var(--fond-2); }
 .menu-plus-liste .danger-texte { color: var(--danger); }
+
+/* ==========================================================================================
+   Phase 5 — commandes, encaissement, historique, équipe.
+   Mêmes variables de thème que le reste : ces règles ne changent aucune couleur en dur.
+   ========================================================================================== */
+
+nav.menu a .puce-nombre {
+  margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px;
+  background: var(--danger); color: #fff; font-size: .74rem; font-weight: 800; text-align: center;
+}
+
+.entete-page .actions-entete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.interrupteur { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--texte-doux); min-height: 46px; }
+
+.bandeau-flux {
+  border-radius: var(--rayon-petit); padding: 10px 14px; margin-bottom: 14px; font-size: .9rem;
+  border: 1px solid var(--bord); background: var(--fond-2);
+}
+.bandeau-flux.hors-ligne { border-color: var(--avertissement); color: var(--avertissement); }
+
+.bande-compteurs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.compteur {
+  flex: 1 1 120px; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
+  padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--ombre);
+}
+.compteur .valeur { font-size: 1.5rem; font-weight: 750; line-height: 1.1; }
+.compteur .libelle { font-size: .8rem; color: var(--texte-doux); }
+.compteur.nouvelles { border-left: 4px solid var(--danger); }
+.compteur.impayees { border-left: 4px solid var(--avertissement); }
+
+.grille-commandes { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.carte-commande {
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
+  padding: 14px 16px; box-shadow: var(--ombre); display: flex; flex-direction: column; gap: 8px;
+  border-top: 4px solid var(--bord);
+}
+.carte-commande.statut-nouvelle { border-top-color: var(--danger); }
+.carte-commande.statut-acceptee { border-top-color: var(--accent); }
+.carte-commande.statut-preparation { border-top-color: #b26a00; }
+.carte-commande.statut-prete { border-top-color: #1f6feb; }
+.entete-commande { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.entete-commande .numero { font-weight: 750; font-size: 1.05rem; letter-spacing: .01em; }
+.entete-commande .sous { font-size: .82rem; color: var(--texte-doux); }
+.entete-commande .pastilles { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.client-ligne { font-size: .93rem; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+
+.statut-commande, .statut-paiement, .etiquette {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  padding: 2px 9px; font-size: .76rem; font-weight: 700; border: 1px solid var(--bord);
+  color: var(--texte-doux); background: var(--fond-2); white-space: nowrap;
+}
+.statut-commande .point { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.statut-commande.nouvelle { color: var(--danger); border-color: var(--danger); }
+.statut-commande.acceptee { color: var(--accent); border-color: var(--accent); }
+.statut-commande.preparation { color: #b26a00; border-color: #b26a00; }
+.statut-commande.prete { color: #1f6feb; border-color: #1f6feb; }
+.statut-commande.servie, .statut-commande.terminee { color: var(--accent-fort); border-color: var(--accent-fort); }
+.statut-commande.refusee, .statut-commande.annulee { color: var(--danger); border-color: var(--danger); }
+.statut-paiement.paye, .etiquette.succes { color: var(--accent); border-color: var(--accent); }
+.statut-paiement.partiel, .etiquette.info { color: var(--avertissement); border-color: var(--avertissement); }
+.statut-paiement.attente, .etiquette.erreur { color: var(--danger); border-color: var(--danger); }
+.etiquette.indispo { color: var(--avertissement); border-color: var(--avertissement); }
+
+.articles-commande { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.articles-commande li { display: flex; gap: 8px; align-items: baseline; font-size: .92rem; flex-wrap: wrap; }
+.articles-commande .quantite { font-weight: 750; min-width: 2.2em; }
+.articles-commande .nom { flex: 1 1 auto; }
+.articles-commande .prix { font-variant-numeric: tabular-nums; color: var(--texte-doux); }
+.articles-commande .note-article { flex-basis: 100%; font-size: .82rem; color: var(--avertissement); }
+.articles-commande li.indisponible .nom { text-decoration: line-through; color: var(--texte-doux); }
+.observation { margin: 0; font-size: .88rem; background: var(--fond-2); border-radius: var(--rayon-petit); padding: 8px 10px; }
+.observation.avertissement { border-left: 3px solid var(--avertissement); }
+.pied-commande { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pied-commande .total { font-weight: 800; font-size: 1.05rem; }
+.actions-commande { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+.carte-commande.payee { border-top-color: var(--accent); }
+.detail-paiement { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: .88rem; }
+.detail-paiement div { display: flex; flex-direction: column; }
+.detail-paiement span { color: var(--texte-doux); font-size: .78rem; }
+.bande-total {
+  display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon-petit); margin-bottom: 12px;
+}
+.bande-total .total-general { font-size: 1.15rem; font-weight: 800; }
+
+.filtres-ligne { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+.filtres-ligne .champ { margin: 0; }
+.filtres-ligne .champ input, .filtres-ligne .champ select { min-height: 42px; }
+
+.tableau-defilant { overflow-x: auto; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
+.tableau { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tableau th, .tableau td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: middle; }
+.tableau th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--texte-doux); background: var(--fond-2); }
+.tableau tr:last-child td { border-bottom: 0; }
+.pagination { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+
+.ligne-detail { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--bord); font-size: .91rem; }
+.ligne-detail span { color: var(--texte-doux); }
+.ligne-detail.total strong { font-size: 1.05rem; }
+.detail-commande h3 { margin: 16px 0 6px; font-size: .95rem; }
+.liste-paiements, .journal-commande { list-style: none; margin: 0; padding: 0; font-size: .88rem; }
+.liste-paiements li, .journal-commande li { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px dashed var(--bord); }
+
+.grille-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.carte-membre {
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
+  padding: 14px 16px; box-shadow: var(--ombre); display: flex; flex-direction: column; gap: 6px;
+}
+.carte-membre header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.carte-membre .avatar {
+  width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: var(--sur-accent);
+  display: flex; align-items: center; justify-content: center; font-weight: 750; flex: none;
+}
+.carte-membre .nom { font-weight: 700; }
+.carte-membre header .etiquette { margin-left: auto; }
+.droits-membre { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.jeton { font-size: .74rem; border: 1px solid var(--bord); border-radius: 999px; padding: 2px 8px; color: var(--texte-doux); background: var(--fond-2); }
+.jeton.plus { font-weight: 700; }
+.actions-membre { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+
+.grille-droits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 6px 0 4px; }
+.ligne-droit { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; min-height: 34px; }
+.identifiants { background: var(--fond-2); border: 1px solid var(--bord); border-radius: var(--rayon-petit); padding: 8px 12px; margin: 10px 0; }
+
+@media (max-width: 640px) {
+  .grille-commandes, .grille-equipe { grid-template-columns: 1fr; }
+  .grille-droits { grid-template-columns: 1fr; }
+  .detail-paiement { grid-template-columns: 1fr; }
+  .contenu { padding: 16px 14px 48px; }
+}
+
+/* Section « servies, à encaisser » : séparée de la file de traitement, jamais mélangée. */
+.section-encaissement { margin-top: 26px; padding-top: 16px; border-top: 2px solid var(--bord); }
+.section-encaissement h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.section-encaissement > .petit-texte { margin: 0 0 12px; }

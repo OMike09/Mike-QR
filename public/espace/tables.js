@@ -20,6 +20,18 @@ window.TABLES = (() => {
 
   const base = (venueId) => `/api/venues/${venueId}`;
 
+  /**
+   * Droits effectifs du compte connecté, lus sur le serveur (jamais devinés).
+   * Un serveur n'a pas le droit de créer, modifier ou imprimer des tables : l'écran ne doit donc
+   * pas lui proposer ces boutons, même si le serveur les refuserait de toute façon.
+   */
+  async function droits() {
+    const permis = (window.APP && APP.etat.compte && APP.etat.compte.peut) || null;
+    if (permis) return permis;
+    const etat = await API.get('/api/equipe/etat', { silencieux: true });
+    return etat.peut || {};
+  }
+
   // ---------------------------------------------------------------- lecture
   async function charger(venueId) {
     etatLocal.venueId = venueId;
@@ -45,9 +57,11 @@ window.TABLES = (() => {
     return `${base(venueId)}/tables/${tableId}/qr-image?format=${format}&taille=${taille}`;
   }
 
-  function carteTable(table, venueId) {
+  function carteTable(table, venueId, permis = {}) {
     const statut = STATUT_TABLE[table.statut] || STATUT_TABLE.disponible;
     const qrActif = Boolean(table.public_code && table.qr_active);
+    const peutGerer = Boolean(permis.gererTables);
+    const peutQr = Boolean(permis.qr);
     const detailOccupation = table.statut === 'occupee'
       ? `<dl class="detail-table">
            <div><dt>Client</dt><dd>${table.customer_name ? echapper(table.customer_name) : 'Non communiqué'}</dd></div>
@@ -75,12 +89,13 @@ window.TABLES = (() => {
         </header>
         ${detailOccupation}
         <div class="ligne-qr">
-          ${qrActif
-    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy">`
+          ${qrActif && peutQr
+    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy" onerror="this.hidden=true">`
     : '<span class="vignette-qr muette" aria-hidden="true"></span>'}
-          <span class="etat-qr">${qrActif
-    ? `QR actif${table.last_scan_at ? ` · dernier scan ${dateHeure(table.last_scan_at)}` : ' · pas encore scanné'}`
-    : 'Aucun QR généré'}</span>
+          <span class="etat-qr">${!qrActif ? 'Aucun QR généré'
+    : (peutQr
+      ? `QR actif${table.last_scan_at ? ` · dernier scan ${dateHeure(table.last_scan_at)}` : ' · pas encore scanné'}`
+      : 'QR actif — géré par le responsable de l’établissement')}</span>
         </div>
         <div class="actions-table">
           ${table.statut === 'occupee'
@@ -88,8 +103,8 @@ window.TABLES = (() => {
     : table.statut === 'disponible'
       ? `<button class="bouton secondaire petit" type="button" data-action="occuper">Marquer occupée</button>`
       : ''}
-          <button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>
-          <details class="menu-plus">
+          ${peutQr ? `<button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>` : ''}
+          ${peutGerer ? `<details class="menu-plus">
             <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(table.label || `la table ${table.number}`)}">Plus ▾</summary>
             <div class="menu-plus-liste">
               <button type="button" data-action="stats">Statistiques de scans</button>
@@ -97,7 +112,7 @@ window.TABLES = (() => {
               <button type="button" data-action="basculer">${table.is_active ? 'Désactiver' : 'Réactiver'}</button>
               <button type="button" data-action="archiver" class="danger-texte">Archiver</button>
             </div>
-          </details>
+          </details>` : ''}
         </div>
       </article>`;
   }
@@ -117,27 +132,29 @@ window.TABLES = (() => {
     </div>`;
   }
 
-  function barreOutils(tables, venueId) {
-    return `<div class="barre-outils">
-      <button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>
-      <a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
-         ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>
-      <a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>
-    </div>`;
+  function barreOutils(tables, venueId, permis = {}) {
+    const actions = [];
+    if (permis.gererTables) actions.push('<button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>');
+    if (permis.qr) {
+      actions.push(`<a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
+         ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>`);
+    }
+    if (permis.stats) actions.push('<a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>');
+    return `<div class="barre-outils">${actions.join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- actions
   async function recharger(conteneur) {
     const tables = await charger(etatLocal.venueId);
-    afficherListe(conteneur, tables);
+    afficherListe(conteneur, tables, await droits());
   }
 
-  function afficherListe(conteneur, tables) {
+  function afficherListe(conteneur, tables, permis = {}) {
     const venueId = etatLocal.venueId;
     const zone = conteneur.querySelector('#liste-tables');
     if (!zone) return;
     zone.innerHTML = tables.length
-      ? tables.map((table) => carteTable(table, venueId)).join('')
+      ? tables.map((table) => carteTable(table, venueId, permis)).join('')
       : vide({ titre: 'Aucune table pour le moment',
         texte: 'Créez votre première table : un QR code lui sera associé pour que vos clients accèdent au menu.',
         action: '<button class="bouton" type="button" id="ajouter-table-vide">+ Ajouter une table</button>' });
@@ -495,23 +512,26 @@ window.TABLES = (() => {
       return;
     }
     conteneur.innerHTML = chargement('Chargement de vos tables…');
-    const tables = await charger(etablissement.id);
+    const [tables, permis] = await Promise.all([charger(etablissement.id), droits()]);
+    const peutGerer = Boolean(permis.gererTables);
     conteneur.innerHTML = `
       <div class="entete-page">
         <div>
           <div class="fil">Salle</div>
           <h1>Mes tables</h1>
-          <p class="petit-texte">Créez vos tables, suivez leur statut et imprimez leur QR code. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.</p>
+          <p class="petit-texte">${peutGerer
+    ? 'Créez vos tables, suivez leur statut et imprimez leur QR code. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.'
+    : 'L’état des tables de l’établissement, mis à jour depuis le serveur. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.'}</p>
         </div>
       </div>
       <div id="resume-tables">${resume(tables)}</div>
-      ${barreOutils(tables, etablissement.id)}
+      ${barreOutils(tables, etablissement.id, permis)}
       <div id="liste-tables" class="grille-tables"></div>
       <p class="petit-texte" style="margin-top:18px">
-        <a href="#/tables-stats">Statistiques de scans par table</a> ·
-        <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>
+        ${permis.stats ? '<a href="#/tables-stats">Statistiques de scans par table</a>' : ''}
+        ${permis.qr ? ` · <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>` : ''}
       </p>`;
-    afficherListe(conteneur, tables);
+    afficherListe(conteneur, tables, permis);
     conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelectorAll('[data-sans-qr]').forEach((lien) => {
@@ -526,6 +546,13 @@ window.TABLES = (() => {
   async function vueStats(conteneur) {
     const etablissement = (window.APP && APP.etat.etablissement) || {};
     if (!etablissement.id) return;
+    const permis = await droits();
+    if (!permis.stats) {
+      conteneur.innerHTML = `<div class="entete-page"><div><h1>Statistiques de scans</h1></div></div>
+        <div class="message avertissement">Votre compte n’a pas le droit de consulter les statistiques.
+        Demandez-le au responsable de l’établissement.</div>`;
+      return;
+    }
     conteneur.innerHTML = chargement('Calcul des scans…');
     const stats = await chargerStats(etablissement.id);
     conteneur.innerHTML = `
