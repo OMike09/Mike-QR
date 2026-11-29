@@ -2,7 +2,7 @@
 
 ## Principes
 
-- **28 tables**, toutes en `public`, identifiants **UUID** (domaine `identifiant`), sauf les journaux append-only (`bigserial`).
+- **29 tables** (28 en phase 1-2, + `media` en phase 3), toutes en `public`, identifiants **UUID** (domaine `identifiant`), sauf les journaux append-only (`bigserial`).
 - Domaines métier réutilisés : `montant_xof` (entier ≥ 0, francs CFA — aucun flottant, donc aucune erreur d'arrondi), `code_court`, `libelle`, `telephone`, `email_normalise` (citext), `jeton_hash`.
 - `created_at` / `updated_at` sur toutes les tables métier ; `updated_at` maintenu par le trigger `set_updated_at`.
 - **Suppression logique** (`deleted_at`) sur les entités visibles (produits, catégories, tables, QR, établissements) : l'historique des commandes reste lisible.
@@ -36,13 +36,13 @@ platform_settings (clé/valeur, sans rattachement)
 | 5 | `users` | **un seul** tableau pour les 7 profils | `email`, `username`, `password_hash`, `password_algo`, `status`, `is_platform_admin`, `must_change_password`, `locked_until` | `users_hash_format` (bcrypt), unicité e-mail/identifiant sur lignes actives |
 | 6 | `user_roles` | rôles d'un utilisateur | `user_id`, `role_code`, `granted_by` | PK (user, rôle) |
 | 7 | `user_permissions` | surcharges individuelles | `allowed`, `reason`, `granted_by` | PK (user, permission) |
-| 8 | `venues` | établissements (commerces) | `owner_id`, `name`, `slug`, `venue_type`, `currency`, `timezone`, `settings` | `owner_id → users RESTRICT` |
+| 8 | `venues` | établissements (commerces) | `owner_id`, `name`, `slug`, `venue_type`, `currency`, `timezone`, `settings`, **`theme`** (`vert_blanc`/`noir_or`/`blanc_bleu`), **`logo_url`**, **`cover_url`**, **`status_reason`**, `status` (`pending`/`active`/`suspended`/`closed`) | `owner_id → users RESTRICT` ; thème limité à trois valeurs |
 | 9 | `venue_members` | personnel rattaché | `role_code`, `status`, `employee_code`, `permissions` | PK (venue, user) |
 | 10 | `sessions` | sessions serveur | `token_hash`, `idle_expires_at`, `absolute_expires_at`, `revoked_at` | index sur `token_hash` unique ; jamais de jeton en clair |
 | 11 | `one_time_tokens` | réinitialisation, invitations | `token_hash`, `purpose`, `used_at`, `expires_at` | usage unique |
 | 12 | `login_attempts` | contrôle des tentatives | `identifier_hash`, `succeeded`, `ip_hash` | index (identifiant, date) |
-| 13 | `categories` | catégories de menu, par établissement | `venue_id`, `name`, `position` | unicité `(venue_id, lower(name))` sur lignes actives |
-| 14 | `products` | produits, prix en F CFA | `venue_id`, `category_id`, `price_xof`, `is_available`, `track_stock`, `stock_quantity` | **unicité `(venue_id, lower(name))`** → anti-doublon ; `price_xof ≥ 0` |
+| 13 | `categories` | catégories de menu, par établissement | `venue_id`, `name`, `position`, **`image_url`** (phase 3) | unicité `(venue_id, lower(name))` sur lignes actives |
+| 14 | `products` | produits, prix en F CFA | `venue_id`, `category_id`, `price_xof`, `is_available`, `position`, `image_url`, `track_stock`, `stock_quantity` | **unicité `(venue_id, lower(name))`** → anti-doublon ; `price_xof ≥ 0` |
 | 15 | `product_options` | suppléments/tailles | `product_id`, `name`, `price_delta_xof` | — |
 | 16 | `service_points` | tables et comptoirs | `venue_id`, `kind`, `label`, **`number`**, `seats`, `zone` | numéro calculé par le serveur ; unicité `(venue_id, kind, number)` |
 | 17 | `table_occupations` | occupation d'une table | `service_point_id`, `opened_at`, `closed_at` | **index unique d'occupation ouverte** (une seule par table) |
@@ -57,6 +57,7 @@ platform_settings (clé/valeur, sans rattachement)
 | 26 | `plans` | offres d'abonnement (évolution) | `code`, `name`, `price_xof`, `limits` | 3 plans de référence |
 | 27 | `subscriptions` | abonnement d'un établissement | `venue_id`, `plan_code`, `status`, `started_at`, `ends_at` | `plan_code → plans RESTRICT` |
 | 28 | `schema_migrations` | état des migrations | `version`, `checksum`, `applied_at` | empreinte SHA-256 |
+| 29 | `media` (phase 3) | images : logos, couvertures, photos de produits et de catégories | `venue_id`, `owner_id`, `kind`, `mime`, `bytes`, `width`, `height`, `data` (bytea), `checksum` | `bytes ≤ 2 Mo` ; trigger vérifiant `octet_length(data) = bytes` ; image stockée **en base**, pas sur disque |
 
 ## Index et performances (les plus utiles)
 

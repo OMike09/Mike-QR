@@ -1,0 +1,133 @@
+{
+  "date": "2026-11-29T11:13:53.584Z",
+  "base": "http://127.0.0.1:4000",
+  "etapes": 19,
+  "reussies": 19,
+  "echouees": 0,
+  "details": [
+    {
+      "nom": "page publique : accueil et lien d’inscription",
+      "ok": true,
+      "ms": 177
+    },
+    {
+      "nom": "inscription du premier établissement (avec logo)",
+      "ok": true,
+      "ms": 1139
+    },
+    {
+      "nom": "connexion refusée tant que le compte est en attente, motif affiché",
+      "ok": true,
+      "ms": 548
+    },
+    {
+      "nom": "validation par l’administration (PDG)",
+      "ok": true,
+      "ms": 3157
+    },
+    {
+      "nom": "connexion marchand : arrivée dans /espace/",
+      "ok": true,
+      "ms": 664
+    },
+    {
+      "nom": "tableau de bord : chiffres réels affichés",
+      "ok": true,
+      "ms": 5
+    },
+    {
+      "nom": "navigation : toutes les rubriques répondent (aucune 404, aucun écran vide)",
+      "ok": true,
+      "ms": 5670
+    },
+    {
+      "nom": "catégories : création, modification, image, masquage",
+      "ok": true,
+      "ms": 1328
+    },
+    {
+      "nom": "produits : création avec photo et prix, puis modification du prix",
+      "ok": true,
+      "ms": 482
+    },
+    {
+      "nom": "actualisation : le produit et le prix sont toujours là",
+      "ok": true,
+      "ms": 85
+    },
+    {
+      "nom": "produit masqué : absent du menu QR public",
+      "ok": true,
+      "ms": 2480
+    },
+    {
+      "nom": "thème : aperçu puis validation, conservé après rechargement",
+      "ok": true,
+      "ms": 1808
+    },
+    {
+      "nom": "fiche établissement : modification conservée après reconnexion",
+      "ok": true,
+      "ms": 841
+    },
+    {
+      "nom": "ajout en série : plusieurs produits d’un coup, une ligne fautive signalée",
+      "ok": true,
+      "ms": 368
+    },
+    {
+      "nom": "mon compte : changement de mot de passe puis reconnexion avec le nouveau",
+      "ok": true,
+      "ms": 1317
+    },
+    {
+      "nom": "téléphone : connexion, menu mobile et produits lisibles",
+      "ok": true,
+      "ms": 1481
+    },
+    {
+      "nom": "téléphone : inscription lisible et utilisable",
+      "ok": true,
+      "ms": 122
+    },
+    {
+      "nom": "deuxième établissement : espace totalement séparé",
+      "ok": true,
+      "ms": 663
+    },
+    {
+      "nom": "tentative d’accès croisé depuis l’interface : identifiants ignorés, données séparées",
+      "ok": true,
+      "ms": 43
+    }
+  ],
+  "erreursConsole": [
+    "http://127.0.0.1:4000/ :: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "http://127.0.0.1:4000/admin/ :: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "refusAttendus": [
+    "http://127.0.0.1:4000/ :: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "http://127.0.0.1:4000/admin/ :: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "erreursJs": [],
+  "captures": [
+    "01-connexion.png",
+    "02-inscription.png",
+    "03-inscription-confirmee.png",
+    "04-attente-connexion.png",
+    "05-tableau-de-bord.png",
+    "06-categories.png",
+    "07-produits.png",
+    "08-theme-apercu.png",
+    "09-theme-enregistre.png",
+    "10-etablissement.png",
+    "11-mobile-tableau-de-bord.png",
+    "12-mobile-produits.png",
+    "13-mobile-inscription.png",
+    "14-deuxieme-etablissement.png",
+    "15-admin-demandes.png",
+    "16-admin-validation.png",
+    "17-ajout-en-serie.png",
+    "bilan-recette.json"
+  ]
+}

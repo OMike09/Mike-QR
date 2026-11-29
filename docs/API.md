@@ -94,9 +94,44 @@ Légende des accès : `public` = sans session ; `connecté` = session valide ; `
 | GET | `/api/admin/venues` | `platform.manage_venues` | Tous les établissements avec leur propriétaire. |
 | GET | `/api/admin/audit` | `platform.view_audit` | Journal immuable, `?limit=` (max 500). |
 
+## Espace marchand — module `merchant` (phase 3)
+
+Principe : **aucune de ces routes n'accepte d'identifiant d'établissement** en paramètre. L'établissement
+est déduit de la session puis vérifié en base (voir `workspace.etablissementDe`). Il n'existe donc
+pas d'URL permettant d'atteindre les données d'un autre établissement. Un compte ou un établissement
+non validé reçoit `403 VENUE_NOT_ACTIVE`.
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/public/registration/options` | public | Types d'établissement, villes proposées, taille d'image maximale. |
+| POST | `/api/public/registration` | public | `{ venueName, venueType, ownerName, phone, city, address, email?, password, logo? }` → compte + établissement **en attente**. `201`. `EMAIL_TAKEN`, `WEAK_PASSWORD`, `PHONE_INVALID`, `VENUE_TYPE`. |
+| POST | `/api/public/registration/status` | public | `{ identifier }` → statut et motif de refus. Réponse `known:false` si inconnu (aucune énumération). |
+| GET | `/api/media/:id` | public si l'établissement est actif, sinon propriétaire/PDG | Image binaire (`image/png`, `image/jpeg`, `image/webp`), cache 24 h. |
+| GET | `/api/merchant/state` | connecté | Statut du compte et de l'établissement, `acces: true/false`. Accessible même en attente (c'est ce qui affiche le motif). |
+| GET | `/api/merchant/me` | connecté | Identité, permissions effectives, dernière connexion. |
+| GET | `/api/merchant/dashboard` | actif | Compteurs réels : produits, catégories, tables, tables libres/occupées, nouvelles commandes, commandes payées, encaissé. |
+| GET | `/api/merchant/venue` | actif (lecture possible en attente) | Fiche complète de l'établissement. |
+| PATCH | `/api/merchant/venue` | actif + `venue.update` | Champs de la fiche, `logo` / `cover` (data URL), `supprimerLogo`, `supprimerCouverture`. |
+| GET | `/api/merchant/categories` | actif (lecture en attente) | Catégories non archivées, ordonnées. |
+| POST | `/api/merchant/categories` | actif | `{ name, description?, image? }` → `201`. `DUPLICATE_CATEGORY`, `CATEGORY_LIMIT`. |
+| PATCH | `/api/merchant/categories/:id` | actif | `{ name?, description?, isActive?, position?, image?, supprimerImage? }`. |
+| DELETE | `/api/merchant/categories/:id` | actif | Archivage logique. `409 CATEGORY_NOT_EMPTY` si des produits y restent. |
+| POST | `/api/merchant/categories/reorder` | actif | `{ ordre: [id…] }` → positions 10, 20, 30… |
+| GET | `/api/merchant/products` | actif | Filtres `?statut=tous|actifs|indisponibles&categorie=&recherche=`. Renvoie aussi les compteurs. |
+| POST | `/api/merchant/products` | actif | Un produit `{ name, price, description?, categoryId?, isAvailable?, image? }`, ou `{ produits: [ … ] }` (50 max) → bilan `{ crees, refuses }`. `PRODUCT_PRICE`, `CATEGORY_FOREIGN`, `PRODUCT_LIMIT`. |
+| PATCH | `/api/merchant/products/:id` | actif | Mêmes champs. `404` si le produit appartient à un autre établissement. |
+| DELETE | `/api/merchant/products/:id` | actif | Archivage logique (la ligne et l'historique restent). |
+| POST | `/api/merchant/products/reorder` | actif | `{ ordre: [id…] }` |
+| PUT | `/api/merchant/theme` | actif | `{ theme: "vert_blanc"|"noir_or"|"blanc_bleu" }` → `THEME_INVALID` sinon. |
+
+Le menu public (`GET /api/public/qr/:code`) n'expose que les produits `is_available`, non archivés,
+d'une catégorie active ou sans catégorie.
+
 ## Codes d'erreur utilisés
 
-`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN` / `MISSING_PERMISSION`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_PRODUCT`, `TABLE_ALREADY_OCCUPIED`, `TABLE_NOT_OCCUPIED`, `INVALID_TRANSITION`, `ORDER_PAID`, `INSUFFICIENT_STOCK`, `WEAK_PASSWORD`, `IDENTIFIER_TAKEN`, `IDEMPOTENCY_KEY_REQUIRED`, `PAYLOAD_TOO_LARGE`, `INVALID_JSON`, `OFFLINE` (côté service worker), `INTERNAL_ERROR`.
+`BAD_REQUEST`, `UNAUTHORIZED`, `VENUE_NOT_ACTIVE`, `ACCOUNT_PENDING`, `ACCOUNT_REFUSED`, `ACCOUNT_SUSPENDED`,
+`IMAGE_REQUIRED`, `IMAGE_TYPE`, `IMAGE_INVALID`, `IMAGE_TOO_LARGE`, `CATEGORY_NOT_EMPTY`, `CATEGORY_FOREIGN`,
+`DUPLICATE_CATEGORY`, `PRODUCT_PRICE`, `THEME_INVALID`, `SLUG_BUSY`, `EMAIL_TAKEN`, `FORBIDDEN` / `MISSING_PERMISSION`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_PRODUCT`, `TABLE_ALREADY_OCCUPIED`, `TABLE_NOT_OCCUPIED`, `INVALID_TRANSITION`, `ORDER_PAID`, `INSUFFICIENT_STOCK`, `WEAK_PASSWORD`, `IDENTIFIER_TAKEN`, `IDEMPOTENCY_KEY_REQUIRED`, `PAYLOAD_TOO_LARGE`, `INVALID_JSON`, `OFFLINE` (côté service worker), `INTERNAL_ERROR`.
 
 ## Convention d'isolation (à respecter par tout nouveau module)
 

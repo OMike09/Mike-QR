@@ -1,0 +1,128 @@
+{
+  "date": "2026-11-29T11:13:53.584Z",
+  "etapes": 19,
+  "reussies": 19,
+  "echouees": 0,
+  "details": [
+    {
+      "etape": "page publique : accueil et lien d’inscription",
+      "resultat": "réussi",
+      "ms": 177
+    },
+    {
+      "etape": "inscription du premier établissement (avec logo)",
+      "resultat": "réussi",
+      "ms": 1139
+    },
+    {
+      "etape": "connexion refusée tant que le compte est en attente, motif affiché",
+      "resultat": "réussi",
+      "ms": 548
+    },
+    {
+      "etape": "validation par l’administration (PDG)",
+      "resultat": "réussi",
+      "ms": 3157
+    },
+    {
+      "etape": "connexion marchand : arrivée dans /espace/",
+      "resultat": "réussi",
+      "ms": 664
+    },
+    {
+      "etape": "tableau de bord : chiffres réels affichés",
+      "resultat": "réussi",
+      "ms": 5
+    },
+    {
+      "etape": "navigation : toutes les rubriques répondent (aucune 404, aucun écran vide)",
+      "resultat": "réussi",
+      "ms": 5670
+    },
+    {
+      "etape": "catégories : création, modification, image, masquage",
+      "resultat": "réussi",
+      "ms": 1328
+    },
+    {
+      "etape": "produits : création avec photo et prix, puis modification du prix",
+      "resultat": "réussi",
+      "ms": 482
+    },
+    {
+      "etape": "actualisation : le produit et le prix sont toujours là",
+      "resultat": "réussi",
+      "ms": 85
+    },
+    {
+      "etape": "produit masqué : absent du menu QR public",
+      "resultat": "réussi",
+      "ms": 2480
+    },
+    {
+      "etape": "thème : aperçu puis validation, conservé après rechargement",
+      "resultat": "réussi",
+      "ms": 1808
+    },
+    {
+      "etape": "fiche établissement : modification conservée après reconnexion",
+      "resultat": "réussi",
+      "ms": 841
+    },
+    {
+      "etape": "ajout en série : plusieurs produits d’un coup, une ligne fautive signalée",
+      "resultat": "réussi",
+      "ms": 368
+    },
+    {
+      "etape": "mon compte : changement de mot de passe puis reconnexion avec le nouveau",
+      "resultat": "réussi",
+      "ms": 1317
+    },
+    {
+      "etape": "téléphone : connexion, menu mobile et produits lisibles",
+      "resultat": "réussi",
+      "ms": 1481
+    },
+    {
+      "etape": "téléphone : inscription lisible et utilisable",
+      "resultat": "réussi",
+      "ms": 122
+    },
+    {
+      "etape": "deuxième établissement : espace totalement séparé",
+      "resultat": "réussi",
+      "ms": 663
+    },
+    {
+      "etape": "tentative d’accès croisé depuis l’interface : identifiants ignorés, données séparées",
+      "resultat": "réussi",
+      "ms": 43
+    }
+  ],
+  "erreursJs": [],
+  "refusAttendus": [
+    "http://127.0.0.1:4000/ :: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "http://127.0.0.1:4000/admin/ :: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "captures": [
+    "01-connexion.png",
+    "02-inscription.png",
+    "03-inscription-confirmee.png",
+    "04-attente-connexion.png",
+    "05-tableau-de-bord.png",
+    "06-categories.png",
+    "07-produits.png",
+    "08-theme-apercu.png",
+    "09-theme-enregistre.png",
+    "10-etablissement.png",
+    "11-mobile-tableau-de-bord.png",
+    "12-mobile-produits.png",
+    "13-mobile-inscription.png",
+    "14-deuxieme-etablissement.png",
+    "15-admin-demandes.png",
+    "16-admin-validation.png",
+    "17-ajout-en-serie.png",
+    "bilan-recette.json"
+  ]
+}
