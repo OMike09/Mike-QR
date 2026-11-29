@@ -13,6 +13,11 @@ const PERMISSIONS = [
   'orders.view', 'orders.create', 'orders.update_status', 'orders.cancel',
   'payments.view', 'payments.record', 'payments.confirm', 'payments.refund',
   'notifications.view', 'qr.scan_public',
+  // Phase 2 — administration de la plateforme (délégables au cas par cas par le PDG).
+  'merchants.view', 'merchants.validate', 'merchants.refuse', 'merchants.suspend', 'merchants.archive',
+  'managers.view', 'managers.create', 'managers.edit', 'managers.suspend', 'managers.permissions',
+  'qr.view_all', 'stats.view_platform', 'announcements.manage', 'audit.view', 'support.manage',
+  'settings.branding', 'settings.general',
 ];
 
 module.exports = { PERMISSIONS };

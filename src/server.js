@@ -14,6 +14,7 @@ const { createAuthService } = require('./modules/auth/service');
 const { createVenueService } = require('./modules/venues/service');
 const { createAuditService } = require('./modules/audit/service');
 const { registerAuthRoutes } = require('./routes/auth.routes');
+const { registerPublicRoutes } = require('./routes/public.routes');
 const { registerVenueRoutes } = require('./routes/venues.routes');
 const { createCatalogService } = require('./modules/catalog/service');
 const { createTableService } = require('./modules/tables/service');
@@ -21,6 +22,13 @@ const { createQrService } = require('./modules/qr/service');
 const { createOrderService } = require('./modules/orders/service');
 const { registerOperationsRoutes } = require('./routes/operations.routes');
 const { registerAdminRoutes } = require('./routes/admin.routes');
+const { createMerchantService } = require('./modules/admin/merchants');
+const { createManagerService } = require('./modules/admin/managers');
+const { createAnnouncementService } = require('./modules/admin/announcements');
+const { createSettingsService } = require('./modules/admin/settings');
+const { createActivityService } = require('./modules/admin/activity');
+const { createStatsService } = require('./modules/admin/stats');
+const { createQrDirectory } = require('./modules/admin/qr-directory');
 
 function createApplication({ pool }) {
   const app = new App({
@@ -40,6 +48,13 @@ function createApplication({ pool }) {
   const tables = createTableService({ pool });
   const qr = createQrService({ pool, config });
   const orders = createOrderService({ pool });
+  const merchants = createMerchantService({ pool });
+  const managers = createManagerService({ pool });
+  const announcements = createAnnouncementService({ pool });
+  const settings = createSettingsService({ pool });
+  const activity = createActivityService({ pool });
+  const stats = createStatsService({ pool });
+  const qrDirectory = createQrDirectory({ pool });
 
   // Middleware d'authentification : attache `context.auth` si un cookie valide est présent.
   // Aucune route ne lit le cookie directement.
@@ -48,13 +63,13 @@ function createApplication({ pool }) {
     context.auth = token ? await auth.authenticate(token) : null;
   });
 
+  registerPublicRoutes(app, { settings, config });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config });
 
-  // Les routes d'administration exigent une session : on le vérifie avant l'enregistrement.
-  app.use(async () => { /* les gardes sont dans chaque route (guard()) */ });
-  registerAdminRoutes(app, { auth, audit, sessions });
+  // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
+  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config });
 
   return app;
 }
@@ -82,10 +97,14 @@ function serveStatic(root) {
     // Aucune adresse technique n'apparaît donc dans le QR code.
     // Un chemin inconnu n'est pas un fichier : on répond 404 sans tenter de le résoudre.
     const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
+    // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
+    if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
+    // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
     let chemin = estQr ? '/q.html' : demande;
+    if (!estQr && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
     let filePath = path.join(root, chemin);
     if (!filePath.startsWith(root)) { res.statusCode = 403; return res.end('Interdit'); }
-    if (!estQr && chemin !== '/' && !path.extname(chemin)) {
+    if (!estQr && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
       res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.end('Page introuvable');
     }

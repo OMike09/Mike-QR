@@ -1,8 +1,35 @@
 'use strict';
 
 // Configuration unique de la plateforme. Aucune valeur secrète n'est écrite ici : tout vient de
-// l'environnement. Une valeur manquante en production fait échouer le démarrage (principe :
-// mieux vaut ne pas démarrer que démarrer avec un secret par défaut).
+// l'environnement (ou du fichier `.env`, lu ci-dessous quand les variables ne sont pas déjà
+// définies par le système). Une valeur manquante en production fait échouer le démarrage
+// (principe : mieux vaut ne pas démarrer que démarrer avec un secret par défaut).
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+/** Lecture minimale d'un fichier `.env` (KEY=valeur), sans dépendance supplémentaire.
+ *  Les variables déjà présentes dans l'environnement gardent la priorité : systemd, Docker ou
+ *  un export manuel ne sont jamais écrasés par le fichier. */
+function chargerFichierEnv() {
+  const chemin = path.join(__dirname, '..', '.env');
+  if (!fs.existsSync(chemin)) return;
+  for (const ligne of fs.readFileSync(chemin, 'utf8').split(/\r?\n/)) {
+    const texte = ligne.trim();
+    if (!texte || texte.startsWith('#')) continue;
+    const egal = texte.indexOf('=');
+    if (egal < 1) continue;
+    const cle = texte.slice(0, egal).trim();
+    if (cle in process.env) continue;
+    let valeur = texte.slice(egal + 1).trim();
+    if ((valeur.startsWith('"') && valeur.endsWith('"')) || (valeur.startsWith("'") && valeur.endsWith("'"))) {
+      valeur = valeur.slice(1, -1);
+    }
+    process.env[cle] = valeur;
+  }
+}
+
+chargerFichierEnv();
 
 const env = process.env;
 const NODE_ENV = env.NODE_ENV || 'development';
@@ -38,11 +65,17 @@ const config = {
   logLevel: env.LOG_LEVEL || (PRODUCTION ? 'info' : 'debug'),
 };
 
-if (config.sessionSecret.length < 32 || config.tokenSecret.length < 32) {
-  throw new Error('SESSION_SECRET et TOKEN_SECRET doivent faire au moins 32 caractères.');
-}
-if (config.sessionSecret === config.tokenSecret) {
-  throw new Error('SESSION_SECRET et TOKEN_SECRET doivent être différents.');
+// Contrôles de sécurité au démarrage : un secret court ou partagé annulerait la protection.
+if (PRODUCTION) {
+  for (const [nom, valeur] of [['SESSION_SECRET', config.sessionSecret], ['TOKEN_SECRET', config.tokenSecret]]) {
+    if (String(valeur).length < 32) {
+      throw new Error(`${nom} doit faire au moins 32 caractères (openssl rand -hex 32).`);
+    }
+  }
+  // Deux secrets identiques annuleraient la séparation session / jeton.
+  if (config.sessionSecret === config.tokenSecret) {
+    throw new Error('SESSION_SECRET et TOKEN_SECRET doivent être différents.');
+  }
 }
 
 module.exports = config;

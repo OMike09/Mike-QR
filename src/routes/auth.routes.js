@@ -10,10 +10,19 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
 
   app.post('/api/auth/login', async (context) => {
     const { identifier, password } = context.body || {};
-    const result = await auth.login({
-      identifier, password, ip: loginIp(context), userAgent: context.userAgent,
-      venueId: (context.body && context.body.venueId) || null,
-    });
+    let result;
+    try {
+      result = await auth.login({
+        identifier, password, ip: loginIp(context), userAgent: context.userAgent,
+        venueId: (context.body && context.body.venueId) || null,
+      });
+    } catch (error) {
+      // Tentative refusée : la trace est écrite SANS révéler si le compte existe.
+      await audit.record({ actor: null, action: 'auth.login_failed', entityType: 'session',
+        summary: `Connexion refusée pour l'identifiant saisi (${String(identifier || '').slice(0, 60)}).`,
+        ip: context.ip, requestId: context.requestId }).catch(() => {});
+      throw error;
+    }
     sessions.setCookie(context, result.token);
     await audit.record({
       actor: { userId: result.user.id, displayName: result.user.displayName, roles: [] },
@@ -25,8 +34,14 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
 
   app.post('/api/auth/logout', async (context) => {
     const token = context.cookies[sessions.COOKIE];
+    const qui = context.auth?.access;
     await sessions.revoke(token, 'logout');
     sessions.clearCookie(context);
+    if (qui) {
+      await audit.record({ actor: { userId: qui.userId, displayName: qui.displayName, roles: qui.roles },
+        action: 'auth.logout', entityType: 'session', summary: `Déconnexion de ${qui.displayName}.`,
+        ip: context.ip, requestId: context.requestId }).catch(() => {});
+    }
     return { data: { ok: true } };
   });
 
@@ -36,7 +51,8 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     const { access, session } = context.auth;
     return {
       data: {
-        user: { id: access.userId, displayName: access.displayName, isPlatformAdmin: access.isPlatformAdmin, roles: access.roles },
+        user: { id: access.userId, displayName: access.displayName, isPlatformAdmin: access.isPlatformAdmin,
+          roles: access.roles, status: access.status, mustChangePassword: Boolean(access.mustChangePassword) },
         venueId: session.venue_id,
         permissions: [...access.permissions].sort(),
         revoked: [...access.revoked].sort(),
@@ -82,7 +98,6 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     return { data: { ok: true } };
   });
 
-  app.get('/api/health', async () => ({ ok: true, service: 'mikedigital-qr', version: '0.1.0' }));
 }
 
 module.exports = { registerAuthRoutes };

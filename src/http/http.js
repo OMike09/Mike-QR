@@ -135,7 +135,8 @@ class App {
       if (!match) throw notFound(`Route inconnue : ${req.method} ${url.pathname}`, 'ROUTE_NOT_FOUND');
       const values = match.regex.exec(url.pathname).slice(1);
       match.keys.forEach((key, index) => { context.params[key] = decodeURIComponent(values[index]); });
-      if (!['GET', 'HEAD', 'DELETE'].includes(req.method)) context.body = await readBody(req);
+      // DELETE peut porter un corps (motif obligatoire d'une suppression) : on le lit aussi.
+      if (!['GET', 'HEAD'].includes(req.method)) context.body = await readBody(req);
       let result;
       for (const handler of match.handlers) {
         result = await handler(context);
@@ -149,6 +150,10 @@ class App {
       }
       if (this.options.onRequest) this.options.onRequest({ ...context, status: res.statusCode, durationMs: Date.now() - started });
     } catch (error) {
+      // Identifiant mal formé (UUID invalide) : c'est une erreur du client, pas une panne serveur.
+      if (error.code === '22P02') {
+        error = new HttpError(400, 'Identifiant mal formé.', 'INVALID_IDENTIFIER');
+      }
       const status = error.status || 500;
       if (status >= 500) this.errorLogger(error, { method: req.method, path: url.pathname, requestId: context.requestId });
       if (res.writableEnded) return;

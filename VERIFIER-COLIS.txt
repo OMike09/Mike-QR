@@ -1,0 +1,35 @@
+VÉRIFIER UN COLIS DE DÉPLOIEMENT — 4 minutes, sans rien modifier
+================================================================
+
+Sur une machine de recette (Node >= 20, PostgreSQL accessible) :
+
+1. Décompresser et installer les dépendances de production
+     unzip OYMIKE-PHASE2-ADMINISTRATION-2026-11-29.zip
+     cd mikedigital
+     npm ci --omit=dev
+
+2. Créer deux bases : une de recette, une de tests
+     createdb mikedigital_recette
+     createdb mikedigital_test
+
+3. Lancer la totalité des tests (aucune donnée réelle n'est touchée :
+   les tests recréent la base mikedigital_test à chaque exécution)
+     npm test
+   Attendu :   # tests 105   # pass 105   # fail 0
+
+4. Démarrer sur la base de recette
+     export DATABASE_URL=postgres://.../mikedigital_recette
+     export SESSION_SECRET=$(openssl rand -hex 32)
+     export TOKEN_SECRET=$(openssl rand -hex 32)
+     npm run migrate                       attendu : 7 migration(s)
+     node tools/creer-proprietaire.js --identifiant admin --nom "Test Recette"
+     NODE_ENV=production PORT=4100 node src/server.js &
+     curl -fsS http://127.0.0.1:4100/api/health
+     curl -fsS http://127.0.0.1:4100/api/public/settings
+
+5. Ouvrir http://127.0.0.1:4100/admin/ dans un navigateur
+     - connexion avec le compte créé à l'étape 4
+     - l'écran « Changement de mot de passe obligatoire » doit s'afficher
+     - après le changement, tableau de bord à 0 partout (base vide : c'est normal)
+
+Base vide = indicateurs à zéro. Toute autre valeur signifierait un chiffre inventé.

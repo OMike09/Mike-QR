@@ -84,7 +84,7 @@
 
       // Succès confirmé par le serveur uniquement.
       afficherMessage(`Bienvenue ${donnees.data?.user?.displayName || ''}.`.trim(), 'succes');
-      window.location.assign(donnees.data?.redirectTo || '/espace.html');
+      window.location.assign(donnees.data?.redirectTo || '/admin/');
     } catch (erreur) {
       afficherMessage('Le serveur n’a pas répondu. Vérifiez votre connexion : rien n’a été enregistré.', 'erreur');
     } finally {

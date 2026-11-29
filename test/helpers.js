@@ -65,7 +65,8 @@ function client(base) {
     post(p, b) { return this.request('POST', p, b || {}); },
     patch(p, b) { return this.request('PATCH', p, b || {}); },
     put(p, b) { return this.request('PUT', p, b || {}); },
-    delete(p) { return this.request('DELETE', p); },
+    del(p, b) { return this.request('DELETE', p, b); },
+    delete(p, b) { return this.request('DELETE', p, b); },
   };
 }
 

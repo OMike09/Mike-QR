@@ -1,8 +1,11 @@
-# MikeDigital — nouvelle application QR (phase 1 : fondations)
+# MikeDigital — application QR (phases 1 et 2)
 
 Plateforme multi-établissements : menu par QR, commandes, encaissement, personnel, permissions.
-Cette phase livre **les fondations** : base, authentification, permissions, isolation, commandes, PWA.
-Les tableaux de bord métier ne font pas partie de cette livraison.
+
+- **Phase 1 — fondations** : base, authentification, permissions, isolation, commandes, PWA.
+- **Phase 2 — administration** : espace PDG et gestionnaires (tableau de bord calculé, commerçants,
+  gestionnaires et permissions, QR et scans, annonces, historique, personnalisation).
+  Voir `RAPPORT-VALIDATION-PHASE-2.md`.
 
 ## Démarrage en 5 minutes
 
@@ -19,7 +22,7 @@ cp .env.example .env               # puis renseigner DATABASE_URL, SESSION_SECRE
                                    # openssl rand -hex 32  (deux fois, valeurs différentes)
 
 # 4. Schéma + jeu de démonstration
-npm run migrate                    # attendu : 5 appliquée(s), 0 déjà en place
+npm run migrate                    # attendu : 7 appliquée(s), 0 déjà en place
 npm run seed:demo                  # PDG, gestionnaire, 2 établissements isolés, tables, produits
 
 # 5. Lancer
@@ -43,7 +46,7 @@ Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.
 
 ```bash
 createdb mikedigital_test
-npm test                           # 60 tests réels sur PostgreSQL, base recréée à chaque exécution
+npm test                           # 105 tests réels sur PostgreSQL, base recréée à chaque exécution
 npm run test:preuves               # même chose, sortie enregistrée dans docs/PREUVES-TESTS.txt
 ```
 
@@ -62,7 +65,9 @@ npm run backup                     # backups/mikedigital-<horodatage>.dump + emp
 |---|---|
 | `docs/00-LIVRABLES-PHASE-1.md` | index des 10 livrables |
 | `docs/API.md` | toutes les routes |
-| `RAPPORT-VALIDATION-PHASE-1.md` | rapport de validation, ce qui est prouvé et ce qui ne l'est pas |
+| `RAPPORT-VALIDATION-PHASE-1.md` | rapport de validation de la phase 1 |
+| `RAPPORT-VALIDATION-PHASE-2.md` | rapport de validation de la phase 2 (tests, anomalies corrigées, limites) |
+| `docs/GUIDE-DEPLOIEMENT-PHASE-2.md` | installation d'un serveur neuf, du déploiement à la mise en service |
 
 ## Sécurité — à lire avant la mise en production
 

@@ -92,7 +92,13 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
   // ------------------------------------------------------------------ public (client, sans compte)
   // Le QR détermine la table : le client ne choisit jamais sa table, et n'a pas de session.
   app.get('/api/public/qr/:code', async (context) => {
-    const scanned = await qr.resolve(context.params.code);
+    // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
+    let visiteur = context.cookies['md_visitor'];
+    if (!visiteur || !/^[a-f0-9]{32}$/.test(visiteur)) {
+      visiteur = require('crypto').randomBytes(16).toString('hex');
+      context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true });
+    }
+    const scanned = await qr.resolve(context.params.code, visiteur);
     const menu = await context.app.pool.query(
       `SELECT p.id, p.name, p.description, p.price_xof, c.name AS category
          FROM products p LEFT JOIN categories c ON c.id = p.category_id
@@ -102,6 +108,7 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
       venue: { name: scanned.venue_name, orderingEnabled: scanned.ordering_enabled },
       table: { label: scanned.table_label, number: scanned.table_number },
       menu: menu.rows,
+      announcements: (await qr.announcementsForVenue(scanned.venue_id)).map((a) => ({ title: a.title, body: a.body, imageUrl: a.image_url })),
     } };
   });
 

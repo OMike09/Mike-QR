@@ -6,3 +6,4 @@ backups/
 *.dump
 *.partiel
 .DS_Store
+__pycache__/

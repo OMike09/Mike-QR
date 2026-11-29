@@ -22,7 +22,7 @@ const ROLES = Object.freeze({
 
 async function loadUserAccess(pool, userId) {
   const { rows } = await pool.query(
-    `SELECT u.id, u.display_name, u.status, u.is_platform_admin,
+    `SELECT u.id, u.display_name, u.status, u.is_platform_admin, u.must_change_password,
             ARRAY(SELECT DISTINCT ur2.role_code::text FROM user_roles ur2 WHERE ur2.user_id = u.id) AS roles
        FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id
       WHERE u.id = $1 AND u.deleted_at IS NULL
@@ -43,6 +43,7 @@ async function loadUserAccess(pool, userId) {
     displayName: user.display_name,
     status: user.status,
     isPlatformAdmin: user.is_platform_admin,
+    mustChangePassword: user.must_change_password,
     roles: user.roles,
     // Pour le PDG, la liste complète est renvoyée : l'interface n'a pas à deviner ses droits.
     permissions: user.is_platform_admin ? new Set(PERMISSIONS) : granted,

@@ -53,8 +53,13 @@ function createQrService({ pool, config }) {
     }
   }
 
-  /** Résolution publique : c'est le seul point d'entrée anonyme du système. */
-  async function resolve(code) {
+  /**
+   * Résolution publique : seul point d'entrée anonyme du système.
+   * `visitorKey` identifie la session de visite (cookie) : recharger la page ne crée pas un
+   * nouveau scan, l'index unique partiel s'en charge en base.
+   * Renvoie aussi les annonces actives adressées à l'établissement.
+   */
+  async function resolve(code, visitorKey = null) {
     const { rows } = await pool.query(
       `SELECT q.id, q.venue_id, q.service_point_id, q.is_active, v.name AS venue_name, v.slug, v.ordering_enabled,
               sp.label AS table_label, sp.number AS table_number
@@ -63,11 +68,37 @@ function createQrService({ pool, config }) {
         WHERE q.public_code = $1 AND q.deleted_at IS NULL AND v.deleted_at IS NULL`, [String(code || '')]);
     if (!rows.length) throw notFound('Ce QR code n’existe pas ou a été retiré.');
     if (!rows[0].is_active) throw notFound('Ce QR code a été remplacé. Demandez le nouveau à l’établissement.');
-    await pool.query('UPDATE qr_codes SET scan_count = scan_count + 1, last_scan_at = now() WHERE id = $1', [rows[0].id]);
-    return rows[0];
+    const qr = rows[0];
+    // Un scan = une ouverture de menu par visiteur. Un rechargement ne recompte pas.
+    let nouveauScan = true;
+    try {
+      const { rowCount } = await pool.query(
+        `INSERT INTO qr_scans (qr_code_id, venue_id, visitor_key) VALUES ($1,$2,$3)
+         ON CONFLICT (qr_code_id, visitor_key) WHERE visitor_key IS NOT NULL AND is_repeat = false DO NOTHING`,
+        [qr.id, qr.venue_id, visitorKey]);
+      nouveauScan = rowCount > 0;
+    } catch (error) {
+      if (error.code !== '42P10' && error.code !== '23505') throw error; // index absent : on n'échoue pas un scan
+    }
+    if (nouveauScan) {
+      await pool.query('UPDATE qr_codes SET scan_count = scan_count + 1, last_scan_at = now() WHERE id = $1', [qr.id]);
+    }
+    return { ...qr, nouveauScan };
   }
 
-  return { list, createForTable, resolve, publicUrl };
+  /** Annonces visibles par les clients d'un établissement (publiées et non expirées). */
+  async function announcementsForVenue(venueId) {
+    const { rows } = await pool.query(
+      `SELECT a.id, a.title, a.body, a.image_url, a.published_at, a.expires_at
+         FROM announcements a
+        WHERE a.status = 'published' AND (a.expires_at IS NULL OR a.expires_at > now())
+          AND (a.audience = 'merchants'
+               OR EXISTS (SELECT 1 FROM announcement_venues av WHERE av.announcement_id = a.id AND av.venue_id = $1))
+        ORDER BY a.published_at DESC NULLS LAST LIMIT 5`, [venueId]);
+    return rows;
+  }
+
+  return { list, createForTable, resolve, announcementsForVenue, publicUrl };
 }
 
 module.exports = { createQrService };

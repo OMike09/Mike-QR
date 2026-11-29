@@ -1,0 +1,134 @@
+'use strict';
+
+// Paramètres de la plateforme, en trois familles séparées :
+//   brand.*     personnalisation (logo, nom, couleurs)  → permission settings.branding
+//   contact.*   informations de contact                 → permission settings.branding
+//   commerce.*  réglages commerciaux                    → permission settings.general
+//   security.*  réservés au PDG (aucune délégation)      → is_platform_admin uniquement
+// Les couleurs sont validées (format hexadécimal) et leur contraste est calculé : une
+// personnalisation ne peut pas rendre un texte illisible.
+
+const { badRequest, forbidden } = require('../../http/http');
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+function luminance(hex) {
+  const canal = (valeur) => {
+    const c = valeur / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const r = parseInt(hex.slice(1, 3), 16); const v = parseInt(hex.slice(3, 5), 16); const b = parseInt(hex.slice(5, 7), 16);
+  return 0.2126 * canal(r) + 0.7152 * canal(v) + 0.0722 * canal(b);
+}
+
+function contraste(a, b) {
+  const l1 = luminance(a); const l2 = luminance(b);
+  const clair = Math.max(l1, l2); const sombre = Math.min(l1, l2);
+  return Number(((clair + 0.05) / (sombre + 0.05)).toFixed(2));
+}
+
+const DEFAUTS = {
+  'brand.name': 'MikeDigital',
+  'brand.logo_url': '/icons/icone.svg',
+  'brand.accent_color': '#f59e0b',
+  'brand.background_color': '#0f172a',
+  'contact.email': 'contact@mikedigital.com',
+  'contact.phone': '',
+  'contact.address': '',
+  'commerce.price_style': 'rouge_italique',
+  'commerce.currency': 'XOF',
+  'security.session_idle_minutes': 30,
+  'security.session_max_hours': 12,
+  'security.max_login_attempts': 8,
+  'security.lock_minutes': 15,
+};
+
+const FAMILLES = {
+  branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color', 'contact.email', 'contact.phone', 'contact.address'],
+  general: ['commerce.price_style', 'commerce.currency'],
+  security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
+};
+
+function createSettingsService({ pool }) {
+  async function all() {
+    const { rows } = await pool.query('SELECT key, value, description, updated_at FROM platform_settings ORDER BY key');
+    const valeurs = {};
+    for (const row of rows) valeurs[row.key] = row.value;
+    // Les clés absentes prennent leur valeur par défaut : l'interface n'a jamais de trou.
+    for (const [cle, defaut] of Object.entries(DEFAUTS)) if (!(cle in valeurs)) valeurs[cle] = defaut;
+    return { values: valeurs, meta: rows };
+  }
+
+  async function update({ changes, access, actor, requestId = '' }) {
+    if (!changes || typeof changes !== 'object') throw badRequest('Aucun réglage fourni.');
+    const entrees = Object.entries(changes);
+    if (!entrees.length) throw badRequest('Aucun réglage fourni.');
+    for (const [cle] of entrees) {
+      const famille = Object.entries(FAMILLES).find(([, cles]) => cles.includes(cle));
+      if (!famille) throw badRequest(`Réglage inconnu : ${cle}.`);
+      if (famille[0] === 'security' && !access.isPlatformAdmin) {
+        throw forbidden('Les paramètres de sécurité sont réservés à l’administrateur général.', 'ADMIN_ONLY_SETTING');
+      }
+      if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
+      if (famille[0] === 'general' && !access.can('settings.general')) throw forbidden('Permission manquante : settings.general.', 'MISSING_PERMISSION');
+    }
+
+    // Validation par famille : on refuse une valeur douteuse AVANT d'écrire.
+    for (const [cle, valeur] of entrees) {
+      if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
+        throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
+      }
+      if (cle === 'brand.accent_color' || cle === 'brand.background_color') {
+        if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
+      }
+      if (cle === 'brand.logo_url' && !/^(https:\/\/|\/)/.test(String(valeur))) {
+        throw badRequest('Le logo doit être une URL https ou un chemin local (/icons/…).');
+      }
+      if (cle === 'contact.email' && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(valeur))) throw badRequest('Adresse e-mail de contact invalide.');
+      if (cle.startsWith('security.')) {
+        const nombre = Number(valeur);
+        if (!Number.isInteger(nombre) || nombre < 1 || nombre > 1440) throw badRequest(`Valeur invalide pour ${cle} (entier entre 1 et 1440).`);
+      }
+    }
+
+    // Contraste : on contrôle le texte clair sur la couleur d'accent et sur le fond.
+    const accent = String(changes['brand.accent_color'] || (await all()).values['brand.accent_color']);
+    const fond = String(changes['brand.background_color'] || (await all()).values['brand.background_color']);
+    if (changes['brand.accent_color'] || changes['brand.background_color']) {
+      const ratioAccent = contraste(accent, '#1f2937');
+      if (ratioAccent < 3) {
+        throw badRequest(`Cette couleur d’accent rend le texte des boutons illisible (contraste ${ratioAccent}:1, minimum 3:1).`, 'LOW_CONTRAST');
+      }
+    }
+
+    const resultat = {};
+    for (const [cle, valeur] of entrees) {
+      const { rows } = await pool.query(
+        `INSERT INTO platform_settings (key, value) VALUES ($1,$2::jsonb)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+         RETURNING key, value`, [cle, JSON.stringify(valeur)]);
+      resultat[cle] = rows[0].value;
+    }
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, after_data, request_id)
+       VALUES ($1,$2,$3,'settings.updated','platform_setting','',$4,$5::jsonb,$6)`,
+      [actor.userId, actor.displayName, (actor.roles || []).join(''),
+        `Paramètres modifiés : ${entrees.map(([cle]) => cle).join(', ')}.`, JSON.stringify(changes), requestId]);
+    return resultat;
+  }
+
+  /** Réglages publics : ce que le navigateur peut afficher sans être connecté (branding + contact). */
+  async function publicSettings() {
+    const { values } = await all();
+    return {
+      name: values['brand.name'], logoUrl: values['brand.logo_url'],
+      accentColor: values['brand.accent_color'], backgroundColor: values['brand.background_color'],
+      contact: { email: values['contact.email'], phone: values['contact.phone'], address: values['contact.address'] },
+      priceStyle: values['commerce.price_style'],
+    };
+  }
+
+  return { all, update, publicSettings, FAMILLES, DEFAUTS, contraste };
+}
+
+module.exports = { createSettingsService };

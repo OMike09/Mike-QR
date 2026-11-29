@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Administration — MikeDigital</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="admin">
+
+<div class="voile" id="voile" hidden></div>
+
+<!-- ---------------------------------------------------------------- barre latérale -->
+<aside class="lateral" id="lateral" aria-label="Navigation principale">
+  <div class="lateral-marque">
+    <img src="/icons/icone-192.png" width="36" height="36" alt="">
+    <div>
+      <strong id="marque-nom">MikeDigital</strong>
+      <span>Administration</span>
+    </div>
+  </div>
+
+  <nav class="lateral-nav" id="nav">
+    <a href="#/tableau-de-bord" data-vue="tableau-de-bord"><span class="ico">▦</span> Tableau de bord</a>
+    <a href="#/commercants" data-vue="commercants"><span class="ico">🏪</span> Commerçants</a>
+    <a href="#/gestionnaires" data-vue="gestionnaires"><span class="ico">👤</span> Gestionnaires</a>
+    <a href="#/qr" data-vue="qr" data-perm="qr.view_all"><span class="ico">▣</span> QR codes &amp; scans</a>
+    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage"><span class="ico">📣</span> Annonces</a>
+    <a href="#/historique" data-vue="historique" data-perm="audit.view"><span class="ico">🕘</span> Historique</a>
+    <a href="#/parametres" data-vue="parametres"><span class="ico">⚙</span> Paramètres</a>
+    <a href="#/mon-compte" data-vue="mon-compte"><span class="ico">🔑</span> Mon compte</a>
+  </nav>
+
+  <div class="lateral-pied">
+    <div class="identite">
+      <div class="avatar" id="avatar">–</div>
+      <div class="qui">
+        <strong id="nom-utilisateur">…</strong>
+        <span id="role-utilisateur">…</span>
+      </div>
+    </div>
+    <button type="button" class="bouton-sortie" id="deconnexion">Se déconnecter</button>
+  </div>
+</aside>
+
+<!-- ---------------------------------------------------------------- contenu -->
+<main class="contenu" id="contenu">
+  <header class="barre-haut">
+    <button type="button" class="menu-burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="lateral">☰</button>
+    <h1 id="titre-vue">Tableau de bord</h1>
+    <div class="barre-actions">
+      <span class="etat-reseau" id="etat-reseau" title="État de la connexion">●</span>
+      <button type="button" class="lien-bouton" id="cloche" aria-label="Annonces non lues">
+        📣 <span class="pastille" id="pastille-annonces" hidden>0</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="zone" id="zone" aria-live="polite">
+    <p class="chargement">Chargement…</p>
+  </div>
+</main>
+
+<!-- ---------------------------------------------------------------- confirmation -->
+<dialog class="modale" id="modale-confirmation" aria-labelledby="titre-confirmation">
+  <form method="dialog" class="modale-corps">
+    <h2 id="titre-confirmation">Confirmer l’action</h2>
+    <p id="texte-confirmation"></p>
+    <label class="champ" id="champ-motif" hidden>
+      <span>Motif (obligatoire)</span>
+      <textarea id="motif" rows="3" maxlength="500" placeholder="Expliquez la raison de cette action"></textarea>
+    </label>
+    <p class="message" id="message-confirmation" role="alert"></p>
+    <div class="modale-actions">
+      <button type="button" class="secondaire" id="annuler-confirmation">Annuler</button>
+      <button type="button" class="danger" id="valider-confirmation">Confirmer</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="drapeau-reseau" id="hors-ligne" role="status" hidden>Hors ligne : les actions ne seront pas enregistrées.</div>
+
+<script src="/admin/api.js" defer></script>
+<script src="/admin/ui.js" defer></script>
+<script src="/admin/vues.js" defer></script>
+<script src="/admin/app.js" defer></script>
+</body>
+</html>
