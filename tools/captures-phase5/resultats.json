@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-29T14:47:39.389Z",
+  "date": "2026-11-29T19:41:18.653Z",
   "resultats": [
     {
       "numero": 1,
@@ -263,7 +263,7 @@
       "numero": 44,
       "intitule": "le gérant du restaurant ne voit que les commandes de son établissement",
       "ok": true,
-      "detail": "CMD-00001 · RESTO- | Table 91 · 14:47 | Nouvelle | En attente | Client Resto | 1× | Poisson "
+      "detail": "CMD-00001 · RESTO- | Table 91 · 19:41 | Nouvelle | En attente | Client Resto | 1× | Poisson "
     },
     {
       "numero": 45,
