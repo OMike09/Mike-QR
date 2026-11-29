@@ -744,6 +744,18 @@ test('15.30 — coupure réseau : rien ne se perd, la commande est là au retour
   assert.ok(annonces.body.data.nouvelles >= 0);
 });
 
+test('15.30 bis — la connexion aiguille chacun vers son espace (personnel ≠ marchand)', async () => {
+  const reponseServeuse = await client(base).post('/api/auth/login',
+    { identifier: 'serveuse.a52', password: TEST_PASSWORD });
+  assert.equal(reponseServeuse.status, 200, JSON.stringify(reponseServeuse.body));
+  assert.equal(reponseServeuse.body.data.redirectTo, '/equipe/', 'une serveuse va sur l’espace du personnel');
+
+  const reponseGerant = await client(base).post('/api/auth/login',
+    { identifier: 'gerant.a5', password: TEST_PASSWORD });
+  assert.equal(reponseGerant.status, 200, JSON.stringify(reponseGerant.body));
+  assert.equal(reponseGerant.body.data.redirectTo, '/espace/', 'un gérant va sur l’espace marchand');
+});
+
 test('15.31 — les erreurs de routage restent propres (404, identifiant inconnu, commande d’un autre)', async () => {
   assert.equal((await marchandA.get(`/api/venues/${venueA}/orders/CMD-99999`)).status, 404);
   assert.equal((await marchandA.get(`/api/venues/${venueA}/orders/nimportequoi`)).status, 400);

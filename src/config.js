@@ -62,6 +62,9 @@ const config = {
   sessionMaxHours: Number(env.SESSION_MAX_HOURS || 12),             // durée absolue
   loginWindowMinutes: Number(env.LOGIN_WINDOW_MINUTES || 15),
   loginMaxAttempts: Number(env.LOGIN_MAX_ATTEMPTS || 8),
+  // Par adresse, le seuil est plus large : plusieurs personnes peuvent partager la même connexion
+  // (bureau, opérateur mobile). 8 × 8 dans une fenêtre de quelques minutes suffit contre le bourrage.
+  loginMaxAttemptsPerIp: Number(env.LOGIN_MAX_ATTEMPTS_PER_IP || 64),
   accountLockMinutes: Number(env.ACCOUNT_LOCK_MINUTES || 15),
   trustProxy: env.TRUST_PROXY === 'true' || PRODUCTION,
   backupDir: env.BACKUP_DIR || 'backups',

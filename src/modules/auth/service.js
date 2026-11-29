@@ -44,7 +44,7 @@ function createAuthService({ pool, sessions, config }) {
        WHERE created_at > now() - ($3 || ' minutes')::interval`,
       [String(identifier || ''), ip ? sha256(ip) : '', config.loginWindowMinutes]);
     const row = rows[0] || {};
-    return Number(row.par_identifiant) >= config.loginMaxAttempts || Number(row.par_adresse) >= config.loginMaxAttempts * 3;
+    return Number(row.par_identifiant) >= config.loginMaxAttempts || Number(row.par_adresse) >= config.loginMaxAttemptsPerIp;
   }
 
   async function login({ identifier, password, ip, userAgent, venueId = null }) {
@@ -82,7 +82,23 @@ function createAuthService({ pool, sessions, config }) {
           console.warn('[auth] compte verrouillé jusqu’à', rows[0].locked_until, 'pour', user.id);
         }
       }
-      throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
+      // Le détail est volontairement sobre mais utile : une personne qui se trompe de mot de passe
+      // doit savoir combien d'essais il lui reste, et être prévenue d'un verrouillage.
+      const verrou = user ? (await pool.query(
+        'SELECT failed_login_count, locked_until FROM users WHERE id = $1', [user.id])).rows[0] : null;
+      if (verrou?.locked_until && new Date(verrou.locked_until) > new Date()) {
+        const minutes = Math.max(1, Math.ceil((new Date(verrou.locked_until) - Date.now()) / 60000));
+        throw tooMany(`Trop d’essais sur ce compte : il est verrouillé ${minutes} minute(s). `
+          + 'Attendez la fin du verrouillage, puis réessayez avec le bon mot de passe.', 'ACCOUNT_LOCKED');
+      }
+      // Le message reste STRICTEMENT identique, que le compte existe ou non : c'est une règle de
+      // sécurité (test 02.2), sinon l'écran devient un annuaire de comptes. Le nombre d'essais
+      // restants est donc seulement dans `details`, que l'interface affiche séparément.
+      const erreur = unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
+      if (user) {
+        erreur.details = { essais_restants: Math.max(0, config.loginMaxAttempts - Number(verrou?.failed_login_count || 0)) };
+      }
+      throw erreur;
     }
     if (user.status !== 'active') {
       await recordAttempt(identifier, false, `status_${user.status}`, ip, userAgent);
@@ -101,10 +117,29 @@ function createAuthService({ pool, sessions, config }) {
       "SELECT role_code::text AS role FROM user_roles WHERE user_id = $1", [user.id]);
     const codes = roles.map((ligne) => ligne.role);
     const plaque = user.is_platform_admin || codes.includes('platform_admin') || codes.includes('platform_manager');
-    const redirection = plaque ? '/admin/' : '/espace/';
+    // Un membre d'équipe (serveur, serveuse) n'a pas le droit `venue.update` : l'espace marchand lui
+    // afficherait un tableau de bord qu'il ne peut pas lire. Il va donc sur l'espace du personnel.
+    const siens = plaque ? [] : await permissionsDe(user.id);
+    const gestion = siens.some((code) => /^(venue\.update|venue\.manage_staff|catalog\.manage|catalog\.delete)$/.test(code));
+    const equipe = !plaque && !gestion
+      && Boolean((await pool.query(
+        `SELECT 1 FROM venue_members vm JOIN venues v ON v.id = vm.venue_id
+          WHERE vm.user_id = $1 AND vm.status = 'active' AND v.status = 'active' AND v.deleted_at IS NULL
+          LIMIT 1`, [user.id])).rowCount);
+    const redirection = plaque ? '/admin/' : (equipe ? '/equipe/' : '/espace/');
     return { token, session, redirectTo: redirection,
       user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
         isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };
+  }
+
+  /** Permissions effectives : rôle + surcharges individuelles (positives et négatives). */
+  async function permissionsDe(userId) {
+    const { rows } = await pool.query(
+      `SELECT permission_code FROM role_permissions WHERE role_code IN
+         (SELECT role_code::text FROM user_roles WHERE user_id = $1)
+       UNION SELECT permission_code FROM user_permissions WHERE user_id = $1 AND allowed = true
+       EXCEPT SELECT permission_code FROM user_permissions WHERE user_id = $1 AND allowed = false`, [userId]);
+    return rows.map((ligne) => ligne.permission_code);
   }
 
   async function changePassword(userId, { currentPassword, newPassword, pin = false }) {

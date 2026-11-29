@@ -14,9 +14,9 @@ remplit et vérifie en base. Aucun résultat n'est recopié d'un essai précéde
 
 | Contrôle | Résultat |
 |---|---|
-| Suite de tests complète (`npm test`) | **173 / 173** — 0 échec |
-| dont phase 5 (`test/15-commandes-personnel.test.js`) | **31 / 31** |
-| dont phases 1 à 4 (non-régression) | **142 / 142** |
+| Suite de tests complète (`npm test`) | **175 / 175** — 0 échec |
+| dont phase 5 (`test/15-commandes-personnel.test.js`) | **32 / 32** |
+| dont phases 1 à 4 (non-régression) | **143 / 143** |
 | Recette navigateur (`tools/recette-phase5.js`) | **47 / 47** vérifications |
 | Comptes réellement distincts testés | 5 (2 gérants, 1 serveuse, 1 serveur, 1 administrateur) |
 | Établissements réellement testés | 2 en recette (+ 2 de démonstration) |
@@ -115,6 +115,10 @@ Toutes ont été trouvées par les tests ou la recette, pas à l'œil.
 | 14 | Le script de recette laissait des établissements de test en base | nettoyage bloqué par les déclencheurs d'audit | nettoyage explicite (rôle de réplication, réservé au script) ; base de démonstration revérifiée après coup |
 | 15 | Sur l'écran du personnel, deux entrées du menu paraissaient actives en même temps (« Mes tables » et « Commandes ») | le menu était reconstruit (compteurs) après le rendu de la vue, sans remettre la marque de la page courante | le menu est reconstruit **puis** la rubrique courante remarquée à chaque affichage |
 | 16 | « Mes tables » d'un serveur chargeait une image de QR à laquelle il n'a pas droit, affichée cassée | vignette affichée dès qu'un QR existe, sans tester le droit | vignette et lien réservés au droit `venue.manage_qr` ; mention « QR actif — géré par le responsable » sinon |
+| 17 | **La connexion ne passait pas pour le PDG** : le compte `pdg` n'existait pas en base | le jeu de démonstration n'avait été rejoué que partiellement ; puis `seed-demo.js` échouait sur un compte de même identifiant sans e-mail (`users_username_unique`) | le seed retrouve un compte par e-mail **ou** par identifiant ; connexion vérifiée pour les 8 comptes (voir § 4.4) |
+| 18 | Un serveur se connectant atterrissait sur l'espace marchand, dont le tableau de bord lui est refusé | redirection unique vers `/espace/` | redirection décidée côté serveur selon les droits : `/admin/` (plateforme), `/espace/` (gestion), `/equipe/` (personnel) — test 15.30 bis |
+| 19 | Après plusieurs essais ratés, l'écran de connexion restait muet : impossible de savoir qu'il restait un essai, ni que le compte venait d'être verrouillé 15 minutes | l'API répondait un 401 uniforme, puis un 429 générique | le refus indique les essais restants (`details.essais_restants`, affiché à part) et, une fois verrouillé, le délai exact ; message principal inchangé pour un identifiant inconnu (test 02.2) — test **02.2 bis** |
+| 20 | Le plafond par adresse IP était `8 × 3 = 24` échecs pour **tous** les comptes d'un même réseau : un bureau ou un opérateur mobile pouvait bloquer la connexion des autres | seuil dérivé du seuil par identifiant | plafond propre `LOGIN_MAX_ATTEMPTS_PER_IP` (64 par défaut), réglable sans toucher au code |
 
 ---
 
@@ -123,11 +127,11 @@ Toutes ont été trouvées par les tests ou la recette, pas à l'œil.
 ### 4.1 Tests automatisés
 ```
 $ npm test
-# tests 173
-# pass 173
+# tests 175
+# pass 175
 # fail 0
 ```
-`test/15-commandes-personnel.test.js` (31 tests) couvre : non-régression des phases 1 à 4, numéro et
+`test/15-commandes-personnel.test.js` (32 tests) couvre : non-régression des phases 1 à 4, numéro et
 unicité, contenu complet de la commande, anti-doublon, file de travail, acceptation, refus motivé,
 préparation, remise, produit indisponible, annulation, validées-payées, espèces, paiement
 électronique, persistance après reconnexion, recherche, plusieurs commandes sur une table, dette de
@@ -160,6 +164,19 @@ commandes client, puis :
 
 Fichier de résultats : `tools/captures-phase5/resultats.json`.
 
+### 4.4 Connexions vérifiées de bout en bout (navigateur, base de démonstration)
+
+| Identifiant | Mot de passe | Arrivée | Rôle |
+|---|---|---|---|
+| `pdg` | `Demo-MikeDigital-2026!` | `/admin/` | administrateur général |
+| `gestion` | `Demo-MikeDigital-2026!` | `/admin/#/mon-compte` | gestionnaire de plateforme |
+| `baobab` | `Demo-MikeDigital-2026!` | `/espace/` | marchand — Maquis Le Baobab |
+| `lagune` | `Demo-MikeDigital-2026!` | `/espace/` | marchand — Bar La Lagune |
+| `maquis.baobab` | `Demo-Marche-2026!` | `/espace/` | marchand — Maquis Le Baobab (phase 3) |
+| `resto.palmier` | `Demo-Marche-2026!` | `/espace/` | marchand — Restaurant Le Palmier |
+| `awa.serveuse` | `Demo-MikeDigital-2026!` | `/equipe/` | serveuse — lecture seule sur les tables, pas d'encaissement |
+| `admin` | `Admin-Phase4-2026!` | `/admin/` | administrateur (compte de la phase 4) |
+
 ### 4.3 Ce que la recette a réellement vérifié en base
 - `accepted_by` et `accepted_at` renseignés après le clic « Accepter » ;
 - total recalculé après « Indisponible » (6 700 F → 700 F) sans suppression de ligne ;
@@ -190,6 +207,9 @@ Fichier de résultats : `tools/captures-phase5/resultats.json`.
    encore (le message invite à ne pas annuler une commande payée). À traiter dans une phase dédiée.
 7. **Migrations** : `011` est livrée avec `ctrl`. Toute correction future devra passer par `012_…` ;
    `migrate.js` refuse de rejouer une migration dont l'empreinte a changé.
+8. **Verrouillage de connexion** : 8 essais ratés verrouillent le compte 15 minutes ; le délai est
+   annoncé à l'écran, mais il n'existe pas encore de déverrouillage self-service (le PDG peut le faire
+   depuis l'administration). Les compteurs de démonstration ont été remis à zéro avant livraison.
 
 ---
 

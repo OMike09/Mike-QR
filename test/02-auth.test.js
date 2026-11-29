@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = require('./helpers');
+const config = require('../src/config');
 
 let pool; let server; let base;
 test.before(async () => { pool = await freshDatabase(); server = await startServer(pool); base = server.base; });
@@ -32,6 +33,24 @@ test('02.2 — mauvais mot de passe : message neutre, aucune fuite d’existence
   assert.equal(bad.status, 401);
   assert.equal(unknown.status, 401);
   assert.equal(bad.body.error, unknown.body.error, 'le message ne doit pas révéler si le compte existe');
+});
+
+test('02.2 bis — au-delà du seuil : le verrouillage est expliqué, et il porte sur le compte', async () => {
+  await createUser(pool, { email: 'essais@test.ci', username: 'essais1', displayName: 'Essais' });
+  const c = client(base);
+  const seuil = config.loginMaxAttempts;
+  let reponse = null;
+  // Les `seuil - 1` premiers échecs renseignent le compteur sans bloquer la personne.
+  for (let i = 0; i < seuil - 1; i += 1) {
+    reponse = await c.post('/api/auth/login', { identifier: 'essais1', password: 'MauvaisMotDePasse1!' });
+    assert.equal(reponse.status, 401, 'les tentatives précédant le seuil restent des 401');
+  }
+  assert.equal(reponse.body.details?.essais_restants, 1, 'le dernier essai disponible est annoncé');
+  const apres = await c.post('/api/auth/login', { identifier: 'essais1', password: 'MauvaisMotDePasse1!' });
+  assert.equal(apres.status, 429, 'l’essai au-delà du seuil verrouille le compte et le dit');
+  assert.match(apres.body.error, /verrouillé/i, 'le motif du refus est explicite');
+  const { rows } = await pool.query("SELECT locked_until FROM users WHERE username = 'essais1'");
+  assert.ok(rows[0].locked_until, 'le verrouillage est enregistré en base');
 });
 
 test('02.3 — le mot de passe n’est jamais stocké en clair', async () => {
