@@ -1,0 +1,32 @@
+MikeDigital QR — installation rapide (résumé du guide complet)
+Guide complet : docs/GUIDE-DEPLOIEMENT-PHASE-2.md   (ou docs/10-PLAN-DEPLOIEMENT.md pour l'infrastructure)
+
+1) Prérequis : Node.js >= 20, PostgreSQL >= 14, HTTPS en production.
+
+2) Dépendances :
+     npm ci --omit=dev
+
+3) Base :
+     CREATE ROLE mikedigital LOGIN PASSWORD '...';
+     CREATE DATABASE mikedigital_prod OWNER mikedigital;
+
+4) Configuration :
+     cp .env.example .env      puis renseigner DATABASE_URL, SESSION_SECRET, TOKEN_SECRET
+     (deux secrets DIFFÉRENTS de 32 caractères minimum :  openssl rand -hex 32)
+
+5) Schéma :
+     npm run migrate           attendu : 7 migration(s) appliquée(s)
+
+6) Compte administrateur général (le jeu de démonstration est refusé en production) :
+     node tools/creer-proprietaire.js --identifiant admin --nom "Prénom Nom" --email contact@...
+     (mot de passe saisi au clavier, changement imposé à la première connexion)
+
+7) Démarrage :
+     npm start                 puis  curl -fsS http://127.0.0.1:4000/api/health
+     Interface : /admin/
+
+8) Sauvegardes :
+     npm run backup            (cron quotidien + copie hors site)
+
+Tests (base mikedigital_test, jamais la base réelle) :
+     npm test                  105 tests

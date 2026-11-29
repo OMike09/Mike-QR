@@ -1,0 +1,53 @@
+MikeDigital QR — preuves des tests automatisés (phase 1 + phase 2)
+Exécution : 2026-11-29T10:11:48+00:00
+
+ok 60 - 08.10 — le menu public affiche les prix en rouge italique, paramétrable
+ok 61 - 09.1 — en production, une variable absente empêche le démarrage
+ok 62 - 09.2 — des secrets trop courts sont refusés
+ok 63 - 09.3 — deux secrets identiques sont refusés
+ok 64 - 09.4 — en développement, les valeurs de repli permettent de travailler
+ok 65 - 09.5 — l’environnement de test est distinct de la production
+ok 66 - 10.1 — la liste des commerçants ne contient que des commerçants, avec compteurs réels
+ok 67 - 10.2 — filtres par statut, par ville et par établissement
+ok 68 - 10.3 — validation d’une inscription : statut actif + trace nominative
+ok 69 - 10.4 — refus : motif obligatoire, sessions fermées, compte verrouillé
+ok 70 - 10.5 — suspension : session coupée immédiatement, puis réactivation
+ok 71 - 10.6 — supprimer, c’est archiver : aucune commande ni historique effacé
+ok 72 - 10.7 — une suppression est refusée s’il reste des commandes ouvertes
+ok 73 - 10.8 — la fiche détaillée agrège établissements, personnel, QR et historique
+ok 74 - 10.9 — un gestionnaire sans permission ne voit pas les commerçants
+ok 75 - 10.10 — commerçant inexistant : 404 explicite, jamais 500
+ok 76 - 11.1 — création d’un gestionnaire : mot de passe jamais renvoyé, changement imposé
+ok 77 - 11.2 — mot de passe faible refusé, identifiant déjà pris refusé
+ok 78 - 11.3 — attribution de permissions : effet immédiat, retrait immédiat, sans reconnexion
+ok 79 - 11.4 — une permission non délégable est refusée (pas de porte dérobée vers le PDG)
+ok 80 - 11.5 — un gestionnaire ne peut pas créer un administrateur général
+ok 81 - 11.6 — un gestionnaire ne peut pas modifier ses propres permissions ni son statut
+ok 82 - 11.7 — un gestionnaire ne peut pas déléguer une permission qu’il ne détient pas
+ok 83 - 11.8 — réinitialisation d’accès : sessions fermées, changement imposé, réservée au PDG
+ok 84 - 11.9 — suspension d’un gestionnaire : accès coupé, réactivation possible
+ok 85 - 11.10 — le compte principal ne peut être ni rétrogradé, ni suspendu, ni supprimé (même en SQL direct)
+ok 86 - 11.11 — le dernier administrateur général ne peut pas perdre son rôle
+ok 87 - 11.12 — la liste des gestionnaires n’expose ni hash ni secret
+ok 88 - 11.13 — le catalogue des permissions délégables est complet et cohérent
+ok 89 - 11.14 — changement de mot de passe imposé : l’accès est bloqué côté serveur jusqu’au changement
+ok 90 - 12.1 — un scan réel crée un visiteur unique, un rechargement n’en crée pas
+ok 91 - 12.2 — le classement des QR distingue visiteurs uniques et scans bruts
+ok 92 - 12.3 — un QR sans scan affiche 0, jamais une valeur inventée
+ok 93 - 12.4 — annonce : création, audience, présence dans l’espace du gestionnaire
+ok 94 - 12.5 — une annonce destinée aux commerçants n’apparaît pas chez les gestionnaires
+ok 95 - 12.6 — annonce ciblée : seuls les établissements choisis sont concernés
+ok 96 - 12.7 — brouillon invisible, archivage effectif
+ok 97 - 12.8 — annonce sans titre ou audience inconnue : 400, pas de 500
+ok 98 - 12.9 — historique : entrée complète (acteur, action, cible, date, résultat) et immuable
+ok 99 - 12.10 — historique filtrable par action et par acteur
+ok 100 - 12.11 — export CSV : contenu réel, client protégé par session
+ok 101 - 12.12 — paramètres : le PDG lit et écrit, la sécurité est isolée
+ok 102 - 12.13 — une couleur invalide est refusée et n’altère pas l’existant
+ok 103 - 12.14 — un contraste insuffisant est refusé (lisibilité garantie)
+ok 104 - 12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les paramètres
+ok 105 - 12.16 — auditorat : le gestionnaire doté de audit.view ne peut pas filtrer par acteur inconnu sans erreur
+# tests 105
+# pass 105
+# fail 0
+# skipped 0

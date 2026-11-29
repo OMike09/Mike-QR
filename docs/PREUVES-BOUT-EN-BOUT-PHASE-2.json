@@ -1,0 +1,75 @@
+{
+ "captures": [
+  "/home/user/mikedigital/docs/p2-tableau-bord.png",
+  "/home/user/mikedigital/docs/p2-commercants.png",
+  "/home/user/mikedigital/docs/p2-gestionnaires.png",
+  "/home/user/mikedigital/docs/p2-qr.png",
+  "/home/user/mikedigital/docs/p2-annonces.png",
+  "/home/user/mikedigital/docs/p2-historique.png",
+  "/home/user/mikedigital/docs/p2-parametres.png",
+  "/home/user/mikedigital/docs/p2-mon-compte.png",
+  "/home/user/mikedigital/docs/p2-fiche-commercant.png",
+  "/home/user/mikedigital/docs/p2-confirmation.png",
+  "/home/user/mikedigital/docs/p2-fiche-gestionnaire.png",
+  "/home/user/mikedigital/docs/p2-complet-commercants.png",
+  "/home/user/mikedigital/docs/p2-complet-gestionnaires.png",
+  "/home/user/mikedigital/docs/p2-limite-tableau-bord.png",
+  "/home/user/mikedigital/docs/p2-limite-acces-refuse.png",
+  "/home/user/mikedigital/docs/p2-vide-tableau-bord.png",
+  "/home/user/mikedigital/docs/p2-mobile-tdb.png",
+  "/home/user/mikedigital/docs/p2-mobile-menu.png",
+  "/home/user/mikedigital/docs/p2-mobile-commercants.png"
+ ],
+ "erreurs": {
+  "pdg": [],
+  "complet": [],
+  "limite": [
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "mobile": []
+ },
+ "actions": {
+  "idEnAttente": "06a3ce5a-3670-4efb-841a-d303ee0bc910",
+  "fiche": "Fiche commerçant",
+  "avant": "En attente",
+  "apresValidation": "Actif",
+  "ficheGestionnaire": "Gestionnaires",
+  "menuComplet": [
+   "▦ Tableau de bord",
+   "🏪 Commerçants",
+   "👤 Gestionnaires",
+   "▣ QR codes & scans",
+   "📣 Annonces",
+   "🕘 Historique",
+   "⚙ Paramètres",
+   "🔑 Mon compte"
+  ],
+  "menuLimite": [
+   "▦ Tableau de bord",
+   "🏪 Commerçants",
+   "▣ QR codes & scans",
+   "🔑 Mon compte"
+  ],
+  "refusUrl": "Accès refuséCette rubrique est réservée aux comptes disposant de la permission « Consulter les gestionnaires ».",
+  "apiInterdites": {
+   "/api/admin/managers": 403,
+   "/api/admin/activity": 403,
+   "/api/admin/announcements": 403,
+   "/api/admin/settings": 403,
+   "/api/admin/dashboard": 403,
+   "/api/admin/qr": 200
+  },
+  "menuVide": [
+   "▦ Tableau de bord",
+   "🏪 Commerçants",
+   "🔑 Mon compte"
+  ],
+  "zoneVide": "Accès refusé Votre compte ne dispose pas de la permission nécessaire pour cette page. Demandez-la à l’administrateur gén",
+  "burger": true
+ }
+}
