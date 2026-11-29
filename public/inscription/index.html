@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Inscription d’un établissement — Mike Digital</title>
+  <link rel="icon" href="/icons/icone-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/espace/espace.css">
+</head>
+<body>
+  <a href="#contenu" class="evitement">Aller au contenu</a>
+  <main class="page-publique" id="contenu" style="padding-top:18px">
+    <div class="marque" style="margin-bottom:16px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>
+      Mike Digital · Espace marchand
+    </div>
+
+    <!-- Formulaire d'inscription -->
+    <section class="carte-publique large" id="bloc-inscription">
+      <h1>Créer mon établissement</h1>
+      <p class="petit-texte">Remplissez cette fiche une fois. Votre compte sera examiné par un administrateur,
+        puis vous pourrez vous connecter pour construire votre menu.</p>
+      <div id="messages" aria-live="polite"></div>
+
+      <form id="form-inscription" novalidate>
+        <h2 style="margin-top:18px">Votre établissement</h2>
+        <div class="champ"><label for="venueName">Nom de l’établissement</label>
+          <input id="venueName" name="venueName" type="text" required maxlength="120" autocomplete="organization"
+                 placeholder="Ex. Maquis Le Baobab">
+          <span class="erreur-champ" data-erreur="venueName" hidden></span></div>
+        <div class="grille-deux">
+          <div class="champ"><label for="venueType">Type</label>
+            <select id="venueType" name="venueType">
+              <option value="maquis">Maquis</option><option value="bar">Bar</option><option value="restaurant">Restaurant</option>
+            </select></div>
+          <div class="champ"><label for="city">Ville</label>
+            <input id="city" name="city" type="text" required maxlength="60" value="Abidjan" autocomplete="address-level2">
+            <span class="erreur-champ" data-erreur="city" hidden></span></div>
+        </div>
+        <div class="champ"><label for="address">Adresse</label>
+          <input id="address" name="address" type="text" maxlength="300" placeholder="Rue, quartier, repère"
+                 autocomplete="street-address">
+          <span class="aide">Ex. : Rue des Jardins, Cocody — en face de la pharmacie.</span></div>
+
+        <h2 style="margin-top:22px">Le responsable</h2>
+        <div class="champ"><label for="ownerName">Nom et prénom du responsable</label>
+          <input id="ownerName" name="ownerName" type="text" required maxlength="80" autocomplete="name" placeholder="Ex. Awa Koné">
+          <span class="erreur-champ" data-erreur="ownerName" hidden></span></div>
+        <div class="grille-deux">
+          <div class="champ"><label for="phone">Téléphone</label>
+            <input id="phone" name="phone" type="tel" required inputmode="tel" autocomplete="tel" placeholder="07 07 00 00 00">
+            <span class="erreur-champ" data-erreur="phone" hidden></span></div>
+          <div class="champ"><label for="email">E-mail <span class="aide" style="display:inline">(facultatif)</span></label>
+            <input id="email" name="email" type="email" maxlength="120" autocomplete="email" placeholder="vous@exemple.ci">
+            <span class="erreur-champ" data-erreur="email" hidden></span></div>
+        </div>
+
+        <h2 style="margin-top:22px">Votre mot de passe</h2>
+        <div class="champ"><label for="password">Mot de passe</label>
+          <div class="champ-mot-de-passe">
+            <input id="password" name="password" type="password" required autocomplete="new-password">
+            <button type="button" class="voir-mdp" data-voir="password">Afficher</button>
+          </div>
+          <span class="aide">12 caractères au minimum, avec au moins trois types de caractères
+            (minuscules, majuscules, chiffres, symboles).</span>
+          <div class="petit-texte" id="force-mdp" aria-live="polite"></div>
+          <span class="erreur-champ" data-erreur="password" hidden></span></div>
+        <div class="champ"><label for="password2">Confirmer le mot de passe</label>
+          <div class="champ-mot-de-passe">
+            <input id="password2" type="password" required autocomplete="new-password">
+            <button type="button" class="voir-mdp" data-voir="password2">Afficher</button>
+          </div>
+          <span class="erreur-champ" data-erreur="password2" hidden></span></div>
+
+        <h2 style="margin-top:22px">Votre logo <span class="aide" style="display:inline">(facultatif)</span></h2>
+        <div id="zone-logo"></div>
+
+        <div class="separation"></div>
+        <div class="message info">Votre établissement sera créé <strong>en attente de validation</strong>.
+          Aucune fonctionnalité réservée aux comptes validés ne sera accessible avant l’accord d’un administrateur.</div>
+        <button class="bouton bloc" type="submit" id="bouton-inscription">Envoyer ma demande d’inscription</button>
+      </form>
+
+      <div class="liens-pied">
+        <a href="/">J’ai déjà un compte : me connecter</a>
+        <a href="#etat" id="lien-etat">Suivre ma demande</a>
+      </div>
+    </section>
+
+    <!-- Confirmation -->
+    <section class="carte-publique large" id="bloc-confirmation" hidden>
+      <h1>Votre demande est enregistrée</h1>
+      <div class="message succes">
+        <strong>Statut : en attente de validation.</strong>
+        <p style="margin:8px 0 0">Un administrateur de la plateforme doit approuver votre établissement.
+          Vous ne pouvez pas le valider vous-même.</p>
+      </div>
+      <div class="ligne-info"><dt>Établissement</dt><dd id="conf-etablissement">—</dd></div>
+      <div class="ligne-info"><dt>Identifiant de connexion</dt><dd id="conf-identifiant">—</dd></div>
+      <div class="ligne-info"><dt>Mot de passe</dt><dd>celui que vous venez de choisir</dd></div>
+      <div class="separation"></div>
+      <h2>Ce qui se passe maintenant</h2>
+      <ul>
+        <li>Un administrateur examine votre demande et l’accepte ou la refuse, avec un motif.</li>
+        <li>Tant que la demande est en attente, la connexion affiche votre statut et ne donne accès à aucune rubrique.</li>
+        <li>Dès la validation, connectez-vous : votre tableau de bord, vos catégories et vos produits vous attendent.</li>
+      </ul>
+      <div class="message info" id="rappel-identifiant"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="bouton" href="/">Aller à la connexion</a>
+        <button class="bouton secondaire" type="button" id="voir-mon-etat">Suivre ma demande</button>
+      </div>
+    </section>
+
+    <!-- Suivi de la demande -->
+    <section class="carte-publique large" id="bloc-etat" hidden>
+      <h1>Suivre ma demande</h1>
+      <p class="petit-texte">Indiquez l’identifiant ou l’e-mail utilisé à l’inscription. Le statut et, en cas de refus, le motif enregistré vous seront communiqués.</p>
+      <div id="messages-etat" aria-live="polite"></div>
+      <form id="form-etat" novalidate>
+        <div class="champ"><label for="identifiant-etat">Identifiant ou e-mail</label>
+          <input id="identifiant-etat" type="text" required autocomplete="username" placeholder="Ex. maquis-le-baobab"></div>
+        <button class="bouton" type="submit" id="bouton-etat">Vérifier l’état</button>
+      </form>
+      <div id="resultat-etat" style="margin-top:16px"></div>
+      <div class="liens-pied"><a href="/inscription/">Créer un établissement</a><a href="/">Me connecter</a></div>
+    </section>
+
+    <p class="petit-texte" style="text-align:center;margin-top:18px">
+      Mike Digital — un espace marchand simple, sans engagement.
+    </p>
+  </main>
+
+  <script src="/espace/theme.js"></script>
+  <script src="/espace/api.js"></script>
+  <script src="/espace/ui.js"></script>
+  <script src="/inscription/inscription.js"></script>
+</body>
+</html>

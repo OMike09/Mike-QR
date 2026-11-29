@@ -1,0 +1,233 @@
+/* Amorçage de l'espace marchand.
+   Deux situations seulement au démarrage :
+     • compte validé → coquille complète, navigation par ancre (#/produits…) ;
+     • compte en attente / refusé / suspendu → écran d'état avec le motif, sans aucune rubrique.
+   Aucun écran ne reste vide : si une donnée manque, un message l'explique. */
+
+window.APP = (() => {
+  'use strict';
+
+  const { echapper, message, viderMessages } = UI;
+
+  const etat = {
+    compte: null,
+    etablissement: null,
+    acces: false,
+    filtresProduits: { categorie: '', recherche: '', statut: 'tous' },
+    vueCourante: '',
+  };
+
+  const RUBRIQUES = [
+    { cle: 'tableau-de-bord', titre: 'Tableau de bord', vue: () => VUES.tableauDeBord },
+    { cle: 'etablissement', titre: 'Mon établissement', vue: () => VUES.etablissement },
+    { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories },
+    { cle: 'produits', titre: 'Mes produits', vue: () => VUES.produits },
+    { cle: 'tables', titre: 'Tables', vue: () => VUES.tables, bientot: true },
+    { cle: 'commandes', titre: 'Commandes', vue: () => VUES.commandes, bientot: true },
+    { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES.equipe, bientot: true },
+    { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme },
+    { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte },
+  ];
+
+  const ICONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+
+  function marquerMenu(cle) {
+    document.querySelectorAll('#menu a[data-cle]').forEach((lien) => {
+      if (lien.dataset.cle === cle) lien.setAttribute('aria-current', 'page');
+      else lien.removeAttribute('aria-current');
+    });
+  }
+
+  function construireMenu() {
+    const menu = document.getElementById('menu');
+    menu.innerHTML = RUBRIQUES.map((rubrique) => `
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}">${ICONE}<span>${echapper(rubrique.titre)}</span>
+        ${rubrique.bientot ? '<span class="puce-bientot">bientôt</span>' : ''}</a>`).join('')
+      + '<div class="separateur"></div>'
+      + `<button class="bouton discret" type="button" id="deconnexion" style="justify-content:flex-start;width:100%">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
+          <span>Se déconnecter</span></button>`;
+    menu.querySelector('#deconnexion').addEventListener('click', async () => {
+      const bouton = menu.querySelector('#deconnexion');
+      bouton.disabled = true;
+      try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) { /* cookie effacé côté serveur de toute façon */ }
+      window.location.assign('/?deconnexion=1');
+    });
+  }
+
+  function afficherEtablissement() {
+    const etab = etat.etablissement || {};
+    const carte = document.getElementById('etab-carte');
+    const logo = etab.logo
+      ? `<img src="${echapper(etab.logo)}" alt="">`
+      : '<div class="vignette-vide" style="display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--sur-accent);font-weight:700">'
+        + echapper((etab.name || '?').slice(0, 1).toUpperCase()) + '</div>';
+    carte.innerHTML = `${logo}<div style="min-width:0"><div class="nom">${echapper(etab.name || 'Établissement')}</div>
+      <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
+    document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
+    document.title = `${etab.name || 'Espace marchand'} — Mike Digital`;
+    if (etat.compte) {
+      document.getElementById('pied-barre').textContent = `${etat.compte.displayName || ''}`;
+    }
+  }
+
+  /** Mouvement du menu sur téléphone : le bouton reste utilisable, le voile ferme. */
+  function menuMobile() {
+    const barre = document.getElementById('barre');
+    const bouton = document.getElementById('ouvrir-menu');
+    const voile = document.getElementById('voile');
+    const fermer = () => {
+      barre.classList.remove('ouverte'); voile.hidden = true; bouton.setAttribute('aria-expanded', 'false');
+    };
+    bouton.addEventListener('click', () => {
+      const ouvert = barre.classList.toggle('ouverte');
+      voile.hidden = !ouvert;
+      bouton.setAttribute('aria-expanded', String(ouvert));
+    });
+    voile.addEventListener('click', fermer);
+    document.querySelectorAll('#menu a').forEach((lien) => lien.addEventListener('click', fermer));
+  }
+
+  async function afficherVue() {
+    const cle = (window.location.hash.replace(/^#\/?/, '') || 'tableau-de-bord').split('?')[0];
+    const rubrique = RUBRIQUES.find((r) => r.cle === cle) || RUBRIQUES[0];
+    const conteneur = document.getElementById('vue');
+    viderMessages();
+    // Une boîte de dialogue ouverte appartient à la rubrique quittée : on la referme, sinon
+    // elle recouvrirait la nouvelle page et bloquerait les clics.
+    document.querySelectorAll('dialog[open]').forEach((dialogue) => dialogue.close());
+    marquerMenu(rubrique.cle);
+    etat.vueCourante = rubrique.cle;
+    // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    conteneur.innerHTML = UI.chargement('Chargement…');
+
+    // Chaque affichage porte un numéro. Une vue lente (rafraîchissement d'une liste, réseau)
+    // ne peut plus écraser la rubrique ouverte entre-temps : seule la dernière gagne.
+    etat.rendu = (etat.rendu || 0) + 1;
+    const monRendu = etat.rendu;
+    // La vue travaille dans un conteneur détaché, puis on échange le contenu d'un bloc :
+    // jamais d'écran à moitié dessiné, jamais de bouton cliquable avant les données.
+    // La vue dessine dans un bloc neuf, hors du document. Une fois terminée, ce bloc REMPLACE
+    // le précédent : il reste ensuite attaché, donc les rafraîchissements internes des vues
+    // (après un ajout de produit, par exemple) continuent de fonctionner normalement.
+    const cible = document.createElement('div');
+    cible.className = 'vue-interne';
+    try {
+      await rubrique.vue()(cible, etat);
+      if (monRendu !== etat.rendu) return;
+      conteneur.replaceChildren(cible);
+    } catch (erreur) {
+      if (erreur.code === 'SESSION') return;
+      if (monRendu !== etat.rendu) return;
+      conteneur.innerHTML = `<div class="carte"><div class="message erreur">${echapper(erreur.message)}</div>
+        <button class="bouton secondaire" type="button" id="reessayer">Réessayer</button></div>`;
+      conteneur.querySelector('#reessayer')?.addEventListener('click', afficherVue);
+    }
+  }
+
+  /** Écran d'attente / refus / suspension : le motif est affiché tel qu'enregistré. */
+  function ecranEtat() {
+    const etab = etat.etablissement || {};
+    const compte = etat.compte || {};
+    const statut = compte.statut || 'pending';
+    const motif = compte.motif || etab.statusMotif || '';
+    const textes = {
+      pending: {
+        titre: 'Votre inscription est en attente de validation',
+        texte: 'Un administrateur de la plateforme doit approuver votre établissement. Vous recevrez l’autorisation dès que ce sera fait : il suffira alors de vous reconnecter.',
+        classe: 'info',
+      },
+      refused: {
+        titre: 'Votre inscription a été refusée',
+        texte: 'Votre demande n’a pas été acceptée. Le motif enregistré par l’administrateur est indiqué ci-dessous.',
+        classe: 'erreur',
+      },
+      suspended: {
+        titre: 'Votre accès est suspendu',
+        texte: 'Votre compte ne peut plus accéder à l’espace marchand pour le moment. Contactez l’administrateur de la plateforme.',
+        classe: 'erreur',
+      },
+      archived: {
+        titre: 'Ce compte n’est plus actif',
+        texte: 'Contactez l’administrateur de la plateforme pour toute question.',
+        classe: 'erreur',
+      },
+    };
+    const texte = textes[statut] || textes.pending;
+    document.getElementById('demarrage').innerHTML = `
+      <div class="marque" style="margin-bottom:20px">${ICONE} Mike Digital · Espace marchand</div>
+      <div class="carte-publique">
+        <h1>${echapper(texte.titre)}</h1>
+        <div class="message ${texte.classe}">${echapper(texte.texte)}</div>
+        <div class="ligne-info"><dt>Établissement</dt><dd>${echapper(etab.name || '—')}</dd></div>
+        <div class="ligne-info"><dt>Statut</dt><dd>${echapper((UI.STATUTS[statut] || {}).libelle || statut)}</dd></div>
+        ${motif ? `<div class="ligne-info"><dt>Motif communiqué</dt><dd>${echapper(motif)}</dd></div>` : ''}
+        <div class="separation"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="bouton" type="button" id="revérifier">Vérifier à nouveau</button>
+          <a class="bouton secondaire" href="/?deconnexion=1">Se déconnecter</a>
+        </div>
+        <p class="petit-texte" style="margin-top:14px">Vous pouvez aussi consulter l’état de votre demande sans vous connecter : <a href="/inscription/#etat">suivre ma demande</a>.</p>
+      </div>`;
+    document.getElementById('revérifier').addEventListener('click', () => window.location.reload());
+    document.getElementById('demarrage').hidden = false;
+  }
+
+  async function demarrer() {
+    let reponse;
+    try {
+      reponse = await API.appel('/api/merchant/state', { silencieux: false }).then((data) => ({ ok: true, data }))
+        .catch((erreur) => ({ ok: false, erreur }));
+    } catch (_) {
+      reponse = { ok: false, erreur: { message: 'Serveur injoignable.' } };
+    }
+    const demarrage = document.getElementById('demarrage');
+    if (!reponse.ok) {
+      const erreur = reponse.erreur || {};
+      if (erreur.code === 'SESSION' || erreur.status === 401) return;   // redirection déjà lancée
+      demarrage.innerHTML = `<div class="carte-publique"><h1>Espace indisponible</h1>
+        <div class="message erreur">${echapper(erreur.message || 'Le serveur n’a pas répondu.')}</div>
+        <button class="bouton" type="button" onclick="location.reload()">Réessayer</button>
+        <p class="petit-texte" style="margin-top:14px"><a href="/">Revenir à la page de connexion</a></p></div>`;
+      return;
+    }
+    const donnees = reponse.data;
+    etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif };
+    etat.etablissement = donnees.etablissement;
+    etat.acces = Boolean(donnees.acces);
+
+    // L'état complet du compte (nom, permissions) vient de /api/merchant/me pour l'affichage.
+    try {
+      const moi = await API.get('/api/merchant/me', { silencieux: true });
+      etat.compte.displayName = moi.display_name;
+      etat.compte.username = moi.username;
+    } catch (_) { /* facultatif : l'écran fonctionne sans */ }
+
+    if (!etat.acces) {
+      demarrage.hidden = false;
+      ecranEtat();
+      return;
+    }
+
+    // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
+    THEMES.appliquer(etat.etablissement?.theme || 'vert_blanc');
+    demarrage.hidden = true;
+    document.getElementById('coquille').hidden = false;
+    construireMenu();
+    afficherEtablissement();
+    menuMobile();
+    await afficherVue();
+    window.addEventListener('hashchange', afficherVue);
+  }
+
+  function majEtablissement(modifications) {
+    etat.etablissement = { ...(etat.etablissement || {}), ...modifications };
+    if (modifications.logo_url !== undefined) etat.etablissement.logo = modifications.logo_url;
+    afficherEtablissement();
+  }
+
+  document.addEventListener('DOMContentLoaded', demarrer);
+
+  return { etat, demarrer, afficherVue, majEtablissement, RUBRIQUES };
+})();

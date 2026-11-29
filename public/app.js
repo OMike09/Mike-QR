@@ -49,6 +49,14 @@
   majReseau();
 
   // ---------------------------------------------------------------- connexion
+  // Message d'arrivée : déconnexion volontaire ou mot de passe changé. Rien n'est inventé.
+  const parametres = new URLSearchParams(window.location.search);
+  if (parametres.get('deconnexion')) {
+    afficherMessage('Vous êtes déconnecté. Votre session a été fermée sur le serveur.', 'succes');
+  } else if (parametres.get('mot-de-passe') === 'change') {
+    afficherMessage('Mot de passe changé. Reconnectez-vous avec votre nouveau mot de passe.', 'succes');
+  }
+
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
     effacerMessage();
@@ -76,7 +84,8 @@
 
       if (!reponse.ok) {
         // Messages fournis par le serveur : un seul endroit décide du texte, pas l'interface.
-        afficherMessage(donnees.error || 'Connexion impossible. Réessayez.', 'erreur');
+        const motif = donnees?.details?.motif;
+        afficherMessage((donnees.error || 'Connexion impossible. Réessayez.') + (motif ? ` Motif : ${motif}` : ''), 'erreur');
         champMotDePasse.value = '';
         champMotDePasse.focus();
         return;
@@ -84,7 +93,7 @@
 
       // Succès confirmé par le serveur uniquement.
       afficherMessage(`Bienvenue ${donnees.data?.user?.displayName || ''}.`.trim(), 'succes');
-      window.location.assign(donnees.data?.redirectTo || '/admin/');
+      window.location.assign(donnees.data?.redirectTo || '/espace/');
     } catch (erreur) {
       afficherMessage('Le serveur n’a pas répondu. Vérifiez votre connexion : rien n’a été enregistré.', 'erreur');
     } finally {

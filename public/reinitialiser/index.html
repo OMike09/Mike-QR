@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Nouveau mot de passe — Mike Digital</title>
+  <link rel="icon" href="/icons/icone-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/espace/espace.css">
+</head>
+<body>
+  <main class="page-publique" style="padding-top:36px">
+    <div class="marque" style="margin-bottom:18px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>
+      Mike Digital
+    </div>
+
+    <section class="carte-publique">
+      <h1>Choisir un nouveau mot de passe</h1>
+      <div id="messages" aria-live="polite"></div>
+
+      <!-- Lien invalide ou déjà utilisé -->
+      <div id="bloc-invalide" hidden>
+        <div class="message erreur">
+          <strong>Ce lien n’est pas utilisable.</strong>
+          <p style="margin:8px 0 0">Il a peut-être expiré (30 minutes) ou déjà servi. Demandez un nouveau lien.</p>
+        </div>
+        <a class="bouton" href="/mot-de-passe-oublie.html">Demander un nouveau lien</a>
+      </div>
+
+      <!-- Formulaire -->
+      <form id="form-reinitialisation" hidden novalidate>
+        <p class="petit-texte">Votre lien est valable 30 minutes et ne peut servir qu’une fois.</p>
+        <div class="champ"><label for="mdp">Nouveau mot de passe</label>
+          <div class="champ-mot-de-passe">
+            <input id="mdp" type="password" required autocomplete="new-password">
+            <button type="button" class="voir-mdp" data-voir="mdp">Afficher</button>
+          </div>
+          <span class="aide">12 caractères au minimum, avec au moins trois types de caractères.</span>
+          <div class="petit-texte" id="force-mdp" aria-live="polite"></div></div>
+        <div class="champ"><label for="mdp2">Confirmer le mot de passe</label>
+          <div class="champ-mot-de-passe">
+            <input id="mdp2" type="password" required autocomplete="new-password">
+            <button type="button" class="voir-mdp" data-voir="mdp2">Afficher</button>
+          </div></div>
+        <div class="erreur-champ" id="erreur" hidden></div>
+        <button class="bouton bloc" type="submit" id="valider">Enregistrer le nouveau mot de passe</button>
+      </form>
+
+      <!-- Succès -->
+      <div id="bloc-reussi" hidden>
+        <div class="message succes"><strong>Mot de passe enregistré.</strong>
+          <p style="margin:8px 0 0">Toutes les sessions ouvertes ont été fermées. Connectez-vous avec votre nouveau mot de passe.</p></div>
+        <a class="bouton" href="/">Aller à la connexion</a>
+      </div>
+
+      <div class="liens-pied">
+        <a href="/">Revenir à la connexion</a>
+        <a href="/inscription/">Inscrire mon établissement</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="/espace/api.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const jeton = new URLSearchParams(window.location.search).get('token') || '';
+      const formulaire = $('form-reinitialisation');
+
+      document.querySelectorAll('[data-voir]').forEach((bouton) => bouton.addEventListener('click', () => {
+        const entree = $(bouton.dataset.voir);
+        const visible = entree.type === 'text';
+        entree.type = visible ? 'password' : 'text';
+        bouton.textContent = visible ? 'Afficher' : 'Masquer';
+      }));
+
+      $('mdp').addEventListener('input', (evenement) => {
+        const valeur = evenement.target.value;
+        const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(valeur)).length;
+        $('force-mdp').textContent = !valeur ? ''
+          : valeur.length < 12 ? `Encore ${12 - valeur.length} caractère(s) minimum.`
+            : classes < 3 ? 'Ajoutez majuscules, chiffres ou symboles (trois types de caractères).' : 'Mot de passe conforme.';
+      });
+
+      if (!jeton || !/^[A-Za-z0-9_-]{20,}$/.test(jeton)) {
+        $('bloc-invalide').hidden = false;
+      } else {
+        formulaire.hidden = false;
+      }
+
+      formulaire.addEventListener('submit', async (evenement) => {
+        evenement.preventDefault();
+        const erreur = $('erreur');
+        erreur.hidden = true;
+        if ($('mdp').value !== $('mdp2').value) {
+          erreur.textContent = 'Les deux mots de passe ne correspondent pas.'; erreur.hidden = false; return;
+        }
+        const bouton = $('valider');
+        bouton.disabled = true; bouton.textContent = 'Enregistrement…';
+        try {
+          await API.post('/api/auth/password-reset/confirm', { token: jeton, password: $('mdp').value });
+          formulaire.hidden = true;
+          $('bloc-reussi').hidden = false;
+        } catch (e) {
+          erreur.textContent = e.message || 'Réinitialisation impossible. Le lien a peut-être expiré.';
+          erreur.hidden = false;
+        } finally { bouton.disabled = false; bouton.textContent = 'Enregistrer le nouveau mot de passe'; }
+      });
+    })();
+  </script>
+</body>
+</html>
