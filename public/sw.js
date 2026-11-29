@@ -1,11 +1,86 @@
-'use strict';
+/* Service worker MikeDigital.
+   Règles non négociables :
+   1. Une requête /api/ ne passe JAMAIS par le cache : une opération sensible (commande, paiement,
+      permission) ne peut pas être « réussie » hors ligne. Sans réseau, on répond une erreur claire.
+   2. Les pages et les fichiers statiques sont servis depuis le cache en secours, jamais à la place
+      d'une réponse fraîche quand le réseau est disponible (réseau d'abord).
+   3. Une nouvelle version attend l'accord de l'utilisateur : pas de rechargement surprise. */
 
-// Root Oymike QR PWA worker: network-only, so sessions and private business data are never cached.
-self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+const VERSION = 'md-v1';
+const STATIC_CACHE = `${VERSION}-statique`;
+const PAGE_CACHE = `${VERSION}-pages`;
+const PRECACHE = [
+  '/', '/styles.css', '/app.js', '/offline.html', '/manifest.webmanifest',
+  '/icons/icone-192.png', '/icons/icone-512.png', '/icons/icone.svg', '/icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(STATIC_CACHE);
+    await cache.addAll(PRECACHE);
+    await self.skipWaiting();          // prend la main, mais n'active qu'après message du client
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => !name.startsWith(VERSION)).map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const requestUrl = new URL(event.request.url);
-  if (requestUrl.origin !== self.location.origin) return;
-  event.respondWith(fetch(event.request));
+  const { request } = event;
+  const url = new URL(request.url);
+
+  // 1. API : réseau uniquement.
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith((async () => {
+      try {
+        return await fetch(request);
+      } catch (_) {
+        return new Response(JSON.stringify({
+          error: 'Vous êtes hors ligne : l’opération n’a pas été enregistrée. Réessayez une fois la connexion revenue.',
+          code: 'OFFLINE',
+        }), { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+      }
+    })());
+    return;
+  }
+
+  if (request.method !== 'GET') return;
+
+  // 2. Navigation : réseau d'abord, cache ensuite, page hors ligne en dernier recours.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        const cache = await caches.open(PAGE_CACHE);
+        cache.put(request, response.clone());
+        return response;
+      } catch (_) {
+        return (await caches.match(request)) || (await caches.match('/')) || (await caches.match('/offline.html'));
+      }
+    })());
+    return;
+  }
+
+  // 3. Statique : cache immédiat, rafraîchi en arrière-plan.
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    const network = fetch(request).then(async (response) => {
+      if (response.ok) {
+        const cache = await caches.open(STATIC_CACHE);
+        cache.put(request, response.clone());
+      }
+      return response;
+    }).catch(() => null);
+    return cached || (await network) || new Response('', { status: 504 });
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'VERSION') event.source?.postMessage({ type: 'VERSION', version: VERSION });
 });

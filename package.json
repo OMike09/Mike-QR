@@ -1,24 +1,24 @@
 {
-  "name": "qria-central-qr-manager",
-  "version": "1.0.0",
+  "name": "mikedigital-qr",
+  "version": "0.1.0",
   "private": true,
-  "description": "Gestion centralisée de QR codes avec pages publiques modifiables et statistiques de scans.",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test"
-  },
+  "description": "Plateforme QR multifonction multi-établissements — fondations (phase 1)",
+  "type": "commonjs",
   "engines": {
     "node": ">=20"
   },
-  "dependencies": {
-    "dotenv": "^16.6.1",
-    "express": "^5.3.0",
-    "pg": "^8.23.1",
-    "web-push": "^4.0.0"
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "NODE_ENV=development node src/server.js",
+    "migrate": "node src/db/migrate.js",
+    "migrate:status": "node src/db/migrate.js status",
+    "seed:demo": "node tools/seed-demo.js",
+    "backup": "node tools/backup.js",
+    "test": "node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js",
+    "test:preuves": "node --test --test-concurrency=1 test/0*.test.js > docs/PREUVES-TESTS.txt 2>&1"
   },
-  "devDependencies": {
-    "jsdom": "^26.1.0"
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "pg": "^8.13.1"
   }
 }

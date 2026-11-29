@@ -1,0 +1,175 @@
+'use strict';
+
+// Micro-cadre HTTP : routage, corps JSON, cookies, en-têtes de sécurité, identifiant de requête.
+// Aucune dépendance externe — le comportement est explicite et testable.
+
+const crypto = require('crypto');
+const { URL } = require('url');
+
+class HttpError extends Error {
+  constructor(status, message, code = '') {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const badRequest = (message, code = 'BAD_REQUEST') => new HttpError(400, message, code);
+const unauthorized = (message = 'Authentification requise.', code = 'UNAUTHENTICATED') => new HttpError(401, message, code);
+const forbidden = (message = 'Accès refusé.', code = 'FORBIDDEN') => new HttpError(403, message, code);
+const notFound = (message = 'Ressource introuvable.', code = 'NOT_FOUND') => new HttpError(404, message, code);
+const conflict = (message, code = 'CONFLICT') => new HttpError(409, message, code);
+const tooMany = (message, code = 'TOO_MANY_REQUESTS') => new HttpError(429, message, code);
+
+function parseCookies(header = '') {
+  const out = {};
+  for (const part of String(header).split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    const key = part.slice(0, index).trim();
+    if (!key) continue;
+    try { out[key] = decodeURIComponent(part.slice(index + 1).trim()); } catch (_) { out[key] = ''; }
+  }
+  return out;
+}
+
+function serialiseCookie(name, value, options = {}) {
+  const parts = [`${name}=${encodeURIComponent(value)}`];
+  parts.push(`Path=${options.path || '/'}`);
+  if (options.maxAge !== undefined) parts.push(`Max-Age=${Math.floor(options.maxAge)}`);
+  if (options.expires) parts.push(`Expires=${new Date(options.expires).toUTCString()}`);
+  if (options.httpOnly !== false) parts.push('HttpOnly');
+  if (options.secure) parts.push('Secure');
+  parts.push(`SameSite=${options.sameSite || 'Lax'}`);
+  if (options.domain) parts.push(`Domain=${options.domain}`);
+  return parts.join('; ');
+}
+
+function readBody(req, limitBytes = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limitBytes) {
+        // On refuse sans couper la connexion : le reste du corps est drainé pour que le client
+        // reçoive réellement la réponse 413 au lieu d'une erreur réseau.
+        req.removeAllListeners('data');
+        req.resume();
+        reject(new HttpError(413, 'Requête trop volumineuse (1 Mo maximum).', 'PAYLOAD_TOO_LARGE'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const type = String(req.headers['content-type'] || '');
+      if (!type.includes('application/json')) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch (_) { reject(badRequest('Corps JSON invalide.', 'INVALID_JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+class App {
+  constructor(options = {}) {
+    this.routes = [];
+    this.middlewares = [];
+    this.options = options;
+    this.pool = options.pool || null;   // accès explicite depuis les routes : context.app.pool
+    this.errorLogger = options.errorLogger || ((error, context) => console.error('[erreur]', context.method, context.path, error.severity || '', error.code || '', error.message));
+  }
+
+  use(fn) { this.middlewares.push(fn); return this; }
+
+  route(method, pattern, ...handlers) {
+    const keys = [];
+    const regex = new RegExp(`^${pattern.replace(/:[A-Za-z_]+/g, (match) => { keys.push(match.slice(1)); return '([^/]+)'; })}/?$`);
+    this.routes.push({ method, regex, keys, handlers });
+    return this;
+  }
+
+  get(p, ...h) { return this.route('GET', p, ...h); }
+  post(p, ...h) { return this.route('POST', p, ...h); }
+  patch(p, ...h) { return this.route('PATCH', p, ...h); }
+  put(p, ...h) { return this.route('PUT', p, ...h); }
+  delete(p, ...h) { return this.route('DELETE', p, ...h); }
+
+  async handle(req, res) {
+    const started = Date.now();
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const application = this;
+    const context = {
+      app: application,
+      pool: application.options.pool || null,
+      method: req.method,
+      path: url.pathname,
+      query: url.searchParams,
+      params: {},
+      requestId: crypto.randomBytes(8).toString('hex'),
+      ip: this.options.clientIp ? this.options.clientIp(req) : (req.socket.remoteAddress || ''),
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 300),
+      req, res,
+      cookies: parseCookies(req.headers.cookie || ''),
+      setCookie: (name, value, options) => {
+        const existing = res.getHeader('Set-Cookie') || [];
+        const list = Array.isArray(existing) ? existing : [existing];
+        res.setHeader('Set-Cookie', [...list, serialiseCookie(name, value, options)]);
+      },
+      clearCookie: (name, options = {}) => context.setCookie(name, '', { ...options, maxAge: 0 }),
+    };
+
+    res.setHeader('X-Request-Id', context.requestId);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    if (this.options.production) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    try {
+      for (const middleware of this.middlewares) await middleware(context);
+      const match = this.routes.find((route) => route.method === req.method && route.regex.test(url.pathname));
+      if (!match) throw notFound(`Route inconnue : ${req.method} ${url.pathname}`, 'ROUTE_NOT_FOUND');
+      const values = match.regex.exec(url.pathname).slice(1);
+      match.keys.forEach((key, index) => { context.params[key] = decodeURIComponent(values[index]); });
+      if (!['GET', 'HEAD', 'DELETE'].includes(req.method)) context.body = await readBody(req);
+      let result;
+      for (const handler of match.handlers) {
+        result = await handler(context);
+        if (res.writableEnded) break;
+      }
+      if (!res.writableEnded) {
+        // Un handler peut préciser le statut HTTP (201 création, 200 rejeu idempotent…).
+        const payload = result === undefined ? { ok: true } : result;
+        const status = payload && Number.isInteger(payload.status) ? payload.status : 200;
+        this.send(res, payload, status);
+      }
+      if (this.options.onRequest) this.options.onRequest({ ...context, status: res.statusCode, durationMs: Date.now() - started });
+    } catch (error) {
+      const status = error.status || 500;
+      if (status >= 500) this.errorLogger(error, { method: req.method, path: url.pathname, requestId: context.requestId });
+      if (res.writableEnded) return;
+      this.send(res, {
+        error: status >= 500 ? 'Une erreur interne est survenue.' : error.message,
+        code: error.code || (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR'),
+        requestId: context.requestId,
+      }, status);
+    }
+  }
+
+  send(res, payload, status = 200) {
+    if (Buffer.isBuffer(payload)) { res.statusCode = status; return res.end(payload); }
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(payload));
+  }
+}
+
+module.exports = {
+  App, HttpError, badRequest, unauthorized, forbidden, notFound, conflict, tooMany,
+  parseCookies, serialiseCookie, readBody,
+};

@@ -1,0 +1,109 @@
+'use strict';
+
+// PWA : manifeste, icônes, service worker, écran de connexion (bouton afficher/masquer),
+// et la règle d'or : rien n'est « réussi » sans confirmation du serveur.
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = require('./helpers');
+
+let pool; let server; let base;
+const publicDir = path.join(__dirname, '..', 'public');
+
+test.before(async () => { pool = await freshDatabase(); server = await startServer(pool); base = server.base; });
+test.after(async () => { await server.close(); await pool.end(); });
+
+test('08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur', async () => {
+  const manifeste = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifeste.name && manifeste.short_name);
+  assert.equal(manifeste.display, 'standalone');
+  assert.ok(manifeste.start_url && manifeste.scope);
+  assert.equal(manifeste.theme_color, '#0f172a');
+  assert.ok(manifeste.background_color);
+  const tailles = manifeste.icons.map((icone) => icone.sizes);
+  assert.ok(tailles.includes('192x192') && tailles.includes('512x512'), 'tailles minimales Chromium');
+  assert.ok(manifeste.icons.some((icone) => icone.purpose === 'maskable'), 'icône masquable Android');
+  for (const icone of manifeste.icons) {
+    assert.ok(fs.existsSync(path.join(publicDir, icone.src)), `fichier d'icône manquant : ${icone.src}`);
+  }
+});
+
+test('08.2 — chaque icône est un vrai PNG de la bonne dimension', async () => {
+  const attendu = { 'icone-192.png': 192, 'icone-512.png': 512, 'icone-masquable-512.png': 512, 'apple-touch-icon.png': 180 };
+  for (const [fichier, taille] of Object.entries(attendu)) {
+    const buffer = fs.readFileSync(path.join(publicDir, 'icons', fichier));
+    assert.equal(buffer.subarray(1, 4).toString(), 'PNG', `${fichier} n'est pas un PNG`);
+    assert.equal(buffer.readUInt32BE(16), taille, `largeur de ${fichier}`);
+    assert.equal(buffer.readUInt32BE(20), taille, `hauteur de ${fichier}`);
+  }
+});
+
+test('08.3 — le service worker ne met JAMAIS en cache les appels API', async () => {
+  const source = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf8');
+  assert.match(source, /startsWith\('\/api\/'\)/, 'règle API présente');
+  const blocApi = source.slice(source.indexOf("startsWith('/api/')"), source.indexOf("request.method !== 'GET'"));
+  assert.ok(!/caches\.open|cache\.put|caches\.match/.test(blocApi), 'aucune écriture de cache dans la branche API');
+  assert.match(source, /OFFLINE/, 'réponse explicite hors ligne');
+});
+
+test('08.4 — les fichiers PWA sont servis avec les bons types et en-têtes', async () => {
+  const manifeste = await fetch(`${base}/manifest.webmanifest`);
+  assert.equal(manifeste.status, 200);
+  assert.match(manifeste.headers.get('content-type'), /application\/manifest\+json/);
+  const sw = await fetch(`${base}/sw.js`);
+  assert.equal(sw.status, 200);
+  assert.match(sw.headers.get('content-type'), /javascript/);
+  assert.equal(sw.headers.get('service-worker-allowed'), '/');
+  assert.equal(sw.headers.get('cache-control'), 'no-cache', 'le service worker doit toujours être revalidé');
+});
+
+test('08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible', async () => {
+  const html = await (await fetch(`${base}/`)).text();
+  assert.match(html, /id="afficher-mdp"/);
+  assert.match(html, /aria-pressed="false"/);
+  assert.match(html, /aria-controls="mot-de-passe"/);
+  assert.match(html, /type="password"[\s\S]*?id="mot-de-passe"|id="mot-de-passe"[\s\S]*?type="password"/);
+  const js = await (await fetch(`${base}/app.js`)).text();
+  assert.match(js, /champMotDePasse\.type = visible \? 'password' : 'text'/, 'bascule réelle du type du champ');
+  assert.match(js, /Afficher[\s\S]*Masquer/);
+});
+
+test('08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx', async () => {
+  const js = await (await fetch(`${base}/app.js`)).text();
+  const bloc = js.slice(js.indexOf("fetch('/api/auth/login'"), js.indexOf('// ---------------------------------------------------------------- PWA'));
+  const positionOk = bloc.indexOf('if (!reponse.ok)');
+  const positionSucces = bloc.indexOf("afficherMessage(`Bienvenue");
+  assert.ok(positionOk > 0 && positionSucces > positionOk, 'le message de succès suit le contrôle du statut');
+});
+
+test('08.7 — une URL de QR publique sert l’interface client, sans adresse technique', async () => {
+  const page = await fetch(`${base}/q/abcdef2345`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /menu\.js/);
+  assert.ok(!html.includes('.html'), 'l’URL publique ne expose pas de chemin technique');
+  // Un code manifestement invalide ne doit pas servir n'importe quel fichier.
+  assert.equal((await fetch(`${base}/q/ab`)).status, 404, 'code trop court : aucune page servie');
+  assert.equal((await fetch(`${base}/nimporte/quoi`)).status, 404, 'chemin inconnu sans extension : 404');
+});
+
+test('08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré', async () => {
+  const html = await (await fetch(`${base}/offline.html`)).text();
+  assert.match(html, /hors ligne/i);
+  assert.match(html, /Aucune opération n’a été enregistrée/);
+});
+
+test('08.9 — la politique de sécurité du contenu interdit les scripts tiers', async () => {
+  const reponse = await fetch(`${base}/`);
+  const csp = reponse.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self'/);
+  assert.ok(!csp.includes("script-src 'self' 'unsafe-inline'"), 'aucun script inline autorisé');
+  assert.match(csp, /frame-ancestors 'none'/);
+});
+
+test('08.10 — le menu public affiche les prix en rouge italique, paramétrable', async () => {
+  const css = await (await fetch(`${base}/styles.css`)).text();
+  assert.match(css, /\.article \.prix \{[^}]*color:\s*#f87171[^}]*font-style:\s*italic/);
+});

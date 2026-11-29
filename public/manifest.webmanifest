@@ -1,55 +1,26 @@
 {
-  "id": "/",
-  "name": "Oymike QR — Gestion de codes QR",
-  "short_name": "Oymike QR",
-  "description": "Gérez vos codes QR, bénéficiaires et statistiques depuis votre espace Oymike QR.",
-  "start_url": "/",
+  "id": "/?source=pwa",
+  "name": "MikeDigital — Commandes par QR",
+  "short_name": "MikeDigital",
+  "description": "Menu, commandes et encaissement de votre établissement, sans installation.",
+  "lang": "fr-CI",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F3F3F3",
-  "theme_color": "#111111",
-  "orientation": "any",
-  "categories": [
-    "business",
-    "productivity"
-  ],
-  "prefer_related_applications": false,
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "id": "/"
-    }
-  ],
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["business", "food", "productivity"],
   "icons": [
-    {
-      "src": "/icons/oymike-brand/oymike-32.png",
-      "sizes": "32x32",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/oymike-brand/oymike-180.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/oymike-brand/oymike-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/oymike-brand/oymike-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/oymike-brand/oymike-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/icons/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icone-masquable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Commandes en cours", "url": "/?vue=commandes", "icons": [{ "src": "/icons/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Tables", "url": "/?vue=tables", "icons": [{ "src": "/icons/icone-192.png", "sizes": "192x192" }] }
   ]
 }

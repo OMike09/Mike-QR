@@ -1,0 +1,82 @@
+'use strict';
+
+// Sessions serveur. Le cookie ne porte qu'un jeton opaque ; la base garde l'empreinte SHA-256.
+// Trois garde-fous : inactivité (30 min), durée absolue (12 h), révocation immédiate.
+
+const crypto = require('crypto');
+
+const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+
+function createSessionService({ pool, config }) {
+  const COOKIE = 'md_session';
+
+  async function create(userId, { venueId = null, userAgent = '', ip = '' } = {}) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    const idleMinutes = config.sessionIdleMinutes;
+    const maxHours = config.sessionMaxHours;
+    const { rows } = await pool.query(
+      `INSERT INTO sessions (user_id, venue_id, token_hash, user_agent, ip_hash, idle_expires_at, absolute_expires_at)
+       VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' minutes')::interval, now() + ($7 || ' hours')::interval)
+       RETURNING id, created_at, idle_expires_at, absolute_expires_at`,
+      [userId, venueId, sha256(token), userAgent.slice(0, 300), ip ? sha256(ip) : null, idleMinutes, maxHours]);
+    return { token, session: rows[0] };
+  }
+
+  /** Vérifie un jeton et prolonge l'inactivité. Renvoie null si la session n'est plus valable. */
+  async function verify(token) {
+    if (!token) return null;
+    const { rows } = await pool.query(
+      `SELECT s.id, s.user_id, s.venue_id, s.absolute_expires_at,
+              u.status AS user_status, u.is_platform_admin, u.display_name
+         FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+          AND s.idle_expires_at > now() AND s.absolute_expires_at > now()
+          AND u.deleted_at IS NULL AND u.status = 'active'`, [sha256(token)]);
+    if (!rows.length) return null;
+    const session = rows[0];
+    // Prolongation de l'inactivité, sans jamais dépasser la durée absolue.
+    await pool.query(
+      `UPDATE sessions SET last_seen_at = now(),
+              idle_expires_at = LEAST(now() + ($2 || ' minutes')::interval, absolute_expires_at)
+        WHERE id = $1`, [session.id, config.sessionIdleMinutes]);
+    return session;
+  }
+
+  async function revoke(token, reason = 'logout') {
+    if (!token) return false;
+    const { rowCount } = await pool.query(
+      'UPDATE sessions SET revoked_at = now(), revoked_reason = $2 WHERE token_hash = $1 AND revoked_at IS NULL',
+      [sha256(token), reason]);
+    return rowCount > 0;
+  }
+
+  async function revokeAllForUser(userId, reason = 'password_changed') {
+    const { rowCount } = await pool.query(
+      'UPDATE sessions SET revoked_at = now(), revoked_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL',
+      [userId, reason]);
+    return rowCount;
+  }
+
+  function setCookie(context, token) {
+    const maxAge = config.sessionMaxHours * 3600;
+    context.setCookie(COOKIE, token, {
+      httpOnly: true, secure: config.cookieSecure, sameSite: 'Strict', maxAge,
+      domain: config.cookieDomain || undefined,
+    });
+  }
+
+  function clearCookie(context) {
+    context.clearCookie(COOKIE, { secure: config.cookieSecure, sameSite: 'Strict', domain: config.cookieDomain || undefined });
+  }
+
+  /** Ménage : supprime les sessions expirées depuis plus de 30 jours (aucune donnée utile). */
+  async function purgeExpired() {
+    const { rowCount } = await pool.query(
+      "DELETE FROM sessions WHERE absolute_expires_at < now() - interval '30 days'");
+    return rowCount;
+  }
+
+  return { COOKIE, create, verify, revoke, revokeAllForUser, setCookie, clearCookie, purgeExpired, sha256 };
+}
+
+module.exports = { createSessionService, sha256 };

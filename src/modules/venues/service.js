@@ -1,0 +1,60 @@
+'use strict';
+
+// Accès aux établissements. C'est ICI que se joue l'isolation entre commerçants : toute lecture ou
+// écriture passe par venueAccess(), qui renvoie null si l'utilisateur n'a aucun droit sur la ligne.
+
+const { notFound, forbidden, unauthorized } = require('../../http/http');
+
+function createVenueService({ pool }) {
+  /**
+   * Vérifie qu'un utilisateur peut agir sur un établissement.
+   * - le PDG peut tout ;
+   * - le propriétaire (venues.owner_id) peut tout sur son établissement ;
+   * - un membre actif (venue_members.status = 'active') peut ce que sa permission autorise.
+   * Renvoie null si aucun droit : l'appelant répond alors 404 (et non 403), pour ne jamais
+   * révéler l'existence d'un établissement à un commerçant concurrent.
+   */
+  async function venueAccess(access, venueId) {
+    if (!access || !venueId) return null;
+    const { rows } = await pool.query(
+      `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.currency, v.timezone,
+              v.ordering_enabled, v.owner_id, v.settings,
+              (v.owner_id = $2) AS is_owner,
+              vm.role_code AS member_role, vm.employee_code, vm.permissions AS member_permissions
+         FROM venues v
+         LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $2 AND vm.status = 'active'
+        WHERE v.id = $1 AND v.deleted_at IS NULL`, [venueId, access.userId]);
+    if (!rows.length) return null;
+    const venue = rows[0];
+    const allowed = access.isPlatformAdmin || venue.is_owner || Boolean(venue.member_role);
+    if (!allowed) return null;
+    return { ...venue, isPlatformAdmin: access.isPlatformAdmin };
+  }
+
+  /** Tous les établissements visibles par l'utilisateur (PDG : tous). */
+  async function listVenues(access) {
+    const { rows } = await pool.query(
+      `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,
+              (v.owner_id = $1) AS is_owner, vm.role_code AS member_role
+         FROM venues v
+         LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $1 AND vm.status = 'active'
+        WHERE v.deleted_at IS NULL
+          AND ($2::boolean OR v.owner_id = $1 OR vm.role_code IS NOT NULL)
+        ORDER BY v.created_at DESC`, [access.userId, access.isPlatformAdmin]);
+    return rows;
+  }
+
+  async function getVenueOr404(access, venueId, permission) {
+    // Sans session, la réponse est 401 — et non 404 : l'absence d'authentification n'est pas
+    // un problème d'isolation, elle doit être signalée comme telle au client.
+    if (!access) throw unauthorized();
+    const venue = await venueAccess(access, venueId);
+    if (!venue) throw notFound('Établissement introuvable.');
+    if (permission && !access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
+    return venue;
+  }
+
+  return { venueAccess, listVenues, getVenueOr404 };
+}
+
+module.exports = { createVenueService };

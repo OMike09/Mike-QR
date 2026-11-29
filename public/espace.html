@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon espace — MikeDigital</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="conteneur">
+  <header class="entete">
+    <img class="logo" src="/icons/icone-192.png" width="76" height="76" alt="MikeDigital">
+    <h1 id="bonjour">Mon espace</h1>
+    <p id="role">Chargement…</p>
+  </header>
+
+  <section class="carte" style="margin-bottom:16px">
+    <h2 style="font-size:1rem;margin:0 0 10px">Ma session</h2>
+    <p id="session" style="margin:0;color:var(--texte-doux);font-size:.9rem"></p>
+    <p id="etablissements" style="margin:12px 0 0;font-size:.9rem"></p>
+  </section>
+
+  <section class="carte" style="margin-bottom:16px">
+    <h2 style="font-size:1rem;margin:0 0 14px">Changer mon mot de passe</h2>
+    <form id="formulaire-mdp" novalidate>
+      <div class="champ">
+        <label for="actuel">Mot de passe actuel</label>
+        <div class="champ-mdp">
+          <input id="actuel" type="password" autocomplete="current-password" required>
+          <button type="button" class="bouton-oeil" data-cible="actuel" aria-pressed="false">Afficher</button>
+        </div>
+      </div>
+      <div class="champ">
+        <label for="nouveau">Nouveau mot de passe</label>
+        <div class="champ-mdp">
+          <input id="nouveau" type="password" autocomplete="new-password" required aria-describedby="regles">
+          <button type="button" class="bouton-oeil" data-cible="nouveau" aria-pressed="false">Afficher</button>
+        </div>
+        <small id="regles" style="color:#94a3b8">12 caractères minimum, avec majuscule, minuscule et chiffre.</small>
+      </div>
+      <button type="submit" class="principal">Enregistrer</button>
+      <p class="message" id="message-mdp" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <button type="button" class="principal" id="deconnexion"
+          style="background:transparent;color:var(--texte-doux);border:1px solid var(--bord)">Se déconnecter</button>
+  <p class="pied">Les droits affichés proviennent du serveur et sont vérifiés à chaque action.</p>
+</main>
+
+<div class="drapeau-reseau" id="hors-ligne" role="status">Hors ligne : les actions ne seront pas enregistrées.</div>
+
+<script src="/espace.js" defer></script>
+</body>
+</html>

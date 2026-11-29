@@ -1,0 +1,146 @@
+'use strict';
+
+// Connexion, déconnexion, récupération et changement de mot de passe.
+// Règles appliquées ici, et pas dans les routes (donc impossibles à contourner) :
+//  - compteur de tentatives par identifiant ET par adresse, fenêtre glissante ;
+//  - verrouillage temporaire du compte après N échecs ;
+//  - message d'erreur identique que l'identifiant existe ou non (pas d'énumération de comptes) ;
+//  - changement de mot de passe ⇒ révocation de toutes les sessions ;
+//  - jeton de réinitialisation à usage unique, stocké haché, valable 30 minutes.
+
+const crypto = require('crypto');
+const { badRequest, unauthorized, tooMany, forbidden } = require('../../http/http');
+const { validatePassword, hashPassword, verifyPassword } = require('../security/passwords');
+const { loadUserAccess } = require('../permissions/service');
+
+function createAuthService({ pool, sessions, config }) {
+  const sha256 = sessions.sha256;
+
+  async function findByIdentifier(identifier) {
+    const value = String(identifier || '').trim();
+    if (!value) return null;
+    const { rows } = await pool.query(
+      `SELECT id, email, username, display_name, phone, password_hash, status, must_change_password,
+              failed_login_count, locked_until, is_platform_admin, deleted_at
+         FROM users
+        WHERE deleted_at IS NULL AND (lower(email) = lower($1) OR lower(username) = lower($1))
+        LIMIT 1`, [value]);
+    return rows[0] || null;
+  }
+
+  async function recordAttempt(identifier, success, reason, ip, userAgent) {
+    await pool.query(
+      'INSERT INTO login_attempts (identifier, success, reason, ip_hash, user_agent) VALUES ($1,$2,$3,$4,$5)',
+      [String(identifier || '').slice(0, 160), success, reason, ip ? sha256(ip) : null, String(userAgent || '').slice(0, 300)]);
+  }
+
+  /** Trop de tentatives récentes pour cet identifiant ou cette adresse ? */
+  async function isRateLimited(identifier, ip) {
+    const { rows } = await pool.query(
+      `SELECT
+         count(*) FILTER (WHERE lower(identifier) = lower($1) AND success = false) AS par_identifiant,
+         count(*) FILTER (WHERE ip_hash = $2 AND success = false) AS par_adresse
+       FROM login_attempts
+       WHERE created_at > now() - ($3 || ' minutes')::interval`,
+      [String(identifier || ''), ip ? sha256(ip) : '', config.loginWindowMinutes]);
+    const row = rows[0] || {};
+    return Number(row.par_identifiant) >= config.loginMaxAttempts || Number(row.par_adresse) >= config.loginMaxAttempts * 3;
+  }
+
+  async function login({ identifier, password, ip, userAgent, venueId = null }) {
+    const started = Date.now();
+    if (!identifier || !password) throw badRequest('Identifiant et mot de passe obligatoires.');
+    if (await isRateLimited(identifier, ip)) {
+      throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.', 'RATE_LIMITED');
+    }
+    const user = await findByIdentifier(identifier);
+    // Coût constant proche même si l'utilisateur n'existe pas (protection contre l'analyse de temps).
+    const ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
+    if (!user || !ok) {
+      await recordAttempt(identifier, false, user ? 'bad_password' : 'unknown_user', ip, userAgent);
+      if (user) {
+        const { rows } = await pool.query(
+          `UPDATE users SET failed_login_count = failed_login_count + 1,
+                  locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN now() + ($3 || ' minutes')::interval ELSE locked_until END
+            WHERE id = $1 RETURNING failed_login_count, locked_until`, [user.id, config.loginMaxAttempts, config.accountLockMinutes]);
+        if (rows[0]?.locked_until) {
+          console.warn('[auth] compte verrouillé jusqu’à', rows[0].locked_until, 'pour', user.id);
+        }
+      }
+      throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
+    }
+    if (user.status !== 'active') {
+      await recordAttempt(identifier, false, `status_${user.status}`, ip, userAgent);
+      throw forbidden('Ce compte n’est pas actif. Contactez l’administrateur.', 'ACCOUNT_INACTIVE');
+    }
+    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      const minutes = Math.ceil((new Date(user.locked_until) - Date.now()) / 60000);
+      throw tooMany(`Compte temporairement verrouillé. Réessayez dans ${minutes} minute(s).`, 'ACCOUNT_LOCKED');
+    }
+    await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [user.id]);
+    await recordAttempt(identifier, true, 'password', ip, userAgent);
+    const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip });
+    return { token, session, user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password }, durationMs: Date.now() - started };
+  }
+
+  async function changePassword(userId, { currentPassword, newPassword, pin = false }) {
+    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1 AND deleted_at IS NULL', [userId]);
+    if (!rows.length) throw unauthorized();
+    if (rows[0].password_hash && !(await verifyPassword(currentPassword, rows[0].password_hash))) {
+      throw unauthorized('Le mot de passe actuel est incorrect.', 'WRONG_CURRENT_PASSWORD');
+    }
+    const check = validatePassword(newPassword, { pin });
+    if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
+    const hash = await hashPassword(newPassword);
+    await pool.query('UPDATE users SET password_hash = $2, password_algo = $3, password_updated_at = now(), must_change_password = false WHERE id = $1',
+      [userId, hash, pin ? 'bcrypt-pin6' : 'bcrypt']);
+    const revoked = await sessions.revokeAllForUser(userId, 'password_changed');
+    return { revokedSessions: revoked };
+  }
+
+  /** Demande de réinitialisation : crée un jeton à usage unique. La réponse est toujours identique. */
+  async function requestPasswordReset(identifier, ip) {
+    const user = await findByIdentifier(identifier);
+    if (!user) return { delivered: false };
+    const token = crypto.randomBytes(32).toString('base64url');
+    await pool.query(
+      `INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at, metadata)
+       VALUES ($1,'password_reset',$2, now() + interval '30 minutes', $3)`,
+      [user.id, sha256(token), JSON.stringify({ requestedIp: ip ? sha256(ip) : null })]);
+    return { delivered: true, token, expiresInMinutes: 30, userId: user.id };
+  }
+
+  async function resetPasswordWithToken(token, newPassword) {
+    const check = validatePassword(newPassword);
+    if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
+    const hash = await hashPassword(newPassword);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE one_time_tokens SET used_at = now()
+          WHERE token_hash = $1 AND purpose = 'password_reset' AND used_at IS NULL AND expires_at > now()
+          RETURNING user_id`, [sha256(token)]);
+      if (!rows.length) throw badRequest('Ce lien est invalide ou a expiré. Demandez-en un nouveau.', 'TOKEN_INVALID');
+      await client.query('UPDATE users SET password_hash = $2, password_algo = $3, password_updated_at = now(), must_change_password = false, failed_login_count = 0, locked_until = NULL WHERE id = $1',
+        [rows[0].user_id, hash, 'bcrypt']);
+      await client.query('COMMIT');
+      await sessions.revokeAllForUser(rows[0].user_id, 'password_reset');
+      return { userId: rows[0].user_id };
+    } catch (error) { try { await client.query('ROLLBACK'); } catch (_) {} throw error; }
+    finally { client.release(); }
+  }
+
+  /** Contexte d'authentification complet, rechargé à chaque requête (droits à jour). */
+  async function authenticate(token) {
+    const session = await sessions.verify(token);
+    if (!session) return null;
+    const access = await loadUserAccess(pool, session.user_id);
+    if (!access) return null;
+    return { session, access };
+  }
+
+  return { login, changePassword, requestPasswordReset, resetPasswordWithToken, authenticate, findByIdentifier, isRateLimited };
+}
+
+module.exports = { createAuthService };

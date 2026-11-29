@@ -1,0 +1,88 @@
+'use strict';
+
+// Routes d'authentification. Chaque route est fine : la logique vit dans le service.
+// Le cookie est posé ici, et nulle part ailleurs.
+
+const { badRequest, unauthorized, forbidden } = require('../http/http');
+
+function registerAuthRoutes(app, { auth, sessions, audit, config }) {
+  const loginIp = (context) => context.ip;
+
+  app.post('/api/auth/login', async (context) => {
+    const { identifier, password } = context.body || {};
+    const result = await auth.login({
+      identifier, password, ip: loginIp(context), userAgent: context.userAgent,
+      venueId: (context.body && context.body.venueId) || null,
+    });
+    sessions.setCookie(context, result.token);
+    await audit.record({
+      actor: { userId: result.user.id, displayName: result.user.displayName, roles: [] },
+      action: 'auth.login', entityType: 'user', entityId: result.user.id,
+      summary: `Connexion réussie de ${result.user.displayName}.`, ip: context.ip, requestId: context.requestId,
+    });
+    return { data: { user: result.user, mustChangePassword: result.user.mustChangePassword } };
+  });
+
+  app.post('/api/auth/logout', async (context) => {
+    const token = context.cookies[sessions.COOKIE];
+    await sessions.revoke(token, 'logout');
+    sessions.clearCookie(context);
+    return { data: { ok: true } };
+  });
+
+  app.get('/api/auth/me', async (context) => {
+    // `context.auth` est posé par le middleware d'authentification (voir server.js).
+    if (!context.auth) throw unauthorized();
+    const { access, session } = context.auth;
+    return {
+      data: {
+        user: { id: access.userId, displayName: access.displayName, isPlatformAdmin: access.isPlatformAdmin, roles: access.roles },
+        venueId: session.venue_id,
+        permissions: [...access.permissions].sort(),
+        revoked: [...access.revoked].sort(),
+        sessionExpiresAt: session.absolute_expires_at,
+      },
+    };
+  });
+
+  app.post('/api/auth/change-password', async (context) => {
+    if (!context.auth) throw unauthorized();
+    const { currentPassword, newPassword } = context.body || {};
+    const result = await auth.changePassword(context.auth.access.userId, { currentPassword, newPassword });
+    await audit.record({
+      actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles },
+      action: 'auth.password_changed', entityType: 'user', entityId: context.auth.access.userId,
+      summary: `Mot de passe changé ; ${result.revokedSessions} session(s) révoquée(s).`,
+      ip: context.ip, requestId: context.requestId,
+    });
+    sessions.clearCookie(context);
+    return { data: { ok: true, revokedSessions: result.revokedSessions } };
+  });
+
+  app.post('/api/auth/password-reset/request', async (context) => {
+    const { identifier } = context.body || {};
+    if (!identifier) throw badRequest('Indiquez votre identifiant ou votre e-mail.');
+    const result = await auth.requestPasswordReset(identifier, context.ip);
+    // Réponse strictement identique, que le compte existe ou non : pas d'énumération.
+    const payload = { data: { requested: true, message: 'Si ce compte existe, un lien de réinitialisation vient d’être créé.' } };
+    // En développement uniquement, le lien est renvoyé pour permettre la recette ; jamais en production.
+    if (!config.production && result.token) payload.data.resetLink = `/reinitialiser?token=${result.token}`;
+    return payload;
+  });
+
+  app.post('/api/auth/password-reset/confirm', async (context) => {
+    const { token, password } = context.body || {};
+    if (!token || !password) throw badRequest('Jeton et nouveau mot de passe obligatoires.');
+    const result = await auth.resetPasswordWithToken(token, password);
+    await audit.record({
+      actor: { userId: result.userId, displayName: 'Utilisateur', roles: [] },
+      action: 'auth.password_reset', entityType: 'user', entityId: result.userId,
+      summary: 'Mot de passe réinitialisé par lien à usage unique.', ip: context.ip, requestId: context.requestId,
+    });
+    return { data: { ok: true } };
+  });
+
+  app.get('/api/health', async () => ({ ok: true, service: 'mikedigital-qr', version: '0.1.0' }));
+}
+
+module.exports = { registerAuthRoutes };

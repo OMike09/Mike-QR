@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hors ligne — MikeDigital</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         background: #0f172a; color: #f8fafc;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 420px; text-align: center; }
+  h1 { font-size: 1.35rem; margin: 20px 0 8px; }
+  p { color: #cbd5e1; line-height: 1.6; margin: 0 0 20px; }
+  .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: .78rem;
+           background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+  button { font: inherit; padding: 14px 22px; min-height: 48px; border-radius: 12px; border: 0;
+           background: #f59e0b; color: #1f2937; font-weight: 600; cursor: pointer; width: 100%; }
+  button:active { transform: scale(.99); }
+  .note { font-size: .82rem; color: #94a3b8; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <svg width="96" height="96" viewBox="0 0 512 512" aria-hidden="true">
+    <rect width="512" height="512" rx="96" fill="#1e293b"/>
+    <g fill="none" stroke="#f8fafc" stroke-width="14">
+      <rect x="96" y="96" width="120" height="120" rx="12"/>
+      <rect x="296" y="96" width="120" height="120" rx="12"/>
+      <rect x="96" y="296" width="120" height="120" rx="12"/>
+    </g>
+    <g fill="#f59e0b">
+      <rect x="140" y="140" width="32" height="32" rx="4"/>
+      <rect x="340" y="140" width="32" height="32" rx="4"/>
+      <rect x="140" y="340" width="32" height="32" rx="4"/>
+    </g>
+    <g fill="#f8fafc">
+      <rect x="252" y="252" width="44" height="44" rx="6"/>
+      <rect x="312" y="252" width="44" height="44" rx="6"/>
+      <rect x="252" y="312" width="44" height="44" rx="6"/>
+      <rect x="372" y="312" width="44" height="44" rx="6"/>
+    </g>
+  </svg>
+  <h1>Vous êtes hors ligne</h1>
+  <p>Aucune opération n’a été enregistrée pendant la coupure. Vos commandes et vos encaissements
+     sont transmis au serveur dès que la connexion revient — puis confirmés à l’écran.</p>
+  <span class="badge">Les données affichées peuvent dater</span>
+  <p style="margin-top:22px"><a class="principal" href="/" style="display:block;text-decoration:none;text-align:center;line-height:1.4">Réessayer maintenant</a></p>
+  <p class="note">Le menu consulté par vos clients reste disponible s’il a déjà été ouvert une fois.</p>
+</main>
+</body>
+</html>

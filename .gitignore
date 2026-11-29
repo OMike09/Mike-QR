@@ -2,7 +2,7 @@ node_modules/
 .env
 .env.*
 !.env.example
-data/store.json
-data/store.json.tmp
+backups/
+*.dump
+*.partiel
 .DS_Store
-npm-debug.log*

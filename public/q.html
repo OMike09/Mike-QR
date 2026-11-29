@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu — MikeDigital</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="page-menu">
+<main class="conteneur">
+  <header class="entete">
+    <h1 id="lieu">Chargement…</h1>
+    <p id="statut">Lecture de votre QR code…</p>
+    <div class="table-badge" id="table" hidden></div>
+  </header>
+
+  <p class="message" id="message" role="status" aria-live="polite"></p>
+  <div id="menu"></div>
+</main>
+
+<div class="panier" id="panier" hidden>
+  <div class="ligne"><span id="resume-panier">0 article</span><span class="total" id="total-panier">0 F CFA</span></div>
+  <button type="button" class="principal" id="envoyer">Envoyer la commande</button>
+</div>
+
+<div class="drapeau-reseau" id="hors-ligne" role="status">Hors ligne : votre commande ne sera pas envoyée.</div>
+
+<script src="/menu.js" defer></script>
+</body>
+</html>

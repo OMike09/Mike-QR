@@ -1,0 +1,108 @@
+# API MikeDigital — spécification des fondations (v0.1.0)
+
+Toutes les réponses sont en JSON : `{ "data": … }` en cas de succès, `{ "error": "message", "code": "CODE", "requestId": "…" }` en cas d'échec.
+Toutes les routes `/api/*` répondent `Cache-Control: no-store` et portent un identifiant de requête `X-Request-Id`.
+L'authentification se fait par un cookie de session `md_session` (HttpOnly, SameSite=Strict). **Aucune clé d'API n'est transmise dans l'URL.**
+
+Légende des accès : `public` = sans session ; `connecté` = session valide ; `permission` = session + permission nommée, vérifiée en base à chaque requête.
+
+## Authentification — module `auth`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/health` | public | Santé du service (nom, version, environnement). |
+| POST | `/api/auth/login` | public | `{ identifier, password }` → crée la session, renvoie l'utilisateur et `redirectTo`. Message d'erreur identique que le compte existe ou non (anti-énumération). Verrouillage progressif après plusieurs échecs. |
+| GET | `/api/auth/me` | connecté | Utilisateur, rôles, permissions effectives, expiration de session. |
+| POST | `/api/auth/logout` | connecté | Révoque la session en base et efface le cookie. |
+| POST | `/api/auth/change-password` | connecté | `{ currentPassword, newPassword }` → révoque toutes les autres sessions. |
+| POST | `/api/auth/password-reset/request` | public | `{ identifier }` → jeton à usage unique (30 min). En développement, le lien est renvoyé pour la recette ; en production il est envoyé par e-mail. |
+| POST | `/api/auth/password-reset/confirm` | public | `{ token, password }` → nouveau mot de passe, jeton consommé. |
+
+## Utilisateurs, rôles, permissions — module `users` / `admin`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/admin/users` | `platform.manage_users` | Liste paginée (200), filtre `?search=`. Aucun `password_hash` renvoyé. |
+| POST | `/api/admin/users` | `platform.manage_users` | `{ displayName, email, username, phone, password, roles[] }`. Mot de passe conforme à la politique, `must_change_password = true`. |
+| PUT | `/api/admin/users/:userId/permissions/:permission` | `platform.manage_users` | `{ allowed: true|false, reason }` — surcharge individuelle, effet immédiat **sans reconnexion**. |
+| GET | `/api/admin/sessions` | `platform.manage_users` | Sessions actives. |
+| DELETE | `/api/admin/sessions/:sessionId` | `platform.manage_users` | Révocation immédiate d'une session. |
+
+## Établissements — module `venues`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues` | connecté | Établissements visibles (PDG : tous ; marchand : les siens ; employé : ceux où il est membre actif). |
+| POST | `/api/venues` | `platform.manage_venues` | `{ name, venueType, city }` → crée l'établissement du demandeur. |
+| GET | `/api/venues/:venueId` | `venue.view` | Détail. **404** si l'utilisateur n'y a aucun droit (on ne révèle pas l'existence d'un établissement concurrent). |
+| PATCH | `/api/venues/:venueId` | `venue.manage_settings` | Paramètres de l'établissement. |
+
+## Personnel — module `users`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:venueId/staff` | `venue.manage_staff` | Membres et rôles. |
+
+## Catalogue — module `products`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:venueId/products` | `catalog.view` | Filtres `?categoryId=`, `?availableOnly=true`. |
+| POST | `/api/venues/:venueId/products` | `catalog.manage` | `{ name, price, categoryId?, description? }`. **409** si le nom existe déjà (insensible à la casse) dans l'établissement. |
+| PATCH | `/api/venues/:venueId/products/:productId` | `catalog.manage` | Modification partielle. |
+| DELETE | `/api/venues/:venueId/products/:productId` | `catalog.manage` | Archivage logique (`deleted_at`), historique conservé. |
+| GET / POST | `/api/venues/:venueId/categories` | `catalog.view` / `catalog.manage` | Catégories. |
+
+## Tables — module `tables`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:venueId/tables` | `tables.view` | Tables + occupation ouverte éventuelle. |
+| POST | `/api/venues/:venueId/tables` | `tables.manage` | `{ label?, seats?, zone? }` — **le numéro est calculé par le serveur** (verrou par établissement). |
+| POST | `/api/venues/:venueId/tables/:tableId/occupy` | `tables.occupy` | **409** si la table est déjà occupée. |
+| POST | `/api/venues/:venueId/tables/:tableId/release` | `tables.release` | **400** si la table n'est pas occupée. |
+
+## QR codes — module `qr`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:venueId/qr-codes` | `venue.manage_qr` | QR de l'établissement, avec URL publique `/q/<code>`. |
+| POST | `/api/venues/:venueId/tables/:tableId/qr-code` | `venue.manage_qr` | `{ rotate?: true }`. Un seul QR actif par table ; sans `rotate`, renvoie le QR existant (200) ; avec, désactive l'ancien et en crée un nouveau (201). |
+| GET | `/api/public/qr/:code` | **public** | Menu de l'établissement + table imposée par le QR. Compte les scans. |
+| POST | `/api/public/qr/:code/orders` | **public** | Commande du client **sans compte** : la table vient du QR, la clé d'idempotence évite les doublons. |
+
+## Commandes — module `orders`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:venueId/orders` | `orders.view` | Filtre `?status=`, `?limit=`. |
+| POST | `/api/venues/:venueId/orders` | `orders.create` | `{ idempotencyKey, items:[{ productId, quantity }], servicePointId?, customerName? }` → **201** création, **200** si la clé a déjà été utilisée (même commande renvoyée). Les prix sont relus en base, jamais acceptés du client. |
+| GET | `/api/venues/:venueId/orders/:orderId` | `orders.view` | Commande + lignes (nom et prix figés à la commande). |
+| POST | `/api/venues/:venueId/orders/:orderId/status` | `orders.update_status` | Transitions contrôlées : `pending → confirmed → preparing → ready → served → completed` ; annulation possible avant service. Rejeu du même statut = 200 sans effet. |
+
+## Paiements — module `payments`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| POST | `/api/venues/:venueId/orders/:orderId/payments` | `payments.record` | `{ amount, method, reference? }`. Refus si le montant dépasse le reste dû. |
+| POST | `/api/venues/:venueId/payments/:paymentId/confirm` | `payments.confirm` | Confirme l'encaissement ; met à jour `payment_status` (`partial` / `paid`). Une commande payée ne peut plus être annulée (403). |
+
+## Administration et journal — module `admin`
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/admin/venues` | `platform.manage_venues` | Tous les établissements avec leur propriétaire. |
+| GET | `/api/admin/audit` | `platform.view_audit` | Journal immuable, `?limit=` (max 500). |
+
+## Codes d'erreur utilisés
+
+`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN` / `MISSING_PERMISSION`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_PRODUCT`, `TABLE_ALREADY_OCCUPIED`, `TABLE_NOT_OCCUPIED`, `INVALID_TRANSITION`, `ORDER_PAID`, `INSUFFICIENT_STOCK`, `WEAK_PASSWORD`, `IDENTIFIER_TAKEN`, `IDEMPOTENCY_KEY_REQUIRED`, `PAYLOAD_TOO_LARGE`, `INVALID_JSON`, `OFFLINE` (côté service worker), `INTERNAL_ERROR`.
+
+## Convention d'isolation (à respecter par tout nouveau module)
+
+Toute route portant sur une ressource commerciale suit ce schéma, sans exception :
+
+1. `context.auth` doit exister → sinon **401** ;
+2. `venues.getVenueOr404(access, venueId, permission)` → **404** si aucun droit sur l'établissement, **403** si la permission manque ;
+3. toute requête SQL filtre sur `venue_id = $…` ;
+4. l'action sensible est journalisée dans `audit_log` **dans la même transaction** que l'écriture métier.
