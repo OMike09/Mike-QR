@@ -84,7 +84,7 @@ Légende des accès : `public` = sans session ; `connecté` = session valide ; `
 | GET | `/api/venues/:venueId/orders` | `orders.view` | Filtre `?status=`, `?limit=`. |
 | POST | `/api/venues/:venueId/orders` | `orders.create` | `{ idempotencyKey, items:[{ productId, quantity }], servicePointId?, customerName? }` → **201** création, **200** si la clé a déjà été utilisée (même commande renvoyée). Les prix sont relus en base, jamais acceptés du client. |
 | GET | `/api/venues/:venueId/orders/:orderId` | `orders.view` | Commande + lignes (nom et prix figés à la commande). |
-| POST | `/api/venues/:venueId/orders/:orderId/status` | `orders.update_status` | Transitions contrôlées : `pending → confirmed → preparing → ready → served → completed` ; annulation possible avant service. Rejeu du même statut = 200 sans effet. |
+| POST | `/api/venues/:venueId/orders/:orderId/status` | selon le statut visé | Compatibilité des phases 1 à 4 : `{ status }` aiguillé vers les routes de la phase 5 (permission adaptée). Le détail du traitement est décrit plus bas. |
 
 ## Paiements — module `payments`
 
@@ -92,6 +92,43 @@ Légende des accès : `public` = sans session ; `connecté` = session valide ; `
 |---|---|---|---|
 | POST | `/api/venues/:venueId/orders/:orderId/payments` | `payments.record` | `{ amount, method, reference? }`. Refus si le montant dépasse le reste dû. |
 | POST | `/api/venues/:venueId/payments/:paymentId/confirm` | `payments.confirm` | Confirme l'encaissement ; met à jour `payment_status` (`partial` / `paid`). Une commande payée ne peut plus être annulée (403). |
+
+## Traitement des commandes et espace du personnel (phase 5) — `orders-staff.routes.js`
+
+Toutes ces routes exigent une session et une permission **vérifiée côté serveur**. Un identifiant
+d'établissement d'autrui répond **404** (même réponse qu'un établissement inexistant).
+
+| Méthode | Chemin | Accès | Description |
+|---|---|---|---|
+| GET | `/api/venues/:id/orders/nouvelles` | `orders.view` | File de travail : `pending`, `confirmed`, `preparing`, `ready` + compteurs. |
+| GET | `/api/venues/:id/orders/a-encaisser` | `orders.view` | Commandes `served`/`completed` non soldées (`unpaid`, `partial`). |
+| GET | `/api/venues/:id/orders/validees-payees` | `orders.view` | **Les trois faits constatés en base** : `accepted_at` non nul, `status IN (served, completed)`, `payment_status='paid'` **et** au moins un paiement `confirmed`. Filtres `?depuis=&jusqua=`. |
+| GET | `/api/venues/:id/orders/historique` | `orders.view` | Recherche et filtres : `q`, `statut`, `paiement`, `table`, `date`, `depuis`, `jusqua`, `limite`, `page`. Pagination réelle (`total`, `pages`). |
+| GET | `/api/venues/:id/orders/:orderId` | `orders.view` | `CMD-00042` ou UUID. Renvoie la commande, `historique` (étapes) et `journal` (audit). |
+| POST | `/api/venues/:id/orders/:orderId/accepter` | `orders.accept` | `accepted_at`/`accepted_by` renseignés. |
+| POST | `/api/venues/:id/orders/:orderId/refuser` | `orders.refuse` | `{ reason }` obligatoire (4 caractères minimum). Refus d'une commande déjà payée : `ORDER_PAID`. |
+| POST | `/api/venues/:id/orders/:orderId/preparer` | `orders.update_status` | `confirmed → preparing`. |
+| POST | `/api/venues/:id/orders/:orderId/prete` | `orders.update_status` | `preparing → ready`. |
+| POST | `/api/venues/:id/orders/:orderId/servie` | `orders.update_status` | `ready → served`, `served_at`/`served_by` renseignés. |
+| POST | `/api/venues/:id/orders/:orderId/terminee` | `orders.update_status` | `served → completed`. |
+| POST | `/api/venues/:id/orders/:orderId/annuler` | `orders.cancel` | `{ reason }` obligatoire. Impossible sur une commande payée. |
+| POST | `/api/venues/:id/orders/:orderId/items/:itemId/indisponible` | `orders.update_status` | La ligne est marquée, **le total est recalculé sans elle** ; rien n'est supprimé. Refusé si un paiement est déjà confirmé. |
+| GET | `/api/venues/:id/events?since=…` | `orders.view` | Flux SSE : `event: pret`, puis `event: commande` (`commandes`, `compteurs`). Permission revérifiée à chaque battement ; un droit retiré coupe le flux (`event: ferme`). |
+| GET | `/api/venues/:id/staff` | `venue.manage_staff` | Membres + `accordables` (droits réellement délégables par l'appelant). |
+| POST | `/api/venues/:id/staff` | `venue.manage_staff` | `{ displayName, phone, username, role, password, permissions[] }`. Mot de passe initial renvoyé **une seule fois**. |
+| PUT | `/api/venues/:id/staff/:memberId/permissions` | `venue.manage_staff` | `{ permissions:[…], retirer:[…] }`. Un retrait explicite prime sur le rôle. |
+| POST | `/api/venues/:id/staff/:memberId/statut` | `venue.manage_staff` | `{ statut: active\|suspended, motif? }`. La suspension révoque les sessions ouvertes. |
+| POST | `/api/venues/:id/staff/:memberId/reinitialiser` | `venue.manage_staff` | `{ password }` ; toutes les sessions du membre sont fermées. |
+| GET | `/api/venues/:id/staff/:memberId/activite` | `venue.manage_staff` | Lecture seule depuis `audit_log`. |
+| GET | `/api/equipe/etat` | session | Compte, établissement actif, permissions effectives, `peut{…}`, espace (`marchand`/`personnel`). |
+
+### Codes d'erreur propres à la phase 5
+
+`ORDER_ID`, `ORDER_NOT_FOUND`, `INVALID_TRANSITION`, `STATUS_INVALID`, `REFUSAL_REASON`,
+`CANCEL_REASON`, `ORDER_PAID`, `ORDER_CLOSED`, `PAYMENT_ALREADY_CONFIRMED`, `ITEM_NOT_FOUND`,
+`STAFF_SELF`, `STAFF_HIGHER`, `STAFF_OWNER`, `STAFF_PLATFORM_ACCOUNT`, `STAFF_ROLE`, `STAFF_NAME`,
+`STAFF_PHONE`, `STAFF_USERNAME`, `STAFF_STATUS`, `STAFF_LIMIT`, `IDENTIFIER_TAKEN`,
+`PERMISSION_NOT_DELEGABLE`, `WEAK_PASSWORD`.
 
 ## Administration et journal — module `admin`
 

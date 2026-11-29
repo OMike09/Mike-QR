@@ -112,3 +112,48 @@ Règles vérifiables en base (et testées) :
    `payments` n'est touchée ; la dette éventuelle est signalée avant l'action.
 6. **Codes publics opaques** : 10 caractères tirés dans un alphabet sans caractères ambigus
    (`abcdefghijkmnpqrstuvwxyz23456789`), ni numéro de table, ni UUID, ni identifiant prévisible.
+
+## Ajouts de la phase 5 (migration 011) — commandes et personnel
+
+Aucune table n'est réécrite : la phase 5 **ajoute** des colonnes, une table d'annonces et des
+contraintes. Les migrations livrées ne sont jamais modifiées (le vérificateur de `migrate.js`
+compare les empreintes SHA-256) ; tout ajustement ultérieur passerait par `012_…`.
+
+### Colonnes ajoutées à `orders`
+
+| Colonne | Rôle |
+|---|---|
+| `accepted_at`, `accepted_by` | Quand et par qui la commande a été acceptée. |
+| `refused_at`, `refused_by`, `refusal_reason` | Refus, son auteur et son motif (jamais effacé). |
+| `cancel_reason`, `cancelled_at` | Annulation et son motif. |
+| `served_at`, `served_by` | Remise au client : c'est ce fait qui alimente « validée et payée ». |
+
+`status` (vie en salle) et `payment_status` (argent) restent **deux colonnes distinctes** : aucune
+ne se déduit de l'autre.
+
+`orders_status_check` accepte : `pending`, `confirmed`, `preparing`, `ready`, `served`,
+`completed`, `cancelled`, `refused`.
+
+### Nouvelles tables
+
+| Table | Contenu | Points structurants |
+|---|---|---|
+| `order_status_history` | Une ligne par changement de statut : `from_status`, `status`, `payment_status`, `actor_id`, `actor_label`, `reason`, `source`. | Aucune mise à jour ni suppression : l'ordre des étapes est vérifiable. |
+| `order_announcements` | Annonces poussées au flux temps réel (`venue_id`, `order_id`, `created_at`). | Sert de curseur `since` : une coupure réseau ne fait rien perdre. |
+| `venue_members` (complétée) | Rattachement d'un compte à un établissement : `role_code`, `status`, `employee_code`, `permissions_granted_by`. | Un compte par personne ; jamais de compte partagé. |
+
+### Permissions et rôles
+
+- Nouvelles permissions : `orders.accept`, `orders.refuse`, `orders.edit`.
+- `waiter` et `waitress` : `orders.accept`, `orders.create`, `orders.update_status`, `orders.view`,
+  `payments.record`, `payments.view`, `tables.occupy`, `tables.release`, `tables.view`,
+  `catalog.view`, `notifications.view`, `venue.view`. **Ni** `venue.manage_staff`, **ni**
+  `payments.confirm`, **ni** `catalog.manage`.
+- Un retrait explicite (`user_permissions.allowed = false`) **prime** sur le rôle.
+
+### Garanties portées par la base
+
+- `audit_log` refuse toute modification et toute suppression (déclencheurs `refuse_modification_audit`).
+- Les clés étrangères de `audit_log` sont en `ON DELETE SET NULL` : supprimer un compte ne détruit
+  pas la trace de ses actions.
+- `users_archived_coherent` : un compte n'est jamais supprimé physiquement, il est archivé.
