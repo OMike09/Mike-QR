@@ -1,0 +1,458 @@
+'use strict';
+
+// Espace marchand (phase 3) : tableau de bord, fiche d'établissement, catégories, produits, thème.
+//
+// Principe d'isolation : ce service ne prend JAMAIS un venue_id venant du client sans l'avoir
+// confronté à la base. `etablissementDe(access)` renvoie l'établissement de l'utilisateur
+// connecté — et rien d'autre. Deux établissements ne peuvent donc pas se mélanger, même si
+// quelqu'un fabrique une requête à la main.
+
+const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
+const { withTransaction } = require('../../db/pool');
+
+const THEMES = ['vert_blanc', 'noir_or', 'blanc_bleu'];
+const TYPES = ['bar', 'maquis', 'restaurant'];
+const MAX_PRODUITS = 500;
+const MAX_CATEGORIES = 60;
+
+function createMerchantWorkspace({ pool, media }) {
+  /** L'établissement du marchand connecté. Aucun paramètre d'URL n'entre ici. */
+  async function etablissementDe(access) {
+    if (!access) throw notFound('Aucun établissement.');
+    const { rows } = await pool.query(
+      `SELECT v.id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+              v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
+              v.created_at, v.updated_at,
+              u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
+         FROM venues v JOIN users u ON u.id = v.owner_id
+        WHERE v.deleted_at IS NULL
+          AND (v.owner_id = $1 OR ($2::boolean AND true))
+        ORDER BY (v.owner_id = $1) DESC, v.created_at
+        LIMIT 1`, [access.userId, access.isPlatformAdmin]);
+    // Un membre du personnel (venue_members) voit aussi l'établissement, sans en être propriétaire.
+    if (!rows.length) {
+      const { rows: membre } = await pool.query(
+        `SELECT v.id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+                v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
+                v.created_at, v.updated_at,
+                u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
+           FROM venues v
+           JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $1 AND vm.status = 'active'
+           JOIN users u ON u.id = v.owner_id
+          WHERE v.deleted_at IS NULL ORDER BY v.created_at LIMIT 1`, [access.userId]);
+      if (!membre.length) throw notFound('Aucun établissement rattaché à ce compte.');
+      return membre[0];
+    }
+    return rows[0];
+  }
+
+  /**
+   * Accès « actif » : l'espace marchand n'ouvre ses rubriques que si le compte ET l'établissement
+   * sont validés. Un compte en attente ou refusé n'obtient rien d'autre que son état.
+   */
+  async function etablissementActif(access) {
+    const venue = await etablissementDe(access);
+    if (access.status !== 'active' || venue.status !== 'active') {
+      throw forbidden('Votre compte doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
+    }
+    return venue;
+  }
+
+  // ------------------------------------------------------------------ tableau de bord
+  async function tableauDeBord(access) {
+    const venue = await etablissementActif(access);
+    const { rows } = await pool.query(
+      `SELECT
+         (SELECT count(*)::int FROM products WHERE venue_id = $1 AND deleted_at IS NULL) AS produits,
+         (SELECT count(*)::int FROM products WHERE venue_id = $1 AND deleted_at IS NULL AND is_available) AS produits_disponibles,
+         (SELECT count(*)::int FROM categories WHERE venue_id = $1 AND deleted_at IS NULL) AS categories,
+         (SELECT count(*)::int FROM service_points WHERE venue_id = $1 AND deleted_at IS NULL) AS tables,
+         (SELECT count(*)::int FROM service_points sp WHERE sp.venue_id = $1 AND sp.deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM table_occupations o WHERE o.service_point_id = sp.id AND o.closed_at IS NULL)) AS tables_libres,
+         (SELECT count(DISTINCT o.service_point_id)::int FROM table_occupations o
+            WHERE o.venue_id = $1 AND o.closed_at IS NULL) AS tables_occupees,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('pending','confirmed')) AS commandes_nouvelles,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status NOT IN ('completed','cancelled')) AS commandes_en_cours,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status = 'completed' AND payment_status = 'paid') AS commandes_payees,
+         (SELECT COALESCE(sum(total_xof),0)::bigint FROM orders WHERE venue_id = $1 AND payment_status = 'paid' AND status <> 'cancelled') AS encaisse`,
+      [venue.id]);
+    const compteurs = rows[0];
+    // Activité récente de CET établissement uniquement.
+    const { rows: activite } = await pool.query(
+      `SELECT occurred_at, action, summary, actor_label FROM audit_log
+        WHERE venue_id = $1 ORDER BY occurred_at DESC LIMIT 8`, [venue.id]);
+    const { rows: dernieres } = await pool.query(
+      `SELECT o.id, o.reference, o.status, o.total_xof, o.created_at
+         FROM orders o WHERE o.venue_id = $1 ORDER BY o.created_at DESC LIMIT 5`, [venue.id]);
+    return {
+      etablissement: {
+        id: venue.id, name: venue.name, slug: venue.slug, venue_type: venue.venue_type,
+        status: venue.status, logo_url: venue.logo_url, cover_url: venue.cover_url,
+        city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
+        description: venue.description,
+      },
+      produits: compteurs.produits, produitsDisponibles: compteurs.produits_disponibles,
+      categories: compteurs.categories, tables: compteurs.tables,
+      tablesLibres: compteurs.tables_libres, tablesOccupees: compteurs.tables_occupees,
+      commandesNouvelles: compteurs.commandes_nouvelles, commandesEnCours: compteurs.commandes_en_cours,
+      commandesPayees: compteurs.commandes_payees, encaisse: compteurs.encaisse,
+      activite, dernieresCommandes: dernieres,
+      genereLe: new Date().toISOString(),
+    };
+  }
+
+  // ------------------------------------------------------------------ établissement
+  async function lireEtablissement(access) {
+    const venue = await etablissementDe(access);
+    return { ...venue, compte: { statut: access.status, motif: access.statusReason || '' } };
+  }
+
+  async function modifierEtablissement(access, donnees = {}, { requestId = '', ip = '' } = {}) {
+    const venue = await etablissementActif(access);
+    if (!access.can('venue.update')) throw forbidden('Permission manquante : venue.update.', 'MISSING_PERMISSION');
+    const champs = []; const valeurs = [venue.id]; let index = 2;
+    const ajouter = (colonne, valeur) => { champs.push(`${colonne} = $${index}`); valeurs.push(valeur); index += 1; };
+
+    if (donnees.name !== undefined) {
+      const nom = String(donnees.name).trim().replace(/\s+/g, ' ');
+      if (nom.length < 2 || nom.length > 120) throw badRequest('Le nom doit faire entre 2 et 120 caractères.', 'VENUE_NAME');
+      ajouter('name', nom);
+    }
+    if (donnees.phone !== undefined) {
+      const tel = String(donnees.phone).replace(/[\s.\-()]/g, '').replace(/^\+?225/, '');
+      if (tel && !/^\d{8,10}$/.test(tel)) throw badRequest('Numéro de téléphone invalide.', 'PHONE_INVALID');
+      ajouter('phone', tel);
+    }
+    if (donnees.address !== undefined) {
+      const adresse = String(donnees.address).trim();
+      if (adresse.length > 300) throw badRequest('L’adresse est trop longue (300 caractères).', 'ADDRESS_LONG');
+      ajouter('address', adresse);
+    }
+    if (donnees.city !== undefined) {
+      const ville = String(donnees.city).trim();
+      if (!ville || ville.length > 60) throw badRequest('Ville invalide.', 'CITY_INVALID');
+      ajouter('city', ville);
+    }
+    if (donnees.venueType !== undefined) {
+      if (!TYPES.includes(String(donnees.venueType))) throw badRequest('Type d’établissement invalide.', 'VENUE_TYPE');
+      ajouter('venue_type', String(donnees.venueType));
+    }
+    if (donnees.description !== undefined) {
+      const texte = String(donnees.description).trim();
+      if (texte.length > 1500) throw badRequest('La présentation est trop longue (1500 caractères).', 'DESCRIPTION_LONG');
+      ajouter('description', texte);
+    }
+    if (donnees.orderingEnabled !== undefined) ajouter('ordering_enabled', Boolean(donnees.orderingEnabled));
+
+    // Images : enregistrées d'abord (elles ont leur propre table), puis référencées.
+    for (const [cle, colonne, genre] of [['logo', 'logo_url', 'logo'], ['cover', 'cover_url', 'cover']]) {
+      if (donnees[cle]) {
+        const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: genre, dataUrl: donnees[cle] });
+        ajouter(colonne, image.url);
+      } else if (donnees[`supprimer${cle === 'logo' ? 'Logo' : 'Couverture'}`]) {
+        ajouter(colonne, '');
+      }
+    }
+    if (!champs.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_UPDATE');
+
+    const { rows } = await pool.query(
+      `UPDATE venues SET ${champs.join(', ')}, updated_at = now()
+        WHERE id = $1 AND deleted_at IS NULL
+        RETURNING id, name, slug, venue_type, description, city, address, phone, status,
+                  theme, logo_url, cover_url, ordering_enabled, updated_at`, valeurs);
+    if (!rows.length) throw notFound('Établissement introuvable.');
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, venue_id, ip_hash, request_id)
+       VALUES ($1,$2,'merchant','venue.updated','venue',$3::uuid,$4,$3::uuid,NULLIF($5,''),$6)`,
+      [access.userId, access.displayName, venue.id,
+        `Fiche de « ${rows[0].name} » mise à jour (${Object.keys(donnees).filter((k) => k !== 'logo' && k !== 'cover').join(', ') || 'images'}).`,
+        ip ? require('crypto').createHash('sha256').update(ip).digest('hex') : '', requestId]);
+    return rows[0];
+  }
+
+  // ------------------------------------------------------------------ catégories
+  async function listerCategories(access) {
+    const venue = await etablissementDe(access);      // lecture autorisée même en attente
+    const { rows } = await pool.query(
+      `SELECT c.id, c.name, c.description, c.position, c.is_active, c.image_url, c.created_at,
+              (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.deleted_at IS NULL) AS produits
+         FROM categories c
+        WHERE c.venue_id = $1 AND c.deleted_at IS NULL
+        ORDER BY c.position, lower(c.name)`, [venue.id]);
+    return { categories: rows, max: MAX_CATEGORIES };
+  }
+
+  async function creerCategorie(access, donnees = {}) {
+    const venue = await etablissementActif(access);
+    const nom = String(donnees.name || '').trim().replace(/\s+/g, ' ');
+    if (nom.length < 2 || nom.length > 60) throw badRequest('Le nom de la catégorie doit faire entre 2 et 60 caractères.', 'CATEGORY_NAME');
+    const { rows: compte } = await pool.query(
+      'SELECT count(*)::int AS n FROM categories WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
+    if (compte[0].n >= MAX_CATEGORIES) throw conflict(`Limite de ${MAX_CATEGORIES} catégories atteinte.`, 'CATEGORY_LIMIT');
+    const image = donnees.image
+      ? await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'category', dataUrl: donnees.image })
+      : null;
+    const { rows: position } = await pool.query(
+      'SELECT COALESCE(max(position), 0) + 10 AS suivante FROM categories WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO categories (venue_id, name, description, position, image_url)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id, name, description, position, is_active, image_url`,
+        [venue.id, nom, String(donnees.description || '').slice(0, 300), Number(position[0].suivante), image ? image.url : '']);
+      return rows[0];
+    } catch (erreur) {
+      if (erreur.code === '23505') throw conflict(`La catégorie « ${nom} » existe déjà.`, 'DUPLICATE_CATEGORY');
+      throw erreur;
+    }
+  }
+
+  async function modifierCategorie(access, categorieId, donnees = {}) {
+    const venue = await etablissementActif(access);
+    const champs = []; const valeurs = [venue.id, categorieId]; let index = 3;
+    const ajouter = (colonne, valeur) => { champs.push(`${colonne} = $${index}`); valeurs.push(valeur); index += 1; };
+    if (donnees.name !== undefined) {
+      const nom = String(donnees.name).trim().replace(/\s+/g, ' ');
+      if (nom.length < 2 || nom.length > 60) throw badRequest('Le nom de la catégorie doit faire entre 2 et 60 caractères.', 'CATEGORY_NAME');
+      ajouter('name', nom);
+    }
+    if (donnees.description !== undefined) ajouter('description', String(donnees.description).slice(0, 300));
+    if (donnees.isActive !== undefined) ajouter('is_active', Boolean(donnees.isActive));
+    if (donnees.position !== undefined) {
+      const position = Number(donnees.position);
+      if (!Number.isFinite(position)) throw badRequest('Ordre d’affichage invalide.', 'POSITION');
+      ajouter('position', Math.round(position));
+    }
+    if (donnees.image) {
+      const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'category', dataUrl: donnees.image });
+      ajouter('image_url', image.url);
+    } else if (donnees.supprimerImage) ajouter('image_url', '');
+    if (!champs.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_UPDATE');
+    try {
+      const { rows } = await pool.query(
+        `UPDATE categories SET ${champs.join(', ')}, updated_at = now()
+          WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL
+          RETURNING id, name, description, position, is_active, image_url`, valeurs);
+      if (!rows.length) throw notFound('Catégorie introuvable.');
+      return rows[0];
+    } catch (erreur) {
+      if (erreur.code === '23505') throw conflict('Une catégorie porte déjà ce nom.', 'DUPLICATE_CATEGORY');
+      throw erreur;
+    }
+  }
+
+  /**
+   * Archivage d'une catégorie. Refusé s'il reste des produits ACTIFS dedans : archiver une
+   * catégorie ne doit pas faire disparaître des produits du menu sans que le marchand l'ait voulu.
+   */
+  async function archiverCategorie(access, categorieId) {
+    const venue = await etablissementActif(access);
+    const { rows: produits } = await pool.query(
+      `SELECT count(*)::int AS n FROM products WHERE venue_id = $1 AND category_id = $2 AND deleted_at IS NULL`,
+      [venue.id, categorieId]);
+    if (produits[0].n > 0) {
+      throw conflict(`Cette catégorie contient encore ${produits[0].n} produit(s). Déplacez-les ou archivez-les d’abord.`, 'CATEGORY_NOT_EMPTY');
+    }
+    const { rows } = await pool.query(
+      `UPDATE categories SET deleted_at = now(), is_active = false
+        WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL RETURNING id, name`, [venue.id, categorieId]);
+    if (!rows.length) throw notFound('Catégorie introuvable.');
+    return rows[0];
+  }
+
+  async function reordonnerCategories(access, ordre = []) {
+    const venue = await etablissementActif(access);
+    if (!Array.isArray(ordre) || !ordre.length) throw badRequest('Aucun ordre fourni.', 'ORDER_REQUIRED');
+    return withTransaction(pool, async (client) => {
+      for (let i = 0; i < ordre.length; i += 1) {
+        await client.query('UPDATE categories SET position = $3 WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL',
+          [venue.id, String(ordre[i]), (i + 1) * 10]);
+      }
+      const { rows } = await client.query(
+        `SELECT id, name, position FROM categories WHERE venue_id = $1 AND deleted_at IS NULL ORDER BY position`, [venue.id]);
+      return rows;
+    });
+  }
+
+  // ------------------------------------------------------------------ produits
+  async function listerProduits(access, { categorieId = '', recherche = '', statut = 'actifs' } = {}) {
+    const venue = await etablissementDe(access);
+    const { rows } = await pool.query(
+      `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,
+              p.category_id, c.name AS category_name, p.created_at, p.updated_at
+         FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.deleted_at IS NULL
+        WHERE p.venue_id = $1 AND p.deleted_at IS NULL
+          AND ($2::uuid IS NULL OR p.category_id = $2)
+          AND ($3 = '' OR p.name ILIKE '%' || $3 || '%')
+          AND ($4 = 'tous' OR ($4 = 'actifs' AND p.is_available) OR ($4 = 'indisponibles' AND NOT p.is_available))
+        ORDER BY c.position NULLS LAST, p.position, lower(p.name)`, [venue.id, categorieId || null, String(recherche).trim(), statut]);
+    const { rows: compteurs } = await pool.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE is_available)::int AS disponibles,
+              count(*) FILTER (WHERE NOT is_available)::int AS indisponibles,
+              count(*) FILTER (WHERE image_url = '')::int AS sans_photo
+         FROM products WHERE venue_id = $1 AND deleted_at IS NULL`, [venue.id]);
+    return { produits: rows, compteurs: compteurs[0], max: MAX_PRODUITS };
+  }
+
+  /** Valide un produit reçu du client ; renvoie les colonnes normalisées. */
+  async function preparerProduit(access, venueId, donnees) {
+    const nom = String(donnees.name || '').trim().replace(/\s+/g, ' ');
+    if (nom.length < 2 || nom.length > 100) throw badRequest('Le nom du produit doit faire entre 2 et 100 caractères.', 'PRODUCT_NAME');
+    const prix = Number(donnees.price);
+    if (!Number.isInteger(prix) || prix < 0 || prix > 10_000_000) {
+      throw badRequest('Le prix doit être un nombre entier de francs CFA (0 à 10 000 000).', 'PRODUCT_PRICE');
+    }
+    let categorieId = donnees.categoryId || null;
+    if (categorieId) {
+      const { rowCount } = await pool.query(
+        'SELECT 1 FROM categories WHERE id = $1 AND venue_id = $2 AND deleted_at IS NULL', [categorieId, venueId]);
+      if (!rowCount) throw badRequest('La catégorie indiquée n’appartient pas à cet établissement.', 'CATEGORY_FOREIGN');
+    } else categorieId = null;
+    let imageUrl = null;
+    if (donnees.image) {
+      const image = await media.enregistrer({ venueId, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
+      imageUrl = image.url;
+    }
+    return { nom, prix, categorieId, imageUrl,
+      description: String(donnees.description || '').trim().slice(0, 600),
+      disponible: donnees.isAvailable !== false };
+  }
+
+  async function creerProduit(access, donnees = {}) {
+    const venue = await etablissementActif(access);
+    const { rows: compte } = await pool.query(
+      'SELECT count(*)::int AS n FROM products WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
+    if (compte[0].n >= MAX_PRODUITS) throw conflict(`Limite de ${MAX_PRODUITS} produits atteinte.`, 'PRODUCT_LIMIT');
+    const produit = await preparerProduit(access, venue.id, donnees);
+    const { rows: position } = await pool.query(
+      'SELECT COALESCE(max(position), 0) + 10 AS suivante FROM products WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO products (venue_id, category_id, name, description, price_xof, is_available, image_url, position)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         RETURNING id, name, description, price_xof, is_available, image_url, category_id, position`,
+        [venue.id, produit.categorieId, produit.nom, produit.description, produit.prix,
+          produit.disponible, produit.imageUrl || '', Number(position[0].suivante)]);
+      await journaliser(access, venue.id, 'product.created', `Produit « ${produit.nom} » créé.`);
+      return rows[0];
+    } catch (erreur) {
+      if (erreur.code === '23505') throw conflict(`Le produit « ${produit.nom} » existe déjà.`, 'DUPLICATE_PRODUCT');
+      throw erreur;
+    }
+  }
+
+  /** Ajout en série : une seule requête, un bilan ligne par ligne (aucun échec silencieux). */
+  async function creerProduitsEnSerie(access, liste = []) {
+    const venue = await etablissementActif(access);
+    if (!Array.isArray(liste) || !liste.length) throw badRequest('Aucun produit fourni.', 'PRODUCTS_REQUIRED');
+    if (liste.length > 50) throw badRequest('50 produits au maximum par envoi.', 'TOO_MANY_PRODUCTS');
+    const crees = []; const refuses = [];
+    for (let i = 0; i < liste.length; i += 1) {
+      try {
+        crees.push(await creerProduit(access, liste[i]));
+      } catch (erreur) {
+        refuses.push({ ligne: i + 1, nom: String(liste[i]?.name || ''), message: erreur.message });
+      }
+    }
+    return { crees, refuses, total: liste.length };
+  }
+
+  async function modifierProduit(access, produitId, donnees = {}) {
+    const venue = await etablissementActif(access);
+    const champs = []; const valeurs = [venue.id, produitId]; let index = 3;
+    const ajouter = (colonne, valeur) => { champs.push(`${colonne} = $${index}`); valeurs.push(valeur); index += 1; };
+    if (donnees.name !== undefined) {
+      const nom = String(donnees.name).trim().replace(/\s+/g, ' ');
+      if (nom.length < 2 || nom.length > 100) throw badRequest('Le nom du produit doit faire entre 2 et 100 caractères.', 'PRODUCT_NAME');
+      ajouter('name', nom);
+    }
+    if (donnees.price !== undefined) {
+      const prix = Number(donnees.price);
+      if (!Number.isInteger(prix) || prix < 0 || prix > 10_000_000) throw badRequest('Prix invalide.', 'PRODUCT_PRICE');
+      ajouter('price_xof', prix);
+    }
+    if (donnees.description !== undefined) ajouter('description', String(donnees.description).trim().slice(0, 600));
+    if (donnees.isAvailable !== undefined) ajouter('is_available', Boolean(donnees.isAvailable));
+    if (donnees.position !== undefined) {
+      const position = Number(donnees.position);
+      if (!Number.isFinite(position)) throw badRequest('Ordre d’affichage invalide.', 'POSITION');
+      ajouter('position', Math.round(position));
+    }
+    if (donnees.categoryId !== undefined) {
+      if (donnees.categoryId) {
+        const { rowCount } = await pool.query(
+          'SELECT 1 FROM categories WHERE id = $1 AND venue_id = $2 AND deleted_at IS NULL', [donnees.categoryId, venue.id]);
+        if (!rowCount) throw badRequest('La catégorie indiquée n’appartient pas à cet établissement.', 'CATEGORY_FOREIGN');
+      }
+      ajouter('category_id', donnees.categoryId || null);
+    }
+    if (donnees.image) {
+      const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
+      ajouter('image_url', image.url);
+    } else if (donnees.supprimerImage) ajouter('image_url', '');
+    if (!champs.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_UPDATE');
+    try {
+      const { rows } = await pool.query(
+        `UPDATE products SET ${champs.join(', ')}, updated_at = now()
+          WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL
+          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position`, valeurs);
+      if (!rows.length) throw notFound('Produit introuvable dans cet établissement.');
+      if (donnees.price !== undefined || donnees.name !== undefined) {
+        await journaliser(access, venue.id, 'product.updated', `Produit « ${rows[0].name} » modifié.`);
+      }
+      return rows[0];
+    } catch (erreur) {
+      if (erreur.code === '23505') throw conflict('Un produit porte déjà ce nom.', 'DUPLICATE_PRODUCT');
+      throw erreur;
+    }
+  }
+
+  /** Archiver = supprimer logiquement : la ligne reste, l'historique des commandes aussi. */
+  async function archiverProduit(access, produitId) {
+    const venue = await etablissementActif(access);
+    const { rows } = await pool.query(
+      `UPDATE products SET deleted_at = now(), is_available = false
+        WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL RETURNING id, name`, [venue.id, produitId]);
+    if (!rows.length) throw notFound('Produit introuvable dans cet établissement.');
+    await journaliser(access, venue.id, 'product.archived', `Produit « ${rows[0].name} » archivé.`);
+    return rows[0];
+  }
+
+  async function reordonnerProduits(access, ordre = []) {
+    const venue = await etablissementActif(access);
+    if (!Array.isArray(ordre) || !ordre.length) throw badRequest('Aucun ordre fourni.', 'ORDER_REQUIRED');
+    return withTransaction(pool, async (client) => {
+      for (let i = 0; i < ordre.length; i += 1) {
+        await client.query('UPDATE products SET position = $3 WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL',
+          [venue.id, String(ordre[i]), (i + 1) * 10]);
+      }
+      return { ok: true };
+    });
+  }
+
+  // ------------------------------------------------------------------ thème
+  async function choisirTheme(access, theme) {
+    const venue = await etablissementActif(access);
+    if (!THEMES.includes(String(theme))) throw badRequest('Thème inconnu. Choisissez parmi les trois proposés.', 'THEME_INVALID');
+    const { rows } = await pool.query(
+      'UPDATE venues SET theme = $2, updated_at = now() WHERE id = $1 RETURNING theme', [venue.id, String(theme)]);
+    await journaliser(access, venue.id, 'venue.theme_changed', `Thème de l’espace marchand : ${theme}.`);
+    return rows[0];
+  }
+
+  async function journaliser(access, venueId, action, summary) {
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, venue_id)
+       VALUES ($1,$2,'merchant',$3,'venue',$4::uuid,$5,$4::uuid)`,
+      [access.userId, access.displayName, action, venueId, summary]);
+  }
+
+  return {
+    etablissementDe, etablissementActif, tableauDeBord, lireEtablissement, modifierEtablissement,
+    listerCategories, creerCategorie, modifierCategorie, archiverCategorie, reordonnerCategories,
+    listerProduits, creerProduit, creerProduitsEnSerie, modifierProduit, archiverProduit, reordonnerProduits,
+    choisirTheme, THEMES, TYPES, MAX_PRODUITS, MAX_CATEGORIES,
+  };
+}
+
+module.exports = { createMerchantWorkspace, THEMES };

@@ -1,4 +1,4 @@
-# MikeDigital — application QR (phases 1 et 2)
+# MikeDigital — application QR (phases 1, 2 et 3)
 
 Plateforme multi-établissements : menu par QR, commandes, encaissement, personnel, permissions.
 
@@ -6,6 +6,10 @@ Plateforme multi-établissements : menu par QR, commandes, encaissement, personn
 - **Phase 2 — administration** : espace PDG et gestionnaires (tableau de bord calculé, commerçants,
   gestionnaires et permissions, QR et scans, annonces, historique, personnalisation).
   Voir `RAPPORT-VALIDATION-PHASE-2.md`.
+- **Phase 3 — espace marchand** : inscription autonome, validation par l'administration avec motif,
+  tableau de bord réel, fiche établissement, catégories, produits (photos, prix, disponibilité),
+  trois thèmes, isolation vérifiée côté serveur. Voir `RAPPORT-VALIDATION-PHASE-3.md`.
+  Les rubriques Tables, Commandes et Mon équipe annoncent la phase 4 et **ne sont pas actives**.
 
 ## Démarrage en 5 minutes
 
@@ -22,8 +26,9 @@ cp .env.example .env               # puis renseigner DATABASE_URL, SESSION_SECRE
                                    # openssl rand -hex 32  (deux fois, valeurs différentes)
 
 # 4. Schéma + jeu de démonstration
-npm run migrate                    # attendu : 7 appliquée(s), 0 déjà en place
+npm run migrate                    # attendu : 9 appliquée(s), 0 déjà en place
 npm run seed:demo                  # PDG, gestionnaire, 2 établissements isolés, tables, produits
+node tools/seed-phase3.js          # 2 établissements marchands pour l'espace marchand (phase 3)
 
 # 5. Lancer
 npm run dev                        # http://localhost:4000
@@ -38,6 +43,11 @@ npm run dev                        # http://localhost:4000
 | Marchand — Maquis Le Baobab | `baobab` | `Demo-MikeDigital-2026!` |
 | Marchand — Bar La Lagune | `lagune` | `Demo-MikeDigital-2026!` |
 | Serveuse — Le Baobab | `awa.serveuse` | `Demo-MikeDigital-2026!` |
+| Marchand — Maquis Le Baobab (phase 3) | `maquis.baobab` | `Demo-Marche-2026!` |
+| Marchand — Restaurant Le Palmier (phase 3) | `resto.palmier` | `Demo-Marche-2026!` |
+
+Adresses : `/` (connexion) · `/inscription/` (créer un établissement) · `/espace/` (espace marchand) ·
+`/admin/` (administration) · `/reinitialiser/` (nouveau mot de passe par lien).
 
 Le QR de démonstration `http://localhost:4000/q/baobab2026` ouvre le menu de la table 1.
 Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.js` refuse de s'exécuter en production).
@@ -46,7 +56,7 @@ Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.
 
 ```bash
 createdb mikedigital_test
-npm test                           # 105 tests réels sur PostgreSQL, base recréée à chaque exécution
+npm test                           # 124 tests réels sur PostgreSQL, base recréée à chaque exécution
 npm run test:preuves               # même chose, sortie enregistrée dans docs/PREUVES-TESTS.txt
 ```
 

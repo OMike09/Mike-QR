@@ -20,7 +20,7 @@ function createAuthService({ pool, sessions, config }) {
     const value = String(identifier || '').trim();
     if (!value) return null;
     const { rows } = await pool.query(
-      `SELECT id, email, username, display_name, phone, password_hash, status, must_change_password,
+      `SELECT id, email, username, display_name, phone, password_hash, status, status_reason, must_change_password,
               failed_login_count, locked_until, is_platform_admin, deleted_at
          FROM users
         WHERE deleted_at IS NULL AND (lower(email) = lower($1) OR lower(username) = lower($1))
@@ -56,6 +56,21 @@ function createAuthService({ pool, sessions, config }) {
     const user = await findByIdentifier(identifier);
     // Coût constant proche même si l'utilisateur n'existe pas (protection contre l'analyse de temps).
     const ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
+    // Mot de passe CORRECT mais compte non actif : on peut alors expliquer pourquoi, sans jamais
+    // révéler l'existence d'un compte à quelqu'un qui ne connaît pas le mot de passe.
+    if (user && ok && user.status !== 'active') {
+      await recordAttempt(identifier, false, `status_${user.status}`, ip, userAgent);
+      const messages = {
+        pending: 'Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé.',
+        refused: 'Votre inscription a été refusée.',
+        suspended: 'Votre compte est suspendu. Contactez l’administrateur de la plateforme.',
+        blocked: 'Votre compte est bloqué. Contactez l’administrateur de la plateforme.',
+        archived: 'Ce compte n’existe plus. Contactez l’administrateur de la plateforme.',
+      };
+      const erreur = forbidden(messages[user.status] || 'Ce compte n’est pas actif.', `ACCOUNT_${user.status.toUpperCase()}`);
+      erreur.details = { statut: user.status, motif: user.status_reason || '' };
+      throw erreur;
+    }
     if (!user || !ok) {
       await recordAttempt(identifier, false, user ? 'bad_password' : 'unknown_user', ip, userAgent);
       if (user) {
@@ -80,7 +95,16 @@ function createAuthService({ pool, sessions, config }) {
     await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [user.id]);
     await recordAttempt(identifier, true, 'password', ip, userAgent);
     const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip });
-    return { token, session, user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password }, durationMs: Date.now() - started };
+    // Redirection décidée ICI, côté serveur : un marchand ne doit jamais atterrir dans
+    // l'administration de la plateforme, et inversement.
+    const { rows: roles } = await pool.query(
+      "SELECT role_code::text AS role FROM user_roles WHERE user_id = $1", [user.id]);
+    const codes = roles.map((ligne) => ligne.role);
+    const plaque = user.is_platform_admin || codes.includes('platform_admin') || codes.includes('platform_manager');
+    const redirection = plaque ? '/admin/' : '/espace/';
+    return { token, session, redirectTo: redirection,
+      user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
+        isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };
   }
 
   async function changePassword(userId, { currentPassword, newPassword, pin = false }) {

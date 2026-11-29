@@ -45,7 +45,7 @@ function serialiseCookie(name, value, options = {}) {
   return parts.join('; ');
 }
 
-function readBody(req, limitBytes = 1_000_000) {
+function readBody(req, limitBytes = 4_000_000) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -56,7 +56,7 @@ function readBody(req, limitBytes = 1_000_000) {
         // reçoive réellement la réponse 413 au lieu d'une erreur réseau.
         req.removeAllListeners('data');
         req.resume();
-        reject(new HttpError(413, 'Requête trop volumineuse (1 Mo maximum).', 'PAYLOAD_TOO_LARGE'));
+        reject(new HttpError(413, 'Requête trop volumineuse (4 Mo maximum, images comprises).', 'PAYLOAD_TOO_LARGE'));
         return;
       }
       chunks.push(chunk);
@@ -78,7 +78,7 @@ class App {
     this.middlewares = [];
     this.options = options;
     this.pool = options.pool || null;   // accès explicite depuis les routes : context.app.pool
-    this.errorLogger = options.errorLogger || ((error, context) => console.error('[erreur]', context.method, context.path, error.severity || '', error.code || '', error.message));
+    this.errorLogger = options.errorLogger || ((error, context) => console.error('[erreur]', context.method, context.path, error.severity || '', error.code || '', error.message, error.detail || '', error.stack ? error.stack.split('\n')[1] : ''));
   }
 
   use(fn) { this.middlewares.push(fn); return this; }
@@ -160,6 +160,8 @@ class App {
       this.send(res, {
         error: status >= 500 ? 'Une erreur interne est survenue.' : error.message,
         code: error.code || (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR'),
+        // Précisions facultatives (motif d'un refus, statut du compte) : jamais de secret ici.
+        ...(error.details ? { details: error.details } : {}),
         requestId: context.requestId,
       }, status);
     }

@@ -99,13 +99,18 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
       context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true });
     }
     const scanned = await qr.resolve(context.params.code, visiteur);
+    // Un produit masqué ou archivé n'apparaît jamais ici : c'est la requête qui le garantit,
+    // pas l'interface. Les catégories masquées sortent aussi du menu.
     const menu = await context.app.pool.query(
-      `SELECT p.id, p.name, p.description, p.price_xof, c.name AS category
-         FROM products p LEFT JOIN categories c ON c.id = p.category_id
+      `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, c.name AS category, c.image_url AS category_image
+         FROM products p
+         LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
         WHERE p.venue_id = $1 AND p.is_available AND p.deleted_at IS NULL
+          AND (p.category_id IS NULL OR c.id IS NOT NULL)
         ORDER BY c.position NULLS LAST, p.position, p.name`, [scanned.venue_id]);
     return { data: {
-      venue: { name: scanned.venue_name, orderingEnabled: scanned.ordering_enabled },
+      venue: { name: scanned.venue_name, orderingEnabled: scanned.ordering_enabled,
+        logo: (await context.app.pool.query('SELECT logo_url, theme FROM venues WHERE id = $1', [scanned.venue_id])).rows[0] },
       table: { label: scanned.table_label, number: scanned.table_number },
       menu: menu.rows,
       announcements: (await qr.announcementsForVenue(scanned.venue_id)).map((a) => ({ title: a.title, body: a.body, imageUrl: a.image_url })),

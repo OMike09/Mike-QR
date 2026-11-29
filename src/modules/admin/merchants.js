@@ -119,6 +119,17 @@ function createMerchantService({ pool }) {
           `UPDATE sessions SET revoked_at = now(), revoked_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`,
           [merchantId, status]);
       }
+      // Le compte et SES établissements avancent ensemble : valider un commerçant sans ouvrir son
+      // établissement le laisserait devant une porte fermée. On ne touche qu'aux établissements
+      // qui suivent réellement le compte (en attente, actifs ou suspendus) — jamais aux fermés.
+      const etablissementCible = { active: 'active', refused: 'suspended', suspended: 'suspended' }[status];
+      if (etablissementCible) {
+        await client.query(
+          `UPDATE venues SET status = $2, status_reason = $3, updated_at = now()
+            WHERE owner_id = $1 AND deleted_at IS NULL
+              AND status IN ('pending','active','suspended')`,
+          [merchantId, etablissementCible, String(reason).slice(0, 500)]);
+      }
       const libelles = {
         active: avant.status === 'suspended' ? 'réactivé' : 'validé',
         refused: 'refusé', suspended: 'suspendu', pending: 'remis en attente de validation',

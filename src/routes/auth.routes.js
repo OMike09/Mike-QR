@@ -29,7 +29,7 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
       action: 'auth.login', entityType: 'user', entityId: result.user.id,
       summary: `Connexion réussie de ${result.user.displayName}.`, ip: context.ip, requestId: context.requestId,
     });
-    return { data: { user: result.user, mustChangePassword: result.user.mustChangePassword } };
+    return { data: { user: result.user, redirectTo: result.redirectTo, mustChangePassword: result.user.mustChangePassword } };
   });
 
   app.post('/api/auth/logout', async (context) => {
@@ -82,7 +82,7 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     // Réponse strictement identique, que le compte existe ou non : pas d'énumération.
     const payload = { data: { requested: true, message: 'Si ce compte existe, un lien de réinitialisation vient d’être créé.' } };
     // En développement uniquement, le lien est renvoyé pour permettre la recette ; jamais en production.
-    if (!config.production && result.token) payload.data.resetLink = `/reinitialiser?token=${result.token}`;
+    if (!config.production && result.token) payload.data.resetLink = `/reinitialiser/?token=${result.token}`;
     return payload;
   });
 

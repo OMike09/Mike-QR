@@ -29,6 +29,10 @@ const { createSettingsService } = require('./modules/admin/settings');
 const { createActivityService } = require('./modules/admin/activity');
 const { createStatsService } = require('./modules/admin/stats');
 const { createQrDirectory } = require('./modules/admin/qr-directory');
+const { createMediaService } = require('./modules/media/service');
+const { createRegistrationService } = require('./modules/merchant/registration');
+const { createMerchantWorkspace } = require('./modules/merchant/workspace');
+const { registerMerchantRoutes } = require('./routes/merchant.routes');
 
 function createApplication({ pool }) {
   const app = new App({
@@ -55,6 +59,9 @@ function createApplication({ pool }) {
   const activity = createActivityService({ pool });
   const stats = createStatsService({ pool });
   const qrDirectory = createQrDirectory({ pool });
+  const media = createMediaService({ pool });
+  const registration = createRegistrationService({ pool, media });
+  const workspace = createMerchantWorkspace({ pool, media });
 
   // Middleware d'authentification : attache `context.auth` si un cookie valide est présent.
   // Aucune route ne lit le cookie directement.
@@ -67,6 +74,8 @@ function createApplication({ pool }) {
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config });
+  // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
+  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config });
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
   registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config });
@@ -78,7 +87,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: blob:",
   "connect-src 'self'",
   "font-src 'self'",
   "frame-ancestors 'none'",
@@ -99,6 +108,9 @@ function serveStatic(root) {
     const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
     // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
     if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
+    if (demande === '/espace' || demande === '/inscription') {
+      res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
+    }
     // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
     let chemin = estQr ? '/q.html' : demande;
     if (!estQr && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';

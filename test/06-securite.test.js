@@ -83,11 +83,11 @@ test('06.7 — le jeton de session n’est jamais stocké en clair en base', asy
   assert.match(rows[0].token_hash, /^[a-f0-9]{64}$/, 'seule l’empreinte SHA-256 est conservée');
 });
 
-test('06.8 — corps de requête borné (1 Mo) et JSON invalide refusé', async () => {
+test('06.8 — corps de requête borné et JSON invalide refusé', async () => {
   const c = client(base);
   const invalide = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"identifier":' });
   assert.equal(invalide.status, 400);
-  const enorme = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier: 'a'.repeat(1_200_000) }) });
+  const enorme = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier: 'a'.repeat(4_500_000) }) });
   assert.ok([400, 413].includes(enorme.status), `statut attendu 400/413, obtenu ${enorme.status}`);
 });
 
