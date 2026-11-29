@@ -14,9 +14,9 @@ remplit et vérifie en base. Aucun résultat n'est recopié d'un essai précéde
 
 | Contrôle | Résultat |
 |---|---|
-| Suite de tests complète (`npm test`) | **175 / 175** — 0 échec |
+| Suite de tests complète (`npm test`) | **176 / 176** — 0 échec |
 | dont phase 5 (`test/15-commandes-personnel.test.js`) | **32 / 32** |
-| dont phases 1 à 4 (non-régression) | **143 / 143** |
+| dont phases 1 à 4 (non-régression) | **144 / 144** |
 | Recette navigateur (`tools/recette-phase5.js`) | **47 / 47** vérifications |
 | Comptes réellement distincts testés | 5 (2 gérants, 1 serveuse, 1 serveur, 1 administrateur) |
 | Établissements réellement testés | 2 en recette (+ 2 de démonstration) |
@@ -118,6 +118,7 @@ Toutes ont été trouvées par les tests ou la recette, pas à l'œil.
 | 17 | **La connexion ne passait pas pour le PDG** : le compte `pdg` n'existait pas en base | le jeu de démonstration n'avait été rejoué que partiellement ; puis `seed-demo.js` échouait sur un compte de même identifiant sans e-mail (`users_username_unique`) | le seed retrouve un compte par e-mail **ou** par identifiant ; connexion vérifiée pour les 8 comptes (voir § 4.4) |
 | 18 | Un serveur se connectant atterrissait sur l'espace marchand, dont le tableau de bord lui est refusé | redirection unique vers `/espace/` | redirection décidée côté serveur selon les droits : `/admin/` (plateforme), `/espace/` (gestion), `/equipe/` (personnel) — test 15.30 bis |
 | 19 | Après plusieurs essais ratés, l'écran de connexion restait muet : impossible de savoir qu'il restait un essai, ni que le compte venait d'être verrouillé 15 minutes | l'API répondait un 401 uniforme, puis un 429 générique | le refus indique les essais restants (`details.essais_restants`, affiché à part) et, une fois verrouillé, le délai exact ; message principal inchangé pour un identifiant inconnu (test 02.2) — test **02.2 bis** |
+| 20 bis | **« Une erreur interne est survenue » sur l'écran de connexion** (constaté sur la capture du client, identifiant `PDG`) : un caractère illisible dans le champ identifiant faisait échouer la requête en base (code PostgreSQL `22021`) | seules les erreurs `22P02` étaient traduites en refus ; les autres erreurs de classe 22 tombaient en 500, **et n'étaient même pas consignées** (`error.status` = 400 par défaut, donc le journal `status >= 500` ne se déclenchait jamais) | tout `22xxx` devient un refus explicite `INVALID_INPUT` (« Effacez le champ et retapez-le »), les caractères de contrôle sont retirés de l'identifiant avant la requête, et le journal dépend désormais de `code >= 500` — test **02.2 ter** |
 | 20 | Le plafond par adresse IP était `8 × 3 = 24` échecs pour **tous** les comptes d'un même réseau : un bureau ou un opérateur mobile pouvait bloquer la connexion des autres | seuil dérivé du seuil par identifiant | plafond propre `LOGIN_MAX_ATTEMPTS_PER_IP` (64 par défaut), réglable sans toucher au code |
 
 ---
@@ -127,8 +128,8 @@ Toutes ont été trouvées par les tests ou la recette, pas à l'œil.
 ### 4.1 Tests automatisés
 ```
 $ npm test
-# tests 175
-# pass 175
+# tests 176
+# pass 176
 # fail 0
 ```
 `test/15-commandes-personnel.test.js` (32 tests) couvre : non-régression des phases 1 à 4, numéro et
@@ -226,7 +227,7 @@ Fichier de résultats : `tools/captures-phase5/resultats.json`.
   d'alors) : **déplacée dans `_archive-ancienne-construction/`**, pas supprimée, pour libérer la
   racine du projet. Elle n'est ni lue ni modifiée par la nouvelle application.
 - Migrations appliquées : `001` → `011` (11 au total), empreintes vérifiées par `migrate.js`.
-- Archive livrée : `OYMIKE-PHASE5-COMMANDES-PERSONNEL-2026-11-29.zip`, 272 fichiers. Son empreinte
+- Archive livrée : `OYMIKE-PHASE5-COMMANDES-PERSONNEL-2026-11-29.zip`, 274 fichiers. Son empreinte
   SHA-256 n'est **pas** recopiée ici : elle est dans `OYMIKE-PHASE5-SHA256.txt`, livré à côté de
   l'archive. C'est ce fichier qui fait foi, car reconstruire le ZIP change l'empreinte.
 - Sauvegarde de la base de démonstration avant livraison : `backups/mikedigital-2026-11-29T14-11-26-228Z.dump`
@@ -259,7 +260,7 @@ Les 23 points obligatoires de la phase 5 sont couverts, testés et rejouables :
 
 | Fichier | Contenu |
 |---|---|
-| `OYMIKE-PHASE5-COMMANDES-PERSONNEL-2026-11-29.zip` | application complète (272 fichiers), hors `node_modules` |
+| `OYMIKE-PHASE5-COMMANDES-PERSONNEL-2026-11-29.zip` | application complète (274 fichiers), hors `node_modules` |
 | `OYMIKE-PHASE5-SHA256.txt` | taille, nombre de fichiers, empreinte SHA-256 de l’archive et de la sauvegarde |
 | `RAPPORT-VALIDATION-PHASE-5.md` | ce rapport |
 | `tools/captures-phase5/` | 12 captures + `resultats.json` |

@@ -162,12 +162,20 @@ class App {
       }
       if (this.options.onRequest) this.options.onRequest({ ...context, status: res.statusCode, durationMs: Date.now() - started });
     } catch (error) {
-      // Identifiant mal formé (UUID invalide) : c'est une erreur du client, pas une panne serveur.
+      // Erreurs de CLASSE 22 = « données invalides » (texte non convertible en UTF-8, UUID mal formé,
+      // valeur hors domaine…). C'est la demande qui est mal formée, pas le serveur : répondre 500
+      // afficherait « Une erreur interne est survenue » pour une simple faute de saisie.
       if (error.code === '22P02') {
         error = new HttpError(400, 'Identifiant mal formé.', 'INVALID_IDENTIFIER');
+      } else if (typeof error.code === 'string' && /^22[0-9A-Z]{3}$/.test(error.code)) {
+        error = new HttpError(400, 'La saisie contient des caractères qui n’ont pas pu être lus. '
+          + 'Effacez le champ et retapez-le, ou collez-le à nouveau.', 'INVALID_INPUT');
       }
       const status = error.status || 500;
-      if (status >= 500) this.errorLogger(error, { method: req.method, path: url.pathname, requestId: context.requestId });
+      // On journalise dès que le code PostgreSQL/HTTP initial dépassait 500, même après traduction.
+      if (status >= 500 || Number(error.code) >= 500) {
+        this.errorLogger(error, { method: req.method, path: url.pathname, requestId: context.requestId, statusFinal: status });
+      }
       if (res.writableEnded) return;
       this.send(res, {
         error: status >= 500 ? 'Une erreur interne est survenue.' : error.message,

@@ -53,6 +53,18 @@ test('02.2 bis — au-delà du seuil : le verrouillage est expliqué, et il port
   assert.ok(rows[0].locked_until, 'le verrouillage est enregistré en base');
 });
 
+test('02.2 ter — un caractère illisible ne provoque pas de « erreur interne »', async () => {
+  const c = client(base);
+  // Cas réel : un identifiant collé depuis un document peut porter un caractère de contrôle.
+  const r = await c.post('/api/auth/login', { identifier: 'pdg\u0000\u0007', password: 'QuelqueChose1!' });
+  assert.equal(r.status, 400, 'une saisie illisible est une erreur de la demande, pas du serveur');
+  assert.equal(r.body.code, 'INVALID_INPUT');
+  assert.doesNotMatch(r.body.error, /erreur interne/i, 'le message doit rester compréhensible');
+  // Le compte réel reste utilisable juste après.
+  const bon = await c.post('/api/auth/login', { identifier: 'pdg', password: TEST_PASSWORD });
+  assert.equal(bon.status, 200);
+});
+
 test('02.3 — le mot de passe n’est jamais stocké en clair', async () => {
   await createUser(pool, { email: 'hash@test.ci', username: 'hashuser', displayName: 'Hash' });
   const { rows } = await pool.query("SELECT password_hash, password_algo FROM users WHERE username = 'hashuser'");

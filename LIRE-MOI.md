@@ -68,7 +68,7 @@ Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.
 
 ```bash
 createdb mikedigital_test
-npm test                           # 175 tests réels sur PostgreSQL, base recréée à chaque exécution
+npm test                           # 176 tests réels sur PostgreSQL, base recréée à chaque exécution
 npm run test:preuves               # même chose, sortie enregistrée dans docs/PREUVES-TESTS.txt
 ```
 

@@ -53,13 +53,17 @@ function createAuthService({ pool, sessions, config }) {
     if (await isRateLimited(identifier, ip)) {
       throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.', 'RATE_LIMITED');
     }
-    const user = await findByIdentifier(identifier);
+    // On ne garde que les caractères réellement écrits (lettres, chiffres, ponctuation courante) :
+    // un caractère de contrôle ou un octet nul venu d'un copier-coller ne doit pas produire une
+    // requête refusée par PostgreSQL (« erreur interne » incompréhensible pour la personne).
+    const identifiant = String(identifier).replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 160);
+    const user = await findByIdentifier(identifiant);
     // Coût constant proche même si l'utilisateur n'existe pas (protection contre l'analyse de temps).
     const ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
     // Mot de passe CORRECT mais compte non actif : on peut alors expliquer pourquoi, sans jamais
     // révéler l'existence d'un compte à quelqu'un qui ne connaît pas le mot de passe.
     if (user && ok && user.status !== 'active') {
-      await recordAttempt(identifier, false, `status_${user.status}`, ip, userAgent);
+      await recordAttempt(identifiant, false, `status_${user.status}`, ip, userAgent);
       const messages = {
         pending: 'Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé.',
         refused: 'Votre inscription a été refusée.',
@@ -72,7 +76,7 @@ function createAuthService({ pool, sessions, config }) {
       throw erreur;
     }
     if (!user || !ok) {
-      await recordAttempt(identifier, false, user ? 'bad_password' : 'unknown_user', ip, userAgent);
+      await recordAttempt(identifiant, false, user ? 'bad_password' : 'unknown_user', ip, userAgent);
       if (user) {
         const { rows } = await pool.query(
           `UPDATE users SET failed_login_count = failed_login_count + 1,
@@ -101,7 +105,7 @@ function createAuthService({ pool, sessions, config }) {
       throw erreur;
     }
     if (user.status !== 'active') {
-      await recordAttempt(identifier, false, `status_${user.status}`, ip, userAgent);
+      await recordAttempt(identifiant, false, `status_${user.status}`, ip, userAgent);
       throw forbidden('Ce compte n’est pas actif. Contactez l’administrateur.', 'ACCOUNT_INACTIVE');
     }
     if (user.locked_until && new Date(user.locked_until) > new Date()) {
