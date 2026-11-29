@@ -1,4 +1,4 @@
-# MikeDigital — application QR (phases 1, 2 et 3)
+# MikeDigital — application QR (phases 1 à 4)
 
 Plateforme multi-établissements : menu par QR, commandes, encaissement, personnel, permissions.
 
@@ -9,7 +9,11 @@ Plateforme multi-établissements : menu par QR, commandes, encaissement, personn
 - **Phase 3 — espace marchand** : inscription autonome, validation par l'administration avec motif,
   tableau de bord réel, fiche établissement, catégories, produits (photos, prix, disponibilité),
   trois thèmes, isolation vérifiée côté serveur. Voir `RAPPORT-VALIDATION-PHASE-3.md`.
-  Les rubriques Tables, Commandes et Mon équipe annoncent la phase 4 et **ne sont pas actives**.
+- **Phase 4 — tables et QR codes** : rubrique « Mes tables » (créer, modifier, activer/désactiver,
+  archiver, libérer), numéros uniques par établissement, QR opaque par table (aperçu, téléchargement
+  PNG/SVG, impression, copie du lien, régénération avec invalidation), planche PDF de tous les QR,
+  statistiques de scans (bruts et visiteurs uniques). Voir `RAPPORT-VALIDATION-PHASE-4.md`.
+  Les rubriques Commandes et Mon équipe annoncent la phase 5 et **ne sont pas actives**.
 
 ## Démarrage en 5 minutes
 
@@ -26,7 +30,7 @@ cp .env.example .env               # puis renseigner DATABASE_URL, SESSION_SECRE
                                    # openssl rand -hex 32  (deux fois, valeurs différentes)
 
 # 4. Schéma + jeu de démonstration
-npm run migrate                    # attendu : 9 appliquée(s), 0 déjà en place
+npm run migrate                    # attendu : 10 appliquée(s), 0 déjà en place
 npm run seed:demo                  # PDG, gestionnaire, 2 établissements isolés, tables, produits
 node tools/seed-phase3.js          # 2 établissements marchands pour l'espace marchand (phase 3)
 
@@ -49,19 +53,34 @@ npm run dev                        # http://localhost:4000
 Adresses : `/` (connexion) · `/inscription/` (créer un établissement) · `/espace/` (espace marchand) ·
 `/admin/` (administration) · `/reinitialiser/` (nouveau mot de passe par lien).
 
-Le QR de démonstration `http://localhost:4000/q/baobab2026` ouvre le menu de la table 1.
+Les QR de démonstration (phase 3) sont générés aléatoirement par `tools/seed-phase3.js` : leurs
+adresses publiques s'affichent dans l'espace marchand (rubrique « Mes tables » → « Voir le QR »).
+En développement, gardez `PUBLIC_BASE_URL=https://mikedigital.com` pour que les QR imprimés
+pointent vers le domaine public ; le serveur refuse en production une adresse d'hébergement technique.
 Ces comptes n'existent **que** dans la base de développement (`tools/seed-demo.js` refuse de s'exécuter en production).
 
 ## Tests
 
 ```bash
 createdb mikedigital_test
-npm test                           # 124 tests réels sur PostgreSQL, base recréée à chaque exécution
+npm test                           # 142 tests réels sur PostgreSQL, base recréée à chaque exécution
 npm run test:preuves               # même chose, sortie enregistrée dans docs/PREUVES-TESTS.txt
 ```
 
 Les tests utilisent **`mikedigital_test`** (variable `DATABASE_URL_TEST`), jamais la base de développement
 ni celle de production.
+
+## Recette navigateur (phase 4)
+
+```bash
+npm i --no-save playwright@1.65.1     # outil de recette seulement, jamais en dépendance
+node tools/recette-phase4.js          # serveur actif sur le port 4000, base de démonstration prête
+```
+
+La recette crée une table, génère son QR, le télécharge, l'imprime, le copie, le régénère, ouvre le
+lien du QR dans un navigateur, passe une commande, libère la table et vérifie les statistiques.
+Captures et bilan : `docs/preuves-phase-4/`. Elle **ne remplace pas** un scan physique par un
+appareil photo sur papier : ce contrôle reste à faire sur le terrain.
 
 ## Sauvegardes
 
@@ -77,6 +96,9 @@ npm run backup                     # backups/mikedigital-<horodatage>.dump + emp
 | `docs/API.md` | toutes les routes |
 | `RAPPORT-VALIDATION-PHASE-1.md` | rapport de validation de la phase 1 |
 | `RAPPORT-VALIDATION-PHASE-2.md` | rapport de validation de la phase 2 (tests, anomalies corrigées, limites) |
+| `RAPPORT-VALIDATION-PHASE-3.md` | rapport de validation de la phase 3 |
+| `RAPPORT-VALIDATION-PHASE-4.md` | rapport de validation de la phase 4 (tables et QR codes) |
+| `docs/preuves-phase-4/` | captures de la recette navigateur, planche PDF, bilan JSON |
 | `docs/GUIDE-DEPLOIEMENT-PHASE-2.md` | installation d'un serveur neuf, du déploiement à la mise en service |
 
 ## Sécurité — à lire avant la mise en production

@@ -34,11 +34,18 @@ test.before(async () => {
 
 test.after(async () => { await server.close(); await pool.end(); });
 
-test('05.1 — le numéro de table est attribué par le serveur, jamais par le client', async () => {
+test('05.1 — le numéro de table est choisi, contrôlé et unique par établissement', async () => {
   assert.equal(table1.number, 1);
-  const second = await awa.post(`/api/venues/${venue}/tables`, { number: 99, label: '' });
-  assert.equal(second.body.data.number, 2, 'le numéro 99 envoyé par le client est ignoré');
+  const second = await awa.post(`/api/venues/${venue}/tables`, { label: '' });
+  assert.equal(second.body.data.number, 2, 'sans numéro, le serveur prend le suivant');
   assert.equal(second.body.data.label, 'Table 2');
+  const choisi = await awa.post(`/api/venues/${venue}/tables`, { number: 7, label: 'Terrasse 7' });
+  assert.equal(choisi.body.data.number, 7, 'un numéro libre peut être choisi');
+  const doublon = await awa.post(`/api/venues/${venue}/tables`, { number: 7 });
+  assert.equal(doublon.status, 409, 'un numéro déjà pris est refusé');
+  assert.equal(doublon.body.code, 'TABLE_NUMBER_TAKEN');
+  const invalide = await awa.post(`/api/venues/${venue}/tables`, { number: 0 });
+  assert.equal(invalide.status, 400);
 });
 
 test('05.2 — une table occupée refuse une seconde occupation', async () => {

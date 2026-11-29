@@ -50,7 +50,10 @@ const config = {
   // Deux secrets distincts : l'un signe les sessions, l'autre les jetons à usage unique.
   sessionSecret: required('SESSION_SECRET', 'dev-secret-session-32-caracteres-minimum-0000'),
   tokenSecret: required('TOKEN_SECRET', 'dev-secret-jeton-32-caracteres-minimum-000000'),
-  publicBaseUrl: (env.PUBLIC_BASE_URL || 'http://127.0.0.1:4000').replace(/\/+$/, ''),
+  // Adresse encodée dans les QR : domaine public par défaut. Une adresse d'hébergement
+  // technique (onrender.com, localhost, IP) n'est JAMAIS encodée dans un QR destiné aux clients :
+  // en production, on refuse de démarrer plutôt que d'imprimer des affiches inutilisables.
+  publicBaseUrl: basePublique(env),
   // Cookies : en production, tout est en HTTPS et les cookies ne quittent jamais le domaine.
   cookieSecure: PRODUCTION || env.COOKIE_SECURE === 'true',
   cookieDomain: env.COOKIE_DOMAIN || '',
@@ -77,5 +80,27 @@ if (PRODUCTION) {
     throw new Error('SESSION_SECRET et TOKEN_SECRET doivent être différents.');
   }
 }
+
+/** Adresse encodée dans les QR : jamais une adresse d'hébergement technique. */
+function basePublique(env) {
+  return String(env.PUBLIC_BASE_URL || (env.NODE_ENV === 'production' ? '' : 'http://127.0.0.1:4000')).replace(/\/+$/, '');
+}
+
+/** Vérifiée au démarrage : on refuse de servir si les QR pointeraient vers un hébergement technique. */
+function verifierBasePublique(valeur, { production = false } = {}) {
+  const interdits = /(^https?:\/\/)?(localhost|127\.0\.0\.1|0\.0\.0\.0|\d+\.\d+\.\d+\.\d+)|onrender\.com|herokuapp\.com|vercel\.app/i;
+  if (interdits.test(valeur) && production) {
+    throw new Error(`PUBLIC_BASE_URL ne peut pas être une adresse d'hébergement technique (${valeur}) : `
+      + 'les QR codes doivent pointer vers le domaine public (ex. https://mikedigital.com).');
+  }
+  if (production && !valeur) {
+    throw new Error('PUBLIC_BASE_URL est obligatoire en production (ex. https://mikedigital.com).');
+  }
+  return valeur;
+}
+
+// La vérification de l'adresse publique a lieu au démarrage du serveur, pas à l'import :
+// les tests et les outils peuvent charger la configuration sans serveur.
+config.verifierBasePublique = verifierBasePublique;
 
 module.exports = config;

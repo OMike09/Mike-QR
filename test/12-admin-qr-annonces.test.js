@@ -62,17 +62,21 @@ test('12.1 — un scan réel crée un visiteur unique, un rechargement n’en cr
   await visiter(identifiantVisiteur);
   await visiter(identifiantVisiteur);
 
+  // Deux mesures : le visiteur UNIQUE (une fois par cookie) et les ouvertures BRUTES (chaque
+  // chargement du menu). Une actualisation n'ajoute aucun visiteur, mais reste un scan brut.
   const { rows } = await pool.query(
-    `SELECT count(*)::int AS total, count(*) FILTER (WHERE is_repeat)::int AS repetitions
+    `SELECT count(*)::int AS brut,
+            count(*) FILTER (WHERE NOT is_repeat)::int AS uniques
        FROM qr_scans WHERE qr_code_id = (SELECT id FROM qr_codes WHERE public_code = $1)`, [code]);
-  assert.equal(rows[0].total, 1, 'une actualisation de page n’est pas un nouveau scan');
-  assert.equal(rows[0].repetitions, 0);
+  assert.equal(rows[0].uniques, 1, 'une actualisation de page n’est pas un nouveau visiteur');
+  assert.equal(rows[0].brut, 4, 'les 4 ouvertures sont comptées comme scans bruts');
 
-  // Un second visiteur, lui, compte bien comme un nouveau scan.
+  // Un second visiteur, lui, compte bien comme un nouveau visiteur unique.
   await visiter(null);
   const { rows: apres } = await pool.query(
-    `SELECT count(*)::int AS n FROM qr_scans WHERE qr_code_id = (SELECT id FROM qr_codes WHERE public_code = $1)`, [code]);
-  assert.equal(apres[0].n, 2);
+    `SELECT count(*) FILTER (WHERE NOT is_repeat)::int AS uniques FROM qr_scans
+      WHERE qr_code_id = (SELECT id FROM qr_codes WHERE public_code = $1)`, [code]);
+  assert.equal(apres[0].uniques, 2);
 });
 
 test('12.2 — le classement des QR distingue visiteurs uniques et scans bruts', async () => {

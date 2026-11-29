@@ -16,7 +16,7 @@
     "seed:phase3": "node tools/seed-phase3.js",
     "recette:phase3": "node tools/recette-phase3.js",
     "backup": "node tools/backup.js",
-    "test": "node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js test/10-admin-commercants.test.js test/11-admin-gestionnaires.test.js test/12-admin-qr-annonces.test.js test/13-espace-marchand.test.js",
+    "test": "node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js test/10-admin-commercants.test.js test/11-admin-gestionnaires.test.js test/12-admin-qr-annonces.test.js test/13-espace-marchand.test.js test/14-tables-qr.test.js",
     "test:preuves": "node --test --test-concurrency=1 test/0*.test.js > docs/PREUVES-TESTS.txt 2>&1"
   },
   "dependencies": {

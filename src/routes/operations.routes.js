@@ -5,6 +5,9 @@
 
 const { forbidden, unauthorized, notFound, badRequest } = require('../http/http');
 const { withTransaction } = require('../db/pool');
+const { encoder } = require('../modules/qr/encodeur');
+const { versSvg, versPng } = require('../modules/qr/rendu');
+const { planchePdf } = require('../modules/qr/planche');
 
 function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
@@ -12,6 +15,7 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
     if (!context.auth) throw unauthorized();
     if (!context.auth.access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
   };
+  // Isolation : un établissement d'autrui est traité comme inexistant (404 uniforme, règle 04.2).
   const venueFor = (context, permission) => venues.getVenueOr404(context.auth?.access, context.params.venueId, permission);
 
   // ------------------------------------------------------------------ tables
@@ -29,9 +33,70 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
 
   app.post('/api/venues/:venueId/tables/:tableId/release', async (context) => {
     const venue = await venueFor(context, 'tables.release');
+    // `force` = l'utilisateur a vu l'avertissement « commande impayée » et a confirmé.
     const result = await tables.release(venue.id, context.params.tableId, {
-      closedBy: context.auth.access.userId, reason: context.body?.reason });
+      closedBy: context.auth.access.userId, reason: context.body?.reason,
+      force: context.body?.force === true || context.body?.force === 'true' });
     return { data: result };
+  });
+
+  app.get('/api/venues/:venueId/tables/:tableId', async (context) => {
+    const venue = await venueFor(context, 'tables.view');
+    return { data: await tables.detail(venue.id, context.params.tableId) };
+  });
+
+  app.post('/api/venues/:venueId/tables', async (context) => {
+    const venue = await venueFor(context, 'tables.manage');
+    const table = await tables.create(venue.id, {
+      label: context.body?.label, number: context.body?.number, seats: context.body?.seats,
+      zone: context.body?.zone, actorId: context.auth.access.userId });
+    return { data: table, status: 201 };
+  });
+
+  app.patch('/api/venues/:venueId/tables/:tableId', async (context) => {
+    const venue = await venueFor(context, 'tables.manage');
+    const table = await tables.modifier(venue.id, context.params.tableId, {
+      label: context.body?.label, number: context.body?.number, seats: context.body?.seats,
+      zone: context.body?.zone, isActive: context.body?.isActive,
+    }, { actorId: context.auth.access.userId });
+    return { data: table };
+  });
+
+  // Suppression = archivage : rien n'est effacé, l'historique reste consultable.
+  app.delete('/api/venues/:venueId/tables/:tableId', async (context) => {
+    const venue = await venueFor(context, 'tables.manage');
+    const table = await tables.archiver(venue.id, context.params.tableId, {
+      actorId: context.auth.access.userId, motif: context.body?.motif });
+    return { data: { ...table, archived: true } };
+  });
+
+  // Statistiques de scans : bruts et uniques, par table et par jour.
+  app.get('/api/venues/:venueId/qr-stats', async (context) => {
+    const venue = await venueFor(context, 'venue.view_stats');
+    const { rows: totaux } = await app.pool.query(
+      `SELECT count(*)::int AS scans_bruts,
+              count(*) FILTER (WHERE scan_kind = 'unique')::int AS visiteurs_uniques,
+              max(scanned_at) AS dernier_scan
+         FROM qr_scans WHERE venue_id = $1`, [venue.id]);
+    const { rows: parTable } = await app.pool.query(
+      `SELECT sp.id, sp.label, sp.number, sp.is_active, sp.deleted_at,
+              q.public_code, q.is_active AS qr_actif,
+              count(s.id)::int AS scans_bruts,
+              count(s.id) FILTER (WHERE s.scan_kind = 'unique')::int AS visiteurs_uniques,
+              max(s.scanned_at) AS dernier_scan
+         FROM service_points sp
+         LEFT JOIN qr_codes q ON q.service_point_id = sp.id AND q.is_active AND q.deleted_at IS NULL
+         LEFT JOIN qr_scans s ON s.qr_code_id = q.id
+        WHERE sp.venue_id = $1 AND sp.kind = 'table'
+        GROUP BY sp.id, q.public_code, q.is_active
+        ORDER BY sp.number NULLS LAST, sp.label`, [venue.id]);
+    const { rows: parJour } = await app.pool.query(
+      `SELECT to_char(date_trunc('day', scanned_at), 'YYYY-MM-DD') AS jour,
+              count(*)::int AS scans_bruts,
+              count(*) FILTER (WHERE scan_kind = 'unique')::int AS visiteurs_uniques
+         FROM qr_scans WHERE venue_id = $1 AND scanned_at > now() - interval '30 days'
+        GROUP BY 1 ORDER BY 1 DESC`, [venue.id]);
+    return { data: { totaux: totaux[0], parTable, parJour } };
   });
 
   // ------------------------------------------------------------------ QR codes
@@ -42,18 +107,70 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
 
   app.post('/api/venues/:venueId/tables/:tableId/qr-code', async (context) => {
     const venue = await venueFor(context, 'venue.manage_qr');
-    const result = await qr.createForTable(venue.id, context.params.tableId, context.body || {});
+    const rotation = Boolean(context.body?.rotate);
+    const result = await qr.createForTable(venue.id, context.params.tableId, context.body || {},
+      { actorId: context.auth.access.userId });
     if (result.created) {
-      await audit.record({ actor: actor(context), venueId: venue.id, action: 'qr.created', entityType: 'qr_code',
-        entityId: result.id, summary: `QR code ${result.public_code} généré.`, ip: context.ip, requestId: context.requestId });
+      await audit.record({ actor: actor(context), venueId: venue.id, action: rotation ? 'qr.rotated' : 'qr.created',
+        entityType: 'qr_code', entityId: result.id,
+        summary: rotation
+          ? `QR code régénéré : l'ancien lien est invalidé, le nouveau code public est ${result.public_code}.`
+          : `QR code ${result.public_code} généré.`,
+        ip: context.ip, requestId: context.requestId });
     }
     return { data: result, status: result.created ? 201 : 200 };
+  });
+
+  /**
+   * Image du QR d'une table, rendue par le serveur : le lien encodé est TOUJOURS l'URL publique
+   * calculée ici (domaine mikedigital.com), jamais une adresse d'hébergement technique.
+   */
+  app.get('/api/venues/:venueId/tables/:tableId/qr-image', async (context) => {
+    const venue = await venueFor(context, 'venue.manage_qr');
+    const code = String(context.params.tableId);
+    const { rows } = await app.pool.query(
+      `SELECT q.public_code, q.is_active FROM qr_codes q
+        WHERE q.service_point_id = $1 AND q.venue_id = $2 AND q.is_active AND q.deleted_at IS NULL`,
+      [code, venue.id]);
+    if (!rows.length) throw notFound('Aucun QR actif pour cette table.', 'QR_NOT_FOUND');
+    const url = qr.publicUrl(rows[0].public_code);
+    const matrice = encoder(url, { niveau: 'H' });
+    const format = String(context.query.get('format') || 'svg').toLowerCase();
+    const largeur = Math.max(120, Math.min(2000, Number(context.query.get('taille')) || 600));
+    if (format === 'png') {
+      return { raw: versPng(matrice, { taillePixels: largeur }), contentType: 'image/png',
+        headers: { 'Content-Disposition': `inline; filename="qr-${rows[0].public_code}.png"` } };
+    }
+    return { raw: Buffer.from(versSvg(matrice, { taillePixels: largeur, titre: `QR ${venue.name}` }), 'utf8'),
+      contentType: 'image/svg+xml; charset=utf-8' };
+  });
+
+  /**
+   * Planche PDF de tous les QR de l'établissement : une page par table, QR + numéro + consigne.
+   * Le PDF est construit ici, sans bibliothèque : un QR vectoriel, net à l'impression.
+   */
+  app.get('/api/venues/:venueId/qr-planche.pdf', async (context) => {
+    const venue = await venueFor(context, 'venue.manage_qr');
+    const { rows } = await app.pool.query(
+      `SELECT sp.number, sp.label, q.public_code
+         FROM service_points sp
+         JOIN qr_codes q ON q.service_point_id = sp.id AND q.is_active AND q.deleted_at IS NULL
+        WHERE sp.venue_id = $1 AND sp.kind = 'table' AND sp.deleted_at IS NULL
+        ORDER BY sp.number NULLS LAST, sp.label`, [venue.id]);
+    if (!rows.length) throw notFound('Générez au moins un QR avant d’imprimer la planche.', 'NO_QR');
+    const pdf = planchePdf(venue, rows.map((ligne) => ({ ...ligne, url: qr.publicUrl(ligne.public_code) })));
+    return { raw: pdf, contentType: 'application/pdf',
+      headers: { 'Content-Disposition': `inline; filename="qr-tables-${venue.slug || venue.id}.pdf"` } };
   });
 
   // ------------------------------------------------------------------ commandes
   app.get('/api/venues/:venueId/orders', async (context) => {
     const venue = await venueFor(context, 'orders.view');
-    return { data: await orders.listOrders(venue.id, { status: context.query.get('status'), limit: context.query.get('limit') }) };
+    // `limit` absent → undefined (et non null) : sinon le SQL compare « NULL » et ne renvoie rien.
+    const limite = context.query.get('limit');
+    return { data: await orders.listOrders(venue.id, {
+      status: context.query.get('status') || null,
+      limit: limite === null || limite === '' ? 100 : Number(limite) }) };
   });
 
   app.post('/api/venues/:venueId/orders', async (context) => {
@@ -118,7 +235,8 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
   });
 
   app.post('/api/public/qr/:code/orders', async (context) => {
-    const scanned = await qr.resolve(context.params.code);
+    // `compter:false` : une commande n'est pas un scan, elle ne doit pas gonfler les statistiques.
+    const scanned = await qr.resolve(context.params.code, null, { compter: false });
     if (!scanned.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
     const idempotencyKey = String(context.body?.idempotencyKey || '').trim() || `anon-${context.requestId}`;
     // Aucun compte : la commande est rattachée à la table du QR, créée par le QR (created_by NULL).

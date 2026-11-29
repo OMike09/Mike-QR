@@ -32,7 +32,7 @@ async function freshDatabase() {
 
 async function startServer(pool) {
   const app = createApplication({ pool });
-  const server = createHttpServer({ app });
+  const server = createHttpServer({ app, pool });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return { server, base, app, close: () => new Promise((resolve) => server.close(resolve)) };

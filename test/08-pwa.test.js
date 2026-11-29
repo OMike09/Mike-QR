@@ -79,9 +79,11 @@ test('08.6 — l’interface n’affiche de succès qu’après une réponse ser
 });
 
 test('08.7 — une URL de QR publique sert l’interface client, sans adresse technique', async () => {
+  // Le statut de la page suit la réalité : un code inexistant est signalé 404 (voir 14.18).
   const page = await fetch(`${base}/q/abcdef2345`);
-  assert.equal(page.status, 200);
+  assert.equal(page.status, 404, 'code inconnu : page servie avec un statut 404');
   const html = await page.text();
+  assert.match(html, /menu\.js/, 'la page client est bien servie, avec son explication');
   assert.match(html, /menu\.js/);
   assert.ok(!html.includes('.html'), 'l’URL publique ne expose pas de chemin technique');
   // Un code manifestement invalide ne doit pas servir n'importe quel fichier.

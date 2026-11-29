@@ -52,6 +52,9 @@ function createApplication({ pool }) {
   const tables = createTableService({ pool });
   const qr = createQrService({ pool, config });
   const orders = createOrderService({ pool });
+  // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
+  config.verifierBasePublique(config.publicBaseUrl, { production: config.env === 'production' });
+
   const merchants = createMerchantService({ pool });
   const managers = createManagerService({ pool });
   const announcements = createAnnouncementService({ pool });
@@ -95,17 +98,44 @@ const CSP = [
   "form-action 'self'",
 ].join('; ');
 
-function serveStatic(root) {
+/**
+ * Statut HTTP réel d'une adresse de QR : 200 si le code existe encore, 404 s'il a été remplacé
+ * ou si la table est désactivée/archivée. Le contenu de la page reste servi dans les deux cas
+ * (c'est elle qui affiche l'explication au client) ; seul le statut change.
+ * En cas d'erreur (base momentanément indisponible), on répond 200 : mieux vaut une page
+ * explicative qu'un faux 404.
+ */
+function verificateurQr(pool) {
+  if (!pool) return async () => true;
+  return async (code) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT 1 FROM qr_codes q JOIN service_points sp ON sp.id = q.service_point_id
+          WHERE q.public_code = $1 AND q.is_active AND q.deleted_at IS NULL
+            AND sp.deleted_at IS NULL AND sp.is_active AND sp.venue_id IS NOT NULL`, [code]);
+      return rows.length > 0;
+    } catch (erreur) {
+      console.error('[qr] vérification impossible :', erreur.message);
+      return true;
+    }
+  };
+}
+
+function serveStatic(root, { qrEstValide = async () => true } = {}) {
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
     '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
-  return (req, res) => {
+  return async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const demande = decodeURIComponent(url.pathname);
     // URL publique d'un QR de table : /q/<code> sert l'interface client, qui interroge l'API.
     // Aucune adresse technique n'apparaît donc dans le QR code.
     // Un chemin inconnu n'est pas un fichier : on répond 404 sans tenter de le résoudre.
     const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
+    // Le gabarit du QR lit le code dans son adresse : il n'est donc pas un fichier.
+    // Un code inconnu ou remplacé est signalé dans la page (« Ce QR code n'existe pas ou a été
+    // retiré ») et reçoit un statut 404 réel — les robots ne doivent pas l'indexer.
+    const codeQr = estQr ? demande.split('/')[2] : null;
     // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
     if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
     if (demande === '/espace' || demande === '/inscription') {
@@ -130,6 +160,7 @@ function serveStatic(root) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (codeQr && await qrEstValide(codeQr) === false) res.statusCode = 404;
     res.setHeader('Content-Security-Policy', CSP);
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
     // Le service worker a besoin d'être autorisé à contrôler tout le site.
@@ -139,11 +170,16 @@ function serveStatic(root) {
 }
 
 /** Serveur HTTP complet : API sous /api/, fichiers statiques (PWA) pour tout le reste. */
-function createHttpServer({ app, publicDir = path.join(__dirname, '..', 'public') }) {
-  const staticHandler = serveStatic(publicDir);
+function createHttpServer({ app, pool = null, publicDir = path.join(__dirname, '..', 'public') }) {
+  const staticHandler = serveStatic(publicDir, { qrEstValide: verificateurQr(pool) });
   return http.createServer((req, res) => {
     if (req.url.startsWith('/api/')) return app.handle(req, res);
-    return staticHandler(req, res);
+    // Un gestionnaire asynchrone : une erreur ne doit jamais laisser la requête suspendue.
+    return Promise.resolve(staticHandler(req, res)).catch((erreur) => {
+      console.error('[statique]', erreur.message);
+      if (!res.headersSent) { res.statusCode = 500; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); }
+      res.end('Erreur interne');
+    });
   });
 }
 
@@ -151,7 +187,7 @@ async function start() {
   const pool = createPool();
   await pool.query('SELECT 1');                        // échec immédiat si la base est injoignable
   const app = createApplication({ pool });
-  const server = createHttpServer({ app });
+  const server = createHttpServer({ app, pool });
 
   await new Promise((resolve) => server.listen(config.port, '0.0.0.0', resolve));
   console.log(`MikeDigital QR écoute sur http://0.0.0.0:${config.port} (${config.env})`);

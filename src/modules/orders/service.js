@@ -84,13 +84,20 @@ function createOrderService({ pool }) {
       }
     }
 
-    // Occupation de table : si la table du QR n'est pas libre, on REFUSE la commande.
+    // La table n'est occupée QUE par une commande réellement enregistrée : un simple scan ne
+    // change rien. Table désactivée ou archivée : la commande est refusée ici, en base.
     if (servicePointId) {
-      const { rows: open } = await client.query(
+      const { rows: table } = await client.query(
+        `SELECT id, is_active, deleted_at FROM service_points
+          WHERE id = $1 AND venue_id = $2 FOR UPDATE`, [servicePointId, venueId]);
+      if (!table.length || table[0].deleted_at) throw badRequest('La table indiquée n’existe plus dans cet établissement.', 'TABLE_NOT_FOUND');
+      if (!table[0].is_active) throw conflict('Cette table est désactivée : aucune nouvelle commande n’est acceptée.', 'TABLE_DISABLED');
+      const { rows: ouverte } = await client.query(
         'SELECT id FROM table_occupations WHERE service_point_id = $1 AND closed_at IS NULL', [servicePointId]);
-      if (!open.length) {
+      if (!ouverte.length) {
         await client.query(
-          `INSERT INTO table_occupations (venue_id, service_point_id, opened_by) VALUES ($1,$2,$3)`, [venueId, servicePointId, createdBy]);
+          `INSERT INTO table_occupations (venue_id, service_point_id, opened_by, order_id) VALUES ($1,$2,$3,$4)`,
+          [venueId, servicePointId, createdBy, order.id]);
       }
     }
 

@@ -143,6 +143,15 @@ class App {
         if (res.writableEnded) break;
       }
       if (!res.writableEnded) {
+        // Réponse binaire (image, PDF) : le handler fournit le contenu et son type.
+        if (result && result.raw) {
+          res.statusCode = result.status || 200;
+          res.setHeader('Content-Type', result.contentType || 'application/octet-stream');
+          res.setHeader('Cache-Control', 'no-store');
+          for (const [cle, valeur] of Object.entries(result.headers || {})) res.setHeader(cle, valeur);
+          if (Buffer.isBuffer(result.raw)) res.end(result.raw); else res.end(String(result.raw));
+          return;
+        }
         // Un handler peut préciser le statut HTTP (201 création, 200 rejeu idempotent…).
         const payload = result === undefined ? { ok: true } : result;
         const status = payload && Number.isInteger(payload.status) ? payload.status : 200;

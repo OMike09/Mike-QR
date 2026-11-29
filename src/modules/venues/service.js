@@ -49,6 +49,7 @@ function createVenueService({ pool }) {
     // un problème d'isolation, elle doit être signalée comme telle au client.
     if (!access) throw unauthorized();
     const venue = await venueAccess(access, venueId);
+    // Refus uniforme : ne jamais révéler l'existence de l'établissement d'un autre (règle 04.2).
     if (!venue) throw notFound('Établissement introuvable.');
     if (permission && !access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
     return venue;

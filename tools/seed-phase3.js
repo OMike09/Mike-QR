@@ -76,10 +76,14 @@ async function main() {
         `INSERT INTO service_points (venue_id, label, number) VALUES ($1,$2,$3)
          ON CONFLICT DO NOTHING RETURNING id`, [venueId, `Table ${numero}`, numero]);
       if (table[0]) {
+        // Phase 4 : plus de code prédictible (« baobab012026 »). Un code public est un
+        // identifiant opaque de 10 caractères, tiré au hasard, comme en production.
+        const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+        const code = Array.from(require('crypto').randomBytes(10), (octet) => alphabet[octet % alphabet.length]).join('');
         await pool.query(
           `INSERT INTO qr_codes (venue_id, service_point_id, public_code, kind, label)
            VALUES ($1,$2,$3,'table',$4) ON CONFLICT DO NOTHING`,
-          [venueId, table[0].id, `${fiche.identifiant.split('.')[1]}${String(numero).padStart(2, '0')}2026`, `Table ${numero}`]);
+          [venueId, table[0].id, code, `Table ${numero}`]);
       }
     }
 
