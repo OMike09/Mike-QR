@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MikeDigital — référence des variables d'environnement</title>
+</head>
+<body style="margin:0;background:#0b1220;color:#e8eef7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;line-height:1.5">
+<div style="max-width:1080px;margin:0 auto;padding:26px 20px 70px">
+
+<h1 style="font-size:25px;margin:0 0 4px">Référence des variables d'environnement</h1>
+<p style="color:#9fb0c7;margin:0 0 22px;font-size:14px">Construction actuelle (phase 5) · service Render <strong style="color:#e8eef7">Mikes-QR</strong> · base Neon <code style="background:#1d2c42;padding:1px 5px;border-radius:4px">mikedigital</code></p>
+
+<div style="background:#132a1f;border:1px solid #2c5a3e;border-radius:10px;padding:13px 16px;margin-bottom:22px;font-size:14px;color:#bfe6cd">
+Tout est lu par un seul fichier, <code style="background:#0d2c1f;padding:1px 5px;border-radius:4px">src/config.js</code>. Une valeur absente en production <strong>empêche le démarrage</strong> au lieu de retomber sur un défaut : mieux vaut un service arrêté qu'un service qui tourne avec un secret public.
+</div>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">1. À copier tel quel dans Render</h2>
+<div style="border:1px solid #24354f;border-radius:10px;overflow:hidden;font-size:13px">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr style="background:#16233a;text-align:left">
+<th style="padding:9px 12px;border-bottom:1px solid #24354f">Variable</th>
+<th style="padding:9px 12px;border-bottom:1px solid #24354f">Valeur</th>
+</tr></thead>
+<tbody>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">NODE_ENV</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace">production</td></tr>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">PORT</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942">laisser Render l'injecter (4000 par défaut)</td></tr>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">DATABASE_URL</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;word-break:break-all">postgresql://neondb_owner:&lt;mot de passe&gt;@ep-proud-wind-b97zfdxe.c-7.eu-central-1.aws.neon.tech/<strong style="color:#ffd27a">mikedigital</strong>?sslmode=require</td></tr>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">PUBLIC_BASE_URL</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace">https://qr.oymiketech.com</td></tr>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">SESSION_SECRET</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;word-break:break-all">7b50505afd8c127ce034c7027187827ab373ba84703927bff38d1c287587231a</td></tr>
+<tr><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;color:#8fd3ff">TOKEN_SECRET</td><td style="padding:9px 12px;border-bottom:1px solid #1b2942;font-family:monospace;word-break:break-all">bbdbacfbe836665d8fe2d34cb1bbd921c2bfbef700800665b68a6c01295eb9e7</td></tr>
+<tr><td style="padding:9px 12px;font-family:monospace;color:#8fd3ff">COOKIE_DOMAIN</td><td style="padding:9px 12px">vide (le cookie reste sur qr.oymiketech.com)</td></tr>
+</tbody>
+</table>
+</div>
+<p style="font-size:13px;color:#7f90a8;margin:8px 0 22px">Ces deux secrets sont neufs, générés avec <code>openssl rand -hex 32</code>. Ils remplacent ceux de l'ancienne construction : les sessions en cours sont invalidées une seule fois, c'est sans effet sur les comptes.</p>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">2. Réglages facultatifs (défauts sûrs)</h2>
+<div style="border:1px solid #24354f;border-radius:10px;overflow:hidden;font-size:13px;margin-bottom:22px">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr style="background:#16233a;text-align:left">
+<th style="padding:9px 12px;border-bottom:1px solid #24354f">Variable</th><th style="padding:9px 12px;border-bottom:1px solid #24354f">Défaut</th><th style="padding:9px 12px;border-bottom:1px solid #24354f">À quoi ça sert</th>
+</tr></thead>
+<tbody>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">SESSION_TTL_MINUTES</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">720</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">durée maximale d'une session (12 h)</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">SESSION_IDLE_MINUTES</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">30</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">déconnexion après inactivité</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">SESSION_MAX_HOURS</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">12</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">plafond absolu, même en usage continu</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">LOGIN_MAX_ATTEMPTS</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">8</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">essais avant verrouillage du compte</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">LOGIN_MAX_ATTEMPTS_PER_IP</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">64</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">plafond par adresse réseau (bureau partagé)</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">LOGIN_WINDOW_MINUTES</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">15</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">fenêtre glissante du compteur d'essais</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">ACCOUNT_LOCK_MINUTES</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">15</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">durée du verrouillage</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">PG_POOL_MAX</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">10</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">connexions PostgreSQL simultanées</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">TRUST_PROXY</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">true en production</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">lit l'IP réelle derrière le proxy Render</td></tr>
+<tr><td style="padding:8px 12px;border-bottom:1px solid #1b2942;font-family:monospace">LOG_LEVEL</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942">info</td><td style="padding:8px 12px;border-bottom:1px solid #1b2942"><code>debug</code> journalise chaque requête</td></tr>
+<tr><td style="padding:8px 12px;font-family:monospace">COOKIE_SECURE</td><td style="padding:8px 12px">true en production</td><td style="padding:8px 12px">cookie uniquement en HTTPS</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">3. À supprimer de Render</h2>
+<div style="border:1px solid #3a2b1b;background:#1e1710;border-radius:10px;padding:13px 16px;margin-bottom:22px;font-size:14px">
+<div style="font-family:monospace;color:#ff9f6e">ADMIN_USERNAME · ADMIN_PASSWORD · ADMIN_USER · ADMIN_EMAIL · GESTIONNAIRE_URL</div>
+<p style="margin:8px 0 0;color:#d9c3ae">La construction actuelle ne crée <strong>aucun</strong> compte au démarrage : les comptes se créent dans l'application (Gestionnaires → <em>+ Créer un gestionnaire</em>), jamais par variable d'environnement. Un mot de passe en clair dans Render finit toujours par fuiter : ici il n'a plus aucune utilité. <code style="background:#2a1f14;padding:1px 4px;border-radius:3px">GESTIONNAIRE_URL</code> n'était qu'un lien de l'ancienne construction.</p>
+</div>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">4. Les 5 pièges vérifiés dans le code</h2>
+<div style="border:1px solid #24354f;border-radius:10px;padding:4px 18px;margin-bottom:22px">
+<ol style="padding-left:18px;color:#c7d4e6;font-size:14px">
+<li style="margin:10px 0"><strong style="color:#e8eef7">Le nom de la base compte.</strong> Neon a deux bases : <code>neondb</code> (ancienne construction) et <code>mikedigital</code> (nouvelle). Sans <code>/mikedigital</code> à la fin, l'application démarre mais aucune table n'existe → erreur <code>42P01</code> à la connexion.</li>
+<li style="margin:10px 0"><strong style="color:#e8eef7">Pas de <code>-pooler</code>.</strong> PgBouncer en mode transaction casse les transactions et les verrous consultatifs des migrations.</li>
+<li style="margin:10px 0"><strong style="color:#e8eef7">Pas de <code>&amp;channel_binding=require</code>.</strong> La bibliothèque <code>pg</code> de Node ne négocie pas ce mécanisme. Garder <code>sslmode=require</code> : la connexion reste chiffrée.</li>
+<li style="margin:10px 0"><strong style="color:#e8eef7">Les secrets font au moins 32 caractères et sont différents.</strong> Deux valeurs identiques, ou trop courtes, et le serveur refuse de démarrer (contrôle dans <code>config.js</code>).</li>
+<li style="margin:10px 0"><strong style="color:#e8eef7"><code>PUBLIC_BASE_URL</code> ne peut pas être une adresse technique.</strong> Une valeur en <code>onrender.com</code>, <code>localhost</code> ou une IP fait échouer le démarrage : les QR imprimés seraient inutilisables.</li>
+</ol>
+</div>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">4 bis. Les refus sont testés, pas seulement écrits</h2>
+<div style="border:1px solid #24354f;border-radius:10px;padding:4px 18px;margin-bottom:22px">
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+<tr style="background:#16233a"><th style="text-align:left;padding:8px 12px">Situation</th><th style="text-align:left;padding:8px 12px">Réaction constatée</th></tr>
+<tr><td style="padding:8px 12px;border-top:1px solid #1b2942">secrets absents</td><td style="padding:8px 12px;border-top:1px solid #1b2942"><code>Variable d'environnement obligatoire manquante : SESSION_SECRET</code></td></tr>
+<tr><td style="padding:8px 12px;border-top:1px solid #1b2942">secrets identiques</td><td style="padding:8px 12px;border-top:1px solid #1b2942"><code>SESSION_SECRET et TOKEN_SECRET doivent être différents.</code></td></tr>
+<tr><td style="padding:8px 12px;border-top:1px solid #1b2942">secret de 5 caractères</td><td style="padding:8px 12px;border-top:1px solid #1b2942"><code>doit faire au moins 32 caractères</code></td></tr>
+<tr><td style="padding:8px 12px;border-top:1px solid #1b2942">PUBLIC_BASE_URL en onrender.com</td><td style="padding:8px 12px;border-top:1px solid #1b2942"><code>ne peut pas être une adresse d'hébergement technique</code></td></tr>
+<tr><td style="padding:8px 12px;border-top:1px solid #1b2942">tout est correct</td><td style="padding:8px 12px;border-top:1px solid #1b2942">démarre sur le port donné, mode <code>production</code></td></tr>
+</table>
+</div>
+
+<h2 style="font-size:18px;margin:0 0 10px;color:#ffb02e">5. Vérifier après déploiement</h2>
+<div style="background:#111c2e;border:1px solid #24354f;border-radius:10px;padding:14px 16px;font-size:13px;font-family:monospace;color:#c7d4e6;margin-bottom:18px">
+https://qr.oymiketech.com/api/health<br>
+<span style="color:#7f90a8">→ attendu :</span> {"data":{"ok":true,"service":"mikedigital-qr","version":"0.1.0","env":"production"}}
+</div>
+<p style="font-size:13px;color:#7f90a8;margin:0">Un <code>"env":"production"</code> confirme <code>NODE_ENV</code>. Un <code>ok:false</code> ou une erreur 42P01 renvoie au point 4.1 (mauvais nom de base).</p>
+
+</div>
+</body>
+</html>
