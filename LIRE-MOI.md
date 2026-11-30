@@ -1,4 +1,4 @@
-# MikeDigital — application QR (phases 1 à 4)
+# MikeDigital — application QR (phases 1 à 6)
 
 Plateforme multi-établissements : menu par QR, commandes, encaissement, personnel, permissions.
 
@@ -13,7 +13,13 @@ Plateforme multi-établissements : menu par QR, commandes, encaissement, personn
   archiver, libérer), numéros uniques par établissement, QR opaque par table (aperçu, téléchargement
   PNG/SVG, impression, copie du lien, régénération avec invalidation), planche PDF de tous les QR,
   statistiques de scans (bruts et visiteurs uniques). Voir `RAPPORT-VALIDATION-PHASE-4.md`.
-  Les rubriques Commandes et Mon équipe annoncent la phase 5 et **ne sont pas actives**.
+- **Phase 5 — commandes et personnel** : réception temps réel, acceptation, refus motivé,
+  préparation, service, encaissement (enregistrement puis confirmation séparée), historique,
+  fiche de table, comptes du personnel et droits. Voir `RAPPORT-VALIDATION-PHASE-5.md`.
+- **Phase 6 — espace client** : page publique du QR (photos, catégories, recherche, thèmes),
+  panier, récapitulatif, envoi idempotent avec prix relus en base, confirmation, suivi sans compte
+  par jeton secret, annulation (directe ou demandée au personnel), choix du moyen de paiement sans
+  aucun paiement simulé. Voir `RAPPORT-VALIDATION-PHASE-6.md`.
 
 ## Démarrage en 5 minutes
 
@@ -30,13 +36,15 @@ cp .env.example .env               # puis renseigner DATABASE_URL, SESSION_SECRE
                                    # openssl rand -hex 32  (deux fois, valeurs différentes)
 
 # 4. Schéma + jeu de démonstration
-npm run migrate                    # attendu : 10 appliquée(s), 0 déjà en place
+npm run migrate                    # attendu : 12 appliquée(s), 0 déjà en place
 npm run seed:demo                  # PDG, gestionnaire, 2 établissements isolés, tables, produits
 node tools/seed-phase3.js          # 2 établissements marchands pour l'espace marchand (phase 3)
 
 # 5. Lancer
 npm run dev                        # http://localhost:4000
 ```
+
+Tests : `npm test` — attendu **195 / 195** (177 phases 1 à 5, 18 phase 6).
 
 ## Comptes de démonstration
 

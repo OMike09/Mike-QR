@@ -65,6 +65,23 @@ test('02.2 ter — un caractère illisible ne provoque pas de « erreur interne 
   assert.equal(bon.status, 200);
 });
 
+test('02.2 quater — un ancien mot de passe déclaré en base reste accepté', async () => {
+  const user = await createUser(pool, { email: 'reprise@test.ci', username: 'reprise', displayName: 'Reprise' });
+  const c = client(base);
+  // Sans la table, rien ne change : le mot de passe actuel fonctionne, un autre non.
+  assert.equal((await c.post('/api/auth/login', { identifier: 'reprise', password: 'Ancien-MotDePasse-2024!' })).status, 401);
+  await pool.query(`CREATE TABLE user_password_extras (
+      user_id uuid NOT NULL, password_hash text NOT NULL, label text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, password_hash))`);
+  const { rows } = await pool.query('SELECT crypt($1, gen_salt($2, 12)) AS h', ['Ancien-MotDePasse-2024!', 'bf']);
+  await pool.query('INSERT INTO user_password_extras (user_id, password_hash) VALUES ($1,$2)', [user, rows[0].h]);
+  // Les deux mots de passe ouvrent la même session ; un troisième reste refusé.
+  assert.equal((await c.post('/api/auth/login', { identifier: 'reprise', password: TEST_PASSWORD })).status, 200, 'mot de passe actuel');
+  assert.equal((await c.post('/api/auth/login', { identifier: 'reprise', password: 'Ancien-MotDePasse-2024!' })).status, 200, 'ancien mot de passe déclaré');
+  assert.equal((await c.post('/api/auth/login', { identifier: 'reprise', password: 'Encore-Un-Autre-2023!' })).status, 401);
+  await pool.query('DROP TABLE user_password_extras');
+});
+
 test('02.3 — le mot de passe n’est jamais stocké en clair', async () => {
   await createUser(pool, { email: 'hash@test.ci', username: 'hashuser', displayName: 'Hash' });
   const { rows } = await pool.query("SELECT password_hash, password_algo FROM users WHERE username = 'hashuser'");

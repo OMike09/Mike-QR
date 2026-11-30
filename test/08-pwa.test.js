@@ -83,8 +83,8 @@ test('08.7 — une URL de QR publique sert l’interface client, sans adresse te
   const page = await fetch(`${base}/q/abcdef2345`);
   assert.equal(page.status, 404, 'code inconnu : page servie avec un statut 404');
   const html = await page.text();
-  assert.match(html, /menu\.js/, 'la page client est bien servie, avec son explication');
-  assert.match(html, /menu\.js/);
+  // Phase 6 : l'interface client est servie par /client.js (menu, panier, confirmation).
+  assert.match(html, /client\.js/, 'la page client est bien servie, avec son explication');
   assert.ok(!html.includes('.html'), 'l’URL publique ne expose pas de chemin technique');
   // Un code manifestement invalide ne doit pas servir n'importe quel fichier.
   assert.equal((await fetch(`${base}/q/ab`)).status, 404, 'code trop court : aucune page servie');

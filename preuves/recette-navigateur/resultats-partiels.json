@@ -1,0 +1,455 @@
+{
+  "base": "http://127.0.0.1:4102",
+  "debut": "2026-11-30T03:38:52.817Z",
+  "tests": [
+    {
+      "n": 1,
+      "test": "Scan du QR (iPhone émulé) : la page publique répond 200 sans compte ni installation",
+      "statut": "OK",
+      "detail": "HTTP 200",
+      "preuve": "capture 01-menu-iphone",
+      "at": "2026-11-30T03:38:53.537Z"
+    },
+    {
+      "n": 2,
+      "test": "La page affiche l’établissement, sa couverture, son logo et la table détectée",
+      "statut": "OK",
+      "detail": "Maquis Le Baobab · Table 1",
+      "preuve": "",
+      "at": "2026-11-30T03:38:53.584Z"
+    },
+    {
+      "n": 3,
+      "test": "Photos d’établissement (logo + couverture) affichées",
+      "statut": "OK",
+      "detail": "couverture=true logo=true",
+      "preuve": "",
+      "at": "2026-11-30T03:38:53.588Z"
+    },
+    {
+      "n": 4,
+      "test": "La table vient du QR et correspond à la base",
+      "statut": "OK",
+      "detail": "page = Table 1 · base = Table 1",
+      "preuve": "",
+      "at": "2026-11-30T03:38:53.881Z"
+    },
+    {
+      "n": 5,
+      "test": "Table NON modifiable par l’URL ni par le corps de la requête",
+      "statut": "OK",
+      "detail": "URL forcée → Table 1 · commande forcée → Table 1",
+      "preuve": "",
+      "at": "2026-11-30T03:38:54.481Z"
+    },
+    {
+      "n": 6,
+      "test": "Catégories en boutons et produits listés depuis la base",
+      "statut": "OK",
+      "detail": "5 boutons (dont « Tout »), 10 produits affichés / 10 en base",
+      "preuve": "",
+      "at": "2026-11-30T03:38:54.492Z"
+    },
+    {
+      "n": 7,
+      "test": "Photos de produits réellement chargées par le navigateur",
+      "statut": "OK",
+      "detail": "4/4 images décodées",
+      "preuve": "",
+      "at": "2026-11-30T03:38:54.492Z"
+    },
+    {
+      "n": 8,
+      "test": "Filtrer par catégorie ne montre que ses produits",
+      "statut": "OK",
+      "detail": "3 affichés / 3 en base",
+      "preuve": "",
+      "at": "2026-11-30T03:38:54.679Z"
+    },
+    {
+      "n": 9,
+      "test": "Recherche par nom (et message quand aucun résultat)",
+      "statut": "OK",
+      "detail": "« Attiéké » → 1 produit(s) · recherche vide → « Aucun produit ne correspond à « zzzz-introuvable-xyz ». »",
+      "preuve": "",
+      "at": "2026-11-30T03:38:55.381Z"
+    },
+    {
+      "n": 10,
+      "test": "Produit indisponible signalé et NON ajoutable",
+      "statut": "OK",
+      "detail": "« Bock 65 cl » étiquette « Épuisé », bouton + : 0",
+      "preuve": "",
+      "at": "2026-11-30T03:38:55.798Z"
+    },
+    {
+      "n": 11,
+      "test": "Panier : quantités, sous-total et total exacts",
+      "statut": "OK",
+      "detail": "attendu 3 500 FCFA · barre « 3 articles · 3 500 FCFA » · tiroir « Total3 500 FCFA »",
+      "preuve": "",
+      "at": "2026-11-30T03:38:56.087Z"
+    },
+    {
+      "n": 12,
+      "test": "Modifier/retirer un article met le total à jour",
+      "statut": "OK",
+      "detail": "après retrait : Total2 500 FCFA (attendu 2 500 FCFA)",
+      "preuve": "",
+      "at": "2026-11-30T03:38:56.276Z"
+    },
+    {
+      "n": 13,
+      "test": "Récapitulatif complet (établissement, table, articles, prix, total) sans champ d’adresse",
+      "statut": "OK",
+      "detail": "Maquis Le Baobab · Table 1 · 2 lignes · 3 500 FCFA · champ adresse : 0",
+      "preuve": "",
+      "at": "2026-11-30T03:38:56.458Z"
+    },
+    {
+      "n": 14,
+      "test": "Prix recalculé PAR LE SERVEUR (le prix périmé de la page est ignoré)",
+      "statut": "OK",
+      "detail": "page affichait 3500 FCFA · commande enregistrée = 4500 FCFA (attendu 4500) · CMD-00178",
+      "preuve": "",
+      "at": "2026-11-30T03:38:58.148Z"
+    },
+    {
+      "n": 15,
+      "test": "Produit devenu indisponible avant validation : refus clair, AUCUN succès affiché",
+      "statut": "OK",
+      "detail": "« La quantité demandée n’est plus disponible pour un produit. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:01.307Z"
+    },
+    {
+      "n": 16,
+      "test": "Prix changé avant validation : le nouveau prix du serveur est appliqué et affiché",
+      "statut": "OK",
+      "detail": "affiché « 2 500 FCFA » · commande à 2500 FCFA en base : oui",
+      "preuve": "",
+      "at": "2026-11-30T03:39:02.086Z"
+    },
+    {
+      "n": 17,
+      "test": "Commande unique créée en base : numéro, table, total, horodatage, moyen de paiement",
+      "statut": "OK",
+      "detail": "CMD-00178 · Table 1 · 4500 FCFA · unpaid · cash · Envoyée à 03:38",
+      "preuve": "",
+      "at": "2026-11-30T03:39:02.210Z"
+    },
+    {
+      "n": 18,
+      "test": "La commande est annoncée au personnel (ligne d’annonce créée pour le temps réel)",
+      "statut": "OK",
+      "detail": "1 annonce(s)",
+      "preuve": "",
+      "at": "2026-11-30T03:39:02.210Z"
+    },
+    {
+      "n": 19,
+      "test": "Anti-double-envoi : le rejeu de la même clé ne crée pas de seconde commande",
+      "statut": "OK",
+      "detail": "HTTP 200 · duplicated=true · 1 commande en base",
+      "preuve": "",
+      "at": "2026-11-30T03:39:02.224Z"
+    },
+    {
+      "n": 20,
+      "test": "Coupure réseau à l’envoi : AUCUN succès affiché, un état explicite",
+      "statut": "OK",
+      "detail": "écran de succès : 0 · message : « Vous êtes hors ligne : la commande n’a pas été envoyée. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:03.650Z"
+    },
+    {
+      "n": 21,
+      "test": "Après retour du réseau : envoi sûr, une seule commande ajoutée",
+      "statut": "OK",
+      "detail": "CMD-00180 · commandes 179 → 180",
+      "preuve": "",
+      "at": "2026-11-30T03:39:05.696Z"
+    },
+    {
+      "n": 22,
+      "test": "Commande supplémentaire à la même table : numéro distinct, précédentes conservées",
+      "statut": "OK",
+      "detail": "CMD-00181 · 116 commandes actives sur Table 1",
+      "preuve": "",
+      "at": "2026-11-30T03:39:07.864Z"
+    },
+    {
+      "n": 23,
+      "test": "Réception : la commande du client apparaît dans l’espace marchand (Android émulé, écran réel)",
+      "statut": "OK",
+      "detail": "login 200 · CMD-00181 visible : true · URL http://127.0.0.1:4102/espace/#/commandes",
+      "preuve": "",
+      "at": "2026-11-30T03:39:12.912Z"
+    },
+    {
+      "n": 24,
+      "test": "Notification temps réel : le poste du personnel reçoit la commande sans actualiser",
+      "statut": "OK",
+      "detail": "flux ouvert=true · reçu=true · 2 commande(s) poussée(s)",
+      "preuve": "",
+      "at": "2026-11-30T03:39:18.116Z"
+    },
+    {
+      "n": 25,
+      "test": "Le navigateur conserve le lien de suivi (stockage local) sans compte",
+      "statut": "OK",
+      "detail": "3 commande(s) mémorisée(s), jeton iNyKIGpe…",
+      "preuve": "",
+      "at": "2026-11-30T03:39:18.120Z"
+    },
+    {
+      "n": 26,
+      "test": "Fermeture du navigateur puis réouverture du lien de suivi : commande retrouvée",
+      "statut": "OK",
+      "detail": "CMD-00181 · statut « Reçue » · 1 000 FCFA · 1 article(s)",
+      "preuve": "",
+      "at": "2026-11-30T03:39:19.586Z"
+    },
+    {
+      "n": 27,
+      "test": "Impossible de lire une commande avec son seul numéro (ni avec un jeton inventé)",
+      "statut": "OK",
+      "detail": "…/CMD-00181 → 404 · …/00181 → 404 · …/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → 404",
+      "preuve": "",
+      "at": "2026-11-30T03:39:19.598Z"
+    },
+    {
+      "n": 28,
+      "test": "Le suivi se met à jour TOUT SEUL quand le personnel change le statut",
+      "statut": "OK",
+      "detail": "API 200 · « Reçue » → « Acceptée » sans rechargement",
+      "preuve": "",
+      "at": "2026-11-30T03:39:22.749Z"
+    },
+    {
+      "n": 29,
+      "test": "Les étapes du suivi avancent (reçue → acceptée → préparation)",
+      "statut": "OK",
+      "detail": "« En préparation » · 2 étapes cochées",
+      "preuve": "",
+      "at": "2026-11-30T03:39:26.780Z"
+    },
+    {
+      "n": 30,
+      "test": "Annulation client autorisée sur une commande encore reçue (motif + horodatage tracés)",
+      "statut": "OK",
+      "detail": "zone visible : true · « Vous pouvez encore annuler cette commande. » · statut cancelled · motif « Erreur de commande (recette) » · 1 trace(s)",
+      "preuve": "",
+      "at": "2026-11-30T03:39:31.907Z"
+    },
+    {
+      "n": 31,
+      "test": "Après annulation, le client ne peut plus annuler une seconde fois",
+      "statut": "OK",
+      "detail": "zone d’annulation visible : false",
+      "preuve": "",
+      "at": "2026-11-30T03:39:33.179Z"
+    },
+    {
+      "n": 32,
+      "test": "Commande servie : annulation impossible (bouton absent ET refus serveur), historique conservé",
+      "statut": "OK",
+      "detail": "CMD-00184 → served (accepter · preparing:200 · ready:200 · served:200) · zone visible=false · refus=CANCEL_NOT_ALLOWED · « Commande déjà servie : l’annulation doit passer par le personnel. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:36.946Z"
+    },
+    {
+      "n": 33,
+      "test": "Paiement : montant, statut et choix du moyen (aucun paiement électronique simulé)",
+      "statut": "OK",
+      "detail": "moyens proposés : Espèces au comptoir | Mobile money (au comptoir) | Carte bancaire | Virement · choisi = mobile_money · statut affiché « Non payée » · total 1000 FCFA",
+      "preuve": "",
+      "at": "2026-11-30T03:39:38.031Z"
+    },
+    {
+      "n": 34,
+      "test": "Deuxième établissement : thème propre, menu propre, commande rattachée au bon établissement",
+      "statut": "OK",
+      "detail": "Restaurant Le Palmier · page-client theme-noir_or · 6 produits / 6 en base (Baobab en a 10) · CMD-00020 rattachée au Palmier, 0 croisée",
+      "preuve": "",
+      "at": "2026-11-30T03:39:40.994Z"
+    },
+    {
+      "n": 35,
+      "test": "Cloisonnement : le personnel du Baobab n’obtient jamais la commande du Palmier",
+      "statut": "OK",
+      "detail": "identifiant du Palmier → HTTP 404 · numéro identique → 200 mais renvoie la commande du Baobab (fuite : false)",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.011Z"
+    },
+    {
+      "n": 36,
+      "test": "QR invalide : message clair, aucun menu, aucune commande possible",
+      "statut": "OK",
+      "detail": "HTTP 404 · « Ce QR code n’existe pas ou a été retiré. Demandez le QR de votre table au personnel. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.549Z"
+    },
+    {
+      "n": 37,
+      "test": "Table désactivée : message clair et commande impossible",
+      "statut": "OK",
+      "detail": "« Cette table est désactivée. Demandez le personnel de l’établissement. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.620Z"
+    },
+    {
+      "n": 38,
+      "test": "Établissement fermé aux commandes : message dédié, aucune commande créée",
+      "statut": "OK",
+      "detail": "code ORDERING_CLOSED · « Les commandes sont momentanément fermées pour cet établissement. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.624Z"
+    },
+    {
+      "n": 39,
+      "test": "Panier vide refusé côté serveur avec un message clair",
+      "statut": "OK",
+      "detail": "« La commande doit contenir au moins un article. »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.627Z"
+    },
+    {
+      "n": 40,
+      "test": "Mise en page mobile correcte sans débordement horizontal (iPhone 13 émulé)",
+      "statut": "OK",
+      "detail": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) Apple · largeur 390px",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.629Z"
+    },
+    {
+      "n": 41,
+      "test": "Mise en page mobile correcte sans débordement horizontal (Pixel 7 émulé)",
+      "statut": "OK",
+      "detail": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36  · largeur 412px",
+      "preuve": "",
+      "at": "2026-11-30T03:39:41.632Z"
+    },
+    {
+      "n": 42,
+      "test": "« Commander autre chose » ramène à un menu utilisable, panier vidé",
+      "statut": "OK",
+      "detail": "10 produits affichés · barre panier absente : true",
+      "preuve": "",
+      "at": "2026-11-30T03:39:44.613Z"
+    },
+    {
+      "n": 43,
+      "test": "Lien de suivi invalide : message clair, aucune commande affichée",
+      "statut": "OK",
+      "detail": "« Ce lien de suivi n’est pas valable. Vérifiez l’adresse reçue après votre commande. » · numéro affiché « — »",
+      "preuve": "",
+      "at": "2026-11-30T03:39:46.054Z"
+    }
+  ],
+  "captures": [
+    {
+      "fichier": "/home/user/recette/phase6/captures/01-menu-iphone.png",
+      "nom": "01-menu-iphone"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/02-categorie-grillades.png",
+      "nom": "02-categorie-grillades"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/03-recherche-sans-resultat.png",
+      "nom": "03-recherche-sans-resultat"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/04-panier-tiroir.png",
+      "nom": "04-panier-tiroir"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/05-recapitulatif.png",
+      "nom": "05-recapitulatif"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/22-produit-devenu-indisponible.png",
+      "nom": "22-produit-devenu-indisponible"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/06-confirmation-commande.png",
+      "nom": "06-confirmation-commande"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/07-coupure-reseau.png",
+      "nom": "07-coupure-reseau"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/08-envoi-apres-reconnexion.png",
+      "nom": "08-envoi-apres-reconnexion"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/09-seconde-commande-table.png",
+      "nom": "09-seconde-commande-table"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/10-espace-marchand-commandes.png",
+      "nom": "10-espace-marchand-commandes"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/11-suivi-rouvert.png",
+      "nom": "11-suivi-rouvert"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/12-suivi-statut-mis-a-jour.png",
+      "nom": "12-suivi-statut-mis-a-jour"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/13-suivi-en-preparation.png",
+      "nom": "13-suivi-en-preparation"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/14-annulation-client.png",
+      "nom": "14-annulation-client"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/14b-commande-servie.png",
+      "nom": "14b-commande-servie"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/16-paiement-suivi.png",
+      "nom": "16-paiement-suivi"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/17-etablissement-b-noir-or.png",
+      "nom": "17-etablissement-b-noir-or"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/18-qr-invalide.png",
+      "nom": "18-qr-invalide"
+    },
+    {
+      "fichier": "/home/user/recette/phase6/captures/23-suivi-invalide.png",
+      "nom": "23-suivi-invalide"
+    }
+  ],
+  "commandePrincipale": {
+    "id": "53e704da-c70b-459e-b033-e7e7c8f093d7",
+    "reference": "CMD-00178",
+    "order_number": "178",
+    "total_xof": "4500",
+    "status": "pending",
+    "payment_status": "unpaid",
+    "client_payment_method": "cash",
+    "table_label": "Table 1",
+    "created_at": "2026-11-30T03:38:56.640Z",
+    "annonces": 1
+  },
+  "commandeSecondaire": {
+    "id": "143d6045-4f06-499d-83aa-014556e08715",
+    "reference": "CMD-00180",
+    "order_number": "180"
+  },
+  "ctxSuivi": "ouvert",
+  "mesures": [
+    "iPhone 13 : 390px, débordement=false, tactile=1",
+    "Pixel 7 : 412px, débordement=false, tactile=1"
+  ],
+  "fin": "2026-11-30T03:39:46.159Z"
+}
