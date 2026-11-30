@@ -33,6 +33,12 @@ const DEFAUTS = {
   'brand.accent_color': '#f59e0b',
   'brand.background_color': '#0f172a',
   'brand.price_color': '#dc2626',
+  // Phase 6.5 : quatre teintes supplémentaires, réglables par le PDG (elles existaient en base
+  // depuis la migration 014, mais n'étaient pas déclarées ici — donc invisibles et non validées).
+  'brand.surface_color': '#16223a',
+  'brand.text_color': '#f8fafc',
+  'brand.heading_color': '#ffffff',
+  'brand.notification_color': '#22c55e',
   'brand.charte_version': 1,
   'contact.email': 'contact@mikedigital.com',
   'contact.phone': '',
@@ -45,9 +51,14 @@ const DEFAUTS = {
   'security.lock_minutes': 15,
 };
 
+// Les sept teintes que le PDG choisit, et que tous les espaces consomment.
+const COULEURS = ['brand.background_color', 'brand.surface_color', 'brand.accent_color', 'brand.price_color',
+  'brand.text_color', 'brand.heading_color', 'brand.notification_color'];
+
 const FAMILLES = {
   branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color',
-    'brand.price_color', 'contact.email', 'contact.phone', 'contact.address'],
+    'brand.price_color', 'brand.surface_color', 'brand.text_color', 'brand.heading_color',
+    'brand.notification_color', 'contact.email', 'contact.phone', 'contact.address'],
   general: ['commerce.price_style', 'commerce.currency'],
   security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
 };
@@ -75,7 +86,7 @@ function createSettingsService({ pool }) {
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
       // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
       // même s'il détient settings.branding (qui couvre le nom, le logo et le contact).
-      if (['brand.accent_color', 'brand.background_color', 'brand.price_color'].includes(cle) && !access.isPlatformAdmin) {
+      if (COULEURS.includes(cle) && !access.isPlatformAdmin) {
         throw forbidden('Seul le PDG définit les couleurs de la plateforme.', 'ADMIN_ONLY_COLORS');
       }
       if (famille[0] === 'general' && !access.can('settings.general')) throw forbidden('Permission manquante : settings.general.', 'MISSING_PERMISSION');
@@ -86,7 +97,7 @@ function createSettingsService({ pool }) {
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
-      if (cle === 'brand.accent_color' || cle === 'brand.background_color' || cle === 'brand.price_color') {
+      if (COULEURS.includes(cle)) {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
       }
       if (cle === 'brand.logo_url' && !/^(https:\/\/|\/)/.test(String(valeur))) {
@@ -123,9 +134,20 @@ function createSettingsService({ pool }) {
         throw badRequest(`Cette couleur de prix est illisible sur fond clair (contraste ${ratioPrix}:1, minimum 3:1).`, 'LOW_CONTRAST');
       }
     }
+    // Écritures et titres : une palette illisible serait appliquée partout. On refuse AVANT
+    // d'écrire, avec un message qui dit quoi corriger.
+    for (const [cle, libelle, minimum] of [['brand.text_color', 'des écritures', 4.5],
+      ['brand.heading_color', 'des titres', 3], ['brand.notification_color', 'des notifications', 2]]) {
+      if (!changes[cle]) continue;
+      const ratio = contraste(String(changes[cle]), fond);
+      if (ratio < minimum) {
+        throw badRequest(`La couleur ${libelle} ne se lit pas sur le fond choisi (contraste ${ratio.toFixed(1)}:1, `
+          + `minimum ${minimum}:1). Choisissez une teinte plus claire ou plus sombre.`, 'LOW_CONTRAST');
+      }
+    }
     // Toute modification de la charte incrémente sa version : les navigateurs déjà ouverts savent
     // qu'ils doivent recharger leurs couleurs (aucun cache trompeur).
-    if (changes['brand.accent_color'] || changes['brand.background_color'] || changes['brand.price_color']) {
+    if (COULEURS.some((cle) => changes[cle])) {
       changes['brand.charte_version'] = Number(actuels['brand.charte_version'] || 1) + 1;
     }
 
@@ -153,6 +175,8 @@ function createSettingsService({ pool }) {
       name: values['brand.name'], logoUrl: values['brand.logo_url'],
       accentColor: values['brand.accent_color'], backgroundColor: values['brand.background_color'],
       priceColor: values['brand.price_color'],
+      surfaceColor: values['brand.surface_color'], textColor: values['brand.text_color'],
+      headingColor: values['brand.heading_color'], notificationColor: values['brand.notification_color'],
       charteVersion: Number(values['brand.charte_version'] || 1),
       contact: { email: values['contact.email'], phone: values['contact.phone'], address: values['contact.address'] },
       priceStyle: values['commerce.price_style'],

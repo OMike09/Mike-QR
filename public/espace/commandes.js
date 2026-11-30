@@ -50,17 +50,28 @@ window.COMMANDES = (() => {
     </li>`).join('');
 
   /** Carte d'une commande à traiter. `peut` filtre les boutons ; le serveur revérifie. */
-  function carte(commande, peut, { compacte = false } = {}) {
+  /**
+   * Actions d'une commande, selon SON parcours (figé à la création) :
+   *   • direct   : Nouvelle → « OK, servi » → (paiement) → Clôturer
+   *   • préparé  : Nouvelle → En préparation → Prête → Servie → (paiement) → Clôturer
+   * Une commande antérieure à la phase 6.5 (mode inconnu) garde le parcours complet.
+   * Le bouton « Clôturer » n'apparaît JAMAIS avant le paiement : le serveur le refuserait, et un
+   * bouton qui échoue est un bouton mort.
+   */
+  function actionsSelonParcours(commande, peut) {
     const id = echapper(commande.id);
     const actions = [];
+    const direct = commande.service_mode === 'direct';
     if (peut.details) actions.push(`<button class="bouton secondaire petit" type="button" data-action="details" data-id="${id}">Détails</button>`);
     if (commande.status === 'pending' && peut.accepter) {
-      actions.push(`<button class="bouton petit" type="button" data-action="accepter" data-id="${id}">Accepter</button>`);
+      actions.push(direct
+        ? `<button class="bouton petit" type="button" data-action="accepter" data-id="${id}">OK, servi</button>`
+        : `<button class="bouton petit" type="button" data-action="accepter" data-id="${id}">Accepter</button>`);
     }
     if (commande.status === 'pending' && peut.refuser) {
       actions.push(`<button class="bouton danger petit" type="button" data-action="refuser" data-id="${id}">Refuser</button>`);
     }
-    if (commande.status === 'confirmed' && peut.avancer) {
+    if (commande.status === 'confirmed' && peut.avancer && !direct) {
       actions.push(`<button class="bouton petit" type="button" data-action="preparer" data-id="${id}">En préparation</button>`);
     }
     if (commande.status === 'preparing' && peut.avancer) {
@@ -69,9 +80,16 @@ window.COMMANDES = (() => {
     if (commande.status === 'ready' && peut.avancer) {
       actions.push(`<button class="bouton petit" type="button" data-action="servie" data-id="${id}">Servie / remise</button>`);
     }
-    if (commande.status === 'served' && peut.avancer) {
+    // Parcours direct : la commande est servie dès l'acceptation. Le paiement reste à faire.
+    if (commande.status === 'served' && peut.avancer && commande.payment_status === 'paid') {
       actions.push(`<button class="bouton secondaire petit" type="button" data-action="terminee" data-id="${id}">Clôturer</button>`);
     }
+    return { actions, direct };
+  }
+
+  function carte(commande, peut, { compacte = false } = {}) {
+    const id = echapper(commande.id);
+    const { actions, direct } = actionsSelonParcours(commande, peut);
     const enAttente = (commande.paiements || []).filter((p) => p.status === 'pending');
     if (peut.confirmer && enAttente.length) {
       // Un paiement existe déjà mais n'est pas confirmé : on le confirme, on n'en écrit pas un second.
@@ -92,7 +110,9 @@ window.COMMANDES = (() => {
     ? `Table ${echapper(commande.table_number)}${commande.table_label && commande.table_label !== `Table ${commande.table_number}` ? ` · ${echapper(commande.table_label)}` : ''}`
     : 'Sans table'} · ${heure(commande.created_at)}</div>
         </div>
-        <div class="pastilles">${pastille(commande)}${pastillePaiement(commande)}</div>
+        <div class="pastilles">${pastille(commande)}${pastillePaiement(commande)}
+          ${commande.service_mode ? `<span class="etiquette" title="${direct ? 'Boisson : servi tout de suite' : 'Plat : à préparer'}">${
+            direct ? 'Service direct' : 'Préparation'}</span>` : ''}</div>
       </header>
       <div class="client-ligne">
         <strong>${echapper(commande.customer_name || 'Client non communiqué')}</strong>

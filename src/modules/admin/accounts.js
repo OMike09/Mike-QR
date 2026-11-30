@@ -1,0 +1,302 @@
+'use strict';
+
+// ============================================================================================
+// CONTRÔLE DES COMPTES PAR L'ADMINISTRATEUR GÉNÉRAL (phase 6.5, point 1).
+//
+// Un seul endroit pour voir et agir sur TOUS les comptes : gestionnaires, marchands, gérants,
+// serveurs. Ce module ne réimplémente pas les règles métier existantes — il s'appuie sur les
+// services en place (managers, merchants, staff) là où ils existent, et complète ce qui manquait :
+//   • lister tous les comptes, tous rôles confondus, avec leurs établissements ;
+//   • modifier les informations d'un compte (identifiant compris, sous conditions) ;
+//   • réinitialiser un accès : mot de passe provisoire affiché UNE fois, changement imposé ;
+//   • activer / suspendre / réactiver, avec motif et trace ;
+//   • voir l'historique des actions sur un compte.
+//
+// RÈGLES DE SÉCURITÉ (vérifiées ici, côté serveur, jamais seulement à l'écran) :
+//   • aucun mot de passe n'est jamais lu, affiché ni renvoyé — seul un mot de passe provisoire
+//     fraîchement généré est transmis une fois, à celui qui vient de le créer ;
+//   • le compte principal du PDG ne peut être ni suspendu, ni archivé, ni renvoyé à un rôle
+//     inférieur ; ses droits ne peuvent pas être retirés par un gestionnaire ;
+//   • chaque intervention est écrite dans le journal d'audit (immuable) ET dans password_resets.
+// ============================================================================================
+
+const crypto = require('crypto');
+const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
+const { withTransaction } = require('../../db/pool');
+const { hashPassword, validatePassword } = require('../security/passwords');
+
+// Rôles « gérables » par ce module. Le compte du PDG est visible mais protégé.
+const ROLES_GERES = {
+  platform_manager: 'Gestionnaire',
+  merchant: 'Marchand',
+  venue_manager: 'Gérant',
+  waiter: 'Serveur / serveuse',
+};
+
+const STATUTS = ['pending', 'active', 'activated', 'suspended', 'blocked', 'archived'];
+
+/** Mot de passe provisoire : lisible à voix haute, sans caractère ambigu. */
+function motDePasseProvisoire(longueur = 14) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const tirer = () => alphabet[crypto.randomInt(0, alphabet.length)];
+  const corps = Array.from({ length: longueur - 4 }, tirer).join('');
+  // Deux symboles autorisés + deux chiffres garantis : le mot de passe passe la politique de la
+  // plateforme (majuscule, minuscule, chiffre, symbole) sans jamais dépendre du hasard seul.
+  return `${corps}${crypto.randomInt(2, 9)}${crypto.randomInt(2, 9)}@!`;
+}
+
+function createAccountsService({ pool, audit }) {
+  // ------------------------------------------------------------------ lecture
+  /** Tous les comptes, quel que soit leur rôle. Aucun hash, aucun jeton. */
+  async function lister({ recherche = '', role = '', statut = '', limite = 200, decalage = 0 } = {}) {
+    const { rows } = await pool.query(
+      `SELECT u.id, u.display_name, u.username, u.email, u.phone, u.status, u.status_reason,
+              u.created_at, u.last_login_at, u.must_change_password, u.is_platform_admin,
+              u.last_admin_change_at,
+              COALESCE((SELECT array_agg(r.role_code::text ORDER BY r.role_code::text)
+                          FROM user_roles r WHERE r.user_id = u.id), '{}') AS roles,
+              -- ::text obligatoire : un tableau de varchar n'est pas décodé par le pilote, il
+              -- arriverait sous forme de chaîne « {…} » et l'interface planterait à l'affichage.
+              COALESCE((SELECT array_agg(DISTINCT v.name::text ORDER BY v.name::text)
+                          FROM venue_members m JOIN venues v ON v.id = m.venue_id
+                         WHERE m.user_id = u.id AND m.removed_at IS NULL), '{}') AS etablissements,
+              COALESCE((SELECT array_agg(DISTINCT v.id::text)
+                          FROM venue_members m JOIN venues v ON v.id = m.venue_id
+                         WHERE m.user_id = u.id AND m.removed_at IS NULL), '{}') AS etablissement_ids
+         FROM users u
+        WHERE u.deleted_at IS NULL
+          AND ($1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.username ILIKE '%' || $1 || '%'
+               OR COALESCE(u.email, '') ILIKE '%' || $1 || '%' OR COALESCE(u.phone, '') LIKE '%' || $1 || '%')
+          AND ($2 = '' OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = $2))
+          AND ($3 = '' OR u.status = $3)
+        ORDER BY u.is_platform_admin DESC, u.created_at DESC
+        LIMIT $4 OFFSET $5`,
+      [String(recherche).trim(), role, statut, Math.min(500, Number(limite) || 200), Math.max(0, Number(decalage) || 0)]);
+    // Le compte principal est signalé comme protégé : l'interface n'a pas à deviner la règle.
+    return rows.map((ligne) => ({
+      ...ligne,
+      protege: Boolean(ligne.is_platform_admin),
+      roles_libelles: ligne.roles.map((code) => ROLES_GERES[code] || (code === 'platform_admin' ? 'Administrateur général' : code)),
+    }));
+  }
+
+  async function detail(compteId) {
+    const { rows } = await pool.query(
+      `SELECT u.id, u.display_name, u.username, u.email, u.phone, u.status, u.status_reason,
+              u.created_at, u.last_login_at, u.must_change_password, u.is_platform_admin, u.deleted_at
+         FROM users u WHERE u.id = $1`, [compteId]);
+    if (!rows.length) throw notFound('Compte introuvable.', 'ACCOUNT_NOT_FOUND');
+    const compte = rows[0];
+    const { rows: roles } = await pool.query('SELECT role_code FROM user_roles WHERE user_id = $1 ORDER BY role_code', [compteId]);
+    const { rows: etablissements } = await pool.query(
+      `SELECT v.id, v.name, v.status, m.role_code
+         FROM venue_members m JOIN venues v ON v.id = m.venue_id
+        WHERE m.user_id = $1 AND m.removed_at IS NULL ORDER BY v.name`, [compteId]);
+    const { rows: permissions } = await pool.query(
+      `SELECT permission_code, allowed FROM user_permissions WHERE user_id = $1 ORDER BY permission_code`, [compteId]);
+    return { ...compte, protege: compte.is_platform_admin, roles: roles.map((r) => r.role_code),
+      etablissements, permissions };
+  }
+
+  // ------------------------------------------------------------------ garde-fous
+  /**
+   * Le compte principal du PDG est intouchable par cette voie :
+   *  • on ne le suspend pas, on ne l'archive pas ;
+   *  • on ne lui retire pas son rôle d'administrateur ;
+   *  • on ne le réinitialise pas depuis un autre compte (il utilise « mot de passe oublié »).
+   */
+  async function verifierNonProtege(compteId, action) {
+    const { rows } = await pool.query(
+      'SELECT id, is_platform_admin, display_name FROM users WHERE id = $1 AND deleted_at IS NULL', [compteId]);
+    if (!rows.length) throw notFound('Compte introuvable.', 'ACCOUNT_NOT_FOUND');
+    if (rows[0].is_platform_admin) {
+      throw forbidden(`Le compte principal (${rows[0].display_name}) est protégé : ${action} n’est pas autorisé. `
+        + 'Il ne peut être ni suspendu, ni supprimé, ni privé de ses droits.', 'PRIMARY_ACCOUNT_PROTECTED');
+    }
+    return rows[0];
+  }
+
+  /** Un gestionnaire ne peut pas agir sur un autre gestionnaire au-delà de ses propres droits. */
+  function verifierPortee(caller, cible) {
+    if (caller?.isPlatformAdmin) return;
+    if ((cible.roles || []).includes('platform_manager')) {
+      throw forbidden('Seul l’administrateur général peut modifier un compte de gestionnaire.',
+        'ONLY_OWNER_CAN_EDIT_MANAGER');
+    }
+  }
+
+  // ------------------------------------------------------------------ modification
+  /**
+   * Modifie les informations d'un compte. Chaque champ est optionnel ; seuls ceux fournis changent.
+   * L'identifiant peut être changé : il reste unique, normalisé, et l'opération est journalisée.
+   */
+  async function modifier({ compteId, champs = {}, actor, requestId = '', ip = '' }) {
+    const avant = await detail(compteId);
+    verifierPortee(actor, avant);
+
+    const maj = [];
+    const valeurs = [];
+    const ajouter = (colonne, valeur) => { valeurs.push(valeur); maj.push(`${colonne} = $${valeurs.length}`); };
+
+    if (champs.displayName !== undefined) {
+      const nom = String(champs.displayName).trim();
+      if (nom.length < 3 || nom.length > 120) throw badRequest('Le nom doit faire entre 3 et 120 caractères.', 'NAME_INVALID');
+      ajouter('display_name', nom);
+    }
+    if (champs.email !== undefined) {
+      const email = String(champs.email).trim().toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) throw badRequest('Adresse e-mail invalide.', 'EMAIL_INVALID');
+      ajouter('email', email || null);
+    }
+    if (champs.phone !== undefined) {
+      const tel = String(champs.phone).replace(/[\s.()-]/g, '');
+      if (tel && !/^(225)?\d{8,10}$/.test(tel)) throw badRequest('Numéro de téléphone invalide (8 à 10 chiffres).', 'PHONE_INVALID');
+      ajouter('phone', tel);
+    }
+    if (champs.username !== undefined) {
+      // Changer un identifiant est une opération sensible : on l'accepte pour le PDG, on la refuse
+      // aux gestionnaires sur un compte marchand (l'identifiant est la clé de connexion du marchand).
+      if (!actor?.isPlatformAdmin) {
+        throw forbidden('Seul l’administrateur général peut modifier un identifiant de connexion.', 'USERNAME_OWNER_ONLY');
+      }
+      const identifiant = String(champs.username).trim().toLowerCase().replace(/\s+/g, '.');
+      if (!/^[a-z0-9._-]{3,40}$/.test(identifiant)) {
+        throw badRequest('Identifiant invalide (3 à 40 caractères : lettres, chiffres, point, tiret).', 'USERNAME_INVALID');
+      }
+      if (identifiant !== avant.username) {
+        const { rows: pris } = await pool.query('SELECT 1 FROM users WHERE username = $1 AND id <> $2', [identifiant, compteId]);
+        if (pris.length) throw conflict('Cet identifiant est déjà utilisé par un autre compte.', 'USERNAME_TAKEN');
+      }
+      ajouter('username', identifiant);
+    }
+
+    if (!maj.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_CHANGE');
+
+    return withTransaction(pool, async (client) => {
+      valeurs.push(compteId, actor?.userId || null);
+      const { rows } = await client.query(
+        `UPDATE users SET ${maj.join(', ')}, last_admin_change_at = now(),
+                last_admin_change_by = $${valeurs.length}
+          WHERE id = $${valeurs.length - 1} AND deleted_at IS NULL
+          RETURNING id, display_name, username, email, phone, status`,
+        valeurs);
+      if (!rows.length) throw notFound('Compte introuvable.', 'ACCOUNT_NOT_FOUND');
+
+      // L'identifiant est aussi l'identifiant de connexion : on invalide les sessions ouvertes,
+      // sinon une personne déjà connectée continuerait d'agir sur l'ancien identifiant.
+      if (champs.username !== undefined && rows[0].username !== avant.username) {
+        await client.query(
+          `UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [compteId]);
+      }
+
+      await client.query(
+        `INSERT INTO audit_log (actor_id, actor_label, action, entity_type, entity_id, summary, before_data, after_data)
+         VALUES ($1,$2,'account.updated','user',$3,$4,$5::jsonb,$6::jsonb)`,
+        [actor?.userId || null, actor?.displayName || '', compteId,
+          `Compte ${avant.username} modifié par l’administrateur : ${Object.keys(champs).join(', ')}.`,
+          JSON.stringify({ username: avant.username, displayName: avant.display_name, email: avant.email, phone: avant.phone }),
+          JSON.stringify({ username: rows[0].username, displayName: rows[0].display_name, email: rows[0].email, phone: rows[0].phone })]);
+      return rows[0];
+    });
+  }
+
+  // ------------------------------------------------------------------ réinitialisation d'accès
+  /**
+   * Réinitialise l'accès d'un compte :
+   *  • un mot de passe provisoire est généré côté serveur et renvoyé UNE fois ;
+   *  • il n'est jamais stocké en clair (seul son hash entre en base) ;
+   *  • `must_change_password` est posé : l'utilisateur devra choisir le sien à la prochaine
+   *    connexion, et toutes ses sessions ouvertes sont révoquées immédiatement.
+   */
+  async function reinitialiserAcces({ compteId, actor, reason = '', requestId = '', ip = '' }) {
+    const cible = await verifierNonProtege(compteId, 'la réinitialisation du mot de passe');
+    const provisoire = motDePasseProvisoire();
+    const controle = validatePassword(provisoire);
+    if (!controle.ok) throw new Error(`Mot de passe provisoire invalide : ${controle.message}`); // ne doit jamais arriver
+    const hash = await hashPassword(provisoire);
+
+    await withTransaction(pool, async (client) => {
+      await client.query(
+        `UPDATE users SET password_hash = $2, password_algo = 'bcrypt', must_change_password = true,
+                failed_login_count = 0, locked_until = NULL, last_admin_change_at = now(),
+                last_admin_change_by = $3
+          WHERE id = $1`,
+        [compteId, hash, actor?.userId || null]);
+      await client.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [compteId]);
+      await client.query(
+        `INSERT INTO password_resets (user_id, actor_id, actor_label, mode, temp_password, must_change, reason)
+         VALUES ($1,$2,$3,'temporaire',true,true,$4)`,
+        [compteId, actor?.userId || null, actor?.displayName || '', String(reason).slice(0, 300)]);
+      await client.query(
+        `INSERT INTO audit_log (actor_id, actor_label, action, entity_type, entity_id, summary)
+         VALUES ($1,$2,'account.password_reset','user',$3,$4)`,
+        [actor?.userId || null, actor?.displayName || '', compteId,
+          `Mot de passe réinitialisé pour ${cible.display_name} : accès provisoire remis une seule fois, changement imposé.`]);
+    });
+
+    // Le mot de passe provisoire ne repasse JAMAIS par la base ni par un journal.
+    return { compteId, identifiant: cible.username || cible.display_name, motDePasseProvisoire: provisoire,
+      changementImpose: true, message: 'Communiquez ce mot de passe de vive voix ou par SMS, jamais par écrit public. '
+        + 'Il ne sera plus affiché.' };
+  }
+
+  // ------------------------------------------------------------------ statut
+  /** Active, suspend ou réactive un compte. `archived` reste réservé aux archivages métier. */
+  async function changerStatut({ compteId, statut, motif = '', actor, requestId = '', ip = '' }) {
+    if (!['active', 'activated', 'suspended', 'blocked'].includes(statut)) {
+      throw badRequest('Statut cible invalide.', 'STATUS_INVALID');
+    }
+    if (['suspended', 'blocked'].includes(statut)) await verifierNonProtege(compteId, 'la suspension');
+    const cible = await detail(compteId);
+    verifierPortee(actor, cible);
+    if (cible.status === statut) return cible;
+
+    await withTransaction(pool, async (client) => {
+      await client.query(
+        `UPDATE users SET status = $2, status_reason = $3, last_admin_change_at = now(), last_admin_change_by = $4
+          WHERE id = $1`, [compteId, statut, String(motif).slice(0, 300), actor?.userId || null]);
+      // Suspendre, c'est fermer immédiatement : les sessions ouvertes ne survivent pas au refus.
+      if (statut !== 'active' && statut !== 'activated') {
+        await client.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [compteId]);
+      }
+      await client.query(
+        `INSERT INTO audit_log (actor_id, actor_label, action, entity_type, entity_id, summary)
+         VALUES ($1,$2,'account.status_changed','user',$3,$4)`,
+        [actor?.userId || null, actor?.displayName || '', compteId,
+          `Compte ${cible.username} : ${cible.status} → ${statut}${motif ? ` (${String(motif).slice(0, 120)})` : ''}.`]);
+    });
+    return detail(compteId);
+  }
+
+  /**
+   * Ferme toutes les sessions ouvertes d'un compte SANS toucher au mot de passe : utile quand un
+   * téléphone a été perdu ou qu'un membre quitte l'établissement. Le compte n'est pas suspendu.
+   */
+  async function revoquerSessions({ compteId, actor, motif = '' }) {
+    const cible = await detail(compteId);
+    const { rowCount } = await pool.query(
+      `UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [compteId]);
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
+       VALUES ($1,$2,$3,'account.sessions_revoked','user',$4,$5,'')`,
+      [actor?.userId || null, actor?.displayName || '', (actor?.roles || []).join(','), compteId,
+        `${rowCount} session(s) de ${cible.display_name} fermée(s)${motif ? ` : ${String(motif).slice(0, 120)}` : ''}.`]);
+    return { compteId, sessionsFermees: rowCount };
+  }
+
+  // ------------------------------------------------------------------ historique
+  /** Historique des interventions sur un compte, lu dans le journal immuable. */
+  async function historique(compteId, { limite = 100 } = {}) {
+    const { rows } = await pool.query(
+      `SELECT a.id, a.occurred_at, a.action, a.summary, a.actor_label, a.result,
+              a.before_data, a.after_data
+         FROM audit_log a
+        WHERE a.entity_type = 'user' AND a.entity_id = $1::text
+        ORDER BY a.occurred_at DESC LIMIT $2`, [compteId, Math.min(300, Number(limite) || 100)]);
+    return rows;
+  }
+
+  return { lister, detail, modifier, reinitialiserAcces, changerStatut, revoquerSessions, historique, ROLES_GERES, STATUTS };
+}
+
+module.exports = { createAccountsService, ROLES_GERES, motDePasseProvisoire };

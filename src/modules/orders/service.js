@@ -13,7 +13,7 @@ const { withTransaction } = require('../../db/pool');
 
 const DELIVERY_METHODS = new Set(['cash', 'mobile_money', 'card', 'transfer', 'other']);
 
-function createOrderService({ pool }) {
+function createOrderService({ pool, stock = null }) {
   // Le numéro lisible (CMD-00001) et la référence sont attribués par la BASE (déclencheur de la
   // migration 011), par établissement et sous verrou : deux commandes simultanées ne peuvent pas
   // recevoir le même numéro, et aucun code ne peut imposer une référence.
@@ -25,8 +25,10 @@ function createOrderService({ pool }) {
     // Lignes : on relit prix et nom EN BASE. Un prix envoyé par le client est ignoré.
     const ids = [...new Set(items.map((item) => String(item.productId || '')))];
     const { rows: products } = await client.query(
-      `SELECT id, name, price_xof, is_available, track_stock, stock_quantity
-         FROM products WHERE venue_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL`, [venueId, ids]);
+      `SELECT p.id, p.name, p.price_xof, p.is_available, p.track_stock, p.stock_quantity,
+              p.service_mode, c.service_mode AS category_service_mode
+         FROM products p LEFT JOIN categories c ON c.id = p.category_id
+        WHERE p.venue_id = $1 AND p.id = ANY($2::uuid[]) AND p.deleted_at IS NULL`, [venueId, ids]);
     const byId = new Map(products.map((product) => [product.id, product]));
 
     const lines = items.map((item) => {
@@ -38,10 +40,18 @@ function createOrderService({ pool }) {
       if (product.track_stock && product.stock_quantity < quantity) {
         throw conflict(`Stock insuffisant pour « ${product.name} ».`, 'INSUFFICIENT_STOCK');
       }
-      return { product, quantity, note: String(item.note || '').slice(0, 200) };
+      const mode = product.service_mode && product.service_mode !== ''
+        ? product.service_mode
+        : (product.category_service_mode && product.category_service_mode !== '' ? product.category_service_mode : 'prepared');
+      return { product, quantity, note: String(item.note || '').slice(0, 200), serviceMode: mode };
     });
 
     const subtotal = lines.reduce((sum, line) => sum + line.product.price_xof * line.quantity, 0);
+
+    // Parcours de service déduit des articles : si UN SEUL article demande une préparation, la
+    // commande est préparée. Une boisson seule suit le parcours direct (servie tout de suite).
+    const modes = new Set(lines.map((line) => line.serviceMode));
+    const serviceMode = modes.has('prepared') ? 'prepared' : 'direct';
 
     // Point de reprise : sans SAVEPOINT, une violation d'unicité (double envoi) laisserait la
     // transaction entière en échec et la relecture de la commande existante serait impossible.
@@ -50,11 +60,11 @@ function createOrderService({ pool }) {
     try {
       const { rows } = await client.query(
         `INSERT INTO orders (venue_id, reference, idempotency_key, service_point_id, qr_code_id,
-                             customer_name, customer_phone, customer_note, subtotal_xof, total_xof, created_by)
-         VALUES ($1,'',$2,$3,$4,$5,$6,$7,$8,$8,$9) RETURNING *`,
+                             customer_name, customer_phone, customer_note, subtotal_xof, total_xof, created_by, service_mode)
+         VALUES ($1,'',$2,$3,$4,$5,$6,$7,$8,$8,$9,$10) RETURNING *`,
         [venueId, idempotencyKey, servicePointId || null, qrCodeId || null,
           String(customerName || '').slice(0, 120), String(customerPhone || '').slice(0, 30),
-          String(customerNote || '').slice(0, 500), subtotal, createdBy]);
+          String(customerNote || '').slice(0, 500), subtotal, createdBy, serviceMode]);
       order = rows[0];
       await client.query('RELEASE SAVEPOINT commande');
     } catch (error) {
@@ -72,14 +82,10 @@ function createOrderService({ pool }) {
          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [order.id, line.product.id, line.product.name, line.product.price_xof, line.quantity,
           line.product.price_xof * line.quantity, line.note]);
-      if (line.product.track_stock) {
-        await client.query(
-          `UPDATE products SET stock_quantity = stock_quantity - $2 WHERE id = $1 AND venue_id = $3`, [line.product.id, line.quantity, venueId]);
-        await client.query(
-          `INSERT INTO stock_movements (venue_id, product_id, order_id, delta, reason, created_by)
-           VALUES ($1,$2,$3,$4,'order',$5)`, [venueId, line.product.id, order.id, -line.quantity, createdBy]);
-      }
     }
+    // Sortie de stock : DANS la transaction de la commande. La condition `stock_quantity >= quantité`
+    // et le verrou de ligne empêchent deux ventes simultanées de survendre le même article.
+    if (stock) await stock.reserver(client, { venueId, lignes: lines, orderId: order.id, acteurId: createdBy });
 
     // La table n'est occupée QUE par une commande réellement enregistrée : un simple scan ne
     // change rien. Table désactivée ou archivée : la commande est refusée ici, en base.
@@ -156,9 +162,21 @@ function createOrderService({ pool }) {
     return { ...rows[0], items };
   }
 
+  // Deux parcours coexistent, choisis par produit (ou par catégorie) :
+  //   • DIRECT   : Nouvelle → Service confirmé → Payée et terminée   (+ Annulée)
+  //   • PRÉPARÉ  : Nouvelle → En préparation → Prête → Servie → Payée et terminée (+ Annulée)
+  // `confirmed` reste une transition valide vers `preparing` et `served` : les commandes déjà
+  // en cours avant la phase 6.5 continuent de fonctionner, et un « OK, servi » direct est permis
+  // depuis l'état accepté.
   const TRANSITIONS = {
-    confirmed: ['pending'], preparing: ['confirmed'], ready: ['preparing', 'confirmed'],
-    served: ['ready'], completed: ['served'], cancelled: ['pending', 'confirmed', 'preparing', 'ready'],
+    confirmed: ['pending'],
+    preparing: ['confirmed', 'pending'],
+    ready: ['preparing', 'confirmed'],
+    served: ['ready', 'confirmed'],
+    // `completed` n'existe QUE si la commande est réellement payée : la règle est vérifiée plus bas,
+    // parce que « servir » et « payer » sont deux faits distincts.
+    completed: ['served', 'confirmed', 'ready'],
+    cancelled: ['pending', 'confirmed', 'preparing', 'ready'],
   };
 
   async function updateStatus(venueId, orderId, { status, actorUserId, reason = '' }) {
@@ -174,6 +192,13 @@ function createOrderService({ pool }) {
       }
       if (status === 'cancelled' && order.payment_status === 'paid') {
         throw forbidden('Une commande déjà payée ne peut pas être annulée : enregistrez un remboursement.', 'ORDER_PAID');
+      }
+      // Service ≠ paiement. On ne clôture que ce qui est soldé : espèces encaissées, Wave/Orange
+      // Money confirmés, ou paiement enregistré par un membre autorisé. Jamais de « Payée » déduite
+      // du seul fait que le plat est servi.
+      if (status === 'completed' && order.payment_status !== 'paid') {
+        throw conflict('Cette commande n’est pas encore payée : encaissez le règlement avant de la clôturer.',
+          'PAYMENT_REQUIRED');
       }
       const stamps = { confirmed: 'confirmed_at', completed: 'completed_at', cancelled: 'cancelled_at' };
       const { rows: updated } = await client.query(
@@ -256,6 +281,14 @@ function createOrderService({ pool }) {
     cancelled:  { libelle: 'Annulée',                     suivant: [] },
   };
 
+  // Description des deux parcours, utilisée par l'interface pour n'afficher QUE les actions utiles.
+  const PARCOURS = {
+    direct: { libelle: 'Service direct', etapes: ['pending', 'confirmed', 'completed'],
+      actionPrincipale: 'confirmed', libelleAction: 'OK, servi' },
+    prepared: { libelle: 'Préparation', etapes: ['pending', 'confirmed', 'preparing', 'ready', 'served', 'completed'],
+      actionPrincipale: 'preparing', libelleAction: 'Lancer la préparation' },
+  };
+
   const PAIEMENTS = {
     unpaid: { libelle: 'En attente' },
     partial: { libelle: 'Partiellement payée' },
@@ -293,7 +326,7 @@ function createOrderService({ pool }) {
     o.id, o.reference, o.order_number, o.status, o.payment_status, o.subtotal_xof, o.total_xof,
     o.customer_name, o.customer_phone, o.customer_note, o.created_at, o.updated_at,
     o.accepted_at, o.refused_at, o.refusal_reason, o.served_at, o.cancelled_at, o.cancel_reason,
-    o.service_point_id, sp.label AS table_label, sp.number AS table_number,
+    o.service_point_id, sp.label AS table_label, sp.number AS table_number, o.service_mode,
     v.slug AS venue_slug, upper(substr(v.slug, 1, 6)) AS venue_code,
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id) AS lignes,
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id
@@ -534,6 +567,8 @@ function createOrderService({ pool }) {
         `UPDATE orders SET status = 'refused', refused_at = now(), refused_by = $3, refusal_reason = $4,
                 updated_at = now()
           WHERE venue_id = $1 AND id = $2 RETURNING *`, [venueId, orderId, actorId, motif.slice(0, 300)]);
+      // Refus = la marchandise n'est pas vendue : le stock revient, comme pour une annulation.
+      if (stock) await stock.restituer(client, { venueId, orderId, acteurId: actorId, motif });
       await journaliser(client, { venueId, orderId, status: 'refused', fromStatus: commande.status,
         actorId, actorLabel, reason: motif });
       await auditTraite(client, { venueId, actorId, actorLabel, action: 'order.refused', orderId,
@@ -546,8 +581,12 @@ function createOrderService({ pool }) {
    * Changement de statut du cycle de vie. Les transitions autorisées sont explicites ; aucun
    * retour en arrière, sauf annulation par une personne qui en a le droit.
    */
+  // Même logique que TRANSITIONS, pour les actions du personnel : le parcours direct peut être
+  // conclu depuis l'état accepté (une boisson servie tout de suite), le parcours préparé passe
+  // par toutes les étapes. `completed` exige un paiement réel (vérifié ci-dessous).
   const CYCLE = {
-    preparing: ['confirmed'], ready: ['preparing'], served: ['ready'], completed: ['served'],
+    preparing: ['confirmed'], ready: ['preparing', 'confirmed'],
+    served: ['ready', 'confirmed'], completed: ['served', 'ready', 'confirmed'],
   };
 
   async function avancer(venueId, orderId, { status, actorId, actorLabel = '', reason = '' }) {
@@ -557,6 +596,11 @@ function createOrderService({ pool }) {
       if (commande.status === status) return { ...commande, deja: true };
       if (!CYCLE[status].includes(commande.status)) {
         throw conflict(`Passage de « ${(STATUTS[commande.status] || {}).libelle || commande.status} » à « ${STATUTS[status].libelle} » impossible.`, 'INVALID_TRANSITION');
+      }
+      // Service ≠ paiement : on ne clôture que ce qui est soldé.
+      if (status === 'completed' && commande.payment_status !== 'paid') {
+        throw conflict('Cette commande n’est pas encore payée : encaissez le règlement avant de la clôturer.',
+          'PAYMENT_REQUIRED');
       }
       const horodatage = status === 'served' ? ', served_at = now(), served_by = $4' : '';
       const parametres = status === 'served' ? [venueId, orderId, status, actorId] : [venueId, orderId, status];
@@ -615,6 +659,7 @@ function createOrderService({ pool }) {
 
   /** Annulation : réservée à qui possède la permission, jamais sur une commande payée. */
   async function annuler(venueId, orderId, { actorId, actorLabel = '', reason = '' }) {
+    // Le stock est restitué dans la MÊME transaction que l'annulation (voir plus bas).
     const motif = String(reason || '').trim();
     if (motif.length < 4) throw badRequest('Indiquez le motif de l’annulation (4 caractères minimum).', 'CANCEL_REASON');
     return withTransaction(pool, async (client) => {
@@ -628,6 +673,9 @@ function createOrderService({ pool }) {
       await client.query(
         `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = $3, updated_at = now()
           WHERE venue_id = $1 AND id = $2`, [venueId, orderId, motif.slice(0, 300)]);
+      // Une commande annulée ne doit pas déduire définitivement du stock : on RESTITUE ici, dans la
+      // même transaction. L'opération est idempotente (une seule restitution par commande).
+      if (stock) await stock.restituer(client, { venueId, orderId, acteurId: actorId, motif });
       await journaliser(client, { venueId, orderId, status: 'cancelled', fromStatus: commande.status,
         actorId, actorLabel, reason: motif });
       await auditTraite(client, { venueId, actorId, actorLabel, action: 'order.cancelled', orderId,
@@ -671,7 +719,7 @@ function createOrderService({ pool }) {
   }
 
   return { createOrder, createOrderWithClient, listOrders, getOrder, updateStatus, recordPayment, confirmPayment,
-    STATUTS, PAIEMENTS, referenceAffichee, nouvelles, aEncaisser, compter, valideesPayees, historique, detail,
+    STATUTS, PAIEMENTS, PARCOURS, referenceAffichee, nouvelles, aEncaisser, compter, valideesPayees, historique, detail,
     accepter, refuser, avancer, signalerIndisponible, annuler, commandesDeTable, additionDeTable, annonces,
     estTerminee };
 

@@ -58,6 +58,11 @@ window.Admin = (() => {
     'historique': { titre: 'Historique', rendu: (parametres) => Vues.historique(parametres) },
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon compte', rendu: () => Vues.monCompte() },
+    // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
+    'comptes': { titre: 'Tous les comptes', rendu: () => Comptes.vue() },
+    'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
+    'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
+    'quotas': { titre: 'Quotas de personnel', rendu: () => Comptes.quotas() },
   };
 
   function lireRoute() {
@@ -115,7 +120,9 @@ window.Admin = (() => {
         <p class="aide">${UI.echapper(refus
           ? 'Votre compte ne dispose pas de la permission nécessaire pour cette page. Demandez-la à l’administrateur général.'
           : erreur.message)}</p>
-        ${refus ? '' : '<button type="button" class="principal" onclick="location.reload()">Réessayer</button>'}</div>`;
+        ${refus ? '' : '<button type="button" class="principal" data-reessayer>Réessayer</button>'}</div>`;
+      const boutonReessayer = zone().querySelector('[data-reessayer]');
+      if (boutonReessayer) boutonReessayer.addEventListener('click', () => window.location.reload());
     }
   }
 
@@ -164,8 +171,14 @@ window.Admin = (() => {
     if (window.CHARTE) { await window.CHARTE.charger(); window.CHARTE.surveiller(); }
     const page = new URLSearchParams(window.location.search);
     if (page.get('expire')) {
-      // Session expirée côté API : on revient à la connexion avec un message explicite.
-      window.location.assign('/?expire=1');
+      // Session expirée signalée par une page précédente : on revient à la connexion avec le
+      // message. À la PREMIÈRE ouverture de /admin/ sans session, il n'y a rien d'« expiré » à
+      // annoncer : l'API répond 401 et API.get renvoie vers la connexion, sans ce détour trompeur.
+      const dejaSignale = sessionStorage.getItem('md-expire-signale') === '1';
+      if (!dejaSignale) {
+        sessionStorage.setItem('md-expire-signale', '1');
+        window.location.assign('/?expire=1');
+      }
       return;
     }
     let moi;
@@ -221,5 +234,7 @@ window.Admin = (() => {
     demarrer();
   });
 
-  return { etat, rendre, rafraichirAnnonces, zone: () => zone(), fermerMenu };
+  return { etat, rendre, rafraichirAnnonces, zone: () => zone(), fermerMenu,
+    // Utilisé par les vues pour décider d'un affichage : le serveur reste seul juge des droits.
+    estAdministrateur: () => Boolean(etat.isAdmin) };
 })();

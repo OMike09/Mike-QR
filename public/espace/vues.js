@@ -200,6 +200,13 @@ window.VUES = (() => {
             <span class="aide">Ce nom apparaît en tête de section dans le menu.</span></div>
           <div class="champ"><label for="description-categorie">Description (facultative)</label>
             <input id="description-categorie" type="text" maxlength="300" value="${echapper(categorie?.description || '')}"></div>
+          <div class="champ"><label for="mode-categorie">Ce que contient cette catégorie</label>
+            <select id="mode-categorie">
+              <option value="" ${!categorie || !categorie.service_mode ? 'selected' : ''}>Non défini (chaque produit décide)</option>
+              <option value="direct" ${categorie && categorie.service_mode === 'direct' ? 'selected' : ''}>Boissons : servies tout de suite</option>
+              <option value="prepared" ${categorie && categorie.service_mode === 'prepared' ? 'selected' : ''}>Plats : à préparer</option>
+            </select>
+            <span class="aide">S’applique à tous les produits de la catégorie qui n’ont pas leur propre réglage.</span></div>
           <div class="champ"><label>Image (facultative)</label><div id="zone-image-categorie"></div></div>
           <div class="erreur-champ" id="erreur-categorie" hidden></div>`,
         actions: [
@@ -208,7 +215,8 @@ window.VUES = (() => {
             const nom = d.querySelector('#nom-categorie').value.trim();
             const erreur = d.querySelector('#erreur-categorie');
             if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
-            const corps = { name: nom, description: d.querySelector('#description-categorie').value.trim() };
+            const corps = { name: nom, description: d.querySelector('#description-categorie').value.trim(),
+              serviceMode: d.querySelector('#mode-categorie').value };
             if (image.fichier) corps.image = image.fichier;
             if (image.retirer) corps.supprimerImage = true;
             try {
@@ -354,6 +362,24 @@ window.VUES = (() => {
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
           <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div></div>
+          <div class="grille-deux">
+            <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
+              <select id="p-mode">
+                <option value="" ${!produit || produit.service_mode === '' ? 'selected' : ''}>Suivre la catégorie</option>
+                <option value="direct" ${produit && produit.service_mode === 'direct' ? 'selected' : ''}>Service direct (boisson) : « OK, servi »</option>
+                <option value="prepared" ${produit && produit.service_mode === 'prepared' ? 'selected' : ''}>À préparer (plat, grillade)</option>
+              </select>
+              <span class="aide">Le parcours de la commande dépend de ce réglage.</span></div>
+            <div class="champ"><label style="display:flex;gap:8px;align-items:center">
+              <input type="checkbox" id="p-suivi" ${produit && produit.track_stock ? 'checked' : ''}>
+              Suivre le stock</label>
+              <div id="zone-stock-initial" ${produit ? 'hidden' : ''}>
+                <input id="p-quantite" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantité disponible">
+                <span class="aide">Quantité initiale. Ensuite, les mouvements se font dans la rubrique Stocks.</span>
+              </div>
+              ${produit ? '<span class="aide">La quantité se modifie dans la rubrique Stocks (chaque mouvement est enregistré).</span>' : ''}
+            </div>
+          </div>
           <div class="champ"><label style="display:flex;gap:8px;align-items:center">
             <input type="checkbox" id="p-disponible" ${produit ? (produit.is_available ? 'checked' : '') : 'checked'}>
             Disponible à la commande</label>
@@ -367,8 +393,18 @@ window.VUES = (() => {
             const prixBrut = d.querySelector('#p-prix').value;
             if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
             if (!/^\d+$/.test(String(prixBrut))) { erreur.textContent = 'Le prix doit être un nombre entier de francs CFA.'; erreur.hidden = false; return; }
+            const suivi = d.querySelector('#p-suivi').checked;
             const corps = { name: nom, price: Number(prixBrut), description: d.querySelector('#p-description').value.trim(),
-              categoryId: d.querySelector('#p-categorie').value || null, isAvailable: d.querySelector('#p-disponible').checked };
+              categoryId: d.querySelector('#p-categorie').value || null, isAvailable: d.querySelector('#p-disponible').checked,
+              serviceMode: d.querySelector('#p-mode').value, trackStock: suivi };
+            if (!estEdition && suivi) {
+              const quantite = Number(d.querySelector('#p-quantite').value || 0);
+              if (!Number.isInteger(quantite) || quantite < 0) {
+                erreur.textContent = 'Indiquez une quantité initiale entière (0 si le produit n’est pas encore en stock).';
+                erreur.hidden = false; return;
+              }
+              corps.stockQuantity = quantite;
+            }
             if (image.fichier) corps.image = image.fichier;
             if (image.retirer) corps.supprimerImage = true;
             try {

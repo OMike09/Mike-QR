@@ -10,7 +10,7 @@ const { versSvg, versPng } = require('../modules/qr/rendu');
 const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
 
-function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config }) {
+function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config, publicQr = null, stock = null }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
   const need = (context, permission) => {
     if (!context.auth) throw unauthorized();
@@ -292,6 +292,54 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
       trackingUrl: `/suivi/${result.jeton}`,
     }, status: result.duplicated ? 200 : 201 };
   });
+
+
+  // ============================================================ PHASE 6.5
+  // -------- QR PUBLIC DE L'ÉTABLISSEMENT (généré par le marchand, consulté par l'administration)
+  if (publicQr) {
+    app.get('/api/venues/:venueId/qr-public', async (context) => {
+      const venue = await venueFor(context, 'venue.manage_qr');
+      await exigerActivation(venue, context);
+      return { data: await publicQr.etat(venue.id) };
+    });
+
+    app.post('/api/venues/:venueId/qr-public', async (context) => {
+      const venue = await venueFor(context, 'venue.manage_qr');
+      await exigerActivation(venue, context);
+      return { data: await publicQr.generer({
+        venueId: venue.id, access: context.auth.access, actor: actor(context), requestId: context.requestId, ip: context.ip }), status: 201 };
+    });
+
+    app.post('/api/venues/:venueId/qr-public/revoquer', async (context) => {
+      const venue = await venueFor(context, 'venue.manage_qr');
+      await exigerActivation(venue, context);
+      return { data: await publicQr.revoquer({
+        venueId: venue.id, qrId: context.body?.qrId || null, motif: context.body?.motif || '',
+        by: 'merchant', actor: actor(context), requestId: context.requestId }) };
+    });
+
+    // -------- STOCKS (marchand et gérant autorisé)
+    app.get('/api/venues/:venueId/stocks', async (context) => {
+      const venue = await venueFor(context, 'stock.view');
+      await exigerActivation(venue, context);
+      return { data: await stock.tableau(venue.id, { limite: context.query.get('limit') || 200 }) };
+    });
+
+    app.get('/api/venues/:venueId/stocks/:productId', async (context) => {
+      const venue = await venueFor(context, 'stock.view');
+      await exigerActivation(venue, context);
+      return { data: await stock.historique(venue.id, context.params.productId, { limite: context.query.get('limit') || 100 }) };
+    });
+
+    app.post('/api/venues/:venueId/stocks/:productId', async (context) => {
+      const venue = await venueFor(context, 'stock.adjust');
+      await exigerActivation(venue, context);
+      return { data: await stock.ajuster({
+        venueId: venue.id, productId: context.params.productId,
+        delta: context.body?.delta ?? context.body?.quantite, motif: context.body?.motif || '',
+        acteur: actor(context) }), status: 201 };
+    });
+  }
 
   // -------- suivi : le jeton remplace tout numéro de commande dans l'URL
   app.get('/api/public/suivi/:token', async (context) => {

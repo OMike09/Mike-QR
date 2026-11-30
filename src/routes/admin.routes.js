@@ -8,7 +8,8 @@
 
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
-function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config }) {
+function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
+  publicQr = null, stock = null }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
   // compte (et la déconnexion) reste possible. Le contrôle est ici, côté serveur : l'interface
   // ne peut pas le contourner.
@@ -258,6 +259,38 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
       venueId: context.query.get('venueId') || null, status: context.query.get('status') || 'all',
       search: context.query.get('search') || '', limit: context.query.get('limit') || 100, offset: context.query.get('offset') || 0 }) };
   });
+
+  // -------- PHASE 6.5 : QR PUBLICS D'ÉTABLISSEMENT — consultation et contrôle seulement.
+  // La GÉNÉRATION appartient au marchand (routes /api/venues/:id/qr-public). L'administration ne
+  // peut pas créer d'affiche à sa place : elle peut constater, suspendre et révoquer.
+  if (publicQr) {
+    app.get('/api/admin/qr-publics', async (context) => {
+      changerMotDePasseDAbord(context);
+      need(context, 'accounts.view');
+      return { data: await publicQr.listerPourAdministration({
+        recherche: context.query.get('recherche') || context.query.get('search') || '',
+        statut: context.query.get('statut') || context.query.get('status') || 'all',
+        limite: context.query.get('limite') || context.query.get('limit') || 100 }) };
+    });
+
+    app.post('/api/admin/qr-publics/:qrId/revoquer', async (context) => {
+      changerMotDePasseDAbord(context);
+      need(context, 'qr.public_revoke');
+      const { rows } = await app.pool.query('SELECT venue_id FROM qr_codes WHERE id = $1 AND kind = \'venue\'', [context.params.qrId]);
+      if (!rows.length) throw notFound('QR public introuvable.', 'PUBLIC_QR_NOT_FOUND');
+      return { data: await publicQr.revoquer({ venueId: rows[0].venue_id, qrId: context.params.qrId,
+        motif: context.body?.motif || '', by: 'admin', actor: actor(context), requestId: context.requestId }) };
+    });
+  }
+
+  // -------- PHASE 6.5 : STOCKS, vue d'ensemble réservée à l'administration.
+  if (stock) {
+    app.get('/api/admin/venues/:venueId/stocks', async (context) => {
+      changerMotDePasseDAbord(context);
+      need(context, 'stock.view');
+      return { data: await stock.tableau(context.params.venueId, { limite: context.query.get('limit') || 200 }) };
+    });
+  }
 
   // ------------------------------------------------------------------ historique
   app.get('/api/admin/activity', async (context) => {

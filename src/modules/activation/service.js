@@ -294,7 +294,11 @@ function createActivationService({ pool, config }) {
       if (!consomme.length) {
         throw conflict('Ce QR d’activation vient d’être utilisé. Connectez-vous à votre espace.', 'ACTIVATION_ALREADY_USED');
       }
-      await client.query("UPDATE users SET status = 'activated', status_reason = '' WHERE id = $1", [c.merchant_id]);
+      // L'activation s'accompagne du choix d'un mot de passe personnel : l'exigence de changement
+      // est donc levée ICI, une fois, et une seule — sinon le marchand resterait bloqué.
+      await client.query(
+        "UPDATE users SET status = 'activated', status_reason = '', must_change_password = false WHERE id = $1",
+        [c.merchant_id]);
       if (c.venue_id) {
         await client.query(
           `UPDATE venues SET status = 'active', updated_at = now()

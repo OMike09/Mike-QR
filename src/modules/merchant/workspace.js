@@ -179,6 +179,19 @@ function createMerchantWorkspace({ pool, media }) {
       ajouter('description', texte);
     }
     if (donnees.orderingEnabled !== undefined) ajouter('ordering_enabled', Boolean(donnees.orderingEnabled));
+    // Phase 6.5 : le marchand choisit ce que le CLIENT voit du stock. Jamais la palette du PDG.
+    if (donnees.stockDisplay !== undefined || donnees.stock_display !== undefined) {
+      const mode = String(donnees.stockDisplay ?? donnees.stock_display);
+      if (!['disponible', 'exact'].includes(mode)) {
+        throw badRequest('Affichage du stock invalide : indiquez « disponible » ou « exact ».', 'STOCK_DISPLAY');
+      }
+      ajouter('stock_display', mode);
+    }
+    // Les couleurs générales appartiennent au PDG : on refuse explicitement au lieu d'ignorer.
+    if (donnees.colors !== undefined || donnees.couleurs !== undefined || donnees.theme !== undefined) {
+      throw forbidden('Les couleurs de la plateforme sont définies par l’administrateur général. '
+        + 'Vous gardez votre logo, vos photos et les informations de votre établissement.', 'ADMIN_ONLY_COLORS');
+    }
 
     // Images : enregistrées d'abord (elles ont leur propre table), puis référencées.
     for (const [cle, colonne, genre] of [['logo', 'logo_url', 'logo'], ['cover', 'cover_url', 'cover']]) {
@@ -195,7 +208,7 @@ function createMerchantWorkspace({ pool, media }) {
       `UPDATE venues SET ${champs.join(', ')}, updated_at = now()
         WHERE id = $1 AND deleted_at IS NULL
         RETURNING id, name, slug, venue_type, description, city, address, phone, status,
-                  theme, logo_url, cover_url, ordering_enabled, updated_at`, valeurs);
+                  theme, logo_url, cover_url, ordering_enabled, stock_display, updated_at`, valeurs);
     if (!rows.length) throw notFound('Établissement introuvable.');
     await pool.query(
       `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, venue_id, ip_hash, request_id)
@@ -210,12 +223,21 @@ function createMerchantWorkspace({ pool, media }) {
   async function listerCategories(access) {
     const venue = await etablissementActif(access);   // un compte non activé n'a aucune rubrique
     const { rows } = await pool.query(
-      `SELECT c.id, c.name, c.description, c.position, c.is_active, c.image_url, c.created_at,
+      `SELECT c.id, c.name, c.description, c.position, c.is_active, c.image_url, c.created_at, c.service_mode,
               (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.deleted_at IS NULL) AS produits
          FROM categories c
         WHERE c.venue_id = $1 AND c.deleted_at IS NULL
         ORDER BY c.position, lower(c.name)`, [venue.id]);
     return { categories: rows, max: MAX_CATEGORIES };
+  }
+
+  /** Mode de service d'une catégorie : '' (non défini), « direct » ou « prepared ». */
+  function modeCategorie(donnees) {
+    const mode = String(donnees.serviceMode ?? donnees.service_mode ?? '').trim().toLowerCase();
+    if (!['', 'direct', 'prepared'].includes(mode)) {
+      throw badRequest('Mode de service invalide : « direct » (boissons) ou « prepared » (plats).', 'SERVICE_MODE');
+    }
+    return mode;
   }
 
   async function creerCategorie(access, donnees = {}) {
@@ -232,9 +254,10 @@ function createMerchantWorkspace({ pool, media }) {
       'SELECT COALESCE(max(position), 0) + 10 AS suivante FROM categories WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
     try {
       const { rows } = await pool.query(
-        `INSERT INTO categories (venue_id, name, description, position, image_url)
-         VALUES ($1,$2,$3,$4,$5) RETURNING id, name, description, position, is_active, image_url`,
-        [venue.id, nom, String(donnees.description || '').slice(0, 300), Number(position[0].suivante), image ? image.url : '']);
+        `INSERT INTO categories (venue_id, name, description, position, image_url, service_mode)
+         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, name, description, position, is_active, image_url, service_mode`,
+        [venue.id, nom, String(donnees.description || '').slice(0, 300), Number(position[0].suivante),
+          image ? image.url : '', modeCategorie(donnees)]);
       return rows[0];
     } catch (erreur) {
       if (erreur.code === '23505') throw conflict(`La catégorie « ${nom} » existe déjà.`, 'DUPLICATE_CATEGORY');
@@ -253,6 +276,9 @@ function createMerchantWorkspace({ pool, media }) {
     }
     if (donnees.description !== undefined) ajouter('description', String(donnees.description).slice(0, 300));
     if (donnees.isActive !== undefined) ajouter('is_active', Boolean(donnees.isActive));
+    if (donnees.serviceMode !== undefined || donnees.service_mode !== undefined) {
+      ajouter('service_mode', modeCategorie(donnees));
+    }
     if (donnees.position !== undefined) {
       const position = Number(donnees.position);
       if (!Number.isFinite(position)) throw badRequest('Ordre d’affichage invalide.', 'POSITION');
@@ -314,7 +340,10 @@ function createMerchantWorkspace({ pool, media }) {
     const venue = await etablissementActif(access);
     const { rows } = await pool.query(
       `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,
-              p.category_id, c.name AS category_name, p.created_at, p.updated_at
+              p.category_id, c.name AS category_name, p.created_at, p.updated_at,
+              p.service_mode, p.track_stock, p.stock_quantity, c.service_mode AS category_service_mode,
+              CASE WHEN p.service_mode = '' THEN COALESCE(NULLIF(c.service_mode, ''), 'prepared')
+                   ELSE p.service_mode END AS service_mode_effectif
          FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.deleted_at IS NULL
         WHERE p.venue_id = $1 AND p.deleted_at IS NULL
           AND ($2::uuid IS NULL OR p.category_id = $2)
@@ -349,9 +378,18 @@ function createMerchantWorkspace({ pool, media }) {
       const image = await media.enregistrer({ venueId, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       imageUrl = image.url;
     }
+    // Mode de service : '' = suivre la catégorie, direct = servi tout de suite, prepared = cuisine.
+    const mode = String(donnees.serviceMode ?? donnees.service_mode ?? '').trim().toLowerCase();
+    if (!['', 'direct', 'prepared'].includes(mode)) {
+      throw badRequest('Mode de service invalide : « direct » (boisson) ou « prepared » (à préparer).', 'SERVICE_MODE');
+    }
+    const suiviStock = Boolean(donnees.trackStock ?? donnees.track_stock);
+    const quantite = Math.max(0, Number(donnees.stockQuantity ?? donnees.stock_quantity ?? 0) || 0);
+    if (!Number.isInteger(quantite)) throw badRequest('Quantité de stock invalide.', 'STOCK_QUANTITY');
     return { nom, prix, categorieId, imageUrl,
       description: String(donnees.description || '').trim().slice(0, 600),
-      disponible: donnees.isAvailable !== false };
+      disponible: donnees.isAvailable !== false,
+      mode, suiviStock, quantite };
   }
 
   async function creerProduit(access, donnees = {}) {
@@ -364,11 +402,14 @@ function createMerchantWorkspace({ pool, media }) {
       'SELECT COALESCE(max(position), 0) + 10 AS suivante FROM products WHERE venue_id = $1 AND deleted_at IS NULL', [venue.id]);
     try {
       const { rows } = await pool.query(
-        `INSERT INTO products (venue_id, category_id, name, description, price_xof, is_available, image_url, position)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-         RETURNING id, name, description, price_xof, is_available, image_url, category_id, position`,
+        `INSERT INTO products (venue_id, category_id, name, description, price_xof, is_available, image_url, position,
+                               service_mode, track_stock, stock_quantity)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id, name, description, price_xof, is_available, image_url, category_id, position,
+                   service_mode, track_stock, stock_quantity`,
         [venue.id, produit.categorieId, produit.nom, produit.description, produit.prix,
-          produit.disponible, produit.imageUrl || '', Number(position[0].suivante)]);
+          produit.disponible, produit.imageUrl || '', Number(position[0].suivante),
+          produit.mode, produit.suiviStock, produit.quantite]);
       await journaliser(access, venue.id, 'product.created', `Produit « ${produit.nom} » créé.`);
       return rows[0];
     } catch (erreur) {
@@ -422,6 +463,21 @@ function createMerchantWorkspace({ pool, media }) {
       }
       ajouter('category_id', donnees.categoryId || null);
     }
+    if (donnees.serviceMode !== undefined || donnees.service_mode !== undefined) {
+      const mode = String(donnees.serviceMode ?? donnees.service_mode).trim().toLowerCase();
+      if (!['', 'direct', 'prepared'].includes(mode)) {
+        throw badRequest('Mode de service invalide : « direct » ou « prepared ».', 'SERVICE_MODE');
+      }
+      ajouter('service_mode', mode);
+    }
+    if (donnees.trackStock !== undefined || donnees.track_stock !== undefined) {
+      ajouter('track_stock', Boolean(donnees.trackStock ?? donnees.track_stock));
+    }
+    // La quantité ne se modifie pas ici : elle passe par la rubrique Stocks, qui écrit un mouvement
+    // traçable (réapprovisionnement ou correction motivée). Sinon l'historique mentirait.
+    if (donnees.stockQuantity !== undefined || donnees.stock_quantity !== undefined) {
+      throw badRequest('La quantité se modifie dans la rubrique Stocks (un mouvement est enregistré).', 'STOCK_VIA_STOCK_MODULE');
+    }
     if (donnees.image) {
       const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       ajouter('image_url', image.url);
@@ -431,7 +487,8 @@ function createMerchantWorkspace({ pool, media }) {
       const { rows } = await pool.query(
         `UPDATE products SET ${champs.join(', ')}, updated_at = now()
           WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL
-          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position`, valeurs);
+          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position,
+                    service_mode, track_stock, stock_quantity`, valeurs);
       if (!rows.length) throw notFound('Produit introuvable dans cet établissement.');
       if (donnees.price !== undefined || donnees.name !== undefined) {
         await journaliser(access, venue.id, 'product.updated', `Produit « ${rows[0].name} » modifié.`);

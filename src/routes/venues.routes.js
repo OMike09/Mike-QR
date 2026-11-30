@@ -128,6 +128,15 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
     return { data: await catalog.listCategories(venue.id) };
   });
 
+  // Modifier une catégorie : indispensable pour dire « toutes les boissons sont servies direct ».
+  app.patch('/api/venues/:venueId/categories/:categoryId', async (context) => {
+    const venue = await venues.getVenueOr404(context.auth?.access, context.params.venueId, 'catalog.manage');
+    const category = await catalog.updateCategory(venue.id, context.params.categoryId, context.body || {});
+    await audit.record({ actor: actor(context), venueId: venue.id, action: 'category.updated', entityType: 'category',
+      entityId: category.id, summary: `Catégorie « ${category.name} » modifiée.`, ip: context.ip, requestId: context.requestId });
+    return { data: category };
+  });
+
   app.post('/api/venues/:venueId/categories', async (context) => {
     const venue = await venues.getVenueOr404(context.auth?.access, context.params.venueId, 'catalog.manage');
     const category = await catalog.createCategory(venue.id, context.body || {});

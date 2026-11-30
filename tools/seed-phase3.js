@@ -70,6 +70,14 @@ async function main() {
     }
     await pool.query('UPDATE venues SET status = $2, theme = $3 WHERE id = $1', [venueId, 'active', fiche.theme]);
 
+    // Rattachement du propriétaire à son établissement. Sans cette ligne, le compte existe mais
+    // n'est rattaché à rien : /api/admin/merchants ne le liste pas (jointure sur venues.owner_id
+    // pour la liste, venue_members pour les droits) et la recette devient impossible.
+    await pool.query(
+      `INSERT INTO venue_members (venue_id, user_id, role_code, status, joined_at)
+       VALUES ($1,$2,'merchant','active',now())
+       ON CONFLICT (venue_id, user_id) DO NOTHING`, [venueId, utilisateur.id]);
+
     // Tables + QR réels (ils servent aussi au menu public).
     for (let numero = 1; numero <= 4; numero += 1) {
       const { rows: table } = await pool.query(

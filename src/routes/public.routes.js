@@ -4,15 +4,26 @@ const { etatSchema } = require('../db/etat-schema');
 // Routes publiques (sans session) : santé, réglages de marque, annonces.
 // Aucune donnée personnelle, aucun identifiant interne.
 
+// Instant de démarrage du processus : un redéploiement le fait changer, une simple requête non.
+const demarrageLe = new Date().toISOString();
+
 function registerPublicRoutes(app, { settings, config, pool }) {
   app.get('/api/health', async () => {
     // « ok » ne veut plus dire « le processus répond » mais « la base est joignable ET à jour ».
     // Un schéma en retard renvoie 503 : la supervision, et non le client, voit le problème.
     const schema = pool ? await etatSchema(pool) : { ok: true };
+    const { version } = require('../../package.json');
     const corps = {
       data: {
         ok: schema.ok, service: 'mikedigital-qr',
-        version: require('../../package.json').version, env: config.env, schema,
+        version, env: config.env, schema,
+        // Phase 6.5 : pouvoir répondre à « le colis est-il réellement en ligne ? ».
+        // Sans ces trois champs, un déploiement réussi ne se distinguait pas d'un déploiement
+        // resté en arrière : /api/health renvoyait la même chose depuis la phase 1.
+        phase: '6.5',
+        // Renseigné par Render (RENDER_GIT_COMMIT) : le commit effectivement déployé, s'il est connu.
+        revision: String(process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '').slice(0, 12) || null,
+        demarreLe: demarrageLe,
       },
     };
     if (!schema.ok) return { ...corps, status: 503 };

@@ -997,22 +997,54 @@ window.Vues = (() => {
             <label class="champ"><span>Nom de la plateforme</span><input name="brand.name" maxlength="40" value="${echapper(valeurs['brand.name'])}"></label>
             <label class="champ"><span>Logo (URL ou chemin local)</span><input name="brand.logo_url" value="${echapper(valeurs['brand.logo_url'])}"></label>
           </div>
+
+          <h3 style="margin:22px 0 4px">Couleurs de l’application</h3>
+          <p class="aide" style="margin:0 0 12px">Ces couleurs s’appliquent à <strong>toutes</strong> les interfaces :
+            administration, espace marchand, espace du personnel et pages ouvertes par le QR code.
+            Le marchand ne peut pas les remplacer ; il garde son logo et ses photos.</p>
           <div class="duo">
-            <label class="champ"><span>Couleur d'accent</span>
+            <label class="champ"><span>Fond principal</span>
               <div style="display:flex;gap:8px;align-items:center">
-                <input name="brand.accent_color" id="accent" value="${echapper(valeurs['brand.accent_color'])}" pattern="^#[0-9a-fA-F]{6}$" style="flex:1">
-                <input type="color" value="${echapper(valeurs['brand.accent_color'])}" aria-label="Choisir la couleur d'accent" oninput="document.getElementById('accent').value=this.value" style="width:48px;padding:2px">
-              </div>
-              <small>Format #rrggbb. Le contraste des boutons est vérifié avant l'enregistrement.</small></label>
-            <label class="champ"><span>Couleur de fond</span><input name="brand.background_color" value="${echapper(valeurs['brand.background_color'])}" pattern="^#[0-9a-fA-F]{6}$"></label>
+                <input name="brand.background_color" id="couleur-fond" value="${echapper(valeurs['brand.background_color'])}"
+                       pattern="^#[0-9a-fA-F]{6}$" data-palette style="flex:1">
+                <input type="color" value="${echapper(valeurs['brand.background_color'])}" data-pour="couleur-fond"
+                       aria-label="Choisir le fond principal" style="width:48px;padding:2px">
+              </div></label>
+            <label class="champ"><span>Couleur des boutons et accents</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input name="brand.accent_color" id="couleur-accent" value="${echapper(valeurs['brand.accent_color'])}"
+                       pattern="^#[0-9a-fA-F]{6}$" data-palette style="flex:1">
+                <input type="color" value="${echapper(valeurs['brand.accent_color'])}" data-pour="couleur-accent"
+                       aria-label="Choisir la couleur d’accent" style="width:48px;padding:2px">
+              </div></label>
           </div>
+          <div class="duo">
+            <label class="champ"><span>Couleur des prix</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input name="brand.price_color" id="couleur-prix" value="${echapper(valeurs['brand.price_color'])}"
+                       pattern="^#[0-9a-fA-F]{6}$" data-palette style="flex:1">
+                <input type="color" value="${echapper(valeurs['brand.price_color'])}" data-pour="couleur-prix"
+                       aria-label="Choisir la couleur des prix" style="width:48px;padding:2px">
+              </div></label>
+            <div class="champ"><span>Lisibilité</span>
+              <p class="aide" id="diagnostic-contraste" style="margin-top:8px">—</p></div>
+          </div>
+
+          <h3 style="margin:18px 0 6px">Aperçu avant validation</h3>
+          <p class="aide" style="margin:0 0 10px">Rien n’est enregistré tant que vous n’avez pas cliqué sur
+            « Appliquer à toute l’application ». « Annuler » revient aux couleurs actuelles.</p>
+          <div id="apercu-palette" class="apercu-palette" aria-live="polite"></div>
+
           <div class="duo">
             <label class="champ"><span>E-mail de contact</span><input name="contact.email" type="email" value="${echapper(valeurs['contact.email'])}"></label>
             <label class="champ"><span>Téléphone de contact</span><input name="contact.phone" value="${echapper(valeurs['contact.phone'])}"></label>
           </div>
           <label class="champ"><span>Adresse</span><input name="contact.address" value="${echapper(valeurs['contact.address'])}"></label>
           <p class="message" id="message-apparence" role="status"></p>
-          <div><button type="submit" class="principal">Enregistrer l'apparence</button></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="submit" class="principal">Appliquer à toute l’application</button>
+            <button type="button" class="secondaire" id="annuler-palette">Annuler</button>
+          </div>
         </form>` : '<p class="aide">Vous ne disposez pas de la permission « Personnaliser l’application ».</p>',
 
       general: peutGeneral ? `
@@ -1093,8 +1125,145 @@ window.Vues = (() => {
         } finally { bouton.disabled = false; }
       });
     };
+    // ---- Aperçu des couleurs : cinq écrans réels, dessinés avec la palette en cours de saisie.
+    const apercu = document.getElementById('apercu-palette');
+    const champDiagnostic = document.getElementById('diagnostic-contraste');
+    const lirePalette = () => ({
+      fond: document.getElementById('couleur-fond')?.value || '#0f172a',
+      accent: document.getElementById('couleur-accent')?.value || '#f59e0b',
+      prix: document.getElementById('couleur-prix')?.value || '#dc2626',
+    });
+    const estHex = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v));
+
+    /** Teintes dérivées : mêmes règles que public/charte.js, pour que l'aperçu ne mente pas. */
+    function paletteDe({ fond, accent, prix }) {
+      const canaux = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+      const versHex = (rgb) => `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+      const melange = (a, b, part) => {
+        const x = canaux(a); const y = canaux(b);
+        return versHex(x.map((v, i) => v + (y[i] - v) * part));
+      };
+      const luminance = (hex) => {
+        const canal = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+        const [r, v, b] = canaux(hex);
+        return 0.2126 * canal(r) + 0.7152 * canal(v) + 0.0722 * canal(b);
+      };
+      const contraste = (a, b) => {
+        const l1 = luminance(a); const l2 = luminance(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const sur = (hex) => (contraste(hex, '#111827') >= contraste(hex, '#ffffff') ? '#111827' : '#ffffff');
+      const clair = luminance(fond) > 0.45;
+      return {
+        fond, accent, prix,
+        surface: melange(fond, clair ? '#ffffff' : '#ffffff', clair ? 0.55 : 0.07),
+        carte: melange(fond, '#ffffff', clair ? 0.75 : 0.12),
+        texte: clair ? '#111827' : '#f1f5f9',
+        texteDoux: clair ? '#4b5563' : '#a8b3c4',
+        bord: melange(fond, clair ? '#000000' : '#ffffff', 0.16),
+        surAccent: sur(accent),
+        surPrix: sur(prix),
+        contrasteAccent: contraste(accent, fond),
+        contrasteTexte: contraste(clair ? '#111827' : '#f1f5f9', fond),
+      };
+    }
+
+    function dessinerApercu() {
+      if (!apercu) return;
+      const brut = lirePalette();
+      const p = paletteDe({
+        fond: estHex(brut.fond) ? brut.fond : '#0f172a',
+        accent: estHex(brut.accent) ? brut.accent : '#f59e0b',
+        prix: estHex(brut.prix) ? brut.prix : '#dc2626',
+      });
+      const carte = (titre, contenu) => `<div class="apercu-carte"><div class="apercu-titre">${titre}</div>${contenu}</div>`;
+      apercu.innerHTML = `
+        <div class="apercu-grille" style="background:${p.fond};color:${p.texte}">
+          ${carte('Tableau de bord', `
+            <div class="apercu-stat" style="background:${p.carte};border-color:${p.bord}">
+              <div style="font-size:22px;font-weight:700">128</div>
+              <div style="color:${p.texteDoux};font-size:11px">Commandes du jour</div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <span class="apercu-bouton" style="background:${p.accent};color:${p.surAccent}">Voir</span>
+              <span class="apercu-bouton" style="background:transparent;color:${p.texte};border:1px solid ${p.bord}">Filtrer</span>
+            </div>`)}
+          ${carte('Menu et barre latérale', `
+            <div style="display:flex;gap:6px">
+              <div style="width:38%;background:${p.surface};border-right:1px solid ${p.bord};padding:6px;border-radius:6px">
+                <div style="font-size:11px;color:${p.accent};font-weight:600">▦ Tableau</div>
+                <div style="font-size:11px;color:${p.texteDoux};margin-top:4px">🏪 Marchands</div>
+                <div style="font-size:11px;color:${p.texteDoux};margin-top:4px">▤ QR publics</div>
+              </div>
+              <div style="flex:1;font-size:11px;color:${p.texteDoux}">Zone de travail</div>
+            </div>`)}
+          ${carte('Liste de produits', `
+            <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid ${p.bord}">
+              <span>Poulet braisé</span><strong style="color:${p.prix}">5 000 FCFA</strong></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0">
+              <span>Bissap</span><strong style="color:${p.prix}">500 FCFA</strong></div>`)}
+          ${carte('Page de commande client', `
+            <div style="background:${p.carte};border:1px solid ${p.bord};border-radius:8px;padding:8px">
+              <div style="font-size:12px;font-weight:600">Maquis Le Baobab</div>
+              <div style="font-size:11px;color:${p.texteDoux};margin:3px 0 6px">Table 4 · Bière locale</div>
+              <span class="apercu-bouton" style="background:${p.accent};color:${p.surAccent};display:block;text-align:center">Commander</span>
+            </div>`)}
+          ${carte('Notifications et indicateurs', `
+            <div style="display:flex;gap:6px;align-items:center;font-size:11px">
+              <span style="background:${p.accent};color:${p.surAccent};border-radius:10px;padding:2px 7px">3 nouvelles</span>
+              <span style="color:${p.texteDoux}">commande reçue</span>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:${p.texteDoux}">Titres en <strong style="color:${p.texte}">couleur de titre</strong></div>`)}
+        </div>`;
+
+      // Diagnostic : ce que le serveur refusera, dit AVANT l'envoi.
+      if (champDiagnostic) {
+        const soucis = [];
+        if (p.contrasteAccent < 3) soucis.push(`Les boutons se confondent avec le fond (contraste ${p.contrasteAccent.toFixed(1)}:1).`);
+        if (p.contrasteTexte < 4.5) soucis.push(`Le texte serait difficile à lire sur ce fond (${p.contrasteTexte.toFixed(1)}:1).`);
+        champDiagnostic.innerHTML = soucis.length
+          ? `<strong style="color:#b45309">À corriger :</strong> ${soucis.map(echapper).join(' ')}`
+          : `<strong style="color:#15803d">Lisible.</strong> Contraste boutons ${p.contrasteAccent.toFixed(1)}:1, texte ${p.contrasteTexte.toFixed(1)}:1.`;
+      }
+    }
+
+    zone().querySelectorAll('[data-palette]').forEach((champ) => {
+      champ.addEventListener('input', () => {
+        const selecteur = `[data-pour="${champ.id}"]`;
+        const pastille = zone().querySelector(selecteur);
+        if (pastille && estHex(champ.value)) pastille.value = champ.value;
+        dessinerApercu();
+      });
+    });
+    zone().querySelectorAll('[data-pour]').forEach((pastille) => {
+      pastille.addEventListener('input', () => {
+        const champ = document.getElementById(pastille.dataset.pour);
+        if (champ) { champ.value = pastille.value; dessinerApercu(); }
+      });
+    });
+    dessinerApercu();
+
+    /** Annuler : retour exact aux couleurs enregistrées (rechargées depuis le serveur). */
+    document.getElementById('annuler-palette')?.addEventListener('click', async () => {
+      try {
+        const actuel = await API.get('/api/public/settings');
+        for (const [id, valeur] of [['couleur-fond', actuel.backgroundColor],
+          ['couleur-accent', actuel.accentColor], ['couleur-prix', actuel.priceColor]]) {
+          const champ = document.getElementById(id);
+          const pastille = document.querySelector(`[data-pour="${id}"]`);
+          if (champ) champ.value = valeur;
+          if (pastille) pastille.value = valeur;
+        }
+        dessinerApercu();
+        message(document.getElementById('message-apparence'), 'Aperçu annulé : les couleurs enregistrées sont rétablies.', 'succes');
+      } catch (erreur) {
+        message(document.getElementById('message-apparence'), erreur.message, 'erreur');
+      }
+    });
+
     brancher('formulaire-apparence', 'message-apparence',
-      ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color', 'contact.email', 'contact.phone', 'contact.address'],
+      ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color', 'brand.price_color',
+        'contact.email', 'contact.phone', 'contact.address'],
       'Apparence enregistrée.');
     brancher('formulaire-general', 'message-general', ['commerce.price_style', 'commerce.currency'], 'Réglages enregistrés.');
     brancher('formulaire-securite', 'message-securite',

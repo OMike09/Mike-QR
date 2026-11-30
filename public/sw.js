@@ -7,7 +7,11 @@
    3. Une nouvelle version attend l'accord de l'utilisateur : pas de rechargement surprise. */
 
 // Version incrémentée à chaque livraison : les anciens caches sont supprimés à l'activation.
-const VERSION = 'md-v2';
+// Phase 6.5 : md-v3. Les fichiers de la 6.5 (qr.js, stocks.js, qr-code.js, comptes.js) étaient
+// absents du précache et de l'ancien cache : sans changement de version, un navigateur déjà
+// muni du service worker pouvait continuer à servir un espace marchand SANS les nouvelles
+// rubriques — un déploiement réussi qui ne se voit pas.
+const VERSION = 'md-v3';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -18,6 +22,8 @@ const PRECACHE = [
   '/equipe/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
   '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
   '/espace/equipe.js', '/espace/app.js',
+  // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
+  '/qr-code.js', '/espace/qr.js', '/espace/stocks.js',
 ];
 
 self.addEventListener('install', (event) => {

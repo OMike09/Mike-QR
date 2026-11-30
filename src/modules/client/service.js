@@ -39,20 +39,27 @@ function createClientService({ pool, orders, qr }) {
    * La table n'est JAMAIS lue depuis l'URL ou le corps de la requête : elle vient du QR.
    */
   /**
-   * Chartre publique : les trois couleurs imposées par le PDG, relues à CHAQUE appel.
+   * Charte publique : les sept couleurs imposées par le PDG, relues à CHAQUE appel.
    * Aucune valeur n'est mise en cache longue durée : un changement de charte se voit au
    * rechargement de la page, sur tous les appareils, sans redéploiement.
    */
   async function charte() {
     const { rows } = await pool.query(
       `SELECT key, value FROM platform_settings
-        WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color','brand.charte_version')`);
+        WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color',
+                      'brand.surface_color','brand.text_color','brand.heading_color',
+                      'brand.notification_color','brand.charte_version')`);
     const valeurs = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
     return {
       accentColor: hex(valeurs['brand.accent_color'], '#f59e0b'),
       backgroundColor: hex(valeurs['brand.background_color'], '#0f172a'),
       priceColor: hex(valeurs['brand.price_color'], '#dc2626'),
+      // Phase 6.5 : le menu ouvert par le QR doit porter la même palette que l'administration.
+      surfaceColor: hex(valeurs['brand.surface_color'], '#16223a'),
+      textColor: hex(valeurs['brand.text_color'], '#f8fafc'),
+      headingColor: hex(valeurs['brand.heading_color'], '#ffffff'),
+      notificationColor: hex(valeurs['brand.notification_color'], '#22c55e'),
       version: Number(valeurs['brand.charte_version'] || 1),
     };
   }
@@ -74,9 +81,11 @@ function createClientService({ pool, orders, qr }) {
     const [{ rows: produits }, annonces] = await Promise.all([
       pool.query(
         `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, p.is_available,
-                p.track_stock, p.stock_quantity, p.category_id,
-                c.id AS cat_id, c.name AS category, c.image_url AS category_image, c.position AS cat_position
+                p.track_stock, p.stock_quantity, p.category_id, p.service_mode,
+                c.id AS cat_id, c.name AS category, c.image_url AS category_image, c.position AS cat_position,
+                c.service_mode AS category_service_mode, v.stock_display
            FROM products p
+           JOIN venues v ON v.id = p.venue_id
            LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
           WHERE p.venue_id = $1 AND p.deleted_at IS NULL AND p.is_available
             AND (p.category_id IS NULL OR c.id IS NOT NULL)
@@ -110,6 +119,18 @@ function createClientService({ pool, orders, qr }) {
         // Le stock exact n'est jamais exposé : seul le manque est signalé.
         available: !(p.track_stock && Number(p.stock_quantity) <= 0),
         soldOut: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
+        // Rupture de stock : jamais commandable, quel que soit le mode d'affichage.
+        rupture: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
+        // Choix du marchand : « exact » montre la quantité, « disponible » ne montre qu'un état.
+        // Quand le stock n'est pas suivi, on n'affiche rien du tout (pas de chiffre inventé).
+        stock: !p.track_stock ? null
+          : (p.stock_display === 'exact'
+            ? { mode: 'exact', restant: Number(p.stock_quantity) }
+            : { mode: 'disponible', disponible: Number(p.stock_quantity) > 0 }),
+        // Parcours de service : `direct` (boisson) ou `prepared` (plat). Le produit prime sur la
+        // catégorie, qui prime sur le défaut de la plateforme.
+        serviceMode: p.service_mode && p.service_mode !== '' ? p.service_mode
+          : (p.category_service_mode && p.category_service_mode !== '' ? p.category_service_mode : 'prepared'),
         categoryId: p.cat_id || null,
         categoryName: p.category || 'Autres',
       };

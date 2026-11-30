@@ -123,6 +123,12 @@ function createMerchantService({ pool }) {
                 status_reason = $3
           WHERE id = $1
          RETURNING id, display_name, status, status_reason`, [merchantId, status, String(reason).slice(0, 500)]);
+      // Le marchand a déjà choisi son mot de passe à l'inscription, puis l'a confirmé en activant
+      // son espace : l'exigence de changement ne doit pas survivre à la validation, sinon il serait
+      // bloqué par la règle elle-même.
+      await client.query(
+        'UPDATE users SET must_change_password = false WHERE id = $1 AND status IN (\'active\', \'activated\')',
+        [merchantId]);
       // Suspension / refus : toutes les sessions ouvertes sont révoquées immédiatement.
       if (status === 'suspended' || status === 'refused') {
         await client.query(

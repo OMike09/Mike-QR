@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const config = require('./config');
-const { App, unauthorized, forbidden, notFound } = require('./http/http');
+const { App, HttpError, unauthorized, forbidden, notFound } = require('./http/http');
 const { createPool } = require('./db/pool');
 const { createSessionService } = require('./modules/auth/sessions');
 const { createAuthService } = require('./modules/auth/service');
@@ -24,8 +24,13 @@ const { registerOperationsRoutes } = require('./routes/operations.routes');
 const { registerOrdersStaffRoutes } = require('./routes/orders-staff.routes');
 const { createStaffService } = require('./modules/staff/service');
 const { registerAdminRoutes } = require('./routes/admin.routes');
+const { registerAccountsRoutes } = require('./routes/accounts.routes');
 const { createMerchantService } = require('./modules/admin/merchants');
 const { createManagerService } = require('./modules/admin/managers');
+const { createAccountsService } = require('./modules/admin/accounts');
+const { createPublicQrService } = require('./modules/qr/public');
+const { createStockService } = require('./modules/catalog/stock');
+const { creerQuotasService } = require('./modules/staff/quotas');
 const { createAnnouncementService } = require('./modules/admin/announcements');
 const { createSettingsService } = require('./modules/admin/settings');
 const { createActivityService } = require('./modules/admin/activity');
@@ -55,12 +60,18 @@ function createApplication({ pool }) {
   const catalog = createCatalogService({ pool });
   const tables = createTableService({ pool });
   const qr = createQrService({ pool, config });
-  const orders = createOrderService({ pool });
+  // Phase 6.5 : le stock est un service à part, injecté dans les commandes (sortie à la vente,
+  // restitution à l'annulation). L'ordre de création compte : `stock` d'abord.
+  const stock = createStockService({ pool, audit });
+  const orders = createOrderService({ pool, stock });
   // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
   config.verifierBasePublique(config.publicBaseUrl, { production: config.env === 'production' });
 
   const merchants = createMerchantService({ pool });
   const managers = createManagerService({ pool });
+  // Phase 6.5 : contrôle des comptes et QR public du marchand.
+  const accounts = createAccountsService({ pool, audit });
+  const publicQr = createPublicQrService({ pool, config, audit });
   const announcements = createAnnouncementService({ pool });
   const settings = createSettingsService({ pool });
   const activity = createActivityService({ pool });
@@ -69,7 +80,8 @@ function createApplication({ pool }) {
   const media = createMediaService({ pool });
   const registration = createRegistrationService({ pool, media });
   const workspace = createMerchantWorkspace({ pool, media });
-  const staff = createStaffService({ pool });
+  const quotas = creerQuotasService({ pool });
+  const staff = createStaffService({ pool, quotas });
   // Activation des marchands par QR : seule porte d'entrée vers les QR de table.
   const activation = createActivationService({ pool, config });
 
@@ -78,19 +90,70 @@ function createApplication({ pool }) {
   app.use(async (context) => {
     const token = context.cookies[sessions.COOKIE];
     context.auth = token ? await auth.authenticate(token) : null;
+    // Changement de mot de passe imposé (réinitialisation par l'administration) : la règle est
+    // TENUE PAR LE SERVEUR, pas seulement par l'écran. Seules les routes qui permettent de sortir
+    // de cette situation restent accessibles : lire son identité, choisir son mot de passe,
+    // se déconnecter. Partout ailleurs, 428 « action requise ».
+    // Le blocage porte sur les ACTIONS DE GESTION, pas sur les écrans de travail quotidiens :
+    // un serveur dont le mot de passe vient d'être créé doit pouvoir prendre une commande, sinon
+    // le service du restaurant s'arrête. Cette portée est celle validée depuis la phase 5 (le
+    // changement est imposé à la connexion, et toute action de gestion est refusée).
+    if (context.auth?.access?.mustChangePassword) {
+      const libres = new Set(['/api/auth/me', '/api/auth/change-password', '/api/auth/logout',
+        '/api/auth/login', '/api/auth/session']);
+      const gestesQuotidiens = /^\/api\/(equipe|venues\/[^/]+\/(orders|tables|qr-codes|stocks|products|categories))/.test(context.path);
+      if (context.path.startsWith('/api/') && !libres.has(context.path) && !gestesQuotidiens) {
+        // 403 + code dédié : contrat déjà en place depuis la phase 2 (test 11.14), que l'interface
+        // sait interpréter. On ne change pas le statut, on étend seulement la PORTÉE du contrôle à
+        // toutes les routes, y compris celles de l'établissement.
+        throw new HttpError(403, 'Vous devez choisir un nouveau mot de passe avant de continuer.',
+          'PASSWORD_CHANGE_REQUIRED');
+      }
+    }
+  });
+
+  // Défense en profondeur contre les requêtes forgées (CSRF) : le cookie de session est déjà
+  // SameSite=Strict, mais une écriture venue d'un AUTRE site est refusée ici, explicitement, avec
+  // un code dédié. Aucun écran de l'application n'appelle l'API depuis une autre origine : cette
+  // règle ne gêne donc aucun usage réel.
+  app.use(async (context) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(context.method)) return;
+    // Connexion, activation et pages publiques : aucune session à protéger, la limitation de débit
+    // et la vérification du mot de passe suffisent.
+    if (context.path === '/api/auth/login') return;
+    const origine = context.req.headers.origin;
+    const siteDemandeur = context.req.headers['sec-fetch-site'];
+    // Requêtes d'un client non-navigateur (outil, test, application mobile) : pas d'en-tête, on
+    // laisse passer — la session reste exigée par la route.
+    if (!origine && !siteDemandeur) return;
+    if (siteDemandeur && siteDemandeur !== 'same-origin' && siteDemandeur !== 'none') {
+      throw new HttpError(403, 'Requête refusée : elle provient d’un autre site. Rechargez la page et recommencez.',
+        'CROSS_SITE_REQUEST');
+    }
+    if (origine) {
+      const hote = String(context.req.headers['x-forwarded-host'] || context.req.headers.host || '').split(',')[0].trim().toLowerCase();
+      let origineHote = '';
+      try { origineHote = new URL(origine).host.toLowerCase(); } catch (_) { origineHote = ''; }
+      if (!origineHote || origineHote !== hote) {
+        throw new HttpError(403, 'Requête refusée : elle provient d’un autre site. Rechargez la page et recommencez.',
+          'CROSS_SITE_REQUEST');
+      }
+    }
   });
 
   registerPublicRoutes(app, { settings, config, pool });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config });
+  registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config, publicQr, stock });
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
-  registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions, auth, config });
+  registerOrdersStaffRoutes(app, { venues, orders, staff, quotas, audit, sessions, auth, config });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
-  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config });
+  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock });
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
-  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config });
+  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
+    accounts, publicQr, stock });
+  registerAccountsRoutes(app, { accounts });
   // QR d'activation : routes d'administration + routes publiques (scan du marchand).
   registerActivationRoutes(app, { activation, config });
 
@@ -120,10 +183,15 @@ function verificateurQr(pool) {
   if (!pool) return async () => true;
   return async (code) => {
     try {
+      // Un QR valide est soit un QR de TABLE (table active, non archivée), soit un QR PUBLIC
+      // d'établissement (kind = 'venue', sans table). Depuis la phase 6.5, une affiche
+      // d'établissement est un QR parfaitement légitime : la page doit répondre 200.
       const { rows } = await pool.query(
-        `SELECT 1 FROM qr_codes q JOIN service_points sp ON sp.id = q.service_point_id
-          WHERE q.public_code = $1 AND q.is_active AND q.deleted_at IS NULL
-            AND sp.deleted_at IS NULL AND sp.is_active AND sp.venue_id IS NOT NULL`, [code]);
+        `SELECT 1 FROM qr_codes q JOIN venues v ON v.id = q.venue_id
+          LEFT JOIN service_points sp ON sp.id = q.service_point_id
+          WHERE q.public_code = $1 AND q.is_active AND q.deleted_at IS NULL AND v.deleted_at IS NULL
+            AND (q.kind = 'venue'
+                 OR (sp.id IS NOT NULL AND sp.deleted_at IS NULL AND sp.is_active))`, [code]);
       return rows.length > 0;
     } catch (erreur) {
       console.error('[qr] vérification impossible :', erreur.message);

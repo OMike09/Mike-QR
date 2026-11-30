@@ -173,8 +173,12 @@ class App {
       // la base n'a pas reçu ses migrations (cas réellement observé en production : la commande
       // d'un client échouait en 500 « Une erreur interne »). On répond 503 avec un code dédié, pour
       // que le client lise une consigne utile et que la supervision reconnaisse la cause.
-      if (error.code === '42P01') {
-        const manquante = /relation "([^"]+)" does not exist/.exec(error.message || '')?.[1];
+      // 42703 = « colonne inexistante » : c'est la MÊME cause, vue d'un cran plus loin. Une base
+      // qui a reçu une partie des migrations (cas réel de production) échoue ainsi, et un client
+      // ne doit jamais lire « erreur interne » pour un schéma en retard.
+      if (error.code === '42P01' || error.code === '42703') {
+        const manquante = /relation "([^"]+)" does not exist/.exec(error.message || '')?.[1]
+          || /column "?([\w.]+)"? does not exist/.exec(error.message || '')?.[1];
         error = new HttpError(503,
           'Le service des commandes n’est pas encore disponible (base de données incomplète). '
           + 'Signalez-le à l’établissement : la commande n’a pas été enregistrée.',

@@ -39,6 +39,14 @@ window.APP = (() => {
       { cle: 'historique', titre: 'Historique des commandes', vue: () => VUES_COMMANDES.historique(),
         espaces: ['marchand', 'personnel'], si: () => peut.commandes },
       { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
+      // Phase 6.5 (§3) : le QR public du menu appartient au marchand propriétaire, lui seul le
+      // génère et le révoque. La rubrique n'apparaît pas aux autres comptes (serveur compris).
+      { cle: 'qr-public', titre: 'QR public du menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
+        si: () => peut.qrPublic },
+      // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
+      // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
+      { cle: 'stocks', titre: 'Stocks et ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
+        si: () => peut.stocks },
       { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand'],
         si: () => peut.gererTables || peut.equipe },
       { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
@@ -249,8 +257,9 @@ window.APP = (() => {
       if (erreur.code === 'SESSION' || erreur.status === 401) return;   // redirection déjà lancée
       demarrage.innerHTML = `<div class="carte-publique"><h1>Espace indisponible</h1>
         <div class="message erreur">${echapper(erreur.message || 'Le serveur n’a pas répondu.')}</div>
-        <button class="bouton" type="button" onclick="location.reload()">Réessayer</button>
+        <button class="bouton" type="button" data-reessayer>Réessayer</button>
         <p class="petit-texte" style="margin-top:14px"><a href="/">Revenir à la page de connexion</a></p></div>`;
+      demarrage.querySelector('[data-reessayer]')?.addEventListener('click', () => window.location.reload());
       return;
     }
     const donnees = reponse.data;

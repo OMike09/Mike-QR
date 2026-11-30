@@ -1,0 +1,386 @@
+/* CONTRÔLE DES COMPTES (phase 6.5, point 1) — interface du PDG et des gestionnaires autorisés.
+   Tout ce que l'écran permet existe côté serveur, et rien de plus : chaque bouton correspond à une
+   permission réelle, revérifiée par le serveur. Aucun mot de passe n'est jamais affiché, sauf le
+   mot de passe PROVISOIRE que le serveur vient de générer — une seule fois. */
+
+window.Comptes = (() => {
+  'use strict';
+
+  const { echapper, dateHeure, etat: badge, tableau, message, effacerMessage, confirmer } = UI;
+  const zone = () => document.getElementById('zone');
+  /** Le PDG détient tout ; un gestionnaire seulement ce qui lui a été accordé. */
+  const estAdministrateur = () => Boolean(window.Admin && Admin.estAdministrateur && Admin.estAdministrateur());
+
+  const LIBELLES_ROLE = {
+    platform_manager: 'Gestionnaire',
+    merchant: 'Marchand',
+    venue_manager: 'Gérant',
+    waiter: 'Serveur / serveuse',
+    platform_admin: 'Administrateur général',
+  };
+  const LIBELLES_STATUT = {
+    active: 'Actif', activated: 'Activé', pending: 'En attente', suspended: 'Suspendu',
+    blocked: 'Bloqué', archived: 'Archivé',
+  };
+
+  const filtres = { recherche: '', role: '', statut: '' };
+
+  function rolesDe(ligne) {
+    return (ligne.roles || []).map((code) => LIBELLES_ROLE[code] || code).join(', ') || '—';
+  }
+
+  async function vue() {
+    const conteneur = zone();
+    conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement des comptes…</p></div>';
+    let donnees;
+    try {
+      const requete = new URLSearchParams();
+      if (filtres.recherche) requete.set('recherche', filtres.recherche);
+      if (filtres.role) requete.set('role', filtres.role);
+      if (filtres.statut) requete.set('statut', filtres.statut);
+      donnees = await API.get(`/api/admin/accounts?${requete.toString()}`);
+    } catch (erreur) {
+      conteneur.innerHTML = `<div class="bloc"><h2>Comptes</h2>
+        <p class="message visible erreur">${echapper(erreur.message)}</p></div>`;
+      return;
+    }
+    const comptes = donnees.comptes || [];
+
+    conteneur.innerHTML = `
+      <div class="bloc">
+        <div class="entete-bloc">
+          <div><h2>Tous les comptes</h2>
+            <p class="aide">Gestionnaires, marchands, gérants et serveurs. Chaque action est enregistrée dans l’historique.</p></div>
+        </div>
+        <div class="barre-filtres">
+          <input type="search" id="compte-recherche" placeholder="Nom, identifiant, e-mail ou téléphone…"
+                 value="${echapper(filtres.recherche)}" aria-label="Rechercher un compte">
+          <select id="compte-role" aria-label="Filtrer par rôle">
+            <option value="">Tous les rôles</option>
+            ${Object.entries(LIBELLES_ROLE).map(([code, libelle]) =>
+              `<option value="${code}" ${filtres.role === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
+          </select>
+          <select id="compte-statut" aria-label="Filtrer par statut">
+            <option value="">Tous les statuts</option>
+            ${Object.entries(LIBELLES_STATUT).map(([code, libelle]) =>
+              `<option value="${code}" ${filtres.statut === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
+          </select>
+        </div>
+        ${tableau([
+          { titre: 'Compte', cle: 'display_name', rendu: (l) => `<strong>${echapper(l.display_name)}</strong>`
+            + `${l.protege ? ' <span class="etat actif">Compte principal</span>' : ''}<br>`
+            + `<span class="mono" style="color:#94a3b8">${echapper(l.username || '—')}</span>` },
+          { titre: 'Rôle', cle: 'roles', rendu: (l) => echapper(rolesDe(l)) },
+          { titre: 'Établissement(s)', cle: 'etablissements', rendu: (l) => (l.etablissements || []).length
+            ? echapper(l.etablissements.join(', ')) : '<span style="color:#94a3b8">—</span>' },
+          { titre: 'Statut', cle: 'status', rendu: (l) => badge(l.status) },
+          { titre: 'Dernière connexion', cle: 'last_login_at', rendu: (l) => echapper(dateHeure(l.last_login_at)) },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-compte="${l.id}">Gérer</button>` },
+        ], comptes, { messageVide: 'Aucun compte ne correspond à cette recherche.' })}
+      </div>`;
+
+    conteneur.querySelector('#compte-recherche').addEventListener('change', (evenement) => {
+      filtres.recherche = evenement.target.value.trim(); vue();
+    });
+    conteneur.querySelector('#compte-role').addEventListener('change', (evenement) => {
+      filtres.role = evenement.target.value; vue();
+    });
+    conteneur.querySelector('#compte-statut').addEventListener('change', (evenement) => {
+      filtres.statut = evenement.target.value; vue();
+    });
+    conteneur.querySelectorAll('[data-compte]').forEach((bouton) => bouton.addEventListener('click', () => {
+      fiche(bouton.dataset.compte);
+    }));
+  }
+
+  /** Fiche d'un compte : informations, accès, statut, historique. */
+  async function fiche(id) {
+    const conteneur = zone();
+    conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement de la fiche…</p></div>';
+    let compte; let historique;
+    try {
+      [compte, historique] = await Promise.all([
+        API.get(`/api/admin/accounts/${id}`),
+        API.get(`/api/admin/accounts/${id}/historique`).catch(() => []),
+      ]);
+    } catch (erreur) {
+      conteneur.innerHTML = `<div class="bloc"><p class="message visible erreur">${echapper(erreur.message)}</p>
+        <button type="button" class="secondaire" data-retour>Retour à la liste</button></div>`;
+      conteneur.querySelector('[data-retour]').addEventListener('click', vue);
+      return;
+    }
+    const protege = Boolean(compte.is_platform_admin);
+    conteneur.innerHTML = `
+      <div class="bloc">
+        <div class="entete-bloc">
+          <div><h2>${echapper(compte.display_name)}</h2>
+            <p class="aide">${echapper((compte.roles || []).map((r) => LIBELLES_ROLE[r] || r).join(', ') || '—')}
+              · ${echapper(compte.username || '—')}</p></div>
+          <button type="button" class="secondaire" data-retour>← Retour</button>
+        </div>
+        ${protege ? '<p class="etat actif">Compte principal protégé : il ne peut être ni suspendu, ni privé de ses droits, ni réinitialisé par un tiers.</p>' : ''}
+        <div class="grille-deux">
+          <label class="champ"><span>Nom affiché</span>
+            <input id="c-nom" type="text" maxlength="120" value="${echapper(compte.display_name)}"></label>
+          <label class="champ"><span>Identifiant de connexion</span>
+            <input id="c-identifiant" type="text" maxlength="40" value="${echapper(compte.username || '')}"
+              ${estAdministrateur() ? '' : 'disabled'} placeholder="non défini">
+            <small>${estAdministrateur() ? 'Modifiable. Changer l’identifiant ferme les sessions ouvertes.'
+              : 'Seul l’administrateur général peut modifier un identifiant.'}</small></label>
+          <label class="champ"><span>E-mail</span>
+            <input id="c-email" type="email" maxlength="160" value="${echapper(compte.email || '')}"></label>
+          <label class="champ"><span>Téléphone</span>
+            <input id="c-telephone" type="tel" maxlength="20" value="${echapper(compte.phone || '')}"></label>
+        </div>
+        <div id="message-compte" class="message" role="status"></div>
+        <div class="actions-bloc">
+          <button type="button" class="principal" id="enregistrer-compte">Enregistrer les informations</button>
+        </div>
+      </div>
+
+      <div class="bloc">
+        <h2>Accès et sécurité</h2>
+        <p class="aide">Le mot de passe n’est jamais visible : le serveur en génère un provisoire,
+          affiché une seule fois, et impose son changement à la prochaine connexion.</p>
+        <div class="actions-bloc">
+          <button type="button" class="secondaire" id="reinitialiser" ${protege ? 'disabled' : ''}>
+            Réinitialiser l’accès (mot de passe provisoire)</button>
+          <button type="button" class="secondaire" id="fermer-sessions">Fermer les sessions ouvertes</button>
+        </div>
+        <div id="resultat-reinitialisation" hidden></div>
+      </div>
+
+      <div class="bloc">
+        <h2>Statut du compte</h2>
+        <p class="aide">Statut actuel : ${badge(compte.status)}${compte.status_reason ? ` — ${echapper(compte.status_reason)}` : ''}</p>
+        <div class="actions-bloc">
+          ${['active', 'activated', 'suspended', 'blocked'].map((statut) =>
+            `<button type="button" class="${compte.status === statut ? 'principal' : 'secondaire'} petit"
+               data-statut="${statut}" ${protege && statut !== 'active' && statut !== 'activated' ? 'disabled' : ''}>
+               ${echapper(LIBELLES_STATUT[statut] || statut)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="bloc">
+        <h2>Établissements et permissions</h2>
+        ${(compte.etablissements || []).length
+          ? tableau([
+            { titre: 'Établissement', cle: 'name', rendu: (l) => `<strong>${echapper(l.name)}</strong>` },
+            { titre: 'Rôle', cle: 'role_code', rendu: (l) => echapper(LIBELLES_ROLE[l.role_code] || l.role_code) },
+            { titre: 'État', cle: 'status', rendu: (l) => badge(l.status) },
+          ], compte.etablissements)
+          : '<p class="vide">Ce compte n’est rattaché à aucun établissement.</p>'}
+        ${(compte.permissions || []).length
+          ? `<p class="aide" style="margin-top:12px">Droits accordés nommément : ${compte.permissions.map((p) => `<span class="mono">${echapper(p.permission_code)}</span>`).join(', ')}</p>`
+          : '<p class="aide" style="margin-top:12px">Aucun droit accordé en plus de ceux de son rôle.</p>'}
+      </div>
+
+      <div class="bloc">
+        <h2>Historique des interventions</h2>
+        ${tableau([
+          { titre: 'Date', cle: 'occurred_at', rendu: (l) => echapper(dateHeure(l.occurred_at)) },
+          { titre: 'Action', cle: 'action', rendu: (l) => `<span class="mono">${echapper(l.action)}</span>` },
+          { titre: 'Par', cle: 'actor_label', rendu: (l) => echapper(l.actor_label || '—') },
+          { titre: 'Détail', cle: 'summary', rendu: (l) => echapper(l.summary) },
+        ], historique || [], { messageVide: 'Aucune intervention enregistrée sur ce compte.' })}
+      </div>`;
+
+    conteneur.querySelector('[data-retour]').addEventListener('click', vue);
+    const zoneMessage = conteneur.querySelector('#message-compte');
+
+    conteneur.querySelector('#enregistrer-compte').addEventListener('click', async (evenement) => {
+      effacerMessage(zoneMessage);
+      const bouton = evenement.currentTarget;
+      bouton.disabled = true;
+      const corps = {
+        displayName: conteneur.querySelector('#c-nom').value.trim(),
+        email: conteneur.querySelector('#c-email').value.trim(),
+        phone: conteneur.querySelector('#c-telephone').value.trim(),
+      };
+      const identifiant = conteneur.querySelector('#c-identifiant');
+      if (!identifiant.disabled && identifiant.value.trim() !== (compte.username || '')) {
+        corps.username = identifiant.value.trim();
+      }
+      try {
+        await API.patch(`/api/admin/accounts/${id}`, corps);
+        message(document.getElementById('message-global'), 'Compte mis à jour.', 'succes');
+        await fiche(id);
+      } catch (erreur) {
+        message(zoneMessage, erreur.message, 'erreur');
+        bouton.disabled = false;
+      }
+    });
+
+    conteneur.querySelector('#reinitialiser')?.addEventListener('click', async () => {
+      const decision = await confirmer({
+        titre: 'Réinitialiser l’accès',
+        texte: 'Un mot de passe provisoire sera généré. Il ne sera affiché qu’une seule fois, et la personne '
+          + 'devra le changer à sa prochaine connexion. Toutes ses sessions ouvertes seront fermées.',
+        libelle: 'Générer un mot de passe provisoire', motif: true,
+      });
+      if (!decision) return;
+      try {
+        const resultat = await API.post(`/api/admin/accounts/${id}/reinitialiser`, { motif: decision.motif });
+        const zoneResultat = conteneur.querySelector('#resultat-reinitialisation');
+        zoneResultat.hidden = false;
+        zoneResultat.innerHTML = `
+          <div class="bloc" style="margin-top:12px;border:1px solid var(--bord)">
+            <h3>Mot de passe provisoire — à communiquer maintenant</h3>
+            <p class="mono" style="font-size:20px;letter-spacing:1px;user-select:all">${echapper(resultat.motDePasseProvisoire)}</p>
+            <p class="aide">${echapper(resultat.message)}</p>
+            <button type="button" class="secondaire petit" id="copier-provisoire">Copier</button>
+          </div>`;
+        zoneResultat.querySelector('#copier-provisoire').addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(resultat.motDePasseProvisoire); } catch (_) { /* l'utilisateur peut sélectionner */ }
+        });
+      } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
+    });
+
+    conteneur.querySelector('#fermer-sessions')?.addEventListener('click', async () => {
+      const decision = await confirmer({ titre: 'Fermer les sessions',
+        texte: 'Toutes les sessions ouvertes de ce compte seront fermées immédiatement. Le mot de passe reste le même.',
+        libelle: 'Fermer les sessions', danger: false });
+      if (!decision) return;
+      try {
+        const r = await API.post(`/api/admin/accounts/${id}/sessions/revoquer`, { motif: decision.motif || '' });
+        message(zoneMessage, `${r.sessionsFermees} session(s) fermée(s).`, 'succes');
+      } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
+    });
+
+    conteneur.querySelectorAll('[data-statut]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const statut = bouton.dataset.statut;
+      if (statut === compte.status) return;
+      const decision = await confirmer({
+        titre: statut === 'suspended' || statut === 'blocked' ? 'Suspendre ce compte' : 'Changer le statut',
+        texte: statut === 'suspended' || statut === 'blocked'
+          ? 'Le compte ne pourra plus se connecter et ses sessions seront fermées. Aucune donnée n’est supprimée.'
+          : 'Le compte pourra de nouveau se connecter.',
+        libelle: LIBELLES_STATUT[statut] || statut, motif: statut === 'suspended' || statut === 'blocked',
+        danger: statut === 'suspended' || statut === 'blocked',
+      });
+      if (!decision) return;
+      try {
+        await API.post(`/api/admin/accounts/${id}/statut`, { statut, motif: decision.motif || '' });
+        message(document.getElementById('message-global'), `Statut du compte : ${LIBELLES_STATUT[statut] || statut}.`, 'succes');
+        await fiche(id);
+      } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
+    }));
+  }
+
+  /** Vue d'administration du QR public : CONSULTER et RÉVOQUER. La génération est au marchand. */
+  async function qrPublics() {
+    const conteneur = zone();
+    conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement des QR publics…</p></div>';
+    let lignes;
+    try { lignes = await API.get('/api/admin/qr-publics'); } catch (erreur) {
+      conteneur.innerHTML = `<div class="bloc"><h2>QR publics</h2>
+        <p class="message visible erreur">${echapper(erreur.message)}</p></div>`;
+      return;
+    }
+    conteneur.innerHTML = `
+      <div class="bloc">
+        <div class="entete-bloc">
+          <div><h2>QR codes publics des établissements</h2>
+            <p class="aide">Ces QR ouvrent le menu au client. Ils sont générés par le <strong>marchand</strong> :
+              l’administration les consulte, les contrôle et peut les révoquer, mais ne les génère pas.</p></div>
+        </div>
+        ${tableau([
+          { titre: 'Établissement', cle: 'venue_name', rendu: (l) => `<strong>${echapper(l.venue_name)}</strong><br>`
+            + `<span class="mono" style="color:#94a3b8">${echapper(l.city || '')}</span>` },
+          { titre: 'Marchand', cle: 'marchand', rendu: (l) => echapper(l.marchand) },
+          { titre: 'Code', cle: 'public_code', rendu: (l) => `<span class="mono">${echapper(l.public_code)}</span>` },
+          { titre: 'Scans', cle: 'scans', classe: 'nombre', rendu: (l) => String(Number(l.scans) || 0) },
+          { titre: 'État', cle: 'is_active', rendu: (l) => (l.is_active ? badge('active', 'Actif') : badge('revoked', 'Révoqué')) },
+          { titre: 'Créé le', cle: 'created_at', rendu: (l) => echapper(dateHeure(l.created_at)) },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => (l.is_active
+            ? `<button type="button" class="petit danger" data-revoquer-qr="${l.id}" data-nom="${echapper(l.venue_name)}">Révoquer</button>`
+            : '<span class="aide">—</span>') },
+        ], lignes, { messageVide: 'Aucun QR public généré pour le moment.' })}
+      </div>`;
+    conteneur.querySelectorAll('[data-revoquer-qr]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const decision = await confirmer({
+        titre: `Révoquer le QR de ${bouton.dataset.nom}`,
+        texte: 'Les affiches déjà imprimées ne fonctionneront plus. Le marchand pourra en générer un nouveau.',
+        libelle: 'Révoquer', motif: true,
+      });
+      if (!decision) return;
+      try {
+        await API.post(`/api/admin/qr-publics/${bouton.dataset.revoquerQr}/revoquer`, { motif: decision.motif });
+        message(document.getElementById('message-global'), 'QR public révoqué.', 'succes');
+        await qrPublics();
+      } catch (erreur) { message(document.getElementById('message-global'), erreur.message, 'erreur'); }
+    }));
+  }
+
+  /** Quotas de personnel : deux limites distinctes, réglées ici et contrôlées par le serveur. */
+  async function quotas() {
+    const conteneur = zone();
+    conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement…</p></div>';
+    let etablissements;
+    try {
+      // La liste des marchands renvoie une ligne par COMPTE, avec ses établissements et ses villes :
+      // le sélecteur doit proposer chaque établissement, pas chaque compte.
+      const donnees = await API.get('/api/admin/merchants?limit=200').catch(() => null);
+      // La réponse porte la liste complète des établissements dans `filters.venues` (nom + id) :
+      // aucun besoin de reconstituer quoi que ce soit à partir des comptes.
+      const liste = (donnees && donnees.filters && donnees.filters.venues) || [];
+      etablissements = liste.map((v) => ({ id: v.id, name: v.name }));
+    } catch (_) { etablissements = []; }
+    conteneur.innerHTML = `
+      <div class="bloc">
+        <h2>Quotas de personnel</h2>
+        <p class="aide">Deux limites distinctes par établissement : gérants d’un côté, serveurs et serveuses de l’autre.
+          Laissez vide pour « aucune limite ». Le serveur refuse toute création au-delà.</p>
+        <label class="champ"><span>Établissement</span>
+          <select id="quota-venue">
+            <option value="">Choisir un établissement…</option>
+            ${etablissements.map((v) => `<option value="${v.id}">${echapper(v.name)}</option>`).join('')}
+          </select></label>
+        <div id="quota-detail"></div>
+      </div>`;
+    conteneur.querySelector('#quota-venue').addEventListener('change', async (evenement) => {
+      const id = evenement.target.value;
+      const detail = conteneur.querySelector('#quota-detail');
+      if (!id) { detail.innerHTML = ''; return; }
+      detail.innerHTML = '<p class="vide">Chargement…</p>';
+      try {
+        const donnees = await API.get(`/api/admin/venues/${id}/quotas`);
+        detail.innerHTML = `
+          <div class="grille-deux" style="margin-top:12px">
+            <label class="champ"><span>Gérants autorisés</span>
+              <input id="quota-managers" type="number" min="0" max="500" step="1"
+                     value="${donnees.managers.maximum === null ? '' : donnees.managers.maximum}"
+                     placeholder="aucune limite">
+              <small>${echapper(donnees.managers.texte)}${donnees.managers.restants === null ? '' : ` · ${donnees.managers.restants} place(s) libre(s)`}</small></label>
+            <label class="champ"><span>Serveurs autorisés</span>
+              <input id="quota-servers" type="number" min="0" max="500" step="1"
+                     value="${donnees.servers.maximum === null ? '' : donnees.servers.maximum}"
+                     placeholder="aucune limite">
+              <small>${echapper(donnees.servers.texte)}${donnees.servers.restants === null ? '' : ` · ${donnees.servers.restants} place(s) libre(s)`}</small></label>
+          </div>
+          <div id="message-quota" class="message" role="status"></div>
+          <button type="button" class="principal" id="enregistrer-quota">Enregistrer les limites</button>`;
+        detail.querySelector('#enregistrer-quota').addEventListener('click', async () => {
+          const lire = (valeur) => (valeur.trim() === '' ? null : Number(valeur));
+          const maxManagers = lire(detail.querySelector('#quota-managers').value);
+          const maxServers = lire(detail.querySelector('#quota-servers').value);
+          const zoneMessage = detail.querySelector('#message-quota');
+          for (const valeur of [maxManagers, maxServers]) {
+            if (valeur !== null && (!Number.isInteger(valeur) || valeur < 0)) {
+              message(zoneMessage, 'Indiquez un entier positif, ou laissez vide pour aucune limite.', 'erreur');
+              return;
+            }
+          }
+          try {
+            const r = await API.put(`/api/admin/venues/${id}/quotas`, { maxManagers, maxServers });
+            message(zoneMessage, `Limites enregistrées : ${r.managers.texte}, ${r.servers.texte}.`, 'succes');
+          } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
+        });
+      } catch (erreur) {
+        detail.innerHTML = `<p class="message visible erreur">${echapper(erreur.message)}</p>`;
+      }
+    });
+  }
+
+  return { vue, fiche, qrPublics, quotas };
+})();

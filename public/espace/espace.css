@@ -20,7 +20,7 @@ body {
   font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent-fort); }
-h1, h2, h3 { line-height: 1.2; margin: 0 0 .4em; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .4em; color: var(--titre, var(--texte)); }
 h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1.02rem; }
 p { margin: 0 0 .8em; }
 [hidden] { display: none !important; }

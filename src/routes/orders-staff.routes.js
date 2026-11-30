@@ -12,7 +12,7 @@
 const { forbidden, unauthorized, notFound, badRequest } = require('../http/http');
 const { createClientService } = require('../modules/client/service');
 
-function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions, auth, config }) {
+function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, audit, sessions, auth, config }) {
   // Demandes d'annulation déposées par les clients : le personnel les voit et tranche.
   const client = createClientService({ pool: app.pool, orders, qr: null });
   const access = (context) => context.auth?.access || null;
@@ -251,7 +251,30 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions
   // ------------------------------------------------------------------ équipe (comptes)
   app.get('/api/venues/:venueId/staff', async (context) => {
     const venue = await venueFor(context, 'venue.manage_staff');
-    return { data: await staff.lister(context.auth.access, venue.id) };
+    const donnees = await staff.lister(context.auth.access, venue.id);
+    // Quotas joints à la liste : l'écran affiche « 2 Gérants sur 2 autorisés » sans second appel.
+    if (quotas) donnees.quotas = await quotas.etat(venue.id);
+    return { data: donnees };
+  });
+
+  // -------- quotas de personnel (PDG ou gestionnaire disposant de staff.quotas)
+  app.get('/api/admin/venues/:venueId/quotas', async (context) => {
+    if (!context.auth?.access?.can('staff.quotas')) {
+      throw forbidden('Permission manquante : staff.quotas.', 'MISSING_PERMISSION');
+    }
+    if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    return { data: await quotas.etat(context.params.venueId) };
+  });
+
+  app.put('/api/admin/venues/:venueId/quotas', async (context) => {
+    if (!context.auth?.access?.can('staff.quotas')) {
+      throw forbidden('Permission manquante : staff.quotas.', 'MISSING_PERMISSION');
+    }
+    const corps = context.body || {};
+    return { data: await quotas.definir(context.params.venueId, {
+      maxManagers: corps.maxManagers === undefined ? undefined : corps.maxManagers,
+      maxServers: corps.maxServers === undefined ? undefined : corps.maxServers,
+    }, { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName }, audit }) };
   });
 
   app.get('/api/venues/:venueId/staff/options', async (context) => {
@@ -304,7 +327,12 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions
   app.get('/api/equipe/etat', async (context) => {
     const utilisateur = besoin(context);
     const venuesUtilisateur = await venues.listVenues(utilisateur);
-    const etablissement = venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null;
+    const etablissement = await (async () => {
+      const trouve = venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null;
+      if (!trouve) return null;
+      const { rows } = await app.pool.query('SELECT owner_id FROM venues WHERE id = $1', [trouve.id]);
+      return { ...trouve, owner_id: rows[0]?.owner_id || null };
+    })();
     return { data: {
       compte: { id: utilisateur.userId, nom: utilisateur.displayName, roles: utilisateur.roles,
         statut: utilisateur.status },
@@ -324,6 +352,11 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions
         encaisser: utilisateur.can('payments.record'),
         confirmer: utilisateur.can('payments.confirm'),
         equipe: utilisateur.can('venue.manage_staff'),
+        // Phase 6.5 : de quoi n'afficher que les rubriques réellement utilisables.
+        stocks: utilisateur.can('stock.view'),
+        ajusterStock: utilisateur.can('stock.adjust'),
+        qrPublic: Boolean(etablissement && String(etablissement.owner_id || '') === String(utilisateur.userId)),
+        parametres: utilisateur.can('venue.manage_settings') || utilisateur.can('catalog.manage'),
       },
       espace: utilisateur.can('catalog.manage') || utilisateur.can('venue.update') ? 'marchand' : 'personnel',
     } };

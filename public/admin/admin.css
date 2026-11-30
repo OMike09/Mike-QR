@@ -2,6 +2,9 @@
    Aucune dépendance externe. Les couleurs principales reprennent les variables de styles.css,
    elles-mêmes surchargées à l'exécution par les paramètres de personnalisation (brand.*). */
 
+/* La couleur de titre choisie par le PDG s'applique à toutes les vues. */
+h1, h2, h3 { color: var(--titre, var(--texte)); }
+
 body.admin {
   background: var(--fond);
   min-height: 100vh;
@@ -275,3 +278,26 @@ body.modale-ouverte { overflow: hidden; }
 /* Le bandeau « hors ligne » reste hors écran tant que le réseau est disponible ; `hidden`
    seul ne suffisait pas car la règle d'animation le maintenait dans le flux. */
 #hors-ligne[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- aperçu des couleurs (PDG)
+   L'aperçu reproduit les écrans réels avec la palette en cours de saisie. Il ne touche jamais
+   les variables appliquées : ce que l'on voit ici n'est pas encore enregistré. */
+.apercu-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bord);
+}
+.apercu-carte {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 10px;
+  padding: 9px;
+  min-height: 96px;
+}
+.apercu-titre { font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; opacity: .72; margin-bottom: 7px; }
+.apercu-stat { border: 1px solid; border-radius: 8px; padding: 7px 9px; }
+.apercu-bouton { display: inline-block; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 7px; }

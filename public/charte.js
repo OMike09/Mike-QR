@@ -6,7 +6,11 @@
 window.CHARTE = (() => {
   'use strict';
 
-  const DEFAUT = { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626', charteVersion: 1 };
+  const DEFAUT = {
+    accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626',
+    surfaceColor: '#16223a', textColor: '#f8fafc', headingColor: '#ffffff', notificationColor: '#22c55e',
+    charteVersion: 1,
+  };
   let courante = { ...DEFAUT };
 
   const estHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
@@ -47,7 +51,11 @@ window.CHARTE = (() => {
   function palette(c) {
     const sombre = luminance(c.backgroundColor) < 0.35;
     const fond = c.backgroundColor;
-    const texte = sombre ? '#f8fafc' : '#0f172a';
+    // Les écritures et les titres sont désormais CHOISIS par le PDG. On les utilise s'ils restent
+    // lisibles sur le fond ; sinon on retombe sur la teinte sûre (le serveur refuse de son côté un
+    // contraste insuffisant, ceci n'est qu'une ceinture de sécurité pour les palettes héritées).
+    const texteChoisi = estHex(c.textColor) ? c.textColor : (sombre ? '#f8fafc' : '#0f172a');
+    const texte = contraste(texteChoisi, fond) >= 3 ? texteChoisi : (sombre ? '#f8fafc' : '#0f172a');
     const prix = contraste(c.priceColor, fond) >= 3
       ? c.priceColor
       : (sombre ? melange(c.priceColor, '#ffffff', 0.45) : melange(c.priceColor, '#000000', 0.25));
@@ -58,7 +66,11 @@ window.CHARTE = (() => {
       surAccent: texteSur(c.accentColor),
       fond,
       fond2: sombre ? melange(fond, '#ffffff', 0.06) : melange(fond, '#ffffff', 0.55),
-      carte: sombre ? melange(fond, '#ffffff', 0.1) : '#ffffff',
+      // `surfaceColor` (cartes, menus) et `notificationColor` (indicateurs) viennent du PDG.
+      carte: estHex(c.surfaceColor) ? c.surfaceColor : (sombre ? melange(fond, '#ffffff', 0.1) : '#ffffff'),
+      titre: estHex(c.headingColor) && contraste(c.headingColor, fond) >= 2.5
+        ? c.headingColor : texte,
+      notification: estHex(c.notificationColor) ? c.notificationColor : '#22c55e',
       carte2: sombre ? melange(fond, '#ffffff', 0.14) : melange(fond, '#ffffff', 0.6),
       bord: sombre ? melange(fond, '#ffffff', 0.22) : melange(fond, '#ffffff', 0.72),
       texte,
@@ -74,6 +86,10 @@ window.CHARTE = (() => {
       accentColor: estHex(charte?.accentColor) ? charte.accentColor : courante.accentColor,
       backgroundColor: estHex(charte?.backgroundColor) ? charte.backgroundColor : courante.backgroundColor,
       priceColor: estHex(charte?.priceColor) ? charte.priceColor : courante.priceColor,
+      surfaceColor: estHex(charte?.surfaceColor) ? charte.surfaceColor : courante.surfaceColor,
+      textColor: estHex(charte?.textColor) ? charte.textColor : courante.textColor,
+      headingColor: estHex(charte?.headingColor) ? charte.headingColor : courante.headingColor,
+      notificationColor: estHex(charte?.notificationColor) ? charte.notificationColor : courante.notificationColor,
       charteVersion: Number(charte?.charteVersion || courante.charteVersion || 1),
     };
     courante = propre;
@@ -94,6 +110,9 @@ window.CHARTE = (() => {
     poser('--texte-doux', p.texteDoux);
     poser('--prix', p.prix);
     poser('--charte-prix', p.prix);
+    poser('--titre', p.titre);
+    poser('--notification', p.notification);
+    poser('--sur-notification', texteSur(p.notification));
     r.dataset.charte = p.sombre ? 'sombre' : 'clair';
     r.style.colorScheme = p.sombre ? 'dark' : 'light';
     // La barre du système (PWA, téléphone) suit la charte.
