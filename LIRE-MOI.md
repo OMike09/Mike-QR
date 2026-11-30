@@ -14,7 +14,9 @@ OYMIKE-PHASE65-<date>/
 ├── OUVRIR-DABORD.html          ← page d'accueil, à double-cliquer
 ├── LIRE-MOI.md                 ← ce document
 ├── RAPPORT-PHASE-6.5.md        ← rapport complet : tests, recette, défauts, sécurité
-├── VERIFIER-LE-DEPLOIEMENT.md  ← « je ne vois pas de changement » : la marche à suivre
+├── VERIFIER-LE-DEPLOIEMENT.md  ← « je ne vois pas de changement » : le diagnostic
+├── DEPLOYER-PAS-A-PAS.md       ← de la décompression à la mise en ligne, étape par étape
+├── outils/verifier-en-ligne.sh ← contrôle automatique du site en production
 ├── appliquer.sh                ← installation / contrôle / restauration
 ├── fichiers/                   ← les 55 fichiers à jour (arborescence identique à l'app)
 └── preuves/
