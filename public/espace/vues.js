@@ -455,43 +455,43 @@ window.VUES = (() => {
     });
   }
 
-  // ---------------------------------------------------------------- thème
+  // ---------------------------------------------------------------- apparence (charte imposée)
   async function theme(conteneur, etat) {
-    conteneur.innerHTML = chargement('Chargement de votre thème…');
-    const fiche = await API.get('/api/merchant/venue');
-    const actuel = fiche.theme || 'vert_blanc';
-    let choisi = actuel;
-    const carte = (cle) => {
-      const definition = THEMES.DEFINITIONS[cle];
-      const a = definition.apercu;
-      return `<button class="theme-choix" type="button" data-theme-choix="${cle}" aria-pressed="${cle === choisi}">
-        <div class="echantillon" style="background:${a.fond};border-color:${a.bord}">
-          <div class="gauche">
-            <div class="barre-ech" style="background:${a.texte};width:70%"></div>
-            <div class="barre-ech" style="background:${a.bord};width:90%"></div>
-            <div class="barre-ech" style="background:${a.accent};width:45%;height:12px"></div>
-          </div>
-          <div style="background:${a.accent}"></div>
-        </div>
-        <div class="nom-theme">${echapper(definition.libelle)}</div>
-        <div class="desc">${echapper(definition.description)}</div>
-      </button>`;
-    };
-    conteneur.innerHTML = `
+    conteneur.innerHTML = chargement('Chargement de votre apparence…');
+    const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
+    const style = `
       <div class="entete-page"><div><div class="fil">Paramètres</div><h1>Apparence</h1>
-        <p class="petit-texte">Le thème s’applique à votre espace et au menu de vos clients. La sécurité et les fonctions restent identiques.</p></div></div>
+        <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
       <div class="carte">
-        <h2>Choisissez votre thème</h2>
-        <div class="themes">${Object.keys(THEMES.DEFINITIONS).map(carte).join('')}</div>
-        <div class="separation"></div>
-        <div class="message info" id="apercu-info">Aperçu en direct : cliquez sur un thème pour le voir appliqué, puis validez.</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button class="bouton" type="button" id="valider-theme">Valider ce thème</button>
-          <button class="bouton discret" type="button" id="annuler-theme">Revenir au thème enregistré</button>
+        <h2>Couleurs de la plateforme</h2>
+        <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0">
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.accentColor};border:1px solid var(--bord)"></div>
+            <small>Accent<br><span class="mono">${echapper(charte.accentColor)}</span></small>
+          </div>
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.backgroundColor};border:1px solid var(--bord)"></div>
+            <small>Fond<br><span class="mono">${echapper(charte.backgroundColor)}</span></small>
+          </div>
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.priceColor};border:1px solid var(--bord)"></div>
+            <small>Prix<br><span class="mono">${echapper(charte.priceColor)}</span></small>
+          </div>
         </div>
+        <p class="petit-texte">Version de la charte : ${Number(charte.charteVersion || 1)}.</p>
       </div>
       <div class="carte">
-        <h2>Aperçu de votre menu</h2>
+        <h2>Ce que vous personnalisez vous-même</h2>
+        <ul style="margin:0 0 0 18px">
+          <li>Le nom, la description et l’adresse de votre établissement.</li>
+          <li>Votre logo et vos photos de produits.</li>
+          <li>Vos catégories, vos prix et la disponibilité de vos plats.</li>
+        </ul>
+        <p class="petit-texte" style="margin-top:10px">La couleur des boutons, des menus, des tableaux et des pages de connexion reste celle du PDG.</p>
+      </div>
+      <div class="carte">
+        <h2>Aperçu de votre menu public</h2>
         <div style="max-width:360px;border:1px solid var(--bord);border-radius:14px;overflow:hidden">
           <div style="padding:16px;background:var(--accent);color:var(--sur-accent)">
             <div style="font-weight:700">${echapper(etat.etablissement?.name || 'Votre établissement')}</div>
@@ -500,36 +500,15 @@ window.VUES = (() => {
           <div style="padding:14px;background:var(--carte)">
             <div style="font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texte-doux)">Grillades</div>
             <div style="display:flex;justify-content:space-between;margin-top:8px">
-              <span>Poulet braisé</span><strong>2 500 FCFA</strong></div>
+              <span>Poulet braisé</span><strong style="color:var(--prix)">2 500 FCFA</strong></div>
             <div style="display:flex;justify-content:space-between;margin-top:6px;color:var(--texte-doux)">
-              <span>Poisson grillé</span><strong>3 000 FCFA</strong></div>
+              <span>Poisson grillé</span><strong style="color:var(--prix)">3 000 FCFA</strong></div>
             <button class="bouton petit" type="button" style="margin-top:14px;pointer-events:none">Commander</button>
           </div>
         </div>
       </div>`;
-
-    const appliquer = (cle) => {
-      choisi = cle;
-      THEMES.appliquer(cle);
-      conteneur.querySelectorAll('[data-theme-choix]').forEach((bouton) => {
-        bouton.setAttribute('aria-pressed', String(bouton.dataset.themeChoix === cle));
-      });
-      conteneur.querySelector('#apercu-info').textContent = cle === actuel
-        ? 'Aperçu en direct : ce thème est déjà enregistré.'
-        : `Aperçu en direct du thème « ${THEMES.DEFINITIONS[cle].libelle} ». Cliquez sur « Valider ce thème » pour le conserver.`;
-    };
-    conteneur.querySelectorAll('[data-theme-choix]').forEach((bouton) => bouton.addEventListener('click', () => appliquer(bouton.dataset.themeChoix)));
-    conteneur.querySelector('#annuler-theme').addEventListener('click', () => appliquer(actuel));
-    conteneur.querySelector('#valider-theme').addEventListener('click', async () => {
-      const bouton = conteneur.querySelector('#valider-theme');
-      bouton.disabled = true;
-      try {
-        await API.put('/api/merchant/theme', { theme: choisi });
-        message('Thème enregistré. Il sera appliqué à votre prochaine connexion.', 'succes');
-        await theme(conteneur, etat);
-      } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
-    });
-    THEMES.appliquer(choisi);
+    conteneur.innerHTML = style;
+    if (window.CHARTE) await window.CHARTE.charger();
   }
 
   // ---------------------------------------------------------------- mon compte

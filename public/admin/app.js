@@ -36,6 +36,8 @@ window.Admin = (() => {
 
   function appliquerBranding(branding) {
     if (!branding) return;
+    // La charte du PDG prime : elle fixe accent, fond et couleur des prix partout.
+    if (window.CHARTE) window.CHARTE.appliquer(branding);
     const racine = document.documentElement.style;
     if (/^#[0-9a-f]{6}$/i.test(branding.accentColor || '')) racine.setProperty('--accent', branding.accentColor);
     if (/^#[0-9a-f]{6}$/i.test(branding.backgroundColor || '')) racine.setProperty('--fond', branding.backgroundColor);
@@ -48,8 +50,8 @@ window.Admin = (() => {
   // ---------------------------------------------------------------- navigation
   const ROUTES = {
     'tableau-de-bord': { titre: 'Tableau de bord', rendu: () => Vues.tableauDeBord() },
-    'commercants': { titre: 'Commerçants', rendu: (parametres) => Vues.commercants(parametres) },
-    'commercants-fiche': { titre: 'Fiche commerçant', rendu: (parametres) => Vues.ficheCommercant(parametres[0]) },
+    'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
+    'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
     'gestionnaires': { titre: 'Gestionnaires', rendu: () => Vues.gestionnaires() },
     'qr': { titre: 'QR codes & scans', rendu: () => Vues.qr() },
     'annonces': { titre: 'Annonces', rendu: (parametres) => Vues.annonces(parametres) },
@@ -60,7 +62,7 @@ window.Admin = (() => {
 
   function lireRoute() {
     const brut = (window.location.hash || '#/tableau-de-bord').replace(/^#\//, '');
-    // La requête (?statut=pending) est séparée du chemin : sinon « commercants?statut=… »
+    // La requête (?statut=pending) est séparée du chemin : sinon « marchands?statut=… »
     // ne correspondrait à aucune route et l'utilisateur retomberait sur le tableau de bord.
     const [chemin, requete] = brut.split('?');
     const [nom, ...chemins] = chemin.split('/');
@@ -70,7 +72,7 @@ window.Admin = (() => {
 
   function surligner(nom) {
     document.querySelectorAll('#nav a').forEach((lien) => {
-      const actif = lien.dataset.vue === nom || (nom === 'commercants-fiche' && lien.dataset.vue === 'commercants');
+      const actif = lien.dataset.vue === nom || (nom === 'marchands-fiche' && lien.dataset.vue === 'marchands');
       lien.classList.toggle('actif', actif);
     });
   }
@@ -79,7 +81,7 @@ window.Admin = (() => {
   function accueilSelonDroits() {
     const detient = (code) => etat.isAdmin || etat.permissions.has(code);
     if (detient('stats.view_platform')) return null;
-    if (detient('merchants.view')) return '#/commercants';
+    if (detient('merchants.view')) return '#/marchands';
     if (detient('qr.view_all')) return '#/qr';
     if (detient('announcements.manage')) return '#/annonces';
     if (detient('audit.view')) return '#/historique';
@@ -159,6 +161,7 @@ window.Admin = (() => {
 
   // ---------------------------------------------------------------- démarrage
   async function demarrer() {
+    if (window.CHARTE) { await window.CHARTE.charger(); window.CHARTE.surveiller(); }
     const page = new URLSearchParams(window.location.search);
     if (page.get('expire')) {
       // Session expirée côté API : on revient à la connexion avec un message explicite.

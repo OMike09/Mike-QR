@@ -224,8 +224,10 @@ Fichier de résultats : `tools/captures-phase5/resultats.json`.
   voir l'écran du personnel sans créer de compte. Un compte de personnel créé par la recette est
   supprimé avec son établissement : le gérant doit le recréer s'il veut le retrouver.
 - Ancienne construction (`qr-studio`, colis des missions précédentes, captures et sauvegardes
-  d'alors) : **déplacée dans `_archive-ancienne-construction/`**, pas supprimée, pour libérer la
-  racine du projet. Elle n'est ni lue ni modifiée par la nouvelle application.
+  d'alors) : d'abord déplacée dans `_archive-ancienne-construction/`, puis **supprimée le
+  30 novembre 2026** avec l'accord de l'utilisateur, pour libérer la racine du projet. Les
+  documents sont conservés dans `ANCIENNE-CONSTRUCTION-RAPPORTS/`, les données de l'ancienne base
+  dans `audit/`. Elle n'était ni lue ni modifiée par la nouvelle application.
 - Migrations appliquées : `001` → `011` (11 au total), empreintes vérifiées par `migrate.js`.
 - Archive livrée : `OYMIKE-PHASE5-COMMANDES-PERSONNEL-2026-11-29.zip`, 274 fichiers. Son empreinte
   SHA-256 n'est **pas** recopiée ici : elle est dans `OYMIKE-PHASE5-SHA256.txt`, livré à côté de

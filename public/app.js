@@ -126,6 +126,11 @@
   });
   window.addEventListener('appinstalled', () => { $('#installer').hidden = true; });
 
+  // Charte du PDG : appliquée dès l'ouverture, puis suivie (un changement se voit sans recharger).
+  if (window.CHARTE) {
+    window.CHARTE.charger().then(() => window.CHARTE.surveiller());
+  }
+
   // ---------------------------------------------------------------- PWA : version + mises à jour
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', async () => {

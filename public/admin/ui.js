@@ -16,6 +16,9 @@ window.UI = (() => {
   const ETATS = {
     active: ['Actif', 'actif'], pending: ['En attente', 'attente'], refused: ['Refusé', 'refuse'],
     suspended: ['Suspendu', 'suspendu'], archived: ['Archivé', 'archive'], blocked: ['Bloqué', 'refuse'],
+    // « activated » = validé par l'administration ET QR d'activation utilisé par le marchand.
+    activated: ['Activé', 'actif'], used: ['Utilisé', 'actif'], revoked: ['Révoqué', 'refuse'],
+    pending_activation: ['En attente d’activation', 'attente'],
     published: ['Publiée', 'actif'], draft: ['Brouillon', 'attente'], expired: ['Expirée', 'refuse'],
     open: ['Ouverte', 'attente'], paid: ['Payée', 'actif'], unpaid: ['Non payée', 'suspendu'],
     partial: ['Partielle', 'info'], confirmed: ['Confirmée', 'actif'], cancelled: ['Annulée', 'refuse'],

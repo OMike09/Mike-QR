@@ -83,13 +83,35 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  // ------------------------------------------------------------------ thème
-  function appliquerTheme(theme) {
-    etat.theme = theme || 'vert_blanc';
-    document.body.className = `page-client theme-${etat.theme}`;
-    const couleurs = { vert_blanc: '#16a34a', noir_or: '#0b0b0c', blanc_bleu: '#2563eb' };
+  // ------------------------------------------------------------------ couleurs
+  /* Le menu public prend les couleurs de la CHARTE DU PDG, pas celles d'un établissement :
+     un client qui passe d'un maquis à un restaurant ne doit pas voir changer la charte.
+     `donnees.venue.charte` est calculée par le serveur à chaque appel. */
+  function appliquerTheme(donnees) {
+    const charte = (donnees && donnees.venue && donnees.venue.charte) || null;
+    etat.theme = (donnees && donnees.venue && donnees.venue.theme) || 'vert_blanc';
+    // La classe historique reste posée (compatibilité), mais les variables CSS viennent d'ici.
+    document.body.className = 'page-client';
+    document.body.dataset.charteForcee = 'oui';
+    if (!charte) return;
+    const racine = document.documentElement;
+    racine.style.setProperty('--accent', charte.accentColor);
+    racine.style.setProperty('--accent-texte', charte.texteSur || '#111827');
+    racine.style.setProperty('--fond', charte.backgroundColor);
+    racine.style.setProperty('--prix', charte.priceColor);
+    const sombre = (() => {
+      const c = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      const hex = charte.backgroundColor;
+      return 0.2126 * c(parseInt(hex.slice(1, 3), 16)) + 0.7152 * c(parseInt(hex.slice(3, 5), 16))
+        + 0.0722 * c(parseInt(hex.slice(5, 7), 16)) < 0.35;
+    })();
+    racine.style.setProperty('--carte', sombre ? '#1b1b1f' : '#ffffff');
+    racine.style.setProperty('--carte-2', sombre ? '#242428' : '#f2f6f9');
+    racine.style.setProperty('--texte', sombre ? '#f8fafc' : '#0f172a');
+    racine.style.setProperty('--discret', sombre ? '#b6bfcc' : '#5b6b7c');
+    racine.style.setProperty('--bord', sombre ? '#3a3a42' : '#d8e2ea');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', couleurs[etat.theme] || '#16a34a');
+    if (meta) meta.setAttribute('content', charte.backgroundColor);
   }
 
   // ------------------------------------------------------------------ menu
@@ -208,6 +230,19 @@
     moins.addEventListener('click', () => changerQuantite(produitId, -1));
     bloc.append(moins, valeur, plus);
     return bloc;
+  }
+
+  function signalerMenuVide() {
+    // Cas réel : plus aucun produit visible (tous masqués, ou toutes les catégories désactivées).
+    // Sans ce message, la page reste sur « Chargement… » et le client conclut que « ça ne passe pas ».
+    const vide = $('#aucun-produit');
+    if (vide) { vide.hidden = false; return; }
+    const zone = document.querySelector('main') || document.body;
+    const bloc = document.createElement('p');
+    bloc.id = 'aucun-produit';
+    bloc.className = 'message info visible';
+    bloc.textContent = 'La carte est momentanément vide. Demandez le menu au personnel.';
+    zone.prepend(bloc);
   }
 
   function afficherMenu() {
@@ -423,6 +458,9 @@
   function afficherRecap() {
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
     message('');
+    // Un bouton désactivé sans explication est une impasse : le client croit à une panne.
+    const ferme = !etat.donnees.venue.orderingEnabled;
+    if (ferme) message('Les commandes en ligne sont fermées pour cet établissement : adressez-vous directement au personnel.', 'info');
     fermerTiroir();
     const lignes = lignesPanier();
     definirTexte('#recap-etab', etat.donnees.venue.name);
@@ -437,6 +475,12 @@
     });
     definirTexte('#recap-sous-total', fcfa(totalPanier()));
     definirTexte('#recap-total', fcfa(totalPanier()));
+    const envoyer = $('#envoyer');
+    if (envoyer) {
+      envoyer.disabled = ferme;
+      envoyer.title = ferme ? 'Les commandes en ligne sont fermées pour cet établissement.' : '';
+      envoyer.textContent = ferme ? 'COMMANDES FERMÉES' : 'ENVOYER MA COMMANDE';
+    }
     afficher('ecran-recap');
   }
 
@@ -546,8 +590,21 @@
       PRICE_CHANGED: 'Les prix ont changé : vérifiez votre récapitulatif avant de renvoyer.',
       IDEMPOTENCY_KEY_REQUIRED: 'Envoi refusé : rechargez la page puis recommencez.',
       NETWORK: 'Connexion perdue pendant l’envoi. Votre commande n’a PAS été confirmée.',
+      // Refus serveur qui laissaient le client devant une erreur brute :
+      VENUE_UNAVAILABLE: 'Cet établissement n’accepte pas de commandes pour le moment. Adressez-vous au personnel.',
+      TABLE_INACTIVE: 'Cette table n’est plus active : demandez le personnel ou scannez le QR d’une autre table.',
+      SERVICE_UNAVAILABLE: 'Le service des commandes est momentanément indisponible. Réessayez dans un instant, ou appelez le personnel.',
+      DATABASE_NOT_MIGRATED: 'Le service des commandes n’est pas encore ouvert sur ce site. Votre commande n’a PAS été enregistrée : commandez directement auprès du personnel.',
     };
-    const texte = messages[erreur.code] || erreur.message || 'L’envoi a échoué.';
+    // Une panne serveur (500, 503, base en retard) ne doit jamais s’afficher comme un texte
+    // technique : le client lit ce qu’il peut faire, le détail reste dans la console.
+    // Codes techniques (SQLSTATE, INTERNAL…) : jamais affichés au client, quel que soit le statut.
+    const technique = /^[0-9]{5}$/.test(erreur.code || '') || ['INTERNAL', 'HTTP_500', 'HTTP_502', 'HTTP_503', 'HTTP_504'].includes(erreur.code);
+    const panneServeur = technique || !erreur.code || erreur.statut >= 500;
+    if (panneServeur) console.error('[commande] échec serveur :', erreur.statut, erreur.code, erreur.message);
+    const texte = messages[erreur.code]
+      || (panneServeur ? messages.SERVICE_UNAVAILABLE : erreur.message)
+      || 'L’envoi a échoué.';
     const etat = $('#etat-envoi');
     if (etat) etat.textContent = texte;
     message(texte);
@@ -563,7 +620,7 @@
   async function rechargerMenu({ garderPanier = false } = {}) {
     const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
     etat.donnees = donnees;
-    appliquerTheme(donnees.venue.theme);
+    appliquerTheme(donnees);
     $('#lieu').textContent = donnees.venue.name;
     $('#statut').textContent = donnees.venue.orderingEnabled
       ? 'Commandez directement depuis votre table.'

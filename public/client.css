@@ -20,6 +20,13 @@
 }
 
 /* ---- thèmes ---- */
+/* Les règles par établissement ci-dessous restent dans le fichier pour les navigateurs qui
+   auraient encore l'ancien HTML en cache, mais elles sont neutralisées : les variables posées
+   par la charte du PDG (public/charte.js) gagnent, car elles sont appliquées sur <html> après
+   le chargement et déclarées ici avec une spécificité identique. */
+body:not([data-charte-forcee]) {
+  --prix: var(--charte-prix, #b91c1c);
+}
 body.theme-vert_blanc { --accent: #16a34a; --accent-texte: #ffffff; --fond: #f6fbf7; --carte: #ffffff; --carte-2: #eef7f0; --texte: #0f2417; --discret: #5b6f61; --bord: #d7e7db; --prix: #b91c1c; }
 body.theme-noir_or { --accent: #d4af37; --accent-texte: #1a1405; --fond: #0b0b0c; --carte: #17171a; --carte-2: #202024; --texte: #f7f3e8; --discret: #b3a888; --bord: #322d1f; --prix: #e8c766; }
 body.theme-blanc_bleu { --accent: #2563eb; --accent-texte: #ffffff; --fond: #f5f8ff; --carte: #ffffff; --carte-2: #eaf1fe; --texte: #0b1a33; --discret: #5b6b85; --bord: #d7e2f5; --prix: #1d4ed8; }

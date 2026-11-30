@@ -160,6 +160,9 @@ button, .bouton {
 button:hover, .bouton:hover { border-color: #475569; }
 button:disabled { opacity: .55; cursor: progress; }
 button.principal, .bouton.principal { background: var(--accent); color: #1f2937; border-color: transparent; font-weight: 650; }
+/* Le texte posé sur la couleur du PDG est calculé (noir ou blanc) par public/charte.js :
+   une charte sombre garde ainsi des boutons lisibles. */
+button.principal, .bouton.principal { color: var(--sur-accent, #1f2937); }
 button.danger, .bouton.danger { background: rgba(248, 113, 113, .14); color: #fca5a5; border-color: rgba(248, 113, 113, .4); }
 button.secondaire, .bouton.secondaire { background: transparent; }
 button.petit, .bouton.petit { min-height: 34px; padding: 0 11px; font-size: .8rem; border-radius: 8px; }
@@ -199,7 +202,18 @@ dialog.modale[open] { display: flex; flex-direction: column; }
 .modale-corps { display: flex; flex-direction: column; gap: 12px; padding: 20px; overflow-y: auto; margin: 0; }
 .modale-corps h2 { margin: 0; font-size: 1.05rem; }
 .modale-corps p { margin: 0; color: var(--texte-doux); font-size: .9rem; line-height: 1.55; }
+.modale-large { max-width: 700px; width: calc(100% - 32px); }
 .modale-actions { display: flex; gap: 10px; justify-content: flex-end; padding-top: 6px; }
+/* Actions d'une FICHE (hors modale) : elles restent à leur taille naturelle, alignées à gauche.
+   Sans cette règle, le style des boutons de modale les étirait sur toute la largeur. */
+.actions-fiche { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; padding-top: 14px; }
+.actions-fiche button {
+  flex: 0 0 auto; width: auto; min-width: 0; padding: 9px 16px; font-size: .88rem; border-radius: 10px;
+}
+@media (max-width: 640px) {
+  .actions-fiche { flex-direction: column; }
+  .actions-fiche button { width: 100%; }
+}
 .modale-actions button { flex: 0 0 auto; min-width: 120px; }
 body.modale-ouverte { overflow: hidden; }
 

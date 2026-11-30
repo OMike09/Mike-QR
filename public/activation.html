@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Activation de l’espace marchand — Mike Digital</title>
+  <link rel="icon" href="/icons/icone-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/espace/espace.css">
+  <script src="/charte.js"></script>
+</head>
+<body>
+  <a href="#contenu" class="evitement">Aller au contenu</a>
+  <main class="page-publique" id="contenu" style="padding-top:18px">
+    <div class="marque" style="margin-bottom:16px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>
+      Mike Digital · Activation du marchand
+    </div>
+
+    <section class="carte-publique large" id="bloc-activation">
+      <h1>Activer mon espace marchand</h1>
+      <p class="petit-texte">Cette page s’ouvre quand vous scannez le QR code remis par l’administration.
+        Saisissez ensuite le <strong>code secret</strong> qui l’accompagne. Sans ces deux éléments,
+        l’espace ne peut pas être ouvert.</p>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <div class="carte" id="etat-code" hidden>
+        <div id="etat-texte"></div>
+      </div>
+
+      <form id="form-activation" novalidate>
+        <div class="champ">
+          <label for="code">Code du QR (8 caractères)</label>
+          <input id="code" name="code" type="text" inputmode="latin" autocapitalize="none" autocomplete="off"
+                 spellcheck="false" maxlength="12" class="mono" style="letter-spacing:.14em;text-transform:lowercase">
+          <span class="petit-texte">Il est écrit sous le QR code. Si vous êtes arrivé par le QR, il est déjà rempli.</span>
+        </div>
+
+        <div class="champ">
+          <label for="secret">Code secret</label>
+          <input id="secret" name="secret" type="text" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="64" class="mono" style="letter-spacing:.2em">
+          <span class="petit-texte">8 chiffres, ou le jeton remis par l’administration. Ce code n’est jamais dans le QR :
+            c’est ce qui empêche quelqu’un qui photographie l’affiche d’ouvrir votre espace.</span>
+        </div>
+
+        <div class="champ">
+          <label for="password">Mot de passe de votre compte</label>
+          <div class="champ-mdp">
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="bouton-oeil" data-oeil="password" aria-label="Afficher le mot de passe">Afficher</button>
+          </div>
+          <span class="petit-texte">Celui que vous avez défini à l’inscription (ou remis par l’administration).</span>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+          <button class="bouton" type="submit" id="valider">Activer mon espace</button>
+          <a class="bouton discret" href="/">Retour à la connexion</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="carte-publique large" id="bloc-succes" hidden>
+      <h1>Espace activé</h1>
+      <p id="succes-texte"></p>
+      <ul class="petit-texte" style="margin-left:18px">
+        <li>Votre établissement est associé à votre compte.</li>
+        <li>Vous pouvez maintenant créer les QR codes de vos tables dans « Mes QR codes ».</li>
+        <li>Vous pouvez inviter votre gérant, vos serveurs et serveuses depuis « Mon équipe ».</li>
+      </ul>
+      <a class="bouton" href="/espace/" id="aller-espace">Ouvrir mon espace marchand</a>
+    </section>
+  </main>
+  <script src="/espace/ui.js"></script>
+  <script src="/activation.js"></script>
+</body>
+</html>

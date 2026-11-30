@@ -52,10 +52,10 @@ window.Vues = (() => {
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Chaque indicateur ouvre la liste correspondante.</p>
 
       <div class="grille-indicateurs">
-        ${carte('Commerçants', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, '#/commercants')}
-        ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', '#/commercants?statut=pending', 'alerte')}
-        ${carte('Commerçants actifs', d.merchants.active, 'Comptes en service', '#/commercants?statut=active')}
-        ${carte('Commerçants suspendus', d.merchants.suspended, 'Accès coupés', '#/commercants?statut=suspended', d.merchants.suspended ? 'danger' : '')}
+        ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, '#/marchands')}
+        ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', '#/marchands?statut=pending', 'alerte')}
+        ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', '#/marchands?statut=active')}
+        ${carte('Marchands suspendus', d.merchants.suspended, 'Accès coupés', '#/marchands?statut=suspended', d.merchants.suspended ? 'danger' : '')}
         ${carte('Gestionnaires', d.managers.total, `${d.managers.active} actif(s)`, '#/gestionnaires')}
         ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, '#/qr')}
         ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, '#/qr', 'accent')}
@@ -93,12 +93,12 @@ window.Vues = (() => {
         listeIndicateur(metric);
       });
     });
-    // Les cartes « commerçants » passent le filtre à la rubrique.
-    zone().querySelectorAll('a[href^="#/commercants?"]').forEach((lien) => {
+    // Les cartes « marchands » passent le filtre à la rubrique.
+    zone().querySelectorAll('a[href^="#/marchands?"]').forEach((lien) => {
       lien.addEventListener('click', (evenement) => {
         evenement.preventDefault();
         const statut = new URLSearchParams(lien.getAttribute('href').split('?')[1]).get('statut');
-        window.location.hash = `#/commercants?statut=${statut}`;
+        window.location.hash = `#/marchands?statut=${statut}`;
       });
     });
   }
@@ -126,8 +126,8 @@ window.Vues = (() => {
     </div>`;
   }
 
-  // ================================================================ COMMERÇANTS
-  async function commercants(parametres) {
+  // ================================================================ MARCHANDS
+  async function marchands(parametres) {
     const requete = new URLSearchParams((parametres && parametres[0]) || '');
     const filtres = {
       search: requete.get('recherche') || '', status: requete.get('statut') || 'all',
@@ -138,8 +138,9 @@ window.Vues = (() => {
 
     zone().innerHTML = `
       <div class="bloc">
-        <div class="bloc-entete"><h2>Commerçants</h2>
+        <div class="bloc-entete"><h2>Marchands</h2>
           <div class="a-droite">
+            ${peut('merchants.validate') ? '<button type="button" class="principal" id="nouveau-marchand">Nouveau marchand</button>' : ''}
             <span class="badge-nombre">${compteurs.total} au total</span>
             <span class="badge-nombre">${compteurs.pending} en attente</span>
             <span class="badge-nombre">${compteurs.active} actifs</span>
@@ -147,7 +148,7 @@ window.Vues = (() => {
           </div>
         </div>
 
-        <form class="filtres" id="filtres-commercants">
+        <form class="filtres" id="filtres-marchands">
           <label class="champ"><span>Rechercher</span>
             <input type="search" name="recherche" value="${echapper(filtres.search)}" placeholder="Nom, e-mail, téléphone…"></label>
           <label class="champ"><span>Statut</span>
@@ -168,7 +169,7 @@ window.Vues = (() => {
         </form>
 
         ${tableau([
-          { titre: 'Commerçant', cle: 'display_name', rendu: (l) => `<strong>${echapper(l.display_name)}</strong><br>
+          { titre: 'Marchand', cle: 'display_name', rendu: (l) => `<strong>${echapper(l.display_name)}</strong><br>
               <span class="mono" style="color:#94a3b8">${echapper(l.username || l.email || '')}</span>` },
           { titre: 'Établissements', cle: 'venue_names', rendu: (l) => liste(l.venue_names).length ? echapper(liste(l.venue_names).join(', ')) : '<span style="color:#94a3b8">aucun</span>' },
           { titre: 'Ville(s)', cle: 'cities', rendu: (l) => echapper(liste(l.cities).join(', ')) },
@@ -177,26 +178,172 @@ window.Vues = (() => {
           { titre: 'Encaissé', cle: 'revenue', classe: 'nombre', rendu: (l) => argent(l.revenue) },
           { titre: 'Inscription', cle: 'created_at', rendu: (l) => dateJour(l.created_at) },
           { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-fiche="${l.id}">Ouvrir</button>` },
-        ], donnees.data, { messageVide: 'Aucun commerçant ne correspond à ces filtres.', cliquable: true })}
+        ], donnees.data, { messageVide: 'Aucun marchand ne correspond à ces filtres.', cliquable: true })}
       </div>`;
 
-    const formulaire = document.getElementById('filtres-commercants');
+    const formulaire = document.getElementById('filtres-marchands');
     formulaire.addEventListener('submit', (evenement) => {
       evenement.preventDefault();
       const donneesForm = new FormData(formulaire);
       const parametresRequete = new URLSearchParams();
       for (const [cle, valeur] of donneesForm.entries()) if (valeur) parametresRequete.set(cle, valeur);
-      window.location.hash = `#/commercants?${parametresRequete.toString()}`;
+      window.location.hash = `#/marchands?${parametresRequete.toString()}`;
     });
-    document.getElementById('reinitialiser').addEventListener('click', () => { window.location.hash = '#/commercants'; });
-    const ouvrir = (ligne) => { window.location.hash = `#/commercants-fiche/${ligne.id}`; };
+    document.getElementById('reinitialiser').addEventListener('click', () => { window.location.hash = '#/marchands'; });
+    const boutonNouveau = document.getElementById('nouveau-marchand');
+    if (boutonNouveau) boutonNouveau.addEventListener('click', () => formulaireNouveauMarchand());
+    const ouvrir = (ligne) => { window.location.hash = `#/marchands-fiche/${ligne.id}`; };
     lignesCliquables(zone(), donnees.data, ouvrir);
     zone().querySelectorAll('[data-fiche]').forEach((bouton) => {
-      bouton.addEventListener('click', () => { window.location.hash = `#/commercants-fiche/${bouton.dataset.fiche}`; });
+      bouton.addEventListener('click', () => { window.location.hash = `#/marchands-fiche/${bouton.dataset.fiche}`; });
     });
   }
 
-  async function ficheCommercant(id) {
+  /**
+   * Création d'un marchand : une fiche simple, puis le QR d'activation dans la foulée.
+   * Le gestionnaire doit détenir merchants.validate ; le serveur le vérifie de toute façon.
+   */
+  function formulaireNouveauMarchand() {
+    const existante = document.getElementById('modale-nouveau-marchand');
+    if (existante) existante.remove();
+    const boite = document.createElement('dialog');
+    boite.id = 'modale-nouveau-marchand';
+    boite.className = 'modale';
+    boite.innerHTML = `
+      <form class="modale-corps" id="form-nouveau-marchand">
+        <h2>Nouveau marchand</h2>
+        <p class="aide">Le compte est créé « en attente d’activation ». Le QR d’activation est généré juste après.</p>
+        <div class="duo">
+          <label class="champ"><span>Nom du responsable *</span><input name="displayName" required minlength="3" maxlength="80" autocomplete="name"></label>
+          <label class="champ"><span>Téléphone</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="07 07 00 00 00"></label>
+        </div>
+        <div class="duo">
+          <label class="champ"><span>Identifiant de connexion *</span><input name="username" maxlength="40" autocomplete="username" placeholder="maquis.le.baobab"></label>
+          <label class="champ"><span>E-mail</span><input name="email" type="email" maxlength="120" autocomplete="email"></label>
+        </div>
+        <div class="duo">
+          <label class="champ"><span>Nom de l’établissement</span><input name="venueName" maxlength="120" placeholder="Maquis Le Baobab"></label>
+          <label class="champ"><span>Ville</span><input name="city" maxlength="60" value="Abidjan"></label>
+        </div>
+        <label class="champ"><span>Mot de passe initial *</span>
+          <input name="password" type="password" required minlength="10" autocomplete="new-password">
+          <small>10 caractères minimum, une lettre et un chiffre. Le marchand pourra le changer.</small></label>
+        <p class="message" id="message-nouveau" role="alert"></p>
+        <div class="modale-actions">
+          <button type="button" class="secondaire" data-fermer>Annuler</button>
+          <button type="submit" class="principal">Créer le marchand</button>
+        </div>
+      </form>`;
+    document.body.appendChild(boite);
+    boite.querySelector('[data-fermer]').onclick = () => boite.remove();
+    boite.querySelector('#form-nouveau-marchand').addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const formulaire = evenement.currentTarget;
+      const bouton = formulaire.querySelector('button[type="submit"]');
+      const donnees = Object.fromEntries(new FormData(formulaire).entries());
+      bouton.disabled = true;
+      bouton.textContent = 'Création…';
+      try {
+        const cree = await API.post('/api/admin/merchants', donnees);
+        boite.remove();
+        // Le marchand est créé : on ouvre sa fiche, où le QR d'activation s'obtient en un clic.
+        // Enchaînement : on ouvre sa fiche, où le bouton de génération est prêt.
+        window.location.hash = `#/marchands-fiche/${cree.id}`;
+      } catch (erreur) {
+        message(document.getElementById('message-nouveau'), erreur.message, 'erreur');
+        bouton.disabled = false;
+        bouton.textContent = 'Créer le marchand';
+      }
+    });
+    boite.showModal();
+  }
+
+  /**
+   * Affichage du code fraîchement généré : le code public, le code secret et le code de secours.
+   * C'est le SEUL moment où ils sont visibles. Rien n'est écrit dans le journal du navigateur.
+   */
+  function afficherCodeGenere(marchand, donnees) {
+    const existante = document.getElementById('modale-activation-code');
+    if (existante) existante.remove();
+    const boite = document.createElement('dialog');
+    boite.id = 'modale-activation-code';
+    boite.className = 'modale modale-large';
+    // Mise en page volontairement en colonne et en styles locaux : le QR ne doit jamais
+    // chevaucher les codes, quelle que soit la largeur de l'écran.
+    boite.innerHTML = `
+      <div class="modale-corps" style="max-width:640px">
+        <h2>QR d’activation de ${echapper(marchand)}</h2>
+        <p><strong>Notez ces deux codes maintenant :</strong> le code secret ne sera plus jamais affiché.
+          Remettez le QR au marchand et le code secret par un autre moyen (SMS, de vive voix).</p>
+        <div style="display:flex;justify-content:center;margin:14px 0">
+          <div style="width:200px;max-width:60%;background:#fff;padding:10px;border-radius:12px;border:1px solid var(--bord)">
+            <div style="width:100%">${donnees.qrSvg || ''}</div>
+          </div>
+        </div>
+        <div class="champ"><span>Code public (dans le QR)</span>
+          <input readonly value="${echapper(donnees.publicCode)}" class="mono"
+                 style="font-size:1.15rem;letter-spacing:.12em;text-align:center"></div>
+        <div class="champ"><span>Code secret (à saisir après le scan)</span>
+          <input readonly value="${echapper(donnees.secours)}" class="mono"
+                 style="font-size:1.5rem;letter-spacing:.3em;text-align:center"></div>
+        <div class="champ"><span>Jeton de sécurité (autre forme du même code)</span>
+          <input readonly value="${echapper(donnees.token)}" class="mono" style="font-size:.7rem"></div>
+        <p class="aide">Lien d’activation : <span class="mono">${echapper(donnees.url)}</span><br>
+          Valable jusqu’au ${dateHeure(donnees.expiresAt)}.</p>
+        <div class="actions-fiche">
+          <button type="button" class="secondaire" data-copie="public">Copier le code public</button>
+          <button type="button" class="secondaire" data-copie="secret">Copier le code secret</button>
+          <button type="button" class="principal" data-fermer>J’ai noté les codes</button>
+        </div>
+      </div>`;
+    document.body.appendChild(boite);
+    // Le SVG du serveur a une largeur fixe : on le rend fluide dans son cadre.
+    boite.querySelectorAll('svg').forEach((image) => {
+      image.style.width = '100%'; image.style.height = 'auto'; image.style.display = 'block';
+    });
+    boite.querySelector('[data-fermer]').onclick = () => boite.remove();
+    boite.querySelector('[data-copie="public"]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(donnees.publicCode);
+        boite.querySelector('[data-copie="public"]').textContent = 'Code public copié ✓';
+      } catch (_) { boite.querySelector('[data-copie="public"]').textContent = 'Copie impossible : notez-le'; }
+    };
+    boite.querySelector('[data-copie="secret"]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(donnees.secours);
+        boite.querySelector('[data-copie="secret"]').textContent = 'Code secret copié ✓';
+      } catch (_) { boite.querySelector('[data-copie="secret"]').textContent = 'Copie impossible : notez-le'; }
+    };
+    boite.showModal();
+  }
+
+  /** QR seul, en grand, pour l'impression : le code secret n'y figure jamais. */
+  function afficherQrActivation(marchand, qr) {
+    const existante = document.getElementById('modale-activation-qr');
+    if (existante) existante.remove();
+    const boite = document.createElement('dialog');
+    boite.id = 'modale-activation-qr';
+    boite.className = 'modale';
+    boite.innerHTML = `
+      <div class="modale-corps">
+        <h2>QR d’activation — ${echapper(marchand)}</h2>
+        <div style="width:300px;max-width:100%;margin:12px auto;background:#fff;padding:14px;border-radius:14px">${qr.svg}</div>
+        <p style="text-align:center">
+          <strong class="mono" style="font-size:1.3rem;letter-spacing:.2em">${echapper(qr.code)}</strong><br>
+          <span class="aide">Valable jusqu’au ${dateHeure(qr.expiresAt)}. Le marchand scanne ce QR, puis saisit le code secret remis séparément.</span>
+        </p>
+        <div class="modale-actions">
+          <button type="button" class="secondaire" data-imprimer>Imprimer</button>
+          <button type="button" class="principal" data-fermer>Fermer</button>
+        </div>
+      </div>`;
+    document.body.appendChild(boite);
+    boite.querySelector('[data-fermer]').onclick = () => boite.remove();
+    boite.querySelector('[data-imprimer]').onclick = () => window.print();
+    boite.showModal();
+  }
+
+  async function ficheMarchand(id) {
     const f = await API.get(`/api/admin/merchants/${id}`);
     const actions = [];
     if (peut('merchants.validate') && ['pending', 'refused'].includes(f.status)) {
@@ -216,7 +363,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete">
           <h2>${echapper(f.display_name)}</h2> ${etat(f.status)}
-          <div class="a-droite"><a class="bouton petit" href="#/commercants">← Tous les commerçants</a></div>
+          <div class="a-droite"><a class="bouton petit" href="#/marchands">← Tous les marchands</a></div>
         </div>
         <dl class="detail-liste">
           <div><dt>Identifiant</dt><dd class="mono">${echapper(f.username || '—')}</dd></div>
@@ -226,7 +373,15 @@ window.Vues = (() => {
           <div><dt>Dernière connexion</dt><dd>${dateHeure(f.last_login_at)}</dd></div>
           <div><dt>Motif du statut</dt><dd>${echapper(f.status_reason || '—')}</dd></div>
         </dl>
-        ${actions.length ? `<div class="modale-actions" style="justify-content:flex-start;padding-top:14px">${actions.join('')}</div>` : ''}
+        ${actions.length ? `<div class="actions-fiche">${actions.join('')}</div>` : ''}
+      </div>
+
+      <div class="bloc" id="bloc-activation">
+        <div class="bloc-entete"><h2>QR code d’activation</h2><span id="activation-etat"></span></div>
+        <p class="aide">Ce QR code est la seule porte d’entrée : sans lui, le marchand ne peut pas gérer son
+          établissement ni créer les QR codes de ses tables. Il contient un code public ; le code secret
+          qui l’accompagne est remis séparément et affiché une seule fois.</p>
+        <div id="activation-contenu"><p class="aide">Chargement…</p></div>
       </div>
 
       <div class="grille-indicateurs">
@@ -247,7 +402,7 @@ window.Vues = (() => {
           { titre: 'Scans', cle: 'scans', classe: 'nombre' },
           { titre: 'Commandes', cle: 'orders', classe: 'nombre', rendu: (l) => `${l.orders} <span style="color:#94a3b8">(${l.open_orders} en cours)</span>` },
           { titre: 'Encaissé', cle: 'revenue', classe: 'nombre', rendu: (l) => argent(l.revenue) },
-        ], f.venues, { messageVide: 'Ce commerçant n’a encore aucun établissement.' })}
+        ], f.venues, { messageVide: 'Ce marchand n’a encore aucun établissement.' })}
       </div>
 
       <div class="duo" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
@@ -269,16 +424,89 @@ window.Vues = (() => {
         </div>
       </div>`;
 
+    // ---------------------------------------------------------------- QR d'activation
+    const chargerActivation = async () => {
+      const fiche = await API.get(`/api/admin/merchants/${id}/activation`);
+      const zoneActivation = document.getElementById('activation-contenu');
+      const etatActivation = document.getElementById('activation-etat');
+      if (!zoneActivation) return;
+      const libelles = {
+        pending: ['En attente d’utilisation', 'badge'],
+        active: ['Actif', 'badge'],
+        used: ['Utilisé — espace activé', 'badge ok'],
+        revoked: ['Révoqué', 'badge danger'],
+        suspended: ['Suspendu', 'badge danger'],
+        expired: ['Expiré', 'badge danger'],
+        aucun: ['Aucun code', 'badge'],
+      };
+      const [libelle, classe] = libelles[fiche.etat] || ['Inconnu', 'badge'];
+      etatActivation.innerHTML = `<span class="${classe}">${echapper(libelle)}</span>`;
+      const boutons = [];
+      if (Admin.etat.isAdmin || peut('merchants.activation')) {
+        boutons.push(`<button type="button" class="principal" data-activation="generer">${fiche.courant ? 'Régénérer le QR d’activation' : 'Générer le QR d’activation'}</button>`);
+        if (fiche.courant) {
+          boutons.push('<button type="button" class="secondaire" data-activation="imprimer">Afficher / imprimer le QR</button>');
+          boutons.push('<button type="button" class="danger" data-activation="revoquer">Révoquer le code</button>');
+        }
+      }
+      const code = fiche.courant;
+      zoneActivation.innerHTML = code ? `
+        <dl class="detail-liste">
+          <div><dt>Code public (contenu du QR)</dt><dd class="mono">${echapper(code.public_code)}</dd></div>
+          <div><dt>Statut</dt><dd>${echapper(code.status)}</dd></div>
+          <div><dt>Délivré le</dt><dd>${dateHeure(code.issued_at)}</dd></div>
+          <div><dt>Valable jusqu’au</dt><dd>${code.expires_at ? dateHeure(code.expires_at) : '—'}</dd></div>
+          <div><dt>Utilisé le</dt><dd>${code.used_at ? dateHeure(code.used_at) : '—'}</dd></div>
+          <div><dt>Établissement associé</dt><dd>${echapper((f.venues.find((v) => v.id === code.venue_id) || {}).name || '—')}</dd></div>
+          <div><dt>Délivré par</dt><dd>${echapper(code.issued_by_name || '—')}</dd></div>
+          <div><dt>Tentatives</dt><dd>${Number(code.attempts || 0)}</dd></div>
+        </dl>
+        <div class="actions-fiche">${boutons.join('')}</div>
+        <p class="aide">Le code secret n’est plus affichable : il n’est jamais stocké en clair. S’il est perdu,
+          régénérez le QR (l’ancien est alors révoqué).</p>`
+        : `<p class="aide">Aucun QR d’activation n’a encore été délivré à ce marchand.</p>
+           <div class="actions-fiche">${boutons.join('')}</div>`;
+
+      zoneActivation.querySelectorAll('[data-activation]').forEach((bouton) => {
+        bouton.addEventListener('click', async () => {
+          const action = bouton.dataset.activation;
+          if (action === 'imprimer') {
+            const qr = await API.get(`/api/admin/merchants/${id}/activation/qr.svg`);
+            afficherQrActivation(f.display_name, qr);
+            return;
+          }
+          const configuration = action === 'generer'
+            ? { titre: 'Générer un QR d’activation ?', texte: 'Un nouveau code remplace l’ancien, qui est immédiatement révoqué. Le code secret sera affiché UNE SEULE FOIS.', libelle: 'Générer', motif: false, danger: false }
+            : { titre: 'Révoquer ce QR d’activation ?', texte: 'Le code cessera immédiatement de fonctionner. Le marchand devra en recevoir un nouveau.', libelle: 'Révoquer', motif: true, danger: true };
+          const accord = await confirmer(configuration);
+          if (!accord) return;
+          bouton.disabled = true;
+          try {
+            if (action === 'generer') {
+              const resultat = await API.post(`/api/admin/merchants/${id}/activation`, {});
+              afficherCodeGenere(f.display_name, resultat);
+            } else {
+              await API.post(`/api/admin/merchants/${id}/activation/revoke`, { motif: accord.motif });
+              message('QR d’activation révoqué.', 'succes');
+            }
+            await chargerActivation();
+          } catch (erreur) { message(erreur.message, 'erreur'); }
+          bouton.disabled = false;
+        });
+      });
+    };
+    await chargerActivation().catch(() => {});
+
     zone().querySelectorAll('button[data-action]').forEach((bouton) => {
       bouton.addEventListener('click', async () => {
         const action = bouton.dataset.action;
         const configuration = {
           active: f.status === 'suspended'
-            ? { titre: 'Réactiver ce compte ?', texte: 'Le commerçant pourra à nouveau se connecter immédiatement.', libelle: 'Réactiver', motif: false, danger: false }
+            ? { titre: 'Réactiver ce compte ?', texte: 'Le marchand pourra à nouveau se connecter immédiatement.', libelle: 'Réactiver', motif: false, danger: false }
             : { titre: 'Valider cette inscription ?', texte: 'Le compte passera en « actif » et pourra se connecter.', libelle: 'Valider', motif: false, danger: false },
           refused: { titre: 'Refuser cette inscription ?', texte: 'Le compte passera en « refusé » et ne pourra plus se connecter. Le motif est conservé.', libelle: 'Refuser', motif: true, danger: true },
           suspended: { titre: 'Suspendre ce compte ?', texte: 'Toutes les sessions ouvertes seront fermées immédiatement. Les commandes et l’historique sont conservés.', libelle: 'Suspendre', motif: true, danger: true },
-          archive: { titre: 'Supprimer ce commerçant ?', texte: 'Archivage sécurisé : le compte est fermé, mais aucune commande, aucun paiement et aucun historique n’est supprimé. Les données restent consultables.', libelle: 'Supprimer', motif: true, danger: true },
+          archive: { titre: 'Supprimer ce marchand ?', texte: 'Archivage sécurisé : le compte est fermé, mais aucune commande, aucun paiement et aucun historique n’est supprimé. Les données restent consultables.', libelle: 'Supprimer', motif: true, danger: true },
         }[action];
         const accord = await confirmer(configuration);
         if (!accord) return;
@@ -287,7 +515,7 @@ window.Vues = (() => {
         } else {
           await executer(bouton, () => API.post(`/api/admin/merchants/${id}/status`, { status: action, reason: accord.motif || '' }));
         }
-        await ficheCommercant(id);
+        await ficheMarchand(id);
       });
     });
   }
@@ -591,7 +819,7 @@ window.Vues = (() => {
         <p class="aide">Une annonce publiée est visible par le public choisi et dans l'espace des comptes concernés. Le suivi indique combien de destinataires l'ont consultée.</p>
         ${tableau([
           { titre: 'Titre', cle: 'title', rendu: (l) => `<strong>${echapper(l.title)}</strong><br><span style="color:#94a3b8;font-size:.78rem">${echapper((l.body || '').slice(0, 70))}${(l.body || '').length > 70 ? '…' : ''}</span>` },
-          { titre: 'Public', cle: 'audience', rendu: (l) => echapper({ merchants: 'Tous les commerçants', managers: 'Gestionnaires', selected_venues: `Établissements (${l.venue_count})` }[l.audience]) },
+          { titre: 'Public', cle: 'audience', rendu: (l) => echapper({ merchants: 'Tous les marchands', managers: 'Gestionnaires', selected_venues: `Établissements (${l.venue_count})` }[l.audience]) },
           { titre: 'Statut', cle: 'status', rendu: (l) => (l.expired ? etat('expired', 'Expirée') : etat(l.status)) },
           { titre: 'Publication', cle: 'published_at', rendu: (l) => (l.published_at ? dateHeure(l.published_at) : '—') },
           { titre: 'Expiration', cle: 'expires_at', rendu: (l) => (l.expires_at ? dateHeure(l.expires_at) : 'sans limite') },
@@ -626,7 +854,7 @@ window.Vues = (() => {
         </div>
         <label class="champ"><span>Public concerné</span>
           <select name="audience" id="audience">
-            <option value="merchants" ${annonce?.audience === 'merchants' ? 'selected' : ''}>Tous les commerçants</option>
+            <option value="merchants" ${annonce?.audience === 'merchants' ? 'selected' : ''}>Tous les marchands</option>
             <option value="managers" ${annonce?.audience === 'managers' ? 'selected' : ''}>Gestionnaires</option>
             <option value="selected_venues" ${annonce?.audience === 'selected_venues' ? 'selected' : ''}>Certains établissements</option>
           </select></label>
@@ -960,5 +1188,5 @@ window.Vues = (() => {
     });
   }
 
-  return { tableauDeBord, commercants, ficheCommercant, gestionnaires, qr, annonces, historique, parametres, monCompte };
+  return { tableauDeBord, marchands, ficheMarchand, gestionnaires, qr, annonces, historique, parametres, monCompte };
 })();

@@ -196,12 +196,30 @@ window.APP = (() => {
         classe: 'erreur',
       },
     };
-    const texte = textes[statut] || textes.pending;
+    // Cas nouveau (correction du 30/11) : le compte est validé mais le QR d'activation n'a pas
+    // encore été utilisé. Le message doit dire EXACTEMENT quoi faire, pas « attendez ».
+    const activation = etat.activation || {};
+    // « activated » = QR utilisé (accès ouvert) ; « active » sans QR = attente d'activation.
+    const enAttenteActivation = ['active', 'activated'].includes(statut) && !activation.active;
+    const texte = enAttenteActivation ? {
+      titre: 'Votre espace attend son QR d’activation',
+      texte: activation.message || 'Scannez le QR code d’activation remis par l’administration, puis saisissez le code secret qui l’accompagne.',
+      classe: 'avertissement',
+      activation: true,
+    } : (textes[statut] || textes.pending);
     document.getElementById('demarrage').innerHTML = `
       <div class="marque" style="margin-bottom:20px">${ICONE} Mike Digital · Espace marchand</div>
       <div class="carte-publique">
         <h1>${echapper(texte.titre)}</h1>
         <div class="message ${texte.classe}">${echapper(texte.texte)}</div>
+        ${texte.activation ? `<div class="separation"></div>
+        <p style="font-weight:600;margin-bottom:6px">Comment activer</p>
+        <ol style="margin:0 0 14px 20px;padding:0;font-size:.95rem">
+          <li>Scannez le QR code remis par l’administration.</li>
+          <li>Saisissez le code secret qui l’accompagne (8 chiffres).</li>
+          <li>Indiquez le mot de passe de votre compte.</li>
+        </ol>
+        <a class="bouton" href="/activation">Saisir mon code d’activation</a>` : ''}
         <div class="ligne-info"><dt>Établissement</dt><dd>${echapper(etab.name || '—')}</dd></div>
         <div class="ligne-info"><dt>Statut</dt><dd>${echapper((UI.STATUTS[statut] || {}).libelle || statut)}</dd></div>
         ${motif ? `<div class="ligne-info"><dt>Motif communiqué</dt><dd>${echapper(motif)}</dd></div>` : ''}
@@ -239,6 +257,7 @@ window.APP = (() => {
     etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif };
     etat.etablissement = donnees.etablissement;
     etat.acces = Boolean(donnees.acces);
+    etat.activation = donnees.activation || null;
 
     // L'état complet du compte (nom, permissions) vient de /api/merchant/me pour l'affichage.
     try {
@@ -247,6 +266,10 @@ window.APP = (() => {
       etat.compte.username = moi.username;
     } catch (_) { /* facultatif : l'écran fonctionne sans */ }
 
+    // La charte du PDG s'applique même quand l'accès est fermé : l'écran d'attente fait partie
+    // de l'application et doit être aux mêmes couleurs que le reste.
+    if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
+
     if (!etat.acces) {
       demarrage.hidden = false;
       ecranEtat();
@@ -254,7 +277,7 @@ window.APP = (() => {
     }
 
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
-    THEMES.appliquer(etat.etablissement?.theme || 'vert_blanc');
+    if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
     construireMenu();
@@ -289,7 +312,7 @@ window.APP = (() => {
         <a class="bouton secondaire" href="/?deconnexion=1">Se déconnecter</a></div>`;
       return;
     }
-    THEMES.appliquer((etat.etablissement && etat.etablissement.theme) || 'vert_blanc');
+    if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
     // Les droits effectifs d'abord, le menu ensuite : on n'affiche jamais une rubrique
