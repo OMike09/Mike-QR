@@ -3,22 +3,40 @@ Date : 30/11/2026 15:25:11 UTC
 Node : v20.20.2 — PostgreSQL : psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
 
 === npm test (20 fichiers, concurrence 1) ===
-# tests 263
-# pass 263
+# tests 264
+# pass 264
 # fail 0
-# duration_ms 117638.818381
 
 === Base de recette ===
  migrations appliquées : 17
 
 
 === Contrôle du colis lui-même ===
-Installation vierge (/tmp/verif-install) : copie de l'application, node_modules retiré,
-54 fichiers du colis appliqués, puis :
+Installation vierge : copie de l'application, node_modules retiré, fichiers du colis appliqués, puis :
   npm ci      -> added 19 packages, 0 vulnerability
-  npm test    -> # tests 263 | # pass 263 | # fail 0
+  npm test    -> # tests 264 | # pass 264 | # fail 0
 Le colis fonctionne donc seul, sans dépendre de l'environnement de mise au point.
 
 Défaut trouvé pendant ce contrôle : package-lock.json n'avait pas été régénéré après l'ajout de
 jsqr et pngjs, ce qui faisait échouer « npm ci ». package-lock.json est désormais inclus dans
 le colis et l'installation a été rejouée avec succès.
+
+
+=== Correctifs du 30/11, après le constat « je ne vois pas de changement » ===
+1. package.json : version 0.1.0 -> 0.6.5 (inchangée depuis la phase 1).
+2. /api/health : champs « phase », « revision » (RENDER_GIT_COMMIT), « demarreLe ».
+   Avant : un déploiement réussi et un déploiement resté en arrière étaient indiscernables.
+   Vérifié : voir preuves/sante-version-phase.txt
+3. public/sw.js : cache « md-v2 » -> « md-v3 », et précache de /qr-code.js, /espace/qr.js,
+   /espace/stocks.js. Sans cela, un navigateur déjà muni du service worker pouvait servir un
+   espace marchand SANS les rubriques QR public et Stocks : un déploiement réussi, invisible.
+4. test/19 : 24.7 vérifie ces trois points (version, phase, version de cache et précache).
+Suite complète après correctifs : 264 tests, 264 réussis, 0 échec.
+
+=== Stabilité de la suite (4 exécutions complètes consécutives) ===
+Avant correctif : 3 réussies, 1 échec (24.4) — le test créait une table dont le numéro était tiré
+au hasard parmi 80 valeurs ; deux appels rapprochés pouvaient tomber sur le même numéro, le serveur
+refusait légitimement, et le test recevait « undefined ».
+Après correctif (numéros balayés dans l'ordre, statut de création de QR accepté en 200 ou 201) :
+  3 exécutions complètes : 264 / 264, 0 échec.
+Un test doit échouer pour un défaut du code, jamais pour un tirage malheureux.

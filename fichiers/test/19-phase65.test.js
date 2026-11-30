@@ -545,9 +545,30 @@ test('22.8 — un stock à zéro alors que la commande est en cours : la seconde
 });
 
 // =================================================================== 23. parcours
+/**
+ * Crée une table et son QR, puis renvoie le code public.
+ *
+ * Le numéro est pris dans une plage haute, balayée dans l'ordre, et non tiré au hasard : deux
+ * appels rapprochés pouvaient tomber sur le même numéro (80 valeurs possibles), le serveur
+ * refusait alors la création — à juste titre — et le test recevait `undefined` au lieu d'une
+ * table. Constaté en recette : 1 échec sur 4 exécutions. Un test doit échouer pour un défaut du
+ * code, jamais pour un tirage malheureux.
+ */
+let numeroTableSuivant = 100;
 async function nouvelOuvrage() {
-  const t = await marchandA.post(`/api/venues/${venueA}/tables`, { number: 10 + Math.floor(Math.random() * 80), label: 'Table test', seats: 4 });
-  return (await marchandA.post(`/api/venues/${venueA}/tables/${t.body.data.id}/qr-code`, {})).body.data.public_code;
+  for (let essai = 0; essai < 50; essai += 1) {
+    const numero = numeroTableSuivant; numeroTableSuivant += 1;
+    const t = await marchandA.post(`/api/venues/${venueA}/tables`, { number: numero, label: `Table ${numero}`, seats: 4 });
+    if (t.status === 201 || t.status === 200) {
+      const qr = await marchandA.post(`/api/venues/${venueA}/tables/${t.body.data.id}/qr-code`, {});
+      // Le serveur répond 201 (création) ; accepter aussi 200 garde le test indifférent à ce
+      // détail de contrat, qui n'est pas ce qu'il vérifie.
+      assert.ok([200, 201].includes(qr.status), `QR de table non créé : ${JSON.stringify(qr.body)}`);
+      return qr.body.data.public_code;
+    }
+    assert.equal(t.body?.code, 'TABLE_NUMBER_TAKEN', `création de table refusée : ${JSON.stringify(t.body)}`);
+  }
+  throw new Error('Aucun numéro de table libre : la plage de test est épuisée.');
 }
 
 test('23.1 — service direct : Nouvelle → OK, servi → payée et terminée', async () => {
@@ -793,4 +814,26 @@ test('24.6 — un mot de passe provisoire est affiché une seule fois et impose 
     { identifier: 'gest65', password: provisoire });
   assert.equal(connexionProvisoire.status, 200, JSON.stringify(connexionProvisoire.body));
   assert.equal(connexionProvisoire.body.data.mustChangePassword, true);
+});
+
+test('24.7 — un déploiement est identifiable : la santé dit la version ET la phase', async () => {
+  // Constat de recette : /api/health renvoyait « version 0.1.0 » depuis la phase 1. Un colis
+  // déployé et un colis resté en arrière se ressemblaient donc exactement — impossible de dire
+  // si la 6.5 était en ligne. Ces trois champs rendent la réponse sans ambiguïté.
+  const sante = await client(base).get('/api/health');
+  assert.equal(sante.status, 200, JSON.stringify(sante.body));
+  assert.equal(sante.body.data.phase, '6.5');
+  assert.equal(sante.body.data.version, require('../package.json').version);
+  const [majeure, mineure] = sante.body.data.version.split('.');
+  assert.ok(Number(majeure) === 0 && Number(mineure) >= 6,
+    `la version doit refléter la phase livrée (reçu ${sante.body.data.version})`);
+  assert.match(sante.body.data.demarreLe, /^\d{4}-\d{2}-\d{2}T/, 'l’instant de démarrage est daté');
+
+  // Le service worker porte une version de cache propre à la 6.5 : sans cela, un navigateur déjà
+  // servi par l’ancien cache garderait un espace marchand sans les rubriques QR public et Stocks.
+  const sw = await client(base).get('/sw.js');
+  assert.match(sw.body, /md-v3/, 'le cache du service worker doit être versionné pour la 6.5');
+  for (const fichier of ['/espace/qr.js', '/espace/stocks.js', '/qr-code.js']) {
+    assert.ok(sw.body.includes(fichier), `${fichier} doit figurer dans le précache`);
+  }
 });

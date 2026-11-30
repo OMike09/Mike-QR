@@ -1,0 +1,16 @@
+{
+    "data": {
+        "ok": true,
+        "service": "mikedigital-qr",
+        "version": "0.6.5",
+        "env": "development",
+        "schema": {
+            "ok": true,
+            "migration": "\u00e0 jour",
+            "dernier": 17
+        },
+        "phase": "6.5",
+        "revision": null,
+        "demarreLe": "2026-11-30T15:42:04.072Z"
+    }
+}

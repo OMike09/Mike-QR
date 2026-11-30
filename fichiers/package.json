@@ -1,6 +1,6 @@
 {
   "name": "mikedigital-qr",
-  "version": "0.1.0",
+  "version": "0.6.5",
   "private": true,
   "description": "Plateforme QR multifonction multi-établissements — fondations (phase 1)",
   "type": "commonjs",

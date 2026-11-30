@@ -41,9 +41,9 @@
   <p class="sous">OYMIKE / MikeDigital — 30 novembre 2026 · stocks, parcours de commande, QR public, comptes, palette</p>
 
   <div class="grille">
-    <div class="chiffre"><strong class="ok">263 / 263</strong><span>tests réussis (exécution complète)</span></div>
+    <div class="chiffre"><strong class="ok">264 / 264</strong><span>tests réussis (exécution complète)</span></div>
     <div class="chiffre"><strong class="ok">19 / 19</strong><span>étapes de recette navigateur</span></div>
-    <div class="chiffre"><strong>54</strong><span>fichiers à appliquer</span></div>
+    <div class="chiffre"><strong>55</strong><span>fichiers à appliquer</span></div>
     <div class="chiffre"><strong>4</strong><span>migrations (014 → 017)</span></div>
   </div>
 
@@ -61,7 +61,7 @@ npm ci &amp;&amp; npm run migrate &amp;&amp; npm test</pre>
 
   <h2>Le seul critère d'acceptation</h2>
   <div class="panneau vert">
-    <code># tests 263</code> · <code># pass 263</code> · <code># fail 0</code><br>
+    <code># tests 264</code> · <code># pass 264</code> · <code># fail 0</code><br>
     <strong>Ne déployez pas avant d'avoir vu ce résultat sur votre machine.</strong>
   </div>
 
@@ -110,6 +110,15 @@ npm ci &amp;&amp; npm run migrate &amp;&amp; npm test</pre>
     <tr><td><code>preuves/</code></td><td>Sortie intégrale des tests, recette, migrations, 10 captures</td></tr>
     <tr><td><code>EMPREINTES-SHA256.txt</code></td><td>Contrôle d'intégrité après transfert</td></tr>
   </table>
+
+  <h2>« J'ai envoyé le colis mais je ne vois pas de changement »</h2>
+  <div class="carte">
+    <strong>Ouvrez <code>/api/health</code> sur votre application.</strong><br><br>
+    S'il ne contient pas <code>"phase": "6.5"</code>, le code n'est pas en ligne : le déploiement
+    n'a pas pris, le colis n'est pas en cause. S'il le contient et que vous ne voyez rien, c'est le
+    <strong>service worker</strong> de votre navigateur qui sert l'ancienne interface.<br><br>
+    <a href="VERIFIER-LE-DEPLOIEMENT.md">→ Procédure complète, en cinq étapes</a>
+  </div>
 
   <h2>Questions pour votre relecteur</h2>
   <ol>

@@ -14,8 +14,9 @@ OYMIKE-PHASE65-<date>/
 ├── OUVRIR-DABORD.html          ← page d'accueil, à double-cliquer
 ├── LIRE-MOI.md                 ← ce document
 ├── RAPPORT-PHASE-6.5.md        ← rapport complet : tests, recette, défauts, sécurité
+├── VERIFIER-LE-DEPLOIEMENT.md  ← « je ne vois pas de changement » : la marche à suivre
 ├── appliquer.sh                ← installation / contrôle / restauration
-├── fichiers/                   ← les 54 fichiers à jour (arborescence identique à l'app)
+├── fichiers/                   ← les 55 fichiers à jour (arborescence identique à l'app)
 └── preuves/
     ├── execution.txt                    npm test, versions, migrations
     ├── suite-complete-263-tests.txt     sortie intégrale de la suite
@@ -58,12 +59,12 @@ Pour revenir en arrière (les fichiers seulement) :
 ## 3. Ce qui est attendu à la fin
 
 ```
-# tests 263
-# pass 263
+# tests 264
+# pass 264
 # fail 0
 ```
 
-**Ne déployez pas avant d'avoir vu ce 263/263.** Si un test échoue, le colis n'est pas en cause
+**Ne déployez pas avant d'avoir vu ce 264/264.** Si un test échoue, le colis n'est pas en cause
 avant vérification : la sortie indique le fichier et la ligne.
 
 ---
