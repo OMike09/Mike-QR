@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suivi de commande — MikeDigital</title>
+<meta name="theme-color" content="#16a34a">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/client.css">
+</head>
+<body class="page-client theme-vert_blanc" data-vue="suivi">
+
+<div class="bandeau-reseau" id="bandeau-reseau" hidden>Hors ligne — le suivi se met à jour dès le retour du réseau.</div>
+
+<div class="suivi-page" id="suivi-page">
+  <header class="suivi-entete">
+    <p class="discret" id="suivi-etab">Suivi de commande</p>
+    <div class="suivi-numero" id="suivi-numero">—</div>
+    <div class="suivi-meta discret" id="suivi-meta"></div>
+    <div style="margin-top:10px"><span class="badge-statut" id="suivi-statut">Chargement…</span></div>
+  </header>
+
+  <p class="message" id="message" role="status" aria-live="polite"></p>
+
+  <ul class="etapes" id="etapes"></ul>
+
+  <div class="carte">
+    <div class="paiement-etat"><span>Total</span><strong id="suivi-total">—</strong></div>
+    <div class="paiement-etat"><span>Payé</span><span id="suivi-paye">—</span></div>
+    <div class="paiement-etat"><span>Reste à payer</span><strong id="suivi-reste">—</strong></div>
+    <div class="paiement-etat"><span>Statut du paiement</span><span id="suivi-statut-paiement">—</span></div>
+    <p class="discret" id="suivi-moyen"></p>
+  </div>
+
+  <div class="carte" id="carte-paiement" hidden>
+    <p class="titre-champ" style="font-weight:700">Comment souhaitez-vous payer ?</p>
+    <div class="paiements" id="choix-paiement"></div>
+    <p class="discret">Aucun paiement n’est prélevé ici : le règlement se fait au comptoir, et le statut n’est mis à jour que par le personnel.</p>
+  </div>
+
+  <h2 style="padding:6px 16px 0;font-size:1rem">Ma commande</h2>
+  <ul class="liste-recap" id="suivi-articles"></ul>
+
+  <div class="zone-annulation" id="zone-annulation" hidden>
+    <strong>Annuler cette commande</strong>
+    <p class="discret" id="annulation-politique"></p>
+    <div id="annulation-formulaire" hidden>
+      <textarea id="motif" rows="2" maxlength="300" placeholder="Motif (ex : erreur de commande)"></textarea>
+      <button type="button" class="bouton-danger" id="annuler" style="margin-top:10px">Demander l’annulation</button>
+    </div>
+    <p class="discret" id="annulation-etat"></p>
+  </div>
+
+  <p class="rappel" id="rappel"></p>
+</div>
+
+<script src="/suivi.js" defer></script>
+</body>
+</html>

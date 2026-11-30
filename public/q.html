@@ -5,29 +5,105 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Menu — MikeDigital</title>
 <meta name="theme-color" content="#0f172a">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/client.css">
 </head>
-<body class="page-menu">
-<main class="conteneur">
-  <header class="entete">
-    <h1 id="lieu">Chargement…</h1>
-    <p id="statut">Lecture de votre QR code…</p>
-    <div class="table-badge" id="table" hidden></div>
+<body class="page-client theme-vert_blanc" data-vue="menu">
+
+<!-- bandeau réseau : ne bloque jamais la commande, mais dit la vérité -->
+<div class="bandeau-reseau" id="bandeau-reseau" hidden>Hors ligne — vous pouvez consulter le menu, pas envoyer de commande.</div>
+
+<!-- ---------- écran 1 : menu ---------- -->
+<section class="ecran actif" id="ecran-menu">
+  <header class="entete-etab" id="entete-etab">
+    <div class="couverture" id="couverture" hidden><img alt="" id="couverture-img"></div>
+    <div class="identite">
+      <img class="logo" id="logo" alt="" hidden>
+      <div>
+        <h1 id="lieu">Chargement…</h1>
+        <p class="sous-titre" id="statut">Lecture de votre QR code…</p>
+        <div class="table-badge" id="table" hidden></div>
+      </div>
+    </div>
   </header>
 
+  <div class="barre-recherche" id="zone-recherche" hidden>
+    <input type="search" id="recherche" placeholder="Rechercher un plat, une boisson…"
+           autocomplete="off" enterkeyhint="search" aria-label="Rechercher un produit">
+    <button type="button" class="effacer" id="effacer-recherche" aria-label="Effacer la recherche" hidden>✕</button>
+  </div>
+
+  <nav class="categories" id="categories" aria-label="Catégories"></nav>
+
   <p class="message" id="message" role="status" aria-live="polite"></p>
-  <div id="menu"></div>
-</main>
 
-<div class="panier" id="panier" hidden>
-  <div class="ligne"><span id="resume-panier">0 article</span><span class="total" id="total-panier">0 F CFA</span></div>
-  <button type="button" class="principal" id="envoyer">Envoyer la commande</button>
-</div>
+  <div id="annonces"></div>
+  <div id="menu" class="liste-menu"></div>
+  <p class="vide" id="aucun-resultat" hidden></p>
+</section>
 
-<div class="drapeau-reseau" id="hors-ligne" role="status">Hors ligne : votre commande ne sera pas envoyée.</div>
+<!-- ---------- écran 2 : récapitulatif ---------- -->
+<section class="ecran" id="ecran-recap">
+  <header class="entete-vue">
+    <button type="button" class="retour" id="retour-recap" aria-label="Revenir au menu">←</button>
+    <h2>Vérifiez votre commande</h2>
+  </header>
 
-<script src="/menu.js" defer></script>
+  <div class="carte recap-etab">
+    <div><strong id="recap-etab"></strong></div>
+    <div class="discret" id="recap-table"></div>
+  </div>
+
+  <ul class="liste-recap" id="recap-articles"></ul>
+
+  <div class="carte total-carte">
+    <div class="ligne-total"><span>Sous-total</span><span id="recap-sous-total">0 FCFA</span></div>
+    <div class="ligne-total fort"><span>Total à payer</span><span id="recap-total">0 FCFA</span></div>
+    <p class="discret">Prix vérifiés en base par le serveur au moment de l’envoi.</p>
+  </div>
+
+  <form class="carte formulaire" id="formulaire" novalidate>
+    <p class="titre-champ">Vos informations <span class="discret">(facultatif — pour que le serveur vous appelle)</span></p>
+    <label for="nom">Votre nom</label>
+    <input id="nom" name="nom" autocomplete="name" maxlength="80" placeholder="Ex : Awa">
+    <label for="telephone">Téléphone</label>
+    <input id="telephone" name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ex : 07 00 00 00 00">
+    <label for="note">Note pour le personnel</label>
+    <textarea id="note" name="note" rows="2" maxlength="300" placeholder="Ex : sans piment, apporter la monnaie"></textarea>
+
+    <p class="titre-champ">Paiement</p>
+    <div class="paiements" id="paiements">
+      <label class="paiement"><input type="radio" name="paiement" value="cash" checked> <span>Espèces au comptoir</span></label>
+      <label class="paiement"><input type="radio" name="paiement" value="mobile_money"> <span>Mobile money (au comptoir)</span></label>
+    </div>
+    <p class="discret" id="paiement-note">Le paiement n’est jamais prélevé depuis cette page : il se règle auprès du personnel.</p>
+  </form>
+
+  <div class="barre-envoi">
+    <button type="button" class="bouton-envoyer" id="envoyer">ENVOYER MA COMMANDE</button>
+    <p class="discret centre" id="etat-envoi"></p>
+  </div>
+</section>
+
+<!-- ---------- écran 3 : confirmation ---------- -->
+<section class="ecran" id="ecran-confirmation">
+  <div class="confirmation">
+    <div class="coche">✓</div>
+    <h2>Commande envoyée</h2>
+    <p class="discret" id="confirme-detail">Le personnel vient de la recevoir.</p>
+    <div class="ticket">
+      <div class="ticket-numero" id="confirme-numero">—</div>
+      <div class="ticket-ligne"><span>Table</span><strong id="confirme-table">—</strong></div>
+      <div class="ticket-ligne"><span>Total</span><strong id="confirme-total">—</strong></div>
+      <div class="ticket-ligne"><span>Paiement</span><strong id="confirme-paiement">—</strong></div>
+      <div class="ticket-ligne discret" id="confirme-heure"></div>
+    </div>
+    <a class="bouton-principal" id="confirme-suivi" href="#">Suivre ma commande</a>
+    <button type="button" class="bouton-secondaire" id="confirme-retour">Commander autre chose</button>
+    <p class="discret centre">Conservez cette page ou le lien de suivi : il est le seul moyen de retrouver votre commande sans compte.</p>
+  </div>
+</section>
+
+<script src="/client.js" defer></script>
 </body>
 </html>

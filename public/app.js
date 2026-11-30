@@ -61,8 +61,11 @@
     evenement.preventDefault();
     effacerMessage();
 
-    const identifiant = champIdentifiant.value.trim();
-    const motDePasse = champMotDePasse.value;
+    // Les caractères invisibles (espaces insécables, marques de direction) sont retirés avant
+    // l'envoi : un copier-coller depuis un document ne doit pas empêcher la connexion.
+    const nettoyer = (texte) => String(texte).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '');
+    const identifiant = nettoyer(champIdentifiant.value).trim();
+    const motDePasse = nettoyer(champMotDePasse.value);
 
     if (!identifiant || !motDePasse) {
       afficherMessage('Renseignez votre identifiant et votre mot de passe.');

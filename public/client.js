@@ -1,0 +1,650 @@
+/* Espace client (phase 6) — page menu d'un QR de table.
+ *
+ * Ce que ce fichier NE fait pas, volontairement :
+ *   • il n'envoie jamais de prix : le serveur relit les prix en base (règle de la phase 4) ;
+ *   • il ne propose jamais de choisir une table : elle vient du QR, un seul endroit la connaît ;
+ *   • il n'affiche jamais « commande envoyée » avant la réponse du serveur.
+ *
+ * Ce qu'il fait :
+ *   • catégories, recherche, photos, disponibilité ;
+ *   • panier (tiroir) avec quantités, sous-total, total ;
+ *   • récapitulatif complet + formulaire court + paiement prévu ;
+ *   • envoi idempotent : la même clé est réutilisée tant que le serveur n'a pas répondu,
+ *     donc une coupure réseau ne peut pas créer de doublon ;
+ *   • conservation locale du jeton de suivi (localStorage) pour retrouver la commande. */
+
+(() => {
+  'use strict';
+
+  const $ = (sel) => document.querySelector(sel);
+  const code = decodeURIComponent(window.location.pathname.split('/').filter(Boolean).pop() || '');
+  const CLE_SUIVI = 'md_suivi_commandes';
+  const CLE_PANIER = `md_panier_${code}`;
+
+  const etat = {
+    donnees: null,
+    theme: 'vert_blanc',
+    panier: new Map(),      // productId -> quantité
+    produits: new Map(),    // productId -> produit (référentiel courant)
+    categorie: null,
+    recherche: '',
+    cleEnvoi: null,         // clé d'idempotence du panier en cours
+    envoiEnCours: false,
+  };
+
+  const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
+  const nombre = (valeur) => (valeur === 1 ? '1 article' : `${valeur} articles`);
+
+  const definirTexte = (sel, texte) => { const zone = $(sel); if (zone) zone.textContent = texte; };
+  const definirMasque = (sel, masque) => { const zone = $(sel); if (zone) zone.hidden = masque; };
+
+  function message(texte, type = 'erreur') {
+    const zone = $('#message');
+    if (!zone) return;            // un affichage manquant ne doit JAMAIS interrompre un envoi
+    zone.textContent = texte || '';
+    zone.className = `message ${texte ? 'visible ' : ''}${type}`;
+  }
+
+  // ------------------------------------------------------------------ réseau
+  async function api(chemin, options = {}) {
+    const reponse = await fetch(chemin, {
+      method: options.method || 'GET',
+      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    let charge = null;
+    try { charge = await reponse.json(); } catch (_) { charge = null; }
+    if (!reponse.ok) {
+      const erreur = new Error((charge && charge.error) || `Erreur ${reponse.status}`);
+      erreur.code = (charge && charge.code) || `HTTP_${reponse.status}`;
+      erreur.status = reponse.status;
+      throw erreur;
+    }
+    return charge ? charge.data : null;
+  }
+
+  function surveillerReseau() {
+    const bandeau = $('#bandeau-reseau');
+    const maj = () => { if (bandeau) bandeau.hidden = navigator.onLine !== false; };
+    window.addEventListener('online', maj);
+    window.addEventListener('offline', maj);
+    maj();
+  }
+
+  // ------------------------------------------------------------------ écrans
+  function afficher(id) {
+    document.querySelectorAll('.ecran').forEach((bloc) => bloc.classList.toggle('actif', bloc.id === id));
+    // La barre de panier ne vit que sur l'écran menu : ailleurs elle masquerait les boutons.
+    const barre = $('#barre-panier');
+    if (id !== 'ecran-menu' && barre) barre.remove();
+    if (id === 'ecran-menu') afficherBarrePanier();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  // ------------------------------------------------------------------ thème
+  function appliquerTheme(theme) {
+    etat.theme = theme || 'vert_blanc';
+    document.body.className = `page-client theme-${etat.theme}`;
+    const couleurs = { vert_blanc: '#16a34a', noir_or: '#0b0b0c', blanc_bleu: '#2563eb' };
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', couleurs[etat.theme] || '#16a34a');
+  }
+
+  // ------------------------------------------------------------------ menu
+  function produitsAffiches() {
+    if (!etat.donnees) return [];
+    const tous = etat.donnees.categories.flatMap((categorie) => categorie.products);
+    const filtre = etat.recherche.trim().toLowerCase();
+    return tous.filter((produit) => {
+      const dansCategorie = !etat.categorie || produit.categorieId === etat.categorie;
+      if (!filtre) return dansCategorie;
+      const texte = `${produit.name} ${produit.description || ''}`.toLowerCase();
+      return texte.includes(filtre) && (dansCategorie || !etat.categorie);
+    });
+  }
+
+  function afficherCategories() {
+    const nav = $('#categories');
+    nav.innerHTML = '';
+    if (!etat.donnees) return;
+    const toutes = document.createElement('button');
+    toutes.type = 'button';
+    toutes.textContent = 'Tout';
+    toutes.setAttribute('aria-pressed', String(!etat.categorie));
+    toutes.addEventListener('click', () => { etat.categorie = null; afficherCategories(); afficherMenu(); });
+    nav.appendChild(toutes);
+    etat.donnees.categories.forEach((categorie) => {
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.textContent = categorie.name;
+      bouton.dataset.categorie = categorie.id || 'sans';
+      bouton.setAttribute('aria-pressed', String(etat.categorie === (categorie.id || 'sans')));
+      bouton.addEventListener('click', () => {
+        etat.categorie = categorie.id || 'sans';
+        etat.recherche = '';
+        $('#recherche').value = '';
+        definirMasque('#effacer-recherche', true);
+        afficherCategories();
+        afficherMenu();
+      });
+      nav.appendChild(bouton);
+    });
+  }
+
+  function blocProduit(produit) {
+    const article = document.createElement('article');
+    article.className = `produit${produit.available ? '' : ' indisponible'}`;
+    article.dataset.produit = produit.id;
+
+    const photo = document.createElement('div');
+    photo.className = 'photo';
+    if (produit.imageUrl) {
+      const img = document.createElement('img');
+      img.src = produit.imageUrl;
+      img.alt = produit.name;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      photo.appendChild(img);
+    } else {
+      const vide = document.createElement('div');
+      vide.className = 'sans-photo';
+      vide.textContent = '🍽';
+      photo.appendChild(vide);
+    }
+
+    const infos = document.createElement('div');
+    const nom = document.createElement('div');
+    nom.className = 'nom';
+    nom.textContent = produit.name;
+    infos.appendChild(nom);
+    if (produit.description) {
+      const desc = document.createElement('p');
+      desc.className = 'desc';
+      desc.textContent = produit.description;
+      infos.appendChild(desc);
+    }
+    if (!produit.available) {
+      const etiquette = document.createElement('span');
+      etiquette.className = 'etiquette';
+      etiquette.textContent = produit.soldOut ? 'Épuisé' : 'Indisponible';
+      infos.appendChild(etiquette);
+    }
+
+    const pied = document.createElement('div');
+    pied.className = 'pied';
+    const prix = document.createElement('span');
+    prix.className = 'prix';
+    prix.textContent = fcfa(produit.price);
+    pied.appendChild(prix);
+
+    if (produit.available) {
+      pied.appendChild(construireCompteur(produit.id));
+    }
+    infos.appendChild(pied);
+    article.append(photo, infos);
+    return article;
+  }
+
+  function construireCompteur(produitId) {
+    const bloc = document.createElement('div');
+    bloc.className = 'compteur';
+    bloc.dataset.produit = produitId;
+    const moins = document.createElement('button');
+    moins.type = 'button';
+    moins.textContent = '−';
+    moins.setAttribute('aria-label', 'Retirer un exemplaire');
+    const valeur = document.createElement('span');
+    valeur.className = 'nombre';
+    valeur.textContent = String(etat.panier.get(produitId) || 0);
+    const plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'plus';
+    plus.textContent = '+';
+    plus.setAttribute('aria-label', 'Ajouter un exemplaire');
+    moins.disabled = (etat.panier.get(produitId) || 0) <= 0;
+    plus.addEventListener('click', () => changerQuantite(produitId, +1));
+    moins.addEventListener('click', () => changerQuantite(produitId, -1));
+    bloc.append(moins, valeur, plus);
+    return bloc;
+  }
+
+  function afficherMenu() {
+    const zone = $('#menu');
+    zone.innerHTML = '';
+    const liste = produitsAffiches();
+    const aucun = $('#aucun-resultat');
+    if (!liste.length) {
+      aucun.hidden = false;
+      aucun.textContent = etat.recherche
+        ? `Aucun produit ne correspond à « ${etat.recherche} ».`
+        : 'Aucun produit disponible pour le moment.';
+      return;
+    }
+    aucun.hidden = true;
+    // Groupes lisibles : catégorie en titre quand on affiche « Tout » sans recherche.
+    let derniereCategorie = null;
+    liste.forEach((produit) => {
+      if (!etat.categorie && !etat.recherche && produit.categorieNom !== derniereCategorie) {
+        derniereCategorie = produit.categorieNom;
+        const titre = document.createElement('h2');
+        titre.className = 'groupe-categorie';
+        titre.textContent = derniereCategorie;
+        zone.appendChild(titre);
+      }
+      zone.appendChild(blocProduit(produit));
+    });
+  }
+
+  // ------------------------------------------------------------------ panier
+  function changerQuantite(produitId, delta) {
+    const produit = etat.produits.get(produitId);
+    if (!produit || !produit.available) return;
+    const actuelle = etat.panier.get(produitId) || 0;
+    const nouvelle = Math.max(0, Math.min(99, actuelle + delta));
+    if (nouvelle === 0) etat.panier.delete(produitId);
+    else etat.panier.set(produitId, nouvelle);
+    // Toute modification du panier invalide la clé d'envoi : le prochain envoi est un NOUVEAU panier.
+    etat.cleEnvoi = null;
+    sauverPanier();
+    rafraichirCompteurs();
+    afficherBarrePanier();
+    const tiroir = $('#tiroir');
+    if (tiroir && !tiroir.hidden) afficherTiroir();   // le tiroir n'existe pas tant qu'il n'est pas ouvert
+  }
+
+  function totalPanier() {
+    let total = 0;
+    for (const [id, quantite] of etat.panier) {
+      const produit = etat.produits.get(id);
+      if (produit) total += Number(produit.price) * quantite;
+    }
+    return total;
+  }
+
+  function nombreArticles() {
+    let total = 0;
+    for (const quantite of etat.panier.values()) total += quantite;
+    return total;
+  }
+
+  function rafraichirCompteurs() {
+    document.querySelectorAll('.compteur').forEach((bloc) => {
+      const quantite = etat.panier.get(bloc.dataset.produit) || 0;
+      bloc.querySelector('.nombre').textContent = String(quantite);
+      const moins = bloc.querySelector('button');
+      if (moins) moins.disabled = quantite <= 0;
+    });
+  }
+
+  function sauverPanier() {
+    try {
+      const contenu = [...etat.panier.entries()];
+      if (!contenu.length) localStorage.removeItem(CLE_PANIER);
+      else localStorage.setItem(CLE_PANIER, JSON.stringify(contenu));
+    } catch (_) { /* navigation privée : le panier reste en mémoire */ }
+  }
+
+  function restaurerPanier() {
+    try {
+      const brut = localStorage.getItem(CLE_PANIER);
+      if (!brut) return;
+      const contenu = JSON.parse(brut);
+      if (!Array.isArray(contenu)) return;
+      contenu.forEach(([id, quantite]) => {
+        const produit = etat.produits.get(id);
+        if (produit && produit.available && Number(quantite) > 0) etat.panier.set(id, Math.min(99, Number(quantite)));
+      });
+    } catch (_) { /* contenu illisible : on repart d'un panier vide */ }
+  }
+
+  function afficherBarrePanier() {
+    let barre = $('#barre-panier');
+    const compte = nombreArticles();
+    if (!compte) { if (barre) barre.remove(); return; }
+    if (!barre) {
+      barre = document.createElement('div');
+      barre.id = 'barre-panier';
+      barre.className = 'barre-panier';
+      barre.innerHTML = '<button type="button" class="bouton-panier">'
+        + '<span class="bulle"></span><span class="libelle">Voir mon panier</span></button>';
+      barre.querySelector('button').addEventListener('click', ouvrirTiroir);
+      document.body.appendChild(barre);
+    }
+    barre.querySelector('.bulle').textContent = String(compte);
+    barre.querySelector('.libelle').textContent = `${nombre(compte)} · ${fcfa(totalPanier())}`;
+  }
+
+  function ouvrirTiroir() {
+    let voile = $('#voile');
+    let tiroir = $('#tiroir');
+    if (!voile) {
+      voile = document.createElement('div');
+      voile.id = 'voile';
+      voile.className = 'voile';
+      voile.addEventListener('click', fermerTiroir);
+      document.body.appendChild(voile);
+    }
+    if (!tiroir) {
+      tiroir = document.createElement('div');
+      tiroir.id = 'tiroir';
+      tiroir.className = 'tiroir';
+      tiroir.setAttribute('role', 'dialog');
+      tiroir.setAttribute('aria-label', 'Mon panier');
+      document.body.appendChild(tiroir);
+    }
+    voile.hidden = false;
+    tiroir.hidden = false;
+    afficherTiroir();
+  }
+
+  function fermerTiroir() {
+    const voile = $('#voile');
+    const tiroir = $('#tiroir');
+    if (voile) voile.hidden = true;
+    if (tiroir) tiroir.hidden = true;
+  }
+
+  function afficherTiroir() {
+    const tiroir = $('#tiroir');
+    if (!tiroir) return;
+    tiroir.innerHTML = '';
+    const entete = document.createElement('header');
+    const titre = document.createElement('h2');
+    titre.textContent = 'Mon panier';
+    const fermer = document.createElement('button');
+    fermer.type = 'button';
+    fermer.textContent = '✕';
+    fermer.setAttribute('aria-label', 'Fermer le panier');
+    fermer.addEventListener('click', fermerTiroir);
+    entete.append(titre, fermer);
+    tiroir.appendChild(entete);
+
+    if (!etat.panier.size) {
+      const vide = document.createElement('p');
+      vide.className = 'vide';
+      vide.textContent = 'Votre panier est vide.';
+      tiroir.appendChild(vide);
+      return;
+    }
+
+    for (const [id, quantite] of etat.panier) {
+      const produit = etat.produits.get(id);
+      if (!produit) continue;
+      const ligne = document.createElement('div');
+      ligne.className = 'ligne-panier';
+      const gauche = document.createElement('div');
+      const nom = document.createElement('div');
+      nom.className = 'nom';
+      nom.textContent = produit.name;
+      const prixLigne = document.createElement('div');
+      prixLigne.className = 'prix-ligne';
+      prixLigne.textContent = `${fcfa(produit.price)} × ${quantite} = ${fcfa(Number(produit.price) * quantite)}`;
+      gauche.append(nom, prixLigne);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const compteur = construireCompteur(id);
+      const supprimer = document.createElement('button');
+      supprimer.type = 'button';
+      supprimer.className = 'supprimer';
+      supprimer.textContent = 'Supprimer';
+      supprimer.addEventListener('click', () => { etat.panier.delete(id); etat.cleEnvoi = null; sauverPanier(); rafraichirCompteurs(); afficherBarrePanier(); afficherTiroir(); });
+      actions.append(compteur, supprimer);
+      ligne.append(gauche, actions);
+      tiroir.appendChild(ligne);
+    }
+
+    const totaux = document.createElement('div');
+    totaux.className = 'totaux';
+    totaux.innerHTML = `<div class="ligne-total fort"><span>Total</span><span>${fcfa(totalPanier())}</span></div>
+      <p class="discret">Le total définitif est recalculé par le serveur avec les prix en base.</p>`;
+    tiroir.appendChild(totaux);
+
+    const continuer = document.createElement('button');
+    continuer.type = 'button';
+    continuer.className = 'bouton-principal';
+    continuer.textContent = 'Continuer ma commande';
+    continuer.addEventListener('click', () => { fermerTiroir(); afficherRecap(); });
+    tiroir.appendChild(continuer);
+  }
+
+  // ------------------------------------------------------------------ récapitulatif
+  function lignesPanier() {
+    const lignes = [];
+    for (const [id, quantite] of etat.panier) {
+      const produit = etat.produits.get(id);
+      if (produit) lignes.push({ produit, quantite, total: Number(produit.price) * quantite });
+    }
+    return lignes;
+  }
+
+  function afficherRecap() {
+    if (!etat.panier.size) { message('Votre panier est vide.'); return; }
+    message('');
+    fermerTiroir();
+    const lignes = lignesPanier();
+    definirTexte('#recap-etab', etat.donnees.venue.name);
+    definirTexte('#recap-table', etat.donnees.table ? `${etat.donnees.table.label}` : 'À emporter / comptoir');
+    const liste = $('#recap-articles');
+    liste.innerHTML = '';
+    lignes.forEach(({ produit, quantite, total }) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<div><div>${produit.name}</div><div class="unite">${fcfa(produit.price)} × ${quantite}</div></div>
+        <div class="montant">${fcfa(total)}</div>`;
+      liste.appendChild(li);
+    });
+    definirTexte('#recap-sous-total', fcfa(totalPanier()));
+    definirTexte('#recap-total', fcfa(totalPanier()));
+    afficher('ecran-recap');
+  }
+
+  // ------------------------------------------------------------------ envoi
+  function nouvelleCle() {
+    // Une clé par panier : réutilisée telle quelle en cas de nouvel essai après coupure.
+    return (crypto.randomUUID && crypto.randomUUID())
+      || `panier-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  function memoriserSuivi(entree) {
+    try {
+      const brut = JSON.parse(localStorage.getItem(CLE_SUIVI) || '[]');
+      const liste = Array.isArray(brut) ? brut.filter((e) => e && e.token) : [];
+      liste.unshift(entree);
+      localStorage.setItem(CLE_SUIVI, JSON.stringify(liste.slice(0, 12)));
+    } catch (_) { /* stockage indisponible : le lien reste affiché à l'écran */ }
+  }
+
+  async function envoyerCommande() {
+    if (etat.envoiEnCours) return;           // anti-double-appui
+    if (!etat.panier.size) { message('Votre panier est vide.'); return; }
+    if (navigator.onLine === false) {
+      definirTexte('#etat-envoi', 'Vous êtes hors ligne : la commande n’a pas été envoyée.');
+      return;
+    }
+    if (!etat.cleEnvoi) etat.cleEnvoi = nouvelleCle();
+    const cle = etat.cleEnvoi;
+    etat.envoiEnCours = true;
+    const bouton = $('#envoyer');
+    bouton.disabled = true;
+    bouton.textContent = 'ENVOI EN COURS…';
+    definirTexte('#etat-envoi', 'Envoi sécurisé, ne fermez pas la page.');
+    message('');
+
+    const corps = {
+      idempotencyKey: cle,
+      items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite })),
+      customerName: ($('#nom') ? $('#nom').value : '').trim() || undefined,
+      customerPhone: ($('#telephone') ? $('#telephone').value : '').trim() || undefined,
+      customerNote: ($('#note') ? $('#note').value : '').trim() || undefined,
+      paymentMethod: (document.querySelector('input[name="paiement"]:checked') || {}).value || undefined,
+    };
+
+    try {
+      const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}/orders`, { method: 'POST', body: corps });
+      // Succès UNIQUEMENT sur réponse du serveur. La commande EXISTE : un défaut d'affichage ne doit
+      // jamais faire croire à un échec ni permettre un second envoi (la clé reste posée jusque-là).
+      try {
+        afficherConfirmation(donnees, corps);
+      } catch (erreurAffichage) {
+        console.error('[confirmation] affichage incomplet :', erreurAffichage);
+        definirTexte('#etat-envoi', `Commande ${donnees.orderNumber} enregistrée. Utilisez le lien de suivi.`);
+      }
+      etat.panier.clear();
+      sauverPanier();
+      etat.cleEnvoi = null;
+    } catch (erreur) {
+      afficherErreurEnvoi(erreur, corps);
+    } finally {
+      etat.envoiEnCours = false;
+      bouton.disabled = false;
+      bouton.textContent = 'ENVOYER MA COMMANDE';
+    }
+  }
+
+  function afficherConfirmation(donnees, corps) {
+    // La section visée doit exister : sans elle, l'écran de succès resterait invisible alors que la
+    // commande EST enregistrée — c'est le pire des cas. On le dit, sans jamais prétendre au succès.
+    if (!$('#ecran-confirmation')) {
+      definirTexte('#etat-envoi', `Commande enregistrée (${donnees.orderNumber}) : ouvrez le lien de suivi.`);
+      return;
+    }
+    definirTexte('#confirme-numero', donnees.orderNumber);
+    definirTexte('#confirme-table', donnees.table || (etat.donnees.table ? etat.donnees.table.label : '—'));
+    definirTexte('#confirme-total', fcfa(donnees.total));
+    const etiquettes = { cash: 'Espèces au comptoir', mobile_money: 'Mobile money au comptoir', card: 'Carte bancaire', transfer: 'Virement' };
+    definirTexte('#confirme-paiement', `${etiquettes[corps.paymentMethod] || 'Au comptoir'} — non payé`);
+    definirTexte('#confirme-heure', `Envoyée à ${new Date(donnees.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
+    const lien = donnees.trackingToken ? `/suivi/${donnees.trackingToken}` : '#';
+    const lienSuivi = $('#confirme-suivi');
+    if (lienSuivi) {
+      lienSuivi.setAttribute('href', lien);
+      lienSuivi.hidden = !donnees.trackingToken;
+    }
+    if (donnees.trackingToken) {
+      memoriserSuivi({
+        token: donnees.trackingToken, numero: donnees.orderNumber, total: donnees.total,
+        table: donnees.table || '', etablissement: etat.donnees.venue.name,
+        date: donnees.createdAt, statut: donnees.status,
+      });
+    }
+    afficher('ecran-confirmation');
+    definirTexte('#confirme-detail', donnees.duplicated
+      ? 'Cette commande avait déjà été reçue : elle n’a pas été envoyée deux fois.'
+      : 'Le personnel vient de la recevoir.');
+  }
+
+  function afficherErreurEnvoi(erreur, corps) {
+    const messages = {
+      PRODUCT_UNAVAILABLE: 'Un produit de votre panier vient d’être retiré de la carte.',
+      INSUFFICIENT_STOCK: 'La quantité demandée n’est plus disponible pour un produit.',
+      TABLE_DISABLED: 'Cette table est désactivée : demandez le personnel.',
+      TABLE_NOT_FOUND: 'Table inconnue pour ce QR code : scannez à nouveau le QR de votre table.',
+      ORDERING_CLOSED: 'Les commandes sont momentanément fermées pour cet établissement.',
+      QR_NOT_FOUND: 'Ce QR code n’est plus valable.',
+      PRICE_CHANGED: 'Les prix ont changé : vérifiez votre récapitulatif avant de renvoyer.',
+      IDEMPOTENCY_KEY_REQUIRED: 'Envoi refusé : rechargez la page puis recommencez.',
+      NETWORK: 'Connexion perdue pendant l’envoi. Votre commande n’a PAS été confirmée.',
+    };
+    const texte = messages[erreur.code] || erreur.message || 'L’envoi a échoué.';
+    const etat = $('#etat-envoi');
+    if (etat) etat.textContent = texte;
+    message(texte);
+
+    if (erreur.code === 'PRODUCT_UNAVAILABLE' || erreur.code === 'INSUFFICIENT_STOCK' || erreur.code === 'PRICE_CHANGED') {
+      // Le serveur fait foi : on recharge le menu puis on réaffiche le récapitulatif à confirmer.
+      message(`${texte} Vérifiez le nouveau panier ci-dessous.`, 'info');
+      rechargerMenu({ garderPanier: true }).then(() => afficherRecap());
+    }
+  }
+
+  // ------------------------------------------------------------------ chargement
+  async function rechargerMenu({ garderPanier = false } = {}) {
+    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
+    etat.donnees = donnees;
+    appliquerTheme(donnees.venue.theme);
+    $('#lieu').textContent = donnees.venue.name;
+    $('#statut').textContent = donnees.venue.orderingEnabled
+      ? 'Commandez directement depuis votre table.'
+      : 'Les commandes sont momentanément fermées.';
+    const badge = $('#table');
+    if (donnees.table) {
+      badge.hidden = false;
+      badge.textContent = donnees.table.label;
+    } else {
+      badge.hidden = true;
+    }
+    if (donnees.venue.logoUrl) {
+      const logo = $('#logo');
+      logo.src = donnees.venue.logoUrl;
+      logo.hidden = false;
+    }
+    if (donnees.venue.coverUrl) {
+      $('#couverture-img').src = donnees.venue.coverUrl;
+      definirMasque('#couverture', false);
+    }
+    definirMasque('#zone-recherche', !donnees.categories.length);
+    $('#envoyer').disabled = !donnees.venue.orderingEnabled;
+
+    etat.produits.clear();
+    etat.donnees.categories.forEach((categorie) => {
+      categorie.products.forEach((produit) => {
+        produit.categorieId = categorie.id || 'sans';
+        produit.categorieNom = categorie.name;
+        etat.produits.set(produit.id, produit);
+      });
+    });
+    if (!garderPanier) etat.panier.clear();
+    // Un produit retiré de la carte disparaît aussi du panier, sans jamais bloquer la page.
+    for (const id of [...etat.panier.keys()]) {
+      const produit = etat.produits.get(id);
+      if (!produit || !produit.available) etat.panier.delete(id);
+    }
+    restaurerPanier();
+    afficherCategories();
+    afficherMenu();
+    afficherBarrePanier();
+    return donnees;
+  }
+
+  async function demarrer() {
+    surveillerReseau();
+    try {
+      const donnees = await rechargerMenu();
+      if (!donnees.categories.length) message('La carte de cet établissement est vide pour le moment.', 'info');
+    } catch (erreur) {
+      const messages = {
+        NOT_FOUND: 'Ce QR code n’existe pas ou a été retiré. Demandez le QR de votre table au personnel.',
+        VENUE_UNAVAILABLE: 'Cet établissement n’accepte pas de commandes pour le moment.',
+        HTTP_404: 'Ce QR code n’existe pas ou a été retiré.',
+      };
+      $('#statut').textContent = 'Menu indisponible';
+      message(messages[erreur.code] || `Impossible de charger le menu (${erreur.message}).`);
+      definirMasque('#zone-recherche', true);
+    }
+  }
+
+  // ------------------------------------------------------------------ événements
+  document.addEventListener('DOMContentLoaded', () => {
+    $('#recherche').addEventListener('input', (evenement) => {
+      etat.recherche = evenement.target.value;
+      definirMasque('#effacer-recherche', !etat.recherche);
+      afficherMenu();
+    });
+    $('#effacer-recherche').addEventListener('click', () => {
+      etat.recherche = '';
+      $('#recherche').value = '';
+      definirMasque('#effacer-recherche', true);
+      afficherMenu();
+    });
+    $('#retour-recap').addEventListener('click', () => { afficher('ecran-menu'); afficherBarrePanier(); });
+    $('#envoyer').addEventListener('click', envoyerCommande);
+    $('#confirme-retour').addEventListener('click', () => {
+      afficher('ecran-menu');
+      rechargerMenu().catch(() => {});
+    });
+    window.addEventListener('beforeunload', () => { sauverPanier(); });
+    demarrer();
+  });
+})();
