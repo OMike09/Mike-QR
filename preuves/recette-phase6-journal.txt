@@ -1,0 +1,48 @@
+Établissement A : Maquis Le Baobab (vert_blanc) QR hc3tkm8xey / a7spmvz6eh
+Établissement B : Restaurant Le Palmier (noir_or) QR n2323g9y3m / 2x5m7ev4jj
+
+✓ 01. Scan du QR (iPhone émulé) : la page publique répond 200 sans compte ni installation — OK : HTTP 200
+✓ 02. La page affiche l’établissement, sa couverture, son logo et la table détectée — OK : Maquis Le Baobab · Table 1
+✓ 03. Photos d’établissement (logo + couverture) affichées — OK : couverture=true logo=true
+✓ 04. La table vient du QR et correspond à la base — OK : page = Table 1 · base = Table 1
+✓ 05. Table NON modifiable par l’URL ni par le corps de la requête — OK : URL forcée → Table 1 · commande forcée → Table 1
+✓ 06. Catégories en boutons et produits listés depuis la base — OK : 5 boutons (dont « Tout »), 10 produits affichés / 10 en base
+✓ 07. Photos de produits réellement chargées par le navigateur — OK : 4/4 images décodées
+✓ 08. Filtrer par catégorie ne montre que ses produits — OK : 3 affichés / 3 en base
+✓ 09. Recherche par nom (et message quand aucun résultat) — OK : « Attiéké » → 1 produit(s) · recherche vide → « Aucun produit ne correspond à « zzzz-introuvable-xyz ». »
+✓ 10. Produit indisponible signalé et NON ajoutable — OK : « Plat du jour (épuisé) » étiquette « Épuisé », bouton + : 0
+✓ 11. Panier : quantités, sous-total et total exacts — OK : attendu 2 500 FCFA · barre « 3 articles · 2 500 FCFA » · tiroir « Total2 500 FCFA »
+✓ 12. Modifier/retirer un article met le total à jour — OK : après retrait : Total2 000 FCFA (attendu 2 000 FCFA)
+✓ 13. Récapitulatif complet (établissement, table, articles, prix, total) sans champ d’adresse — OK : Maquis Le Baobab · Table 1 · 2 lignes · 2 500 FCFA · champ adresse : 0
+✓ 14. Prix recalculé PAR LE SERVEUR (le prix périmé de la page est ignoré) — OK : page affichait 2500 FCFA · commande enregistrée = 3500 FCFA (attendu 3500) · CMD-00011
+✓ 15. Produit devenu indisponible avant validation : refus clair, AUCUN succès affiché — OK : « La quantité demandée n’est plus disponible pour un produit. »
+✓ 16. Prix changé avant validation : le nouveau prix du serveur est appliqué et affiché — OK : affiché « 2 200 FCFA » · commande à 2200 FCFA en base : oui
+✓ 17. Commande unique créée en base : numéro, table, total, horodatage, moyen de paiement — OK : CMD-00011 · Table 1 · 3500 FCFA · unpaid · cash · Envoyée à 12:55
+✓ 18. La commande est annoncée au personnel (ligne d’annonce créée pour le temps réel) — OK : 1 annonce(s)
+✓ 19. Anti-double-envoi : le rejeu de la même clé ne crée pas de seconde commande — OK : HTTP 200 · duplicated=true · 1 commande en base
+✓ 20. Coupure réseau à l’envoi : AUCUN succès affiché, un état explicite — OK : écran de succès : 0 · message : « Vous êtes hors ligne : la commande n’a pas été envoyée. »
+✓ 21. Après retour du réseau : envoi sûr, une seule commande ajoutée — OK : CMD-00013 · commandes 12 → 13
+✓ 22. Commande supplémentaire à la même table : numéro distinct, précédentes conservées — OK : CMD-00014 · 10 commandes actives sur Table 1
+✓ 23. Réception : la commande du client apparaît dans l’espace marchand (Android émulé, écran réel) — OK : login 200 · CMD-00014 visible : true · URL http://127.0.0.1:4000/espace/#/commandes
+✓ 24. Notification temps réel : le poste du personnel reçoit la commande sans actualiser — OK : flux ouvert=true · reçu=true · 2 commande(s) poussée(s)
+✓ 25. Le navigateur conserve le lien de suivi (stockage local) sans compte — OK : 3 commande(s) mémorisée(s), jeton 57VKZdvt…
+✓ 26. Fermeture du navigateur puis réouverture du lien de suivi : commande retrouvée — OK : CMD-00014 · statut « Reçue » · 500 FCFA · 1 article(s)
+✓ 27. Impossible de lire une commande avec son seul numéro (ni avec un jeton inventé) — OK : …/CMD-00014 → 404 · …/00014 → 404 · …/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → 404
+✓ 28. Le suivi se met à jour TOUT SEUL quand le personnel change le statut — OK : API 200 · « Reçue » → « Acceptée » sans rechargement
+✓ 29. Les étapes du suivi avancent (reçue → acceptée → préparation) — OK : « En préparation » · 2 étapes cochées
+✓ 30. Annulation client autorisée sur une commande encore reçue (motif + horodatage tracés) — OK : zone visible : true · « Vous pouvez encore annuler cette commande. » · statut cancelled · motif « Erreur de commande (recette) » · 1 trace(s)
+✓ 31. Après annulation, le client ne peut plus annuler une seconde fois — OK : zone d’annulation visible : false
+✓ 32. Commande servie : annulation impossible (bouton absent ET refus serveur), historique conservé — OK : CMD-00017 → served (accepter · preparing:200 · ready:200 · served:200) · zone visible=false · refus=CANCEL_NOT_ALLOWED · « Commande déjà servie : l’annulation doit passer par le personnel. »
+✓ 33. Paiement : montant, statut et choix du moyen (aucun paiement électronique simulé) — OK : moyens proposés : Espèces au comptoir | Mobile money (au comptoir) | Carte bancaire | Virement · choisi = mobile_money · statut affiché « Non payée » · total 500 FCFA
+✓ 34. Deuxième établissement : charte du PDG identique, menu propre, commande rattachée au bon établissement — OK : Restaurant Le Palmier · accent #0e7490 (= charte #0e7490) · 6 produits / 6 en base (Baobab en a 10) · CMD-00002 rattachée au Palmier, 0 croisée
+✓ 35. Cloisonnement : le personnel du Baobab n’obtient jamais la commande du Palmier — OK : identifiant du Palmier → HTTP 404 · numéro identique → 200 mais renvoie la commande du Baobab (fuite : false)
+✓ 36. QR invalide : message clair, aucun menu, aucune commande possible — OK : HTTP 404 · « Ce QR code n’existe pas ou a été retiré. Demandez le QR de votre table au personnel. »
+✓ 37. Table désactivée : message clair et commande impossible — OK : « Cette table est désactivée. Demandez le personnel de l’établissement. »
+✓ 38. Établissement fermé aux commandes : message dédié, aucune commande créée — OK : code ORDERING_CLOSED · « Les commandes sont momentanément fermées pour cet établissement. »
+✓ 39. Panier vide refusé côté serveur avec un message clair — OK : « La commande doit contenir au moins un article. »
+✓ 40. Mise en page mobile correcte sans débordement horizontal (iPhone 13 émulé) — OK : Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) Apple · largeur 390px
+✓ 41. Mise en page mobile correcte sans débordement horizontal (Pixel 7 émulé) — OK : Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36  · largeur 412px
+✓ 42. « Commander autre chose » ramène à un menu utilisable, panier vidé — OK : 10 produits affichés · barre panier absente : true
+✓ 43. Lien de suivi invalide : message clair, aucune commande affichée — OK : « Ce lien de suivi n’est pas valable. Vérifiez l’adresse reçue après votre commande. » · numéro affiché « — »
+
+Résultats partiels écrits : /home/user/recette/phase6/resultats-partiels.json

@@ -1,0 +1,233 @@
+{
+  "quand": "2026-11-30T12:52:06.477Z",
+  "base": "http://127.0.0.1:4000",
+  "total": 43,
+  "ok": 43,
+  "controles": [
+    {
+      "nom": "A1 — le menu et la page affichent « Marchands »",
+      "ok": true,
+      "detail": "Marchands | Marchands"
+    },
+    {
+      "nom": "A2 — « tableau de bord » : aucun « commerçant » visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "A2 — « paramètres » : aucun « commerçant » visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "A2 — « historique » : aucun « commerçant » visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "A2 — « QR codes » : aucun « commerçant » visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "A3 — l’inscription parle de « marchand »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "B1 — le PDG crée un marchand depuis l’écran",
+      "ok": true,
+      "detail": "/marchands-fiche/2142ad29-b806-4d4d-b3f4-a374edc29b05"
+    },
+    {
+      "nom": "B2 — le compte existe, en attente d’activation",
+      "ok": true,
+      "detail": "pending"
+    },
+    {
+      "nom": "B3 — le QR d’activation est généré et affiché une seule fois",
+      "ok": true,
+      "detail": "code an7n9zcn · secret ••••••••"
+    },
+    {
+      "nom": "B4 — le QR est rendu par le serveur (SVG imprimable)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "B5 — un second marchand reçoit aussi son QR",
+      "ok": true,
+      "detail": "code g5mb3k76"
+    },
+    {
+      "nom": "C1 — avant validation, la connexion est refusée avec explication",
+      "ok": true,
+      "detail": "Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé."
+    },
+    {
+      "nom": "C2 — connecté mais non activé : l’espace annonce le blocage",
+      "ok": true,
+      "detail": "Aller au contenu | Mike Digital · Espace marchand | Votre espace attend son QR d’activation"
+    },
+    {
+      "nom": "C3 — création de table refusée côté serveur",
+      "ok": true,
+      "detail": "HTTP 404 NOT_FOUND"
+    },
+    {
+      "nom": "D1 — le QR ouvre la page d’activation et reconnaît le code",
+      "ok": true,
+      "detail": "QR reconnu — QR d’activation reconnu. Saisissez le code secret remis par l’administration."
+    },
+    {
+      "nom": "D2 — la page ne révèle pas le nom du marchand avant vérification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "D3 — un code secret faux est refusé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "D4 — avec le bon code, l’espace est activé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "D5 — en base : compte activé, code utilisé, établissement actif",
+      "ok": true,
+      "detail": "{\"status\":\"activated\",\"code\":\"used\",\"etab\":\"active\"}"
+    },
+    {
+      "nom": "D6 — le même QR ne peut pas resservir",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "E1 — l’espace marchand s’ouvre après activation",
+      "ok": true,
+      "detail": "Tableau de bord | Mes tables"
+    },
+    {
+      "nom": "E2 — deux QR de table créés après activation",
+      "ok": true,
+      "detail": "x3zcpmsp9c, 4qqdd6ixcq"
+    },
+    {
+      "nom": "E3 — le QR de table ouvre le menu public",
+      "ok": true,
+      "detail": "http://127.0.0.1:4000/q/x3zcpmsp9c"
+    },
+    {
+      "nom": "F1 — le marchand invite son gérant et son serveur",
+      "ok": true,
+      "detail": "[{\"role\":\"venue_manager\",\"statut\":201,\"username\":\"recette.gerant.089793\"},{\"role\":\"waiter\",\"statut\":201,\"username\":\"recette.serveur.090117\"}]"
+    },
+    {
+      "nom": "F2 — le gérant crée une table (droit tables.manage)",
+      "ok": true,
+      "detail": "HTTP 201 "
+    },
+    {
+      "nom": "F3 — le serveur lit les tables mais ne peut pas en créer",
+      "ok": true,
+      "detail": "{\"lecture\":200,\"ecriture\":403,\"code\":\"MISSING_PERMISSION\"}"
+    },
+    {
+      "nom": "G1 — un marchand ne voit ni ne touche l’établissement d’un autre",
+      "ok": true,
+      "detail": "{\"lecture\":404,\"ecriture\":404}"
+    },
+    {
+      "nom": "G2 — le QR du marchand B ouvre SA page, pas celle de A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "H1 — marchand suspendu : connexion refusée avec motif",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "H2 — le PDG révoque un code",
+      "ok": true,
+      "detail": "{\"id\":\"84ea9908-3797-4b42-953e-70422e8f0a16\",\"publicCode\":\"g5mb3k76\",\"status\":\"revoked\"}"
+    },
+    {
+      "nom": "H3 — un code révoqué ne fonctionne plus",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "H4 — réactivé, le marchand retrouve ses tables (aucun nouveau scan exigé)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "I1 — l’administration prend la charte du PDG",
+      "ok": true,
+      "detail": "#0e7490"
+    },
+    {
+      "nom": "I2 — l’espace marchand suit automatiquement",
+      "ok": true,
+      "detail": "#0e7490"
+    },
+    {
+      "nom": "I3 — le menu public adopte accent et couleur des prix",
+      "ok": true,
+      "detail": "{\"accent\":\"#0e7490\",\"prix\":\"#b91c1c\"}"
+    },
+    {
+      "nom": "I4 — la page de connexion garde la charte après déconnexion",
+      "ok": true,
+      "detail": "#0e7490"
+    },
+    {
+      "nom": "K1 — connexion marchand sur téléphone (Pixel 7 émulé)",
+      "ok": true,
+      "detail": "http://127.0.0.1:4000/espace/"
+    },
+    {
+      "nom": "K2 — aucun débordement horizontal sur téléphone",
+      "ok": true,
+      "detail": "0 px"
+    },
+    {
+      "nom": "K3 — le menu public s’affiche sur téléphone",
+      "ok": true,
+      "detail": "176 caractères"
+    },
+    {
+      "nom": "K4 — le bouton d’activation est atteignable sur téléphone",
+      "ok": true,
+      "detail": "215×48"
+    },
+    {
+      "nom": "K5 — la charte du PDG s’applique aussi sur téléphone",
+      "ok": true,
+      "detail": "#0e7490"
+    },
+    {
+      "nom": "J1 — les marchands de recette sont archivés, pas effacés",
+      "ok": true,
+      "detail": "200, 200"
+    },
+    {
+      "nom": "J2 — les comptes restent en base (historique préservé)",
+      "ok": true,
+      "detail": "[{\"username\":\"recette053737a\",\"status\":\"archived\"},{\"username\":\"recette053737b\",\"status\":\"archived\"}]"
+    }
+  ],
+  "preuves": [
+    {
+      "nom": "codeA",
+      "valeur": "an7n9zcn"
+    },
+    {
+      "nom": "qrTables",
+      "valeur": "x3zcpmsp9c,4qqdd6ixcq"
+    }
+  ]
+}

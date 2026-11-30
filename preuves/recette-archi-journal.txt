@@ -1,0 +1,45 @@
+✓ A1 — le menu et la page affichent « Marchands » — Marchands | Marchands
+✓ A2 — « tableau de bord » : aucun « commerçant » visible
+✓ A2 — « paramètres » : aucun « commerçant » visible
+✓ A2 — « historique » : aucun « commerçant » visible
+✓ A2 — « QR codes » : aucun « commerçant » visible
+✓ A3 — l’inscription parle de « marchand »
+✓ B1 — le PDG crée un marchand depuis l’écran — /marchands-fiche/2142ad29-b806-4d4d-b3f4-a374edc29b05
+✓ B2 — le compte existe, en attente d’activation — pending
+✓ B3 — le QR d’activation est généré et affiché une seule fois — code an7n9zcn · secret ••••••••
+✓ B4 — le QR est rendu par le serveur (SVG imprimable)
+✓ B5 — un second marchand reçoit aussi son QR — code g5mb3k76
+✓ C1 — avant validation, la connexion est refusée avec explication — Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé.
+✓ C2 — connecté mais non activé : l’espace annonce le blocage — Aller au contenu | Mike Digital · Espace marchand | Votre espace attend son QR d’activation
+✓ C3 — création de table refusée côté serveur — HTTP 404 NOT_FOUND
+✓ D1 — le QR ouvre la page d’activation et reconnaît le code — QR reconnu — QR d’activation reconnu. Saisissez le code secret remis par l’administration.
+✓ D2 — la page ne révèle pas le nom du marchand avant vérification
+✓ D3 — un code secret faux est refusé
+✓ D4 — avec le bon code, l’espace est activé
+✓ D5 — en base : compte activé, code utilisé, établissement actif — {"status":"activated","code":"used","etab":"active"}
+✓ D6 — le même QR ne peut pas resservir
+✓ E1 — l’espace marchand s’ouvre après activation — Tableau de bord | Mes tables
+✓ E2 — deux QR de table créés après activation — x3zcpmsp9c, 4qqdd6ixcq
+✓ E3 — le QR de table ouvre le menu public — http://127.0.0.1:4000/q/x3zcpmsp9c
+✓ F1 — le marchand invite son gérant et son serveur — [{"role":"venue_manager","statut":201,"username":"recette.gerant.089793"},{"role":"waiter","statut":201,"username":"recette.serveur.090117"}]
+✓ F2 — le gérant crée une table (droit tables.manage) — HTTP 201 
+✓ F3 — le serveur lit les tables mais ne peut pas en créer — {"lecture":200,"ecriture":403,"code":"MISSING_PERMISSION"}
+✓ G1 — un marchand ne voit ni ne touche l’établissement d’un autre — {"lecture":404,"ecriture":404}
+✓ G2 — le QR du marchand B ouvre SA page, pas celle de A
+✓ H1 — marchand suspendu : connexion refusée avec motif
+✓ H2 — le PDG révoque un code — {"id":"84ea9908-3797-4b42-953e-70422e8f0a16","publicCode":"g5mb3k76","status":"revoked"}
+✓ H3 — un code révoqué ne fonctionne plus
+✓ H4 — réactivé, le marchand retrouve ses tables (aucun nouveau scan exigé)
+✓ I1 — l’administration prend la charte du PDG — #0e7490
+✓ I2 — l’espace marchand suit automatiquement — #0e7490
+✓ I3 — le menu public adopte accent et couleur des prix — {"accent":"#0e7490","prix":"#b91c1c"}
+✓ I4 — la page de connexion garde la charte après déconnexion — #0e7490
+✓ K1 — connexion marchand sur téléphone (Pixel 7 émulé) — http://127.0.0.1:4000/espace/
+✓ K2 — aucun débordement horizontal sur téléphone — 0 px
+✓ K3 — le menu public s’affiche sur téléphone — 176 caractères
+✓ K4 — le bouton d’activation est atteignable sur téléphone — 215×48
+✓ K5 — la charte du PDG s’applique aussi sur téléphone — #0e7490
+✓ J1 — les marchands de recette sont archivés, pas effacés — 200, 200
+✓ J2 — les comptes restent en base (historique préservé) — [{"username":"recette053737a","status":"archived"},{"username":"recette053737b","status":"archived"}]
+
+RECETTE ARCHITECTURE : 43 / 43 contrôles réussis
