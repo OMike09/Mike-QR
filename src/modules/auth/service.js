@@ -47,6 +47,26 @@ function createAuthService({ pool, sessions, config }) {
     return Number(row.par_identifiant) >= config.loginMaxAttempts || Number(row.par_adresse) >= config.loginMaxAttemptsPerIp;
   }
 
+  /**
+   * Mot de passe supplémentaire déclaré pour un compte (table `user_password_extras`).
+   * La table est facultative : si elle n'existe pas, la réponse est simplement « non ».
+   * Chaque haché est comparé séparément ; un seul suffit. Le retrait d'un ancien mot de passe se
+   * fait en supprimant sa ligne — aucune autre action n'est nécessaire.
+   */
+  async function verifierMotDePasseSupplementaire(userId, password) {
+    try {
+      const { rows } = await pool.query(
+        'SELECT password_hash FROM user_password_extras WHERE user_id = $1', [userId]);
+      for (const ligne of rows) {
+        if (await verifyPassword(password, ligne.password_hash)) return true;
+      }
+      return false;
+    } catch (error) {
+      if (error.code === '42P01') return false; // table non installée : comportement normal
+      throw error;
+    }
+  }
+
   async function login({ identifier, password, ip, userAgent, venueId = null }) {
     const started = Date.now();
     if (!identifier || !password) throw badRequest('Identifiant et mot de passe obligatoires.');
@@ -56,10 +76,16 @@ function createAuthService({ pool, sessions, config }) {
     // On ne garde que les caractères réellement écrits (lettres, chiffres, ponctuation courante) :
     // un caractère de contrôle ou un octet nul venu d'un copier-coller ne doit pas produire une
     // requête refusée par PostgreSQL (« erreur interne » incompréhensible pour la personne).
-    const identifiant = String(identifier).replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 160);
+    // (Deux caractères peuvent aussi venir d'un clavier : à l'écran ils sont invisibles, mais ils
+    // font échouer la requête. Ils sont retirés comme les autres caractères de contrôle.)
+    const identifiant = String(identifier).replace(/[\u0000-\u001F\u007F]|[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '').slice(0, 160);
     const user = await findByIdentifier(identifiant);
     // Coût constant proche même si l'utilisateur n'existe pas (protection contre l'analyse de temps).
-    const ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
+    let ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
+    // Un compte peut conserver, en plus de son mot de passe actuel, un ancien mot de passe déclaré
+    // en base (table optionnelle `user_password_extras`). Cas d'usage : reprise d'exploitation, où
+    // les personnes ont l'ancien mot de passe en tête et le nouveau dans un fichier.
+    if (!ok && user) ok = await verifierMotDePasseSupplementaire(user.id, password);
     // Mot de passe CORRECT mais compte non actif : on peut alors expliquer pourquoi, sans jamais
     // révéler l'existence d'un compte à quelqu'un qui ne connaît pas le mot de passe.
     if (user && ok && user.status !== 'active') {

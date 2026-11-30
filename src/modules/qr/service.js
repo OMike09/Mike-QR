@@ -70,7 +70,8 @@ function createQrService({ pool, config }) {
     const { rows } = await pool.query(
       `SELECT q.id, q.venue_id, q.service_point_id, q.is_active, v.name AS venue_name, v.slug, v.ordering_enabled,
               sp.label AS table_label, sp.number AS table_number, sp.is_active AS table_active,
-              sp.deleted_at AS table_deleted_at, v.logo_url, v.theme
+              sp.deleted_at AS table_deleted_at, v.logo_url, v.cover_url, v.theme, v.status AS venue_status,
+              v.deleted_at AS venue_deleted_at
          FROM qr_codes q JOIN venues v ON v.id = q.venue_id
          LEFT JOIN service_points sp ON sp.id = q.service_point_id
         WHERE q.public_code = $1 AND q.deleted_at IS NULL AND v.deleted_at IS NULL`, [String(code || '')]);

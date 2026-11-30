@@ -1,0 +1,400 @@
+'use strict';
+
+// Espace client public (phase 6) : suivi de commande, annulation demandée par le client,
+// préparation du paiement.
+//
+// Règles tenues ici :
+//  • le NUMÉRO lisible (CMD-00012) sert à discuter avec le personnel, jamais à ouvrir le suivi.
+//    Le suivi exige un JETON aléatoire de 256 bits, remis UNE fois à la création de la commande
+//    et stocké seulement sous forme hachée. Deux clients de la même table ne peuvent donc pas
+//    consulter la commande l'un de l'autre, même en devinant les numéros ;
+//  • une annulation client est une DEMANDE : elle n'écrit jamais le statut. Le personnel tranche.
+//    Une commande servie, payée ou terminée refuse la demande. Le motif et l'horodatage restent
+//    dans l'historique (aucune suppression, jamais) ;
+//  • aucun paiement n'est simulé : le client peut seulement PRÉVOIR son moyen de paiement, le
+//    statut de paiement ne change que par la caisse (paiement réel enregistré par le personnel).
+
+const crypto = require('crypto');
+const { sha256 } = require('../auth/sessions');
+const { notFound, conflict, badRequest, forbidden } = require('../../http/http');
+
+const METHODES = {
+  cash: 'Espèces au comptoir',
+  mobile_money: 'Mobile money (au comptoir)',
+  card: 'Carte bancaire',
+  transfer: 'Virement',
+};
+
+// Ce que le client peut annuler lui-même, et pendant combien de temps.
+// Au-delà : le personnel décide (la cuisine a pu démarrer).
+const ANNULATION = {
+  selfService: ['pending'],
+  fenetreMinutes: 5,
+};
+
+function createClientService({ pool, orders, qr }) {
+  // ---------------------------------------------------------------- parcours public
+  /**
+   * Tout ce qu'affiche la page publique : établissement, table imposée par le QR, menu.
+   * La table n'est JAMAIS lue depuis l'URL ou le corps de la requête : elle vient du QR.
+   */
+  async function parcours(code, visitorKey) {
+    const scan = await qr.resolve(code, visitorKey);
+    if (!['active', 'pending'].includes(scan.venue_status || 'active') || scan.venue_deleted_at) {
+      throw forbidden('Cet établissement n’accepte pas de commandes pour le moment.', 'VENUE_UNAVAILABLE');
+    }
+    const [{ rows: produits }, annonces] = await Promise.all([
+      pool.query(
+        `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, p.is_available,
+                p.track_stock, p.stock_quantity, p.category_id,
+                c.id AS cat_id, c.name AS category, c.image_url AS category_image, c.position AS cat_position
+           FROM products p
+           LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
+          WHERE p.venue_id = $1 AND p.deleted_at IS NULL AND p.is_available
+            AND (p.category_id IS NULL OR c.id IS NOT NULL)
+          ORDER BY c.position NULLS LAST, c.name NULLS LAST, p.position, p.name`, [scan.venue_id]),
+      qr.announcementsForVenue(scan.venue_id).catch(() => []),
+    ]);
+    const categories = [];
+    const index = new Map();
+    const plat = [];   // liste à plat, au format historique (compatibilité des clients déjà déployés)
+    for (const p of produits) {
+      const cle = p.cat_id || 'sans-categorie';
+      if (!index.has(cle)) {
+        const cat = {
+          id: p.cat_id || null,
+          name: p.category || 'Autres',
+          imageUrl: p.category_image || '',
+          products: [],
+        };
+        index.set(cle, cat);
+        categories.push(cat);
+      }
+      const produit = {
+        id: p.id,
+        name: p.name,
+        description: p.description || '',
+        price: Number(p.price_xof),
+        imageUrl: p.image_url || '',
+        // Deux notions distinctes, comme dans le reste de l'application :
+        //   • masqué/archivé par le marchand (is_available = false) → ABSENT du menu (filtré en SQL) ;
+        //   • épuisé (suivi de stock à zéro) → PRÉSENT, marqué « Épuisé », non commandable.
+        // Le stock exact n'est jamais exposé : seul le manque est signalé.
+        available: !(p.track_stock && Number(p.stock_quantity) <= 0),
+        soldOut: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
+        categoryId: p.cat_id || null,
+        categoryName: p.category || 'Autres',
+      };
+      index.get(cle).products.push(produit);
+      // Format historique : un tableau plat, avec les noms de colonnes d'origine.
+      plat.push({ id: p.id, name: p.name, description: p.description || '', price_xof: Number(p.price_xof),
+        image_url: p.image_url || '', category: p.category, category_image: p.category_image,
+        is_available: p.is_available, category_id: p.cat_id });
+    }
+    return {
+      venue: {
+        name: scan.venue_name,
+        slug: scan.slug,
+        logoUrl: scan.logo_url || '',
+        coverUrl: scan.cover_url || '',
+        theme: scan.theme || 'vert_blanc',
+        orderingEnabled: Boolean(scan.ordering_enabled),
+        currency: 'FCFA',
+        paymentMethods: Object.entries(METHODES).map(([id, label]) => ({ id, label })),
+      },
+      table: scan.service_point_id
+        ? { id: scan.service_point_id, label: scan.table_label, number: scan.table_number, locked: true }
+        : null,
+      // `categories` : la forme groupée utilisée par l'interface (onglets + sections).
+      categories,
+      // `menu` : la forme à plat, conservée pour les clients de la phase 5 déjà en circulation.
+      menu: plat,
+      announcements: annonces.map((a) => ({ title: a.title, body: a.body, imageUrl: a.image_url })),
+      serverTime: new Date().toISOString(),
+    };
+  }
+
+  // ---------------------------------------------------------------- jetons de suivi
+  /**
+   * Jeton de suivi d'une commande.
+   *  • première création : jeton neuf, remis une seule fois ;
+   *  • rejeu (le client réessaie après une coupure réseau) : un jeton neuf n'est délivré que si la
+   *    commande a moins de 30 minutes — c'est la fenêtre où le client a réellement pu perdre la
+   *    réponse. Au-delà, le jeton existant n'est pas remplacé : un ancien numéro ne rouvre rien.
+   */
+  async function creerJeton(client, orderId) {
+    const jeton = crypto.randomBytes(32).toString('base64url');
+    const { rows } = await client.query(
+      `INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES ($1,$2)
+       ON CONFLICT (order_id) DO NOTHING RETURNING order_id`, [orderId, sha256(jeton)]);
+    if (rows.length) return jeton;
+    const { rows: recentes } = await client.query(
+      `UPDATE order_tracking_tokens t SET token_hash = $2, revoked_at = NULL
+         FROM orders o
+        WHERE t.order_id = $1 AND o.id = t.order_id AND o.created_at > now() - interval '30 minutes'
+        RETURNING t.order_id`, [orderId, sha256(jeton)]);
+    return recentes.length ? jeton : null;
+  }
+
+  async function lienDepuisJeton(jeton) {
+    const { rows } = await pool.query(
+      `SELECT t.order_id, o.venue_id, o.reference, o.created_at
+         FROM order_tracking_tokens t JOIN orders o ON o.id = t.order_id
+        WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, [sha256(String(jeton || ''))]);
+    return rows[0] || null;
+  }
+
+  async function marquerVu(orderId) {
+    await pool.query('UPDATE order_tracking_tokens SET last_seen_at = now() WHERE order_id = $1', [orderId])
+      .catch(() => {});
+  }
+
+  // ---------------------------------------------------------------- vue de suivi
+  async function suivi(jeton) {
+    const lien = await lienDepuisJeton(jeton);
+    if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    const { rows } = await pool.query(
+      `SELECT o.id, o.reference, o.order_number, o.status, o.payment_status, o.client_payment_method,
+              o.subtotal_xof, o.total_xof, o.customer_name, o.customer_phone, o.customer_note,
+              o.created_at, o.accepted_at, o.served_at, o.refused_at, o.refusal_reason,
+              o.cancelled_at, o.cancel_reason, o.updated_at,
+              sp.label AS table_label, sp.number AS table_number,
+              v.name AS venue_name, v.slug AS venue_slug, v.logo_url, v.theme
+         FROM orders o
+         JOIN venues v ON v.id = o.venue_id
+         LEFT JOIN service_points sp ON sp.id = o.service_point_id
+        WHERE o.id = $1`, [lien.order_id]);
+    if (!rows.length) throw notFound('Commande introuvable.', 'TRACKING_NOT_FOUND');
+    const commande = rows[0];
+
+    const [{ rows: articles }, { rows: historique }, { rows: demandes }, { rows: paiements }] = await Promise.all([
+      pool.query(
+        `SELECT oi.id, oi.product_name AS nom, oi.unit_price_xof AS prix_unitaire, oi.quantity AS quantite,
+                oi.line_total_xof AS total, oi.note, oi.unavailable_reported_at IS NOT NULL AS indisponible,
+                p.image_url
+           FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
+          WHERE oi.order_id = $1 ORDER BY oi.id`, [commande.id]),
+      pool.query(
+        `SELECT status, from_status, created_at, reason FROM order_status_history
+          WHERE order_id = $1 ORDER BY created_at ASC, id ASC`, [commande.id]),
+      pool.query(
+        `SELECT id, reason, requested_at, decision, decided_at, decision_note
+           FROM order_cancel_requests WHERE order_id = $1 ORDER BY requested_at DESC LIMIT 5`, [commande.id]),
+      pool.query(
+        `SELECT method, amount_xof, status, confirmed_at FROM payments
+          WHERE order_id = $1 ORDER BY created_at ASC`, [commande.id]),
+    ]);
+
+    await marquerVu(commande.id);
+    const montantPaye = paiements.filter((p) => p.status === 'confirmed')
+      .reduce((somme, p) => somme + Number(p.amount_xof), 0);
+    const demandeEnAttente = demandes.find((d) => d.decision === 'pending') || null;
+
+    return {
+      order: {
+        number: commande.order_number !== null && commande.order_number !== undefined
+          ? `CMD-${String(commande.order_number).padStart(5, '0')}` : commande.reference,
+        reference: commande.reference,
+        status: commande.status,
+        paymentStatus: commande.payment_status,
+        clientPaymentMethod: commande.client_payment_method || '',
+        clientPaymentMethodLabel: METHODES[commande.client_payment_method] || '',
+        subtotal: Number(commande.subtotal_xof),
+        total: Number(commande.total_xof),
+        createdAt: commande.created_at,
+        acceptedAt: commande.accepted_at,
+        servedAt: commande.served_at,
+        refusedAt: commande.refused_at,
+        refusalReason: commande.refusal_reason || '',
+        cancelledAt: commande.cancelled_at,
+        cancelReason: commande.cancel_reason || '',
+        amountPaid: montantPaye,
+        amountDue: Math.max(0, Number(commande.total_xof) - montantPaye),
+        customerName: commande.customer_name || '',
+        customerNote: commande.customer_note || '',
+      },
+      venue: {
+        name: commande.venue_name, slug: commande.venue_slug,
+        logoUrl: commande.logo_url || '', theme: commande.theme || 'vert_blanc',
+      },
+      table: commande.table_label
+        ? { label: commande.table_label, number: commande.table_number } : null,
+      items: articles.map((a) => ({
+        id: a.id, name: a.nom, unitPrice: Number(a.prix_unitaire), quantity: a.quantite, total: Number(a.total),
+        note: a.note || '', imageUrl: a.image_url || '', unavailable: a.indisponible,
+      })),
+      history: historique.map((h) => ({
+        status: h.status, fromStatus: h.from_status, at: h.created_at, reason: h.reason || '',
+      })),
+      payments: paiements.map((p) => ({
+        method: p.method, methodLabel: METHODES[p.method] || p.method,
+        amount: Number(p.amount_xof), status: p.status, confirmedAt: p.confirmed_at,
+      })),
+      cancelRequest: demandeEnAttente
+        ? { id: demandeEnAttente.id, reason: demandeEnAttente.reason, requestedAt: demandeEnAttente.requested_at }
+        : null,
+      cancelPolicy: politiqueAnnulation(commande),
+      serverTime: new Date().toISOString(),
+    };
+  }
+
+  /** Ce que le client a le droit de faire MAINTENANT, calculé côté serveur. */
+  function politiqueAnnulation(commande) {
+    if (['cancelled', 'refused', 'completed'].includes(commande.status)) {
+      return { allowed: false, mode: 'none', message: 'Cette commande est terminée : elle ne peut plus être annulée.' };
+    }
+    if (commande.status === 'served') {
+      return { allowed: false, mode: 'none', message: 'Commande déjà servie : l’annulation doit passer par le personnel.' };
+    }
+    if (commande.payment_status === 'paid') {
+      return { allowed: false, mode: 'none', message: 'Commande payée : adressez-vous au personnel pour un remboursement.' };
+    }
+    const ageMinutes = (Date.now() - new Date(commande.created_at).getTime()) / 60000;
+    if (ANNULATION.selfService.includes(commande.status) && ageMinutes <= ANNULATION.fenetreMinutes) {
+      return { allowed: true, mode: 'direct', message: 'Vous pouvez encore annuler cette commande.' };
+    }
+    return {
+      allowed: true,
+      mode: 'request',
+      message: 'La commande est déjà prise en charge : votre demande d’annulation sera soumise au personnel.',
+    };
+  }
+
+  /** Annulation immédiate (commande encore « reçue » et dans la fenêtre) : tracée, jamais effacée. */
+  async function annulerDirect(commande, { motif }) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `SELECT id, venue_id, status, payment_status, created_at FROM orders WHERE id = $1 FOR UPDATE`, [commande.id]);
+      // (venue_id est relu sous verrou : il est indispensable à la ligne d'historique)
+      const courante = rows[0];
+      if (!courante) throw notFound('Commande introuvable.', 'ORDER_NOT_FOUND');
+      if (!politiqueAnnulation(courante).allowed || politiqueAnnulation(courante).mode !== 'direct') {
+        throw conflict('Trop tard pour annuler directement : envoyez une demande au personnel.', 'CANCEL_NOT_ALLOWED');
+      }
+      await client.query(
+        `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2, updated_at = now()
+          WHERE id = $1`, [courante.id, motif.slice(0, 300)]);
+      // Historique : la source est « customer » et l'auteur reste NULL (aucun compte).
+      await client.query(
+        `INSERT INTO order_status_history (venue_id, order_id, status, from_status, actor_id, actor_label, reason, source)
+         VALUES ($1, $2, 'cancelled', $3, NULL, 'Client (sans compte)', $4, 'public')`,
+        [courante.venue_id, courante.id, courante.status, motif.slice(0, 300)]);
+      await client.query('COMMIT');
+      return { cancelled: true, mode: 'direct' };
+    } catch (erreur) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw erreur;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function demanderAnnulation(commande, { motif }) {
+    const texte = String(motif || '').trim();
+    if (texte.length < 3) throw badRequest('Indiquez le motif de l’annulation (3 caractères minimum).', 'CANCEL_REASON');
+    const { rows } = await pool.query(
+      `INSERT INTO order_cancel_requests (venue_id, order_id, reason)
+       SELECT venue_id, id, $2 FROM orders WHERE id = $1
+       ON CONFLICT (order_id) WHERE decision = 'pending' DO NOTHING
+       RETURNING id, requested_at`, [commande.id, texte.slice(0, 300)]);
+    if (!rows.length) {
+      throw conflict('Une demande d’annulation est déjà en attente pour cette commande.', 'CANCEL_ALREADY_REQUESTED');
+    }
+    return { cancelled: false, mode: 'request', request: rows[0] };
+  }
+
+  async function annuler(jeton, { motif, mode = '' } = {}) {
+    const lien = await lienDepuisJeton(jeton);
+    if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    const { rows } = await pool.query(
+      `SELECT id, status, payment_status, created_at FROM orders WHERE id = $1`, [lien.order_id]);
+    if (!rows.length) throw notFound('Commande introuvable.', 'ORDER_NOT_FOUND');
+    const commande = rows[0];
+    const politique = politiqueAnnulation(commande);
+    if (!politique.allowed) throw conflict(politique.message, 'CANCEL_NOT_ALLOWED');
+    if (politique.mode === 'direct') {
+      return annulerDirect(commande, { motif: String(motif || 'Annulée par le client').trim() });
+    }
+    return demanderAnnulation(commande, { motif });
+  }
+
+  // ---------------------------------------------------------------- paiement (préparation)
+  async function choisirPaiement(jeton, methode) {
+    if (!Object.prototype.hasOwnProperty.call(METHODES, String(methode || ''))) {
+      throw badRequest('Moyen de paiement inconnu.', 'PAYMENT_METHOD_INVALID');
+    }
+    const lien = await lienDepuisJeton(jeton);
+    if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    const { rows } = await pool.query(
+      `UPDATE orders SET client_payment_method = $2, updated_at = now()
+        WHERE id = $1 AND payment_status IN ('unpaid','partial') AND status NOT IN ('cancelled','refused','completed')
+        RETURNING id`, [lien.order_id, methode]);
+    if (!rows.length) throw forbidden('Le moyen de paiement ne peut plus être modifié.', 'PAYMENT_LOCKED');
+    return { method: methode, label: METHODES[methode], confirmed: false };
+  }
+
+  // ---------------------------------------------------------------- côté personnel
+  /** Demandes d'annulation en attente : listées dans l'espace commandes. */
+  async function demandesEnAttente(venueId) {
+    const { rows } = await pool.query(
+      `SELECT r.id, r.order_id, r.reason, r.requested_at, o.reference, o.order_number, o.status,
+              o.total_xof, sp.label AS table_label
+         FROM order_cancel_requests r
+         JOIN orders o ON o.id = r.order_id
+         LEFT JOIN service_points sp ON sp.id = o.service_point_id
+        WHERE r.venue_id = $1 AND r.decision = 'pending'
+        ORDER BY r.requested_at ASC LIMIT 50`, [venueId]);
+    return rows.map((r) => ({
+      id: r.id, orderId: r.order_id, reason: r.reason, requestedAt: r.requested_at,
+      number: r.order_number !== null ? `CMD-${String(r.order_number).padStart(5, '0')}` : r.reference,
+      status: r.status, total: Number(r.total_xof), table: r.table_label,
+    }));
+  }
+
+  /**
+   * Décision du personnel sur une demande.
+   *  • accepter ⇒ la commande est annulée par le service des commandes (règles habituelles),
+   *    la demande garde qui a décidé, quand, et pourquoi ;
+   *  • refuser  ⇒ la demande est close, la commande continue sa vie.
+   */
+  async function deciderDemande(venueId, demandeId, { decision, acteurId, acteurLabel = '', note = '' }) {
+    if (!['accepted', 'refused'].includes(decision)) {
+      throw badRequest('Décision attendue : accepted ou refused.', 'DECISION_INVALID');
+    }
+    const { rows } = await pool.query(
+      `SELECT r.*, o.status FROM order_cancel_requests r JOIN orders o ON o.id = r.order_id
+        WHERE r.venue_id = $1 AND r.id = $2`, [venueId, demandeId]);
+    if (!rows.length) throw notFound('Demande introuvable.', 'CANCEL_REQUEST_NOT_FOUND');
+    const demande = rows[0];
+    if (demande.decision !== 'pending') throw conflict('Cette demande a déjà été traitée.', 'CANCEL_REQUEST_CLOSED');
+
+    if (decision === 'accepted' && !['cancelled', 'refused', 'completed'].includes(demande.status)) {
+      await orders.annuler(venueId, demande.order_id, {
+        actorId: acteurId, actorLabel: acteurLabel,
+        reason: `Annulation demandée par le client : ${demande.reason}`,
+      });
+    }
+    const { rows: finales } = await pool.query(
+      `UPDATE order_cancel_requests SET decision = $3, decided_at = now(), decided_by = $4, decision_note = $5
+        WHERE id = $1 AND venue_id = $2 AND decision = 'pending'
+        RETURNING id, decision, decided_at`, [demandeId, venueId, decision, acteurId, String(note || '').slice(0, 300)]);
+    // Le journal d'audit est en ajout seul : on y consigne QUI a tranché, quoi et pourquoi.
+    await pool.query(
+      `INSERT INTO audit_log (venue_id, actor_id, actor_label, action, entity_type, entity_id, summary)
+       VALUES ($1,$2,$3,$4,'order_cancel_request',$5,$6)`,
+      [venueId, acteurId, String(acteurLabel || '').slice(0, 120),
+        `order.cancel_request_${decision}`, demandeId,
+        `Demande d'annulation ${decision === 'accepted' ? 'acceptée' : 'refusée'} pour ${demande.reference}`
+        + (note ? ` — ${String(note).slice(0, 200)}` : '')]).catch(() => {});
+    return finales[0];
+  }
+
+  return {
+    parcours, suivi, annuler, choisirPaiement, politiqueAnnulation,
+    creerJeton, demandesEnAttente, deciderDemande, METHODES, ANNULATION,
+  };
+}
+
+module.exports = { createClientService, METHODES, ANNULATION };

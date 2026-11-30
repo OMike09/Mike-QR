@@ -137,6 +137,9 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
     // Aucune adresse technique n'apparaît donc dans le QR code.
     // Un chemin inconnu n'est pas un fichier : on répond 404 sans tenter de le résoudre.
     const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
+    // Page de suivi : /suivi/<jeton>. Le jeton est aléatoire (43 caractères base64url) : sans lui
+    // la page n'affiche rien et renvoie vers le menu. Aucun numéro de commande dans l'URL.
+    const estSuivi = /^\/suivi\/[A-Za-z0-9_-]{20,64}\/?$/.test(demande);
     // Le gabarit du QR lit le code dans son adresse : il n'est donc pas un fichier.
     // Un code inconnu ou remplacé est signalé dans la page (« Ce QR code n'existe pas ou a été
     // retiré ») et reçoit un statut 404 réel — les robots ne doivent pas l'indexer.
@@ -147,11 +150,11 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
       res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
     }
     // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
-    let chemin = estQr ? '/q.html' : demande;
-    if (!estQr && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
+    let chemin = estQr ? '/q.html' : estSuivi ? '/suivi.html' : demande;
+    if (!estQr && !estSuivi && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
     let filePath = path.join(root, chemin);
     if (!filePath.startsWith(root)) { res.statusCode = 403; return res.end('Interdit'); }
-    if (!estQr && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
+    if (!estQr && !estSuivi && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
       res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.end('Page introuvable');
     }

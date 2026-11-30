@@ -3,11 +3,12 @@
 // Routes d'exploitation : tables, QR, commandes, paiements. Réservées au personnel connecté.
 // Le client final n'a que deux routes publiques, plus bas, et n'a jamais de session.
 
-const { forbidden, unauthorized, notFound, badRequest } = require('../http/http');
+const { unauthorized, forbidden, notFound, badRequest } = require('../http/http');
 const { withTransaction } = require('../db/pool');
 const { encoder } = require('../modules/qr/encodeur');
 const { versSvg, versPng } = require('../modules/qr/rendu');
 const { planchePdf } = require('../modules/qr/planche');
+const { createClientService } = require('../modules/client/service');
 
 function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
@@ -216,6 +217,10 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
 
   // ------------------------------------------------------------------ public (client, sans compte)
   // Le QR détermine la table : le client ne choisit jamais sa table, et n'a pas de session.
+  // Aucune de ces routes ne lit de table ni d'identifiant de commande dans l'URL : le seul
+  // identifiant accepté est le JETON de suivi, remis une fois à la création.
+  const client = createClientService({ pool: app.pool, orders, qr });
+
   app.get('/api/public/qr/:code', async (context) => {
     // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
     let visiteur = context.cookies['md_visitor'];
@@ -223,38 +228,62 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
       visiteur = require('crypto').randomBytes(16).toString('hex');
       context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true });
     }
-    const scanned = await qr.resolve(context.params.code, visiteur);
-    // Un produit masqué ou archivé n'apparaît jamais ici : c'est la requête qui le garantit,
-    // pas l'interface. Les catégories masquées sortent aussi du menu.
-    const menu = await context.app.pool.query(
-      `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, c.name AS category, c.image_url AS category_image
-         FROM products p
-         LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
-        WHERE p.venue_id = $1 AND p.is_available AND p.deleted_at IS NULL
-          AND (p.category_id IS NULL OR c.id IS NOT NULL)
-        ORDER BY c.position NULLS LAST, p.position, p.name`, [scanned.venue_id]);
-    return { data: {
-      venue: { name: scanned.venue_name, orderingEnabled: scanned.ordering_enabled,
-        logo: (await context.app.pool.query('SELECT logo_url, theme FROM venues WHERE id = $1', [scanned.venue_id])).rows[0] },
-      table: { label: scanned.table_label, number: scanned.table_number },
-      menu: menu.rows,
-      announcements: (await qr.announcementsForVenue(scanned.venue_id)).map((a) => ({ title: a.title, body: a.body, imageUrl: a.image_url })),
-    } };
+    return { data: await client.parcours(context.params.code, visiteur) };
   });
 
   app.post('/api/public/qr/:code/orders', async (context) => {
     // `compter:false` : une commande n'est pas un scan, elle ne doit pas gonfler les statistiques.
     const scanned = await qr.resolve(context.params.code, null, { compter: false });
     if (!scanned.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
-    const idempotencyKey = String(context.body?.idempotencyKey || '').trim() || `anon-${context.requestId}`;
+    // Clé d'idempotence OBLIGATOIRE : c'est elle qui empêche un double envoi après une coupure
+    // réseau (le client réessaie, le serveur reconnaît la clé et renvoie la MÊME commande).
+    const idempotencyKey = String(context.body?.idempotencyKey || '').trim();
+    if (!idempotencyKey) throw badRequest('Clé d’envoi manquante : rechargez la page.', 'IDEMPOTENCY_KEY_REQUIRED');
+    const methode = String(context.body?.paymentMethod || '').trim();
+    if (methode && !Object.prototype.hasOwnProperty.call(client.METHODES, methode)) {
+      throw badRequest('Moyen de paiement inconnu.', 'PAYMENT_METHOD_INVALID');
+    }
     // Aucun compte : la commande est rattachée à la table du QR, créée par le QR (created_by NULL).
-    const result = await withTransaction(context.app.pool, async (client) =>
-      orders.createOrderWithClient(client, {
+    const result = await withTransaction(context.app.pool, async (db) => {
+      const creee = await orders.createOrderWithClient(db, {
         venueId: scanned.venue_id, items: context.body?.items || [], servicePointId: scanned.service_point_id,
         qrCodeId: scanned.id, customerName: context.body?.customerName, customerPhone: context.body?.customerPhone,
-        customerNote: context.body?.customerNote, createdBy: null, idempotencyKey }));
-    return { data: { reference: result.order.reference, total: result.order.total_xof, duplicated: result.duplicated,
-      status: result.order.status, table: scanned.table_label }, status: result.duplicated ? 200 : 201 };
+        customerNote: context.body?.customerNote, createdBy: null, idempotencyKey });
+      // Le jeton n'est créé qu'avec la commande : un rejeu (duplicated) le retrouve tel quel.
+      const jeton = await client.creerJeton(db, creee.order.id);
+      if (methode) {
+        await db.query(`UPDATE orders SET client_payment_method = $2 WHERE id = $1`, [creee.order.id, methode]);
+      }
+      return { ...creee, jeton };
+    });
+    const { rows: [detail] } = await context.app.pool.query(
+      `SELECT o.order_number, o.reference, o.total_xof, o.subtotal_xof, o.status, o.payment_status,
+              o.created_at, sp.label AS table_label
+         FROM orders o LEFT JOIN service_points sp ON sp.id = o.service_point_id WHERE o.id = $1`,
+      [result.order.id]);
+    const numero = detail.order_number !== null && detail.order_number !== undefined
+      ? `CMD-${String(detail.order_number).padStart(5, '0')}` : detail.reference;
+    return { data: {
+      orderNumber: numero, reference: detail.reference, total: Number(detail.total_xof), subtotal: Number(detail.subtotal_xof),
+      status: detail.status, paymentStatus: detail.payment_status, createdAt: detail.created_at,
+      table: scanned.table_label, duplicated: Boolean(result.duplicated),
+      // `trackingToken` : à conserver par le client (localStorage) pour retrouver SA commande.
+      trackingToken: result.jeton,
+      trackingUrl: `/suivi/${result.jeton}`,
+    }, status: result.duplicated ? 200 : 201 };
+  });
+
+  // -------- suivi : le jeton remplace tout numéro de commande dans l'URL
+  app.get('/api/public/suivi/:token', async (context) => {
+    return { data: await client.suivi(context.params.token) };
+  });
+
+  app.post('/api/public/suivi/:token/annulation', async (context) => {
+    return { data: await client.annuler(context.params.token, { motif: context.body?.reason }) };
+  });
+
+  app.patch('/api/public/suivi/:token/paiement', async (context) => {
+    return { data: await client.choisirPaiement(context.params.token, context.body?.method) };
   });
 }
 

@@ -10,8 +10,11 @@
 // jamais un rôle écrit en dur : retirer un droit prend effet à la requête suivante.
 
 const { forbidden, unauthorized, notFound, badRequest } = require('../http/http');
+const { createClientService } = require('../modules/client/service');
 
 function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions, auth, config }) {
+  // Demandes d'annulation déposées par les clients : le personnel les voit et tranche.
+  const client = createClientService({ pool: app.pool, orders, qr: null });
   const access = (context) => context.auth?.access || null;
   const besoin = (context, permission) => {
     if (!context.auth) throw unauthorized();
@@ -155,6 +158,28 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, audit, sessions
       orders.additionDeTable(venue.id, context.params.tableId),
     ]);
     return { data: { commandes, addition } };
+  });
+
+  // ------------------------------------------------------------------ annulations demandées par le client
+  app.get('/api/venues/:venueId/annulations', async (context) => {
+    const venue = await venueFor(context, 'orders.view');
+    return { data: await client.demandesEnAttente(venue.id) };
+  });
+
+  // Accepter une demande ANNULE la commande : il faut donc le droit d'annuler (orders.cancel).
+  // Refuser laisse la commande vivre : c'est un simple traitement de commande (orders.update_status),
+  // qu'un serveur possède. Le droit exigé suit donc la décision, jamais un rôle écrit en dur.
+  app.post('/api/venues/:venueId/annulations/:requestId', async (context) => {
+    const decision = context.body?.decision;
+    if (!['accepted', 'refused'].includes(decision)) {
+      throw badRequest('Décision attendue : accepted ou refused.', 'DECISION_INVALID');
+    }
+    const venue = await venueFor(context, decision === 'accepted' ? 'orders.cancel' : 'orders.update_status');
+    const result = await client.deciderDemande(venue.id, context.params.requestId, {
+      decision, note: context.body?.note,
+      acteurId: context.auth.access.userId, acteurLabel: context.auth.access.displayName,
+    });
+    return { data: result };
   });
 
   // ------------------------------------------------------------------ temps réel
