@@ -1,0 +1,31 @@
+{
+  "name": "mikedigital-qr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plateforme QR multifonction multi-établissements — fondations (phase 1)",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "NODE_ENV=development node src/server.js",
+    "migrate": "node src/db/migrate.js",
+    "migrate:status": "node src/db/migrate.js status",
+    "seed:demo": "node tools/seed-demo.js",
+    "seed:phase3": "node tools/seed-phase3.js",
+    "recette:phase3": "node tools/recette-phase3.js",
+    "backup": "node tools/backup.js",
+    "test": "node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js test/10-admin-commercants.test.js test/11-admin-gestionnaires.test.js test/12-admin-qr-annonces.test.js test/13-espace-marchand.test.js test/14-tables-qr.test.js test/15-commandes-personnel.test.js test/16-espace-client.test.js test/17-architecture-activation.test.js test/18-sante-et-base-en-retard.test.js test/19-phase65.test.js test/20-qr-code.test.js",
+    "test:preuves": "node --test --test-concurrency=1 test/*.test.js > docs/PREUVES-TESTS.txt 2>&1"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0"
+  }
+}

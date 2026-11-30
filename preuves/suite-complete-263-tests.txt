@@ -1,0 +1,2042 @@
+
+> mikedigital-qr@0.1.0 test
+> node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js test/10-admin-commercants.test.js test/11-admin-gestionnaires.test.js test/12-admin-qr-annonces.test.js test/13-espace-marchand.test.js test/14-tables-qr.test.js test/15-commandes-personnel.test.js test/16-espace-client.test.js test/17-architecture-activation.test.js test/18-sante-et-base-en-retard.test.js test/19-phase65.test.js test/20-qr-code.test.js
+
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 390.765555
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 267.481889
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 90.090168
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 30.004168
+  ...
+# [http] POST /api/auth/login → 200 (400 ms) 53dcbbbfb6d3c179
+# [http] GET /api/auth/me → 200 (6 ms) 3f578409da5faefa
+# [http] POST /api/auth/logout → 200 (7 ms) 7296098e33a464e1
+# Subtest: 02.1 — création d’un compte, connexion, lecture de session, déconnexion
+ok 5 - 02.1 — création d’un compte, connexion, lecture de session, déconnexion
+  ---
+  duration_ms: 1022.114317
+  ...
+# Subtest: 02.2 — mauvais mot de passe : message neutre, aucune fuite d’existence du compte
+ok 6 - 02.2 — mauvais mot de passe : message neutre, aucune fuite d’existence du compte
+  ---
+  duration_ms: 1040.526278
+  ...
+# [auth] compte verrouillé jusqu’à 2026-11-30T15:38:17.516Z pour 4c31f22b-1d88-4bea-a8a7-9f8aa901b1d6
+# Subtest: 02.2 bis — au-delà du seuil : le verrouillage est expliqué, et il porte sur le compte
+ok 7 - 02.2 bis — au-delà du seuil : le verrouillage est expliqué, et il porte sur le compte
+  ---
+  duration_ms: 3318.948107
+  ...
+# [http] POST /api/auth/login → 200 (351 ms) 6dcb1cb58d89d6e7
+# Subtest: 02.2 ter — un caractère illisible ne provoque pas de « erreur interne »
+ok 8 - 02.2 ter — un caractère illisible ne provoque pas de « erreur interne »
+  ---
+  duration_ms: 364.788354
+  ...
+# [http] POST /api/auth/login → 200 (344 ms) 4f4b0a99237e78ea
+# [http] POST /api/auth/login → 200 (668 ms) 90348d46edaa273e
+# Subtest: 02.2 quater — un ancien mot de passe déclaré en base reste accepté
+ok 9 - 02.2 quater — un ancien mot de passe déclaré en base reste accepté
+  ---
+  duration_ms: 2666.475437
+  ...
+# Subtest: 02.3 — le mot de passe n’est jamais stocké en clair
+ok 10 - 02.3 — le mot de passe n’est jamais stocké en clair
+  ---
+  duration_ms: 344.23563
+  ...
+# [auth] compte verrouillé jusqu’à 2026-11-30T15:38:24.006Z pour e74d89e3-7812-4ed1-b578-92020b97e9db
+# Subtest: 02.4 — verrouillage après trop de tentatives, puis message explicite
+ok 11 - 02.4 — verrouillage après trop de tentatives, puis message explicite
+  ---
+  duration_ms: 3112.943314
+  ...
+# [http] POST /api/auth/login → 200 (333 ms) 9c9a347ffe1b2b1b
+# [http] POST /api/auth/login → 200 (349 ms) 700f4134a7a990ff
+# [http] POST /api/auth/change-password → 200 (655 ms) 7b1ed5dd2fd51268
+# [http] POST /api/auth/login → 200 (333 ms) 4bc2922d95ca2bfb
+# Subtest: 02.5 — changement de mot de passe : anciennes sessions révoquées
+ok 12 - 02.5 — changement de mot de passe : anciennes sessions révoquées
+  ---
+  duration_ms: 2010.04374
+  ...
+# [http] POST /api/auth/login → 200 (332 ms) e3b2cdc7e347ad2d
+# Subtest: 02.6 — mot de passe faible refusé par la politique
+ok 13 - 02.6 — mot de passe faible refusé par la politique
+  ---
+  duration_ms: 991.490571
+  ...
+# [http] POST /api/auth/password-reset/request → 200 (2 ms) 7d43713e0435189b
+# [http] POST /api/auth/password-reset/confirm → 200 (330 ms) b99eb7109a3f20cf
+# [http] POST /api/auth/login → 200 (330 ms) 5ace265214a24b4f
+# Subtest: 02.7 — réinitialisation par jeton à usage unique
+ok 14 - 02.7 — réinitialisation par jeton à usage unique
+  ---
+  duration_ms: 1325.26139
+  ...
+# [http] POST /api/auth/password-reset/request → 200 (2 ms) ff2cfd4249fe2cb9
+# [http] POST /api/auth/password-reset/request → 200 (0 ms) b175a643aa92175c
+# Subtest: 02.8 — la demande de réinitialisation ne révèle pas l’existence du compte
+ok 15 - 02.8 — la demande de réinitialisation ne révèle pas l’existence du compte
+  ---
+  duration_ms: 5.322478
+  ...
+# [http] POST /api/auth/login → 200 (331 ms) 3b4011f1f84ed196
+# Subtest: 02.9 — session expirée par inactivité refusée
+ok 16 - 02.9 — session expirée par inactivité refusée
+  ---
+  duration_ms: 660.731221
+  ...
+# [http] POST /api/auth/login → 200 (356 ms) 19867a813818c947
+# [http] GET /api/auth/me → 200 (6 ms) e152606909529e5e
+# Subtest: 03.1 — un gestionnaire de plateforme n’a AUCUN droit par défaut
+ok 17 - 03.1 — un gestionnaire de plateforme n’a AUCUN droit par défaut
+  ---
+  duration_ms: 937.70432
+  ...
+# [http] POST /api/auth/login → 200 (331 ms) 767e26c0100deb6a
+# [http] PUT /api/admin/users/828f4fd5-6196-4299-bf2d-5d61c82b71a6/permissions/platform.manage_users → 200 (6 ms) 9033be7aabf999c4
+# [http] POST /api/auth/login → 200 (344 ms) c0034dd79999011d
+# [http] GET /api/admin/users → 200 (5 ms) 151e0868b04aec65
+# [http] PUT /api/admin/users/828f4fd5-6196-4299-bf2d-5d61c82b71a6/permissions/platform.manage_users → 200 (4 ms) ecd44afd94c8743c
+# Subtest: 03.2 — le PDG accorde un droit précis au gestionnaire, puis le retire
+ok 18 - 03.2 — le PDG accorde un droit précis au gestionnaire, puis le retire
+  ---
+  duration_ms: 1045.142335
+  ...
+# [http] POST /api/auth/login → 200 (393 ms) af60e6070cde4764
+# Subtest: 03.3 — une permission inconnue est refusée
+ok 19 - 03.3 — une permission inconnue est refusée
+  ---
+  duration_ms: 401.961939
+  ...
+# Subtest: 03.4 — les permissions d’un rôle sont exactement celles attendues (serveuse)
+ok 20 - 03.4 — les permissions d’un rôle sont exactement celles attendues (serveuse)
+  ---
+  duration_ms: 1.32996
+  ...
+# Subtest: 03.5 — aucune permission n’est accordée au gestionnaire de plateforme par la base
+ok 21 - 03.5 — aucune permission n’est accordée au gestionnaire de plateforme par la base
+  ---
+  duration_ms: 0.708288
+  ...
+# [http] POST /api/auth/login → 200 (348 ms) f92f2971325f3593
+# [http] POST /api/venues → 200 (7 ms) 46659a23f1b0ff71
+# [http] POST /api/venues → 200 (5 ms) e53e549211f9d2aa
+# [http] POST /api/auth/login → 200 (360 ms) 97634c7cef44fec4
+# [http] GET /api/venues → 200 (4 ms) fead7859c98aea83
+# [http] POST /api/auth/login → 200 (341 ms) 2d481bcf702d612d
+# [http] GET /api/venues → 200 (4 ms) caa2c2bdaef0d500
+# Subtest: 04.1 — chaque marchand ne voit que son établissement
+ok 22 - 04.1 — chaque marchand ne voit que son établissement
+  ---
+  duration_ms: 2655.672854
+  ...
+# [http] POST /api/auth/login → 200 (347 ms) 3becb7d4455f7db2
+# Subtest: 04.2 — accéder à l’établissement d’un autre marchand renvoie 404, jamais 403
+ok 23 - 04.2 — accéder à l’établissement d’un autre marchand renvoie 404, jamais 403
+  ---
+  duration_ms: 363.592297
+  ...
+# [http] POST /api/auth/login → 200 (369 ms) f167767e6b71c309
+# [http] POST /api/venues/6500387e-1785-49fd-a889-84310e235d94/products → 201 (11 ms) 27d1b8009e388817
+# [http] POST /api/auth/login → 200 (339 ms) 15a99ec6e9d96ec2
+# [http] GET /api/venues/87ad6bff-f0d7-4efc-b3d6-63f91d4fa47d/products → 200 (4 ms) b5b8822012600b03
+# Subtest: 04.3 — le catalogue est cloisonné
+ok 24 - 04.3 — le catalogue est cloisonné
+  ---
+  duration_ms: 738.61206
+  ...
+# [http] POST /api/auth/login → 200 (334 ms) d8ce482f1b582b65
+# [http] POST /api/auth/login → 200 (346 ms) 1aa2631dcb52d018
+# [http] POST /api/venues/87ad6bff-f0d7-4efc-b3d6-63f91d4fa47d/products → 201 (7 ms) 5d101c1c83e5f0eb
+# Subtest: 04.4 — anti-doublon de produit dans un même établissement (insensible à la casse)
+ok 25 - 04.4 — anti-doublon de produit dans un même établissement (insensible à la casse)
+  ---
+  duration_ms: 703.308697
+  ...
+# [http] POST /api/auth/login → 200 (342 ms) 6b6e3a1c66d4b899
+# [http] GET /api/venues/6500387e-1785-49fd-a889-84310e235d94 → 200 (4 ms) 1e422f191abe1c9a
+# Subtest: 04.5 — l’employée ne peut pas déborder de son établissement
+ok 26 - 04.5 — l’employée ne peut pas déborder de son établissement
+  ---
+  duration_ms: 358.320929
+  ...
+# [http] POST /api/auth/login → 200 (336 ms) 5e71cb95329c2f27
+# [http] GET /api/admin/venues → 200 (4 ms) ae11172d988d768a
+# Subtest: 04.6 — le PDG voit les deux établissements, avec des identifiants distincts
+ok 27 - 04.6 — le PDG voit les deux établissements, avec des identifiants distincts
+  ---
+  duration_ms: 343.654968
+  ...
+# [http] POST /api/auth/login → 200 (353 ms) a9ee773c27f9a5a3
+# [http] POST /api/venues → 200 (7 ms) 7eff53d6cec2725a
+# [http] POST /api/venues → 200 (5 ms) a853de9617fddc06
+# [http] POST /api/auth/login → 200 (365 ms) c8b9bd8e7d43c160
+# [http] POST /api/auth/login → 200 (345 ms) ccae615b8aa2a5df
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/products → 201 (8 ms) ccda903a70c0aa97
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/products → 201 (6 ms) 00a6e22f83a4d43c
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables → 201 (11 ms) 8987688ef4a041fa
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables → 201 (10 ms) 7ffebccc624d15c4
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables → 201 (10 ms) fda31e73cfbeb18a
+# Subtest: 05.1 — le numéro de table est choisi, contrôlé et unique par établissement
+ok 28 - 05.1 — le numéro de table est choisi, contrôlé et unique par établissement
+  ---
+  duration_ms: 3042.815837
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/occupy → 200 (8 ms) 206a9fe40cf133b2
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/release → 200 (16 ms) f1246a7bfdc5f3d9
+# Subtest: 05.2 — une table occupée refuse une seconde occupation
+ok 29 - 05.2 — une table occupée refuse une seconde occupation
+  ---
+  duration_ms: 47.064115
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/qr-code → 201 (11 ms) 8cc71640fad0f035
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/qr-code → 200 (10 ms) 608b6d148238506d
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/qr-code → 201 (9 ms) f600e24c4193affe
+# Subtest: 05.3 — QR : un seul QR actif par table, rotation possible
+ok 30 - 05.3 — QR : un seul QR actif par table, rotation possible
+  ---
+  duration_ms: 37.716071
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/qr-code → 200 (6 ms) c2a7c053c343a233
+# [http] GET /api/public/qr/t3gsbdan4m → 200 (14 ms) 82d7cb4b9a1bd2fd
+# Subtest: 05.4 — le client scanne le QR et reçoit le menu SANS compte
+ok 31 - 05.4 — le client scanne le QR et reçoit le menu SANS compte
+  ---
+  duration_ms: 26.706227
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (27 ms) 5c654328a0feace6
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 200 (11 ms) 48617fca8fa43f30
+# Subtest: 05.5 — commande idempotente : le double envoi ne crée qu’une commande
+ok 32 - 05.5 — commande idempotente : le double envoi ne crée qu’une commande
+  ---
+  duration_ms: 42.215734
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (9 ms) fd59a720f0ec93c4
+# [http] GET /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/2163f789-e6bf-4542-9750-c536d7f7f76a → 200 (8 ms) 2ccbbaf7fda4c320
+# Subtest: 05.6 — les totaux sont calculés par le serveur, le prix envoyé est ignoré
+ok 33 - 05.6 — les totaux sont calculés par le serveur, le prix envoyé est ignoré
+  ---
+  duration_ms: 20.736764
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (6 ms) 54207a32734769de
+# [http] PATCH /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/products/b4c619f2-52d0-4d74-8399-e5922f4f1996 → 200 (5 ms) 61225160206c1291
+# [http] GET /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/885bcccf-1406-4764-bfd8-42ce49227550 → 200 (6 ms) 21af3a9957bc18f2
+# [http] PATCH /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/products/b4c619f2-52d0-4d74-8399-e5922f4f1996 → 200 (5 ms) 8b983e64568965ff
+# Subtest: 05.7 — le prix d’une commande passée ne change pas quand le menu change
+ok 34 - 05.7 — le prix d’une commande passée ne change pas quand le menu change
+  ---
+  duration_ms: 28.26334
+  ...
+# [http] POST /api/venues/f79d3123-ebb3-4c13-8174-41f8c1d0e45d/products → 201 (5 ms) d3b20f07ebf56795
+# Subtest: 05.8 — une commande ne peut pas citer un produit d’un autre établissement
+ok 35 - 05.8 — une commande ne peut pas citer un produit d’un autre établissement
+  ---
+  duration_ms: 12.215647
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (7 ms) a8876cd3a9ff55e7
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/c9cb79e8-672c-4889-98d6-cdd1ccae5ee2/status → 200 (7 ms) d7fd4eed7deb4c18
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/c9cb79e8-672c-4889-98d6-cdd1ccae5ee2/status → 200 (6 ms) 8088c9d3cf9bb0aa
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/c9cb79e8-672c-4889-98d6-cdd1ccae5ee2/status → 200 (4 ms) ee1a50e7bbd2707d
+# Subtest: 05.9 — transitions de statut contrôlées
+ok 36 - 05.9 — transitions de statut contrôlées
+  ---
+  duration_ms: 41.070331
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (7 ms) 66bb4f02d824c4c9
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/dd0c516d-697a-4801-ac27-6efd75ebb6ba/payments → 201 (6 ms) 4529f84bf9f0432f
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/payments/8fbadd92-e9c4-4e89-8a4b-616bd7451b82/confirm → 200 (17 ms) 5c461d2e99c253c5
+# [http] GET /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/dd0c516d-697a-4801-ac27-6efd75ebb6ba → 200 (7 ms) 30b14e1fa058af62
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/dd0c516d-697a-4801-ac27-6efd75ebb6ba/payments → 201 (9 ms) 3a504daadd4a4cf9
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/payments/0fdc0d65-919a-4b33-889f-f42f4629de60/confirm → 200 (6 ms) 463988aceaf05075
+# [http] GET /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/dd0c516d-697a-4801-ac27-6efd75ebb6ba → 200 (6 ms) 2ce7d6d9aaf5496b
+# Subtest: 05.10 — paiement partiel puis total, statut recalculé
+ok 37 - 05.10 — paiement partiel puis total, statut recalculé
+  ---
+  duration_ms: 79.177245
+  ...
+# [http] POST /api/auth/login → 200 (330 ms) e16522c17135d084
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders → 201 (6 ms) d3ff2c97634cc266
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/orders/663f0605-156e-40b5-81db-348be55022d9/payments → 201 (5 ms) 8b4eb1438f5bd4dc
+# Subtest: 05.11 — une serveuse n’encaisse pas : permission refusée côté serveur
+ok 38 - 05.11 — une serveuse n’encaisse pas : permission refusée côté serveur
+  ---
+  duration_ms: 350.382937
+  ...
+# [http] POST /api/venues/7bda8f93-2378-498d-84bb-05205b2bf17c/tables/c9f90743-a17c-4b42-884a-ac1f0b9183a3/qr-code → 200 (4 ms) 3d9dad00d5a681b4
+# [http] POST /api/public/qr/t3gsbdan4m/orders → 201 (7 ms) 060378c2078311a6
+# [http] GET /api/venues/f79d3123-ebb3-4c13-8174-41f8c1d0e45d/orders → 200 (4 ms) aa8246edc5a556bb
+# Subtest: 05.12 — commande publique par QR, sans compte, puis cloisonnement
+ok 39 - 05.12 — commande publique par QR, sans compte, puis cloisonnement
+  ---
+  duration_ms: 22.833445
+  ...
+# [http] POST /api/auth/login → 200 (355 ms) 67d5a8023ee856e2
+# [http] POST /api/venues → 200 (8 ms) d023fff16a86743b
+# Subtest: 06.1 — le journal d’audit est immuable, même en SQL direct
+ok 40 - 06.1 — le journal d’audit est immuable, même en SQL direct
+  ---
+  duration_ms: 1289.003648
+  ...
+# [http] POST /api/auth/login → 200 (341 ms) 733fd49098f45bcf
+# [http] POST /api/venues/ab05d6ab-63d8-4c0b-b902-3866211207d6/products → 201 (10 ms) 27490d170df4f205
+# Subtest: 06.2 — les actions sensibles laissent une trace horodatée et attribuée
+ok 41 - 06.2 — les actions sensibles laissent une trace horodatée et attribuée
+  ---
+  duration_ms: 360.65369
+  ...
+# [http] POST /api/auth/login → 200 (344 ms) a984812374af451a
+# [http] POST /api/venues/ab05d6ab-63d8-4c0b-b902-3866211207d6/products → 201 (7 ms) fb246d9a1f69d44f
+# [http] DELETE /api/venues/ab05d6ab-63d8-4c0b-b902-3866211207d6/products/40eeba69-94f1-44d6-8fda-f9c493fc763b → 200 (8 ms) 1092d66e0a69ead4
+# [http] GET /api/venues/ab05d6ab-63d8-4c0b-b902-3866211207d6/products → 200 (5 ms) b1d1800de158be8f
+# Subtest: 06.3 — une suppression de produit est logique : la ligne et l’historique restent
+ok 42 - 06.3 — une suppression de produit est logique : la ligne et l’historique restent
+  ---
+  duration_ms: 377.066934
+  ...
+# Subtest: 06.4 — injection SQL neutralisée par les requêtes paramétrées
+ok 43 - 06.4 — injection SQL neutralisée par les requêtes paramétrées
+  ---
+  duration_ms: 352.652921
+  ...
+# [http] GET /api/health → 200 (3 ms) 60a479ad2d4e0aa4
+# Subtest: 06.5 — en-têtes de sécurité et protection contre l’encapsulation
+ok 44 - 06.5 — en-têtes de sécurité et protection contre l’encapsulation
+  ---
+  duration_ms: 4.980633
+  ...
+# [http] POST /api/auth/login → 200 (340 ms) 0ec7911050a0fbc1
+# Subtest: 06.6 — cookie de session HttpOnly, SameSite et expiration
+ok 45 - 06.6 — cookie de session HttpOnly, SameSite et expiration
+  ---
+  duration_ms: 688.256525
+  ...
+# Subtest: 06.7 — le jeton de session n’est jamais stocké en clair en base
+ok 46 - 06.7 — le jeton de session n’est jamais stocké en clair en base
+  ---
+  duration_ms: 0.959412
+  ...
+# Subtest: 06.8 — corps de requête borné et JSON invalide refusé
+ok 47 - 06.8 — corps de requête borné et JSON invalide refusé
+  ---
+  duration_ms: 54.493815
+  ...
+# Subtest: 06.9 — aucune route protégée n’est accessible sans session
+ok 48 - 06.9 — aucune route protégée n’est accessible sans session
+  ---
+  duration_ms: 11.232711
+  ...
+# [http] POST /api/auth/login → 200 (336 ms) 43201bd086512e5e
+# [http] GET /api/admin/users → 200 (4 ms) cab65f473292c13a
+# Subtest: 06.10 — aucune donnée sensible dans les réponses utilisateur
+ok 49 - 06.10 — aucune donnée sensible dans les réponses utilisateur
+  ---
+  duration_ms: 343.748505
+  ...
+# Subtest: 07.1 — le dump est produit, non vide, et son empreinte est enregistrée
+ok 50 - 07.1 — le dump est produit, non vide, et son empreinte est enregistrée
+  ---
+  duration_ms: 734.229359
+  ...
+# Subtest: 07.2 — le dump est lisible par pg_restore (archive valide)
+ok 51 - 07.2 — le dump est lisible par pg_restore (archive valide)
+  ---
+  duration_ms: 171.966949
+  ...
+# NOTICE:  database "mikedigital_restauration_test" does not exist, skipping
+# Subtest: 07.3 — une restauration réelle reproduit les données
+ok 52 - 07.3 — une restauration réelle reproduit les données
+  ---
+  duration_ms: 770.02644
+  ...
+# Subtest: 07.4 — la rétention ne supprime jamais le dernier dump
+ok 53 - 07.4 — la rétention ne supprime jamais le dernier dump
+  ---
+  duration_ms: 139.689238
+  ...
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 54 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 237.60315
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 55 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.74194
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 56 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.410681
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 57 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 21.696355
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 58 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 8.392652
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 59 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 2.902132
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 60 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 6.900482
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 61 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 3.317411
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 62 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 2.482568
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en rouge italique, paramétrable
+ok 63 - 08.10 — le menu public affiche les prix en rouge italique, paramétrable
+  ---
+  duration_ms: 8.386013
+  ...
+# Subtest: 09.1 — en production, une variable absente empêche le démarrage
+ok 64 - 09.1 — en production, une variable absente empêche le démarrage
+  ---
+  duration_ms: 38.470431
+  ...
+# Subtest: 09.2 — des secrets trop courts sont refusés
+ok 65 - 09.2 — des secrets trop courts sont refusés
+  ---
+  duration_ms: 39.357981
+  ...
+# Subtest: 09.3 — deux secrets identiques sont refusés
+ok 66 - 09.3 — deux secrets identiques sont refusés
+  ---
+  duration_ms: 40.753061
+  ...
+# Subtest: 09.4 — en développement, les valeurs de repli permettent de travailler
+ok 67 - 09.4 — en développement, les valeurs de repli permettent de travailler
+  ---
+  duration_ms: 32.420713
+  ...
+# Subtest: 09.5 — l’environnement de test est distinct de la production
+ok 68 - 09.5 — l’environnement de test est distinct de la production
+  ---
+  duration_ms: 299.645659
+  ...
+# [http] POST /api/auth/login → 200 (360 ms) 1f159d773c102f6c
+# [http] GET /api/admin/merchants → 200 (9 ms) ce88ed28a16d2f14
+# Subtest: 10.1 — la liste des commerçants ne contient que des commerçants, avec compteurs réels
+ok 69 - 10.1 — la liste des commerçants ne contient que des commerçants, avec compteurs réels
+  ---
+  duration_ms: 2088.901523
+  ...
+# [http] GET /api/admin/merchants → 200 (6 ms) 8140b9235c362505
+# [http] GET /api/admin/merchants → 200 (5 ms) c328439b975aa504
+# [http] GET /api/admin/merchants → 200 (5 ms) b6e63b798093a980
+# [http] GET /api/admin/merchants → 200 (5 ms) aa1043a635ae2cbd
+# [http] GET /api/admin/merchants → 200 (5 ms) 6606bda8eafb9391
+# [http] GET /api/admin/merchants → 200 (5 ms) b946f8ad5a34a69f
+# Subtest: 10.2 — filtres par statut, par ville et par établissement
+ok 70 - 10.2 — filtres par statut, par ville et par établissement
+  ---
+  duration_ms: 45.741571
+  ...
+# [http] POST /api/admin/merchants/62710b34-3fe4-4a6b-ba4c-55d183d1a5ad/status → 200 (7 ms) 8faf059ab43d0545
+# Subtest: 10.3 — validation d’une inscription : statut actif + trace nominative
+ok 71 - 10.3 — validation d’une inscription : statut actif + trace nominative
+  ---
+  duration_ms: 10.826185
+  ...
+# [http] POST /api/auth/login → 200 (342 ms) b7c3b874f0991070
+# [http] GET /api/auth/me → 200 (4 ms) 2e98bf72edf8c9ea
+# [http] POST /api/admin/merchants/70886f52-6edd-49c8-90f4-29638a77fc70/status → 200 (7 ms) fb2761f2172f4f39
+# Subtest: 10.4 — refus : motif obligatoire, sessions fermées, compte verrouillé
+ok 72 - 10.4 — refus : motif obligatoire, sessions fermées, compte verrouillé
+  ---
+  duration_ms: 1071.166551
+  ...
+# [http] POST /api/auth/login → 200 (347 ms) c6814f0ac6a0c72f
+# [http] POST /api/admin/merchants/3a784b1b-7977-4df1-a489-b9ce41ded8f3/status → 200 (6 ms) e3370e8c93a74a1b
+# [http] POST /api/admin/merchants/3a784b1b-7977-4df1-a489-b9ce41ded8f3/status → 200 (6 ms) e19812395e768ab3
+# [http] POST /api/auth/login → 200 (347 ms) 47e616b3219ec8be
+# Subtest: 10.5 — suspension : session coupée immédiatement, puis réactivation
+ok 73 - 10.5 — suspension : session coupée immédiatement, puis réactivation
+  ---
+  duration_ms: 1382.572889
+  ...
+# [http] DELETE /api/admin/merchants/dd13670b-26e3-4f4f-951d-c390b0b7e5f0 → 200 (9 ms) f6cb5f4575a41992
+# Subtest: 10.6 — supprimer, c’est archiver : aucune commande ni historique effacé
+ok 74 - 10.6 — supprimer, c’est archiver : aucune commande ni historique effacé
+  ---
+  duration_ms: 383.423047
+  ...
+# Subtest: 10.7 — une suppression est refusée s’il reste des commandes ouvertes
+ok 75 - 10.7 — une suppression est refusée s’il reste des commandes ouvertes
+  ---
+  duration_ms: 368.314687
+  ...
+# [http] GET /api/admin/merchants/f8863176-2a77-44c6-a317-02cf0394b900 → 200 (6 ms) 7dbc7a45bbeed2fd
+# Subtest: 10.8 — la fiche détaillée agrège établissements, personnel, QR et historique
+ok 76 - 10.8 — la fiche détaillée agrège établissements, personnel, QR et historique
+  ---
+  duration_ms: 365.628902
+  ...
+# [http] POST /api/auth/login → 200 (364 ms) 086060fbbd8c3abe
+# Subtest: 10.9 — un gestionnaire sans permission ne voit pas les commerçants
+ok 77 - 10.9 — un gestionnaire sans permission ne voit pas les commerçants
+  ---
+  duration_ms: 709.039843
+  ...
+# Subtest: 10.10 — commerçant inexistant : 404 explicite, jamais 500
+ok 78 - 10.10 — commerçant inexistant : 404 explicite, jamais 500
+  ---
+  duration_ms: 13.372878
+  ...
+# [http] POST /api/auth/login → 200 (357 ms) 7e0eb67bdbd8ee57
+# [http] POST /api/admin/managers → 201 (349 ms) ee220f67ffb0847d
+# Subtest: 11.1 — création d’un gestionnaire : mot de passe jamais renvoyé, changement imposé
+ok 79 - 11.1 — création d’un gestionnaire : mot de passe jamais renvoyé, changement imposé
+  ---
+  duration_ms: 1339.163973
+  ...
+# Subtest: 11.2 — mot de passe faible refusé, identifiant déjà pris refusé
+ok 80 - 11.2 — mot de passe faible refusé, identifiant déjà pris refusé
+  ---
+  duration_ms: 380.679547
+  ...
+# [http] PUT /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/permissions → 200 (10 ms) c84e8212481a557e
+# [http] POST /api/auth/login → 200 (375 ms) 331f1ab02a21fa02
+# [http] GET /api/admin/merchants → 200 (9 ms) 9e8e3d424ab59317
+# [http] GET /api/admin/activity → 200 (10 ms) 5282dd4652c0d262
+# [http] PUT /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/permissions → 200 (8 ms) 48a997f157a9ed44
+# [http] GET /api/admin/qr → 200 (6 ms) e316bb0fe6c448c1
+# Subtest: 11.3 — attribution de permissions : effet immédiat, retrait immédiat, sans reconnexion
+ok 81 - 11.3 — attribution de permissions : effet immédiat, retrait immédiat, sans reconnexion
+  ---
+  duration_ms: 451.960456
+  ...
+# Subtest: 11.4 — une permission non délégable est refusée (pas de porte dérobée vers le PDG)
+ok 82 - 11.4 — une permission non délégable est refusée (pas de porte dérobée vers le PDG)
+  ---
+  duration_ms: 9.465791
+  ...
+# [http] PUT /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/permissions → 200 (7 ms) ea13d98456be3a18
+# [http] POST /api/auth/login → 200 (366 ms) 8847e6be6b66194f
+# Subtest: 11.5 — un gestionnaire ne peut pas créer un administrateur général
+ok 83 - 11.5 — un gestionnaire ne peut pas créer un administrateur général
+  ---
+  duration_ms: 386.964654
+  ...
+# [http] POST /api/auth/login → 200 (333 ms) 35a63dd0f4654e0a
+# [http] PUT /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/permissions → 200 (7 ms) c3df38ce0ff4c1ab
+# Subtest: 11.6 — un gestionnaire ne peut pas modifier ses propres permissions ni son statut
+ok 84 - 11.6 — un gestionnaire ne peut pas modifier ses propres permissions ni son statut
+  ---
+  duration_ms: 370.649618
+  ...
+# [http] POST /api/admin/managers → 201 (384 ms) d01f6b9f3b6a61c6
+# [http] PUT /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/permissions → 200 (7 ms) 71fd443799289614
+# [http] POST /api/auth/login → 200 (375 ms) f463ed648b0e90f5
+# Subtest: 11.7 — un gestionnaire ne peut pas déléguer une permission qu’il ne détient pas
+ok 85 - 11.7 — un gestionnaire ne peut pas déléguer une permission qu’il ne détient pas
+  ---
+  duration_ms: 782.43033
+  ...
+# [http] POST /api/auth/login → 200 (350 ms) 11e8edfaefa9f7e3
+# [http] GET /api/auth/me → 200 (4 ms) 8056f37eb5cd31b7
+# [http] POST /api/admin/managers/119c68fa-4036-4060-8703-40799f2fdbeb/reset-access → 200 (340 ms) 4ddfb73c4f79c937
+# [http] POST /api/auth/login → 200 (332 ms) f898401a2604e772
+# Subtest: 11.8 — réinitialisation d’accès : sessions fermées, changement imposé, réservée au PDG
+ok 86 - 11.8 — réinitialisation d’accès : sessions fermées, changement imposé, réservée au PDG
+  ---
+  duration_ms: 1037.191621
+  ...
+# [http] POST /api/auth/login → 200 (339 ms) 8c5484f93de79f24
+# [http] POST /api/admin/managers/f3e945ce-c716-4fa7-9585-0642b0ef90f4/status → 200 (5 ms) ddae0be54e88905d
+# [http] POST /api/admin/managers/f3e945ce-c716-4fa7-9585-0642b0ef90f4/status → 200 (5 ms) 8727edb1f799113d
+# [http] POST /api/auth/login → 200 (353 ms) e4c3dd7b1ecdb8df
+# Subtest: 11.9 — suspension d’un gestionnaire : accès coupé, réactivation possible
+ok 87 - 11.9 — suspension d’un gestionnaire : accès coupé, réactivation possible
+  ---
+  duration_ms: 1081.84556
+  ...
+# Subtest: 11.10 — le compte principal ne peut être ni rétrogradé, ni suspendu, ni supprimé (même en SQL direct)
+ok 88 - 11.10 — le compte principal ne peut être ni rétrogradé, ni suspendu, ni supprimé (même en SQL direct)
+  ---
+  duration_ms: 41.726836
+  ...
+# Subtest: 11.11 — le dernier administrateur général ne peut pas perdre son rôle
+ok 89 - 11.11 — le dernier administrateur général ne peut pas perdre son rôle
+  ---
+  duration_ms: 3.452596
+  ...
+# [http] GET /api/admin/managers → 200 (13 ms) 9f63484ae342a32e
+# [http] GET /api/admin/managers/f3e945ce-c716-4fa7-9585-0642b0ef90f4 → 200 (4 ms) 12b136fbd844eadc
+# Subtest: 11.12 — la liste des gestionnaires n’expose ni hash ni secret
+ok 90 - 11.12 — la liste des gestionnaires n’expose ni hash ni secret
+  ---
+  duration_ms: 21.507691
+  ...
+# [http] GET /api/admin/managers/permissions → 200 (3 ms) eed7ae23fc37ee13
+# Subtest: 11.13 — le catalogue des permissions délégables est complet et cohérent
+ok 91 - 11.13 — le catalogue des permissions délégables est complet et cohérent
+  ---
+  duration_ms: 6.823658
+  ...
+# [http] POST /api/admin/managers → 201 (370 ms) 5183c53268c61e21
+# [http] POST /api/auth/login → 200 (345 ms) 8ccbcd197e3e9fa7
+# [http] GET /api/auth/me → 200 (4 ms) bf120c331facbc6a
+# [http] POST /api/auth/change-password → 200 (707 ms) 8059c1f03b7a3aa1
+# [http] POST /api/auth/login → 200 (351 ms) ea36e3c6429b9881
+# Subtest: 11.14 — changement de mot de passe imposé : l’accès est bloqué côté serveur jusqu’au changement
+ok 92 - 11.14 — changement de mot de passe imposé : l’accès est bloqué côté serveur jusqu’au changement
+  ---
+  duration_ms: 1795.172604
+  ...
+# [http] POST /api/auth/login → 200 (411 ms) 7ec67f42228de6b6
+# [http] GET /api/public/qr/qraaaa1111 → 200 (15 ms) 1e5523d614e6d046
+# [http] GET /api/public/qr/qraaaa1111 → 200 (7 ms) 1d3311bac1bed51c
+# [http] GET /api/public/qr/qraaaa1111 → 200 (4 ms) d7b567d666eaf286
+# [http] GET /api/public/qr/qraaaa1111 → 200 (4 ms) 7bdfcb3f219ebaa1
+# [http] GET /api/public/qr/qraaaa1111 → 200 (6 ms) 597d97232c8fce1f
+# Subtest: 12.1 — un scan réel crée un visiteur unique, un rechargement n’en crée pas
+ok 93 - 12.1 — un scan réel crée un visiteur unique, un rechargement n’en crée pas
+  ---
+  duration_ms: 1747.048122
+  ...
+# [http] GET /api/admin/qr → 200 (9 ms) 5776b8747a2b414c
+# Subtest: 12.2 — le classement des QR distingue visiteurs uniques et scans bruts
+ok 94 - 12.2 — le classement des QR distingue visiteurs uniques et scans bruts
+  ---
+  duration_ms: 11.644268
+  ...
+# [http] GET /api/admin/qr → 200 (6 ms) 9cb4df44cd6e3ad3
+# Subtest: 12.3 — un QR sans scan affiche 0, jamais une valeur inventée
+ok 95 - 12.3 — un QR sans scan affiche 0, jamais une valeur inventée
+  ---
+  duration_ms: 8.162559
+  ...
+# [http] POST /api/admin/announcements → 201 (6 ms) bac720ea19c361d8
+# [http] POST /api/auth/login → 200 (342 ms) cd9713aff54223d8
+# [http] GET /api/manager/me → 200 (6 ms) f9bc3615ea4699b5
+# [http] POST /api/manager/announcements/b39ac0d7-3baf-46fc-9e25-0bd8313993be/read → 200 (4 ms) f970f5202010b3e2
+# [http] GET /api/admin/announcements/b39ac0d7-3baf-46fc-9e25-0bd8313993be → 200 (5 ms) 9e86f121c027a674
+# Subtest: 12.4 — annonce : création, audience, présence dans l’espace du gestionnaire
+ok 96 - 12.4 — annonce : création, audience, présence dans l’espace du gestionnaire
+  ---
+  duration_ms: 719.443373
+  ...
+# [http] POST /api/admin/announcements → 201 (5 ms) b67d5d57253fbacb
+# [http] POST /api/auth/login → 200 (339 ms) 33c5da03281778f0
+# [http] GET /api/manager/me → 200 (5 ms) fecb569db57c86bf
+# Subtest: 12.5 — une annonce destinée aux commerçants n’apparaît pas chez les gestionnaires
+ok 97 - 12.5 — une annonce destinée aux commerçants n’apparaît pas chez les gestionnaires
+  ---
+  duration_ms: 355.302349
+  ...
+# [http] POST /api/admin/announcements → 201 (4 ms) 3b216a1a3227875c
+# [http] GET /api/admin/announcements/c0410f81-23e6-4e02-a8ed-d77eeeeedb26 → 200 (4 ms) 2e7cde0de2037907
+# Subtest: 12.6 — annonce ciblée : seuls les établissements choisis sont concernés
+ok 98 - 12.6 — annonce ciblée : seuls les établissements choisis sont concernés
+  ---
+  duration_ms: 13.839908
+  ...
+# [http] POST /api/admin/announcements → 201 (4 ms) b72fbcff762b8baf
+# [http] POST /api/auth/login → 200 (377 ms) c7b1980719c4c78f
+# [http] GET /api/manager/me → 200 (6 ms) 882ab61f7ef469bf
+# [http] PATCH /api/admin/announcements/508d6ac5-1928-4f73-8c2d-caa165a714ef → 200 (7 ms) 6d08388ff7002b8f
+# [http] GET /api/manager/me → 200 (7 ms) d231c8bcf6c2dcdc
+# [http] POST /api/admin/announcements/508d6ac5-1928-4f73-8c2d-caa165a714ef/archive → 200 (5 ms) 915687d8d425a30b
+# [http] GET /api/manager/me → 200 (4 ms) 8f64d9c88a2f4c3d
+# Subtest: 12.7 — brouillon invisible, archivage effectif
+ok 99 - 12.7 — brouillon invisible, archivage effectif
+  ---
+  duration_ms: 424.057166
+  ...
+# Subtest: 12.8 — annonce sans titre ou audience inconnue : 400, pas de 500
+ok 100 - 12.8 — annonce sans titre ou audience inconnue : 400, pas de 500
+  ---
+  duration_ms: 10.457329
+  ...
+# [http] GET /api/admin/activity → 200 (10 ms) 2af0650bd7e57041
+# Subtest: 12.9 — historique : entrée complète (acteur, action, cible, date, résultat) et immuable
+ok 101 - 12.9 — historique : entrée complète (acteur, action, cible, date, résultat) et immuable
+  ---
+  duration_ms: 31.247293
+  ...
+# [http] GET /api/admin/activity → 200 (15 ms) 800bbcb1d930b295
+# Subtest: 12.10 — historique filtrable par action et par acteur
+ok 102 - 12.10 — historique filtrable par action et par acteur
+  ---
+  duration_ms: 18.037087
+  ...
+# [http] GET /api/admin/activity/export.csv → 200 (6 ms) 112a6397cd5a6b91
+# Subtest: 12.11 — export CSV : contenu réel, client protégé par session
+ok 103 - 12.11 — export CSV : contenu réel, client protégé par session
+  ---
+  duration_ms: 10.990563
+  ...
+# [http] GET /api/admin/settings → 200 (5 ms) 6a28d6abf9e8d935
+# [http] PUT /api/admin/settings → 200 (20 ms) 9274329d06aa96b6
+# [http] GET /api/public/settings → 200 (1 ms) d7a51d19a54dd713
+# Subtest: 12.12 — paramètres : le PDG lit et écrit, la sécurité est isolée
+ok 104 - 12.12 — paramètres : le PDG lit et écrit, la sécurité est isolée
+  ---
+  duration_ms: 33.350049
+  ...
+# Subtest: 12.13 — une couleur invalide est refusée et n’altère pas l’existant
+ok 105 - 12.13 — une couleur invalide est refusée et n’altère pas l’existant
+  ---
+  duration_ms: 7.069171
+  ...
+# Subtest: 12.14 — un contraste insuffisant est refusé (lisibilité garantie)
+ok 106 - 12.14 — un contraste insuffisant est refusé (lisibilité garantie)
+  ---
+  duration_ms: 8.499153
+  ...
+# [http] POST /api/admin/managers → 201 (350 ms) e8f5716caf2a1717
+# [http] POST /api/auth/login → 200 (350 ms) 672c55c48fd3020e
+# Subtest: 12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les paramètres
+ok 107 - 12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les paramètres
+  ---
+  duration_ms: 718.847609
+  ...
+# [http] POST /api/admin/managers → 201 (344 ms) 33c8edc4063952e1
+# [http] POST /api/auth/login → 200 (335 ms) c43992a0b8c5877b
+# [http] GET /api/admin/activity → 200 (4 ms) 6ab5c0c9108c2051
+# [http] GET /api/admin/activity → 200 (4 ms) 260c1523bdd65d06
+# Subtest: 12.16 — auditorat : le gestionnaire doté de audit.view ne peut pas filtrer par acteur inconnu sans erreur
+ok 108 - 12.16 — auditorat : le gestionnaire doté de audit.view ne peut pas filtrer par acteur inconnu sans erreur
+  ---
+  duration_ms: 695.092847
+  ...
+# [http] POST /api/public/registration → 201 (359 ms) 1eb85680fa40df30
+# [http] POST /api/public/registration → 201 (344 ms) 136e609db86f39d6
+# [http] POST /api/public/registration → 201 (338 ms) 675d8416a21b96bd
+# Subtest: 13.1 — deux inscriptions autonomes : comptes « en attente », aucun accès aux fonctions
+ok 109 - 13.1 — deux inscriptions autonomes : comptes « en attente », aucun accès aux fonctions
+  ---
+  duration_ms: 1973.28077
+  ...
+# [http] POST /api/public/registration → 201 (349 ms) 04d4f9c58b1b44cb
+# Subtest: 13.2 — règles d’inscription tenues par le serveur (doublon, mot de passe faible, téléphone)
+ok 110 - 13.2 — règles d’inscription tenues par le serveur (doublon, mot de passe faible, téléphone)
+  ---
+  duration_ms: 708.919457
+  ...
+# Subtest: 13.3 — un compte en attente ne peut pas se connecter : le motif est affiché
+ok 111 - 13.3 — un compte en attente ne peut pas se connecter : le motif est affiché
+  ---
+  duration_ms: 674.561958
+  ...
+# [http] POST /api/public/registration/status → 200 (2 ms) 992e2181c8932704
+# [http] POST /api/public/registration/status → 200 (1 ms) ebd5b8cb80540eb9
+# Subtest: 13.4 — suivi public de la demande : statut et motif lisibles sans session
+ok 112 - 13.4 — suivi public de la demande : statut et motif lisibles sans session
+  ---
+  duration_ms: 9.028774
+  ...
+# [http] POST /api/auth/login → 200 (344 ms) 44ba157eb2688429
+# [http] POST /api/admin/merchants/a187f30e-a222-49e0-b860-ffa6dca958b1/status → 200 (9 ms) 292ca96220fedca4
+# [http] POST /api/admin/merchants/770e8088-7be9-4aaa-9604-766f9b149994/status → 200 (7 ms) 850ebf348bcc033c
+# [http] POST /api/admin/merchants/6763e40d-a6df-44f4-a220-c7ef65fe8e1e/status → 200 (6 ms) e5d673e46bbcb182
+# [http] POST /api/public/registration/status → 200 (1 ms) be96c727c8ccee70
+# Subtest: 13.5 — validation par un gestionnaire autorisé ; refus motivé enregistré et communiqué
+ok 113 - 13.5 — validation par un gestionnaire autorisé ; refus motivé enregistré et communiqué
+  ---
+  duration_ms: 756.30343
+  ...
+# [http] POST /api/auth/login → 200 (351 ms) 1a872e43d2d71669
+# [http] POST /api/auth/login → 200 (343 ms) 441e9c99fa66ecac
+# Subtest: 13.6 — connexion marchand : redirection vers son espace, jamais vers l’administration
+ok 114 - 13.6 — connexion marchand : redirection vers son espace, jamais vers l’administration
+  ---
+  duration_ms: 697.753478
+  ...
+# [http] POST /api/auth/login → 200 (341 ms) 8d1d1338ca4da0dd
+# [http] GET /api/merchant/dashboard → 200 (9 ms) 9eea7afbb66e4919
+# [http] POST /api/merchant/categories → 201 (6 ms) f8acf86bd59f7532
+# [http] GET /api/merchant/categories → 200 (6 ms) cf511118b5de3199
+# [http] POST /api/merchant/products → 201 (8 ms) 173ab818fbc1dd4e
+# [http] POST /api/merchant/products → 201 (7 ms) 0ac1e8aa13674715
+# [http] GET /api/merchant/dashboard → 200 (6 ms) 09e1f3fa31fadca1
+# Subtest: 13.7 — tableau de bord : chiffres réels, à zéro sur un établissement neuf, puis exacts
+ok 115 - 13.7 — tableau de bord : chiffres réels, à zéro sur un établissement neuf, puis exacts
+  ---
+  duration_ms: 393.69041
+  ...
+# [http] POST /api/auth/login → 200 (333 ms) 0db503ede4884f86
+# [http] PATCH /api/merchant/venue → 200 (10 ms) 6fbbf67f6b5b7e1d
+# [http] POST /api/auth/login → 200 (332 ms) c2e6f2174714d533
+# [http] GET /api/merchant/venue → 200 (3 ms) e9f75c3e15c50f72
+# [http] GET /api/media/c189fec6-7407-4cc3-b8d8-fed549b5e27e → 200 (1 ms) a637c3b70c8e4f39
+# Subtest: 13.8 — fiche établissement : modification persistante, images en base
+ok 116 - 13.8 — fiche établissement : modification persistante, images en base
+  ---
+  duration_ms: 688.795283
+  ...
+# [http] POST /api/auth/login → 200 (327 ms) 22fc1b99a0fb097c
+# Subtest: 13.9 — une image non conforme est refusée, et le refus est explicite
+ok 117 - 13.9 — une image non conforme est refusée, et le refus est explicite
+  ---
+  duration_ms: 341.70345
+  ...
+# [http] POST /api/auth/login → 200 (333 ms) f25199ed3ea20f7f
+# [http] POST /api/merchant/categories → 201 (5 ms) 2893f1cfca023fd6
+# [http] POST /api/merchant/categories → 201 (10 ms) c7b1b1bff7133033
+# [http] PATCH /api/merchant/categories/f5914900-356e-4b9e-9816-76b7e8aa119a → 200 (14 ms) 91d969ac5b33f126
+# [http] PATCH /api/merchant/categories/f5914900-356e-4b9e-9816-76b7e8aa119a → 200 (5 ms) c1a9a88db0152dfa
+# [http] PATCH /api/merchant/categories/f5914900-356e-4b9e-9816-76b7e8aa119a → 200 (4 ms) 32b75103fa88ebd7
+# [http] PATCH /api/merchant/categories/f5914900-356e-4b9e-9816-76b7e8aa119a → 200 (4 ms) 1094226dd686260e
+# [http] PATCH /api/merchant/categories/f5914900-356e-4b9e-9816-76b7e8aa119a → 200 (7 ms) 27d656f0df9327fd
+# [http] GET /api/merchant/categories → 200 (6 ms) 04b685afb201cb22
+# [http] POST /api/merchant/categories/reorder → 200 (6 ms) 4280abeb6869cd19
+# [http] GET /api/merchant/categories → 200 (7 ms) 8a4ff6cc47bca0ca
+# [http] DELETE /api/merchant/categories/3a42d634-28f5-46e1-8970-82075005b163 → 200 (15 ms) f1a7f0e0922ce7af
+# [http] GET /api/merchant/categories → 200 (4 ms) ea1f7f766d576803
+# Subtest: 13.10 — catégories : création, modification, image, masquage, réactivation, ordre, archivage
+ok 118 - 13.10 — catégories : création, modification, image, masquage, réactivation, ordre, archivage
+  ---
+  duration_ms: 448.01792
+  ...
+# [http] POST /api/auth/login → 200 (366 ms) caaef42dd388be47
+# [http] GET /api/merchant/categories → 200 (3 ms) b76abd3172ac22df
+# [http] POST /api/merchant/products → 201 (7 ms) d5aed1c89f700c6c
+# [http] POST /api/auth/login → 200 (344 ms) 75eb78c0cd80918c
+# [http] POST /api/merchant/categories → 201 (6 ms) 018564018a6b7067
+# [http] POST /api/merchant/products → 201 (11 ms) da5c2e6d97ecb21d
+# [http] GET /api/public/qr/qrbaobab01 → 200 (14 ms) c542123079aa716e
+# [http] PATCH /api/merchant/products/043e05fc-81c7-4c76-9546-ee973fd5eb64 → 200 (9 ms) 7ec2c43b2f2d3c7f
+# [http] GET /api/public/qr/qrbaobab01 → 200 (5 ms) a905c0e64792780c
+# Subtest: 13.11 — produits : prix FCFA entier, photo, catégorie, disponibilité, menu QR
+ok 119 - 13.11 — produits : prix FCFA entier, photo, catégorie, disponibilité, menu QR
+  ---
+  duration_ms: 800.866244
+  ...
+# [http] POST /api/auth/login → 200 (376 ms) 84dba375d1e718ed
+# [http] GET /api/merchant/products → 200 (7 ms) 660101708748553a
+# [http] PATCH /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (6 ms) 6a3370e79a027455
+# [http] PATCH /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (5 ms) 90541556e38e6771
+# [http] PATCH /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (7 ms) 09d5bd05cf51c831
+# [http] PATCH /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (6 ms) ee8e7dac79314213
+# [http] GET /api/merchant/products → 200 (5 ms) 49ffcb583f5380fb
+# [http] PATCH /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (4 ms) 9c1359ea2cdc9f3a
+# [http] GET /api/merchant/products → 200 (6 ms) 140156c3100f1e0b
+# [http] DELETE /api/merchant/products/dffd41e4-6d37-4bf0-b30d-0e9c42c3f3de → 200 (5 ms) 99124a397d403465
+# [http] GET /api/merchant/products → 200 (5 ms) 2e1f4981ae47c482
+# Subtest: 13.12 — modification du prix, masquage, réactivation et archivage d’un produit
+ok 120 - 13.12 — modification du prix, masquage, réactivation et archivage d’un produit
+  ---
+  duration_ms: 451.63368
+  ...
+# [http] POST /api/auth/login → 200 (350 ms) 9c6f381867a2e710
+# [http] GET /api/merchant/venue → 200 (3 ms) a51e393e6be96972
+# [http] GET /api/public/settings → 200 (1 ms) be49c27abf1b127c
+# Subtest: 13.13 — couleurs : imposées par le PDG, le marchand ne peut pas les changer
+ok 121 - 13.13 — couleurs : imposées par le PDG, le marchand ne peut pas les changer
+  ---
+  duration_ms: 362.598472
+  ...
+# [http] POST /api/auth/login → 200 (330 ms) 7f787d87474d4376
+# [http] POST /api/auth/login → 200 (336 ms) 225202247e245b73
+# [http] GET /api/merchant/products → 200 (5 ms) 657923c345f645e0
+# [http] GET /api/merchant/products → 200 (3 ms) 9f06025130c62166
+# [http] GET /api/merchant/categories → 200 (3 ms) d3795d19cc679748
+# [http] GET /api/merchant/venue → 200 (3 ms) 28c0f77aa057a140
+# [http] GET /api/merchant/dashboard → 200 (6 ms) 7d70b76109de93d2
+# Subtest: 13.14 — isolation : aucun accès croisé par URL, corps ou identifiant deviné
+ok 122 - 13.14 — isolation : aucun accès croisé par URL, corps ou identifiant deviné
+  ---
+  duration_ms: 717.945042
+  ...
+# [http] POST /api/auth/login → 200 (338 ms) 9d62a05996822184
+# [http] GET /api/merchant/state → 200 (3 ms) 926bc4724a735729
+# [http] POST /api/auth/logout → 200 (4 ms) a766eeacb497cf47
+# Subtest: 13.15 — déconnexion : la session est fermée côté serveur et l’accès est refusé ensuite
+ok 123 - 13.15 — déconnexion : la session est fermée côté serveur et l’accès est refusé ensuite
+  ---
+  duration_ms: 353.449295
+  ...
+# [http] POST /api/auth/login → 200 (330 ms) 83eb48e12dd6e46c
+# [http] GET /api/merchant/dashboard → 200 (5 ms) 6559a644f4bacae3
+# [http] POST /api/auth/login → 200 (334 ms) 8856a53470002b78
+# [http] POST /api/admin/merchants/770e8088-7be9-4aaa-9604-766f9b149994/status → 200 (5 ms) 13f4c3d1d70e90bd
+# [http] POST /api/public/registration/status → 200 (1 ms) 911cb85ba10650fc
+# Subtest: 13.16 — compte suspendu : connexion refusée avec motif, sessions ouvertes coupées
+ok 124 - 13.16 — compte suspendu : connexion refusée avec motif, sessions ouvertes coupées
+  ---
+  duration_ms: 1016.63482
+  ...
+# [http] POST /api/auth/login → 200 (329 ms) f9ea4897d8aea69d
+# Subtest: 13.17 — un marchand ne peut jamais valider son propre compte ni ceux des autres
+ok 125 - 13.17 — un marchand ne peut jamais valider son propre compte ni ceux des autres
+  ---
+  duration_ms: 346.035679
+  ...
+# Subtest: 13.18 — pages publiques servies, aucune 404 sur les accès directs
+ok 126 - 13.18 — pages publiques servies, aucune 404 sur les accès directs
+  ---
+  duration_ms: 17.058968
+  ...
+# [http] POST /api/public/registration → 201 (345 ms) d50e7b1328805dd8
+# [http] POST /api/auth/login → 200 (333 ms) 85108a8274e491f0
+# [http] GET /api/media/3700286b-0797-4993-ae92-f97c984c9d66 → 200 (4 ms) 38d0964116a11132
+# Subtest: 13.19 — les images d’un établissement non validé restent privées
+ok 127 - 13.19 — les images d’un établissement non validé restent privées
+  ---
+  duration_ms: 687.888079
+  ...
+# [http] POST /api/auth/login → 200 (347 ms) 1b64f1f316ae9cc2
+# [http] POST /api/auth/login → 200 (335 ms) 44690eee9b9a8481
+# [http] POST /api/auth/login → 200 (331 ms) 06748648fd292b96
+# [http] POST /api/auth/login → 200 (343 ms) 3fd634031c94f809
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 201 (10 ms) 3f5b4bde98d87821
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 201 (7 ms) e1c33b0201dfb92d
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (10 ms) 716df786e8836aba
+# Subtest: 14.1 — création de plusieurs tables, identifiant unique et numéro visible
+ok 128 - 14.1 — création de plusieurs tables, identifiant unique et numéro visible
+  ---
+  duration_ms: 3001.409377
+  ...
+# [http] POST /api/venues/7e2881b3-c6b0-436a-9f61-c327101a1875/tables → 201 (11 ms) 33880b23d68541a3
+# Subtest: 14.2 — le numéro est unique dans un établissement, mais « Table 1 » existe dans les deux
+ok 129 - 14.2 — le numéro est unique dans un établissement, mais « Table 1 » existe dans les deux
+  ---
+  duration_ms: 33.124423
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17/qr-code → 201 (10 ms) 7cfc80263cb738fc
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17/qr-code → 200 (6 ms) df8bc2315fb2987f
+# Subtest: 14.3 — génération du QR : code opaque, URL publique, aucun numéro de table dans le lien
+ok 130 - 14.3 — génération du QR : code opaque, URL publique, aucun numéro de table dans le lien
+  ---
+  duration_ms: 25.487818
+  ...
+# Subtest: 14.4 — téléchargement : PNG et SVG contiennent le bon lien, module pour module
+ok 131 - 14.4 — téléchargement : PNG et SVG contiennent le bon lien, module pour module
+  ---
+  duration_ms: 201.595015
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17/qr-code → 200 (7 ms) 8b5fd85729e5e425
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/526b67d7-54e9-4eee-860f-2088ca0b010c/qr-code → 201 (7 ms) 90187c84a4edcf52
+# Subtest: 14.5 — impression : planche PDF de toutes les tables, décodable après rendu
+ok 132 - 14.5 — impression : planche PDF de toutes les tables, décodable après rendu
+  ---
+  duration_ms: 68.67328
+  ...
+# [http] GET /api/public/qr/57yv86q28x → 200 (14 ms) 43228377f97bcfe3
+# Subtest: 14.6 — scan réel du QR : le menu s’ouvre et la table est reconnue automatiquement
+ok 133 - 14.6 — scan réel du QR : le menu s’ouvre et la table est reconnue automatiquement
+  ---
+  duration_ms: 21.479878
+  ...
+# [http] GET /api/public/qr/57yv86q28x → 200 (8 ms) 41017b07ca9f1917
+# [http] GET /api/public/qr/57yv86q28x → 200 (4 ms) 687884ac2ea0d1ad
+# [http] GET /api/public/qr/57yv86q28x → 200 (4 ms) 1d6b3c5a761f8136
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (5 ms) 2edb662f31087325
+# Subtest: 14.7 — un scan ne rend JAMAIS la table occupée
+ok 134 - 14.7 — un scan ne rend JAMAIS la table occupée
+  ---
+  duration_ms: 30.917361
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/products → 201 (7 ms) 136a507acfa91000
+# [http] POST /api/public/qr/57yv86q28x/orders → 201 (10 ms) 4729b92581aa9f82
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (5 ms) 9746b0a081549f5a
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17 → 200 (6 ms) 5ce2daef5eacf56a
+# Subtest: 14.8 — une commande enregistrée occupe la table, avec les données réelles
+ok 135 - 14.8 — une commande enregistrée occupe la table, avec les données réelles
+  ---
+  duration_ms: 34.62106
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/orders/574a85bc-505c-4220-9dd7-bcc16e48b56b/payments → 201 (7 ms) 5df8b748df3e2ac6
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/payments/2223c7f1-4782-4611-af8d-67588a78ee6c/confirm → 200 (7 ms) 3726eadb93cf988b
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17/release → 200 (6 ms) 02fcd4488f062cdf
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (4 ms) 06f069b685f4bd92
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17 → 200 (7 ms) 52fc6eff3319b7ed
+# [http] GET /api/public/qr/57yv86q28x → 200 (3 ms) 08a953d208b7d261
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/orders → 200 (7 ms) fd32c4e3a5a4fc2f
+# Subtest: 14.9 — libération : confirmation nécessaire si impayé, historique conservé, QR toujours valable
+ok 136 - 14.9 — libération : confirmation nécessaire si impayé, historique conservé, QR toujours valable
+  ---
+  duration_ms: 58.674642
+  ...
+# [http] PATCH /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17 → 200 (10 ms) 4b38eb472872bafc
+# Subtest: 14.10 — numéro verrouillé côté serveur : une tentative de modification est rejetée
+ok 137 - 14.10 — numéro verrouillé côté serveur : une tentative de modification est rejetée
+  ---
+  duration_ms: 34.389813
+  ...
+# [http] GET /api/public/qr/2gk4umtr3x → 200 (3 ms) 16a484444b2adb76
+# Subtest: 14.11 — un QR est lié à un seul établissement : aucun accès croisé
+ok 138 - 14.11 — un QR est lié à un seul établissement : aucun accès croisé
+  ---
+  duration_ms: 31.311674
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/products → 201 (6 ms) bc148dcb1c1f18be
+# [http] PATCH /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/526b67d7-54e9-4eee-860f-2088ca0b010c → 200 (4 ms) fe1259d2a1c6b2a1
+# [http] PATCH /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/526b67d7-54e9-4eee-860f-2088ca0b010c → 200 (7 ms) f6f048d128a5f837
+# [http] GET /api/public/qr/2gk4umtr3x → 200 (3 ms) cdec93c91cb894e5
+# Subtest: 14.12 — désactivation puis réactivation : plus de commande possible, puis retour à la normale
+ok 139 - 14.12 — désactivation puis réactivation : plus de commande possible, puis retour à la normale
+  ---
+  duration_ms: 30.767384
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/526b67d7-54e9-4eee-860f-2088ca0b010c/qr-code → 201 (7 ms) 036098a170f4fb5f
+# [http] GET /api/public/qr/8hew3birxt → 200 (4 ms) d38083686c399e5a
+# Subtest: 14.13 — régénération : l’ancien lien devient invalide, le nouveau fonctionne
+ok 140 - 14.13 — régénération : l’ancien lien devient invalide, le nouveau fonctionne
+  ---
+  duration_ms: 15.891271
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 201 (11 ms) 85daf1130cc4c967
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/530007d8-26dd-47b3-ba7f-12edb9c53f79/occupy → 200 (6 ms) 35d6ad9aee1b06cf
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/530007d8-26dd-47b3-ba7f-12edb9c53f79/release → 200 (7 ms) 7f833d8acd7916f1
+# [http] GET /api/admin/qr → 200 (7 ms) 78a403ad14b11556
+# Subtest: 14.14 — droits : qui peut créer, générer, libérer, et qui ne peut pas
+ok 141 - 14.14 — droits : qui peut créer, générer, libérer, et qui ne peut pas
+  ---
+  duration_ms: 47.467836
+  ...
+# [http] POST /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17/qr-code → 201 (8 ms) 0b9fb83061a3a1ea
+# [http] PATCH /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17 → 200 (5 ms) 8df763b667cb30c8
+# [http] PATCH /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/289bce04-eb24-4ab2-9e3f-a6c5192b5d17 → 200 (5 ms) 30b8074760ae14bd
+# Subtest: 14.18 — l’adresse publique d’un QR répond 404 quand le code n’existe plus
+ok 142 - 14.18 — l’adresse publique d’un QR répond 404 quand le code n’existe plus
+  ---
+  duration_ms: 34.078496
+  ...
+# [http] GET /api/public/qr/gray2nkapk → 200 (4 ms) 52695b361c14a28e
+# [http] GET /api/public/qr/gray2nkapk → 200 (4 ms) fb7b4938a4cd4948
+# [http] GET /api/public/qr/gray2nkapk → 200 (4 ms) f1fa6aa9a5825bca
+# [http] GET /api/public/qr/gray2nkapk → 200 (3 ms) 5681e459b4060f09
+# [http] GET /api/public/qr/gray2nkapk → 200 (3 ms) 8df8e828cfda2716
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/qr-stats → 200 (6 ms) 549bac0669f454fc
+# [http] GET /api/venues/7e2881b3-c6b0-436a-9f61-c327101a1875/qr-stats → 200 (9 ms) 22e5dcaed4ef7038
+# Subtest: 14.15 — statistiques : scans bruts et visiteurs uniques, par table et par établissement
+ok 143 - 14.15 — statistiques : scans bruts et visiteurs uniques, par table et par établissement
+  ---
+  duration_ms: 41.621518
+  ...
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (16 ms) b0a846a0602f041a
+# [http] POST /api/auth/login → 200 (349 ms) 9ea81681c8a57f1a
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (5 ms) a1d182331c2aed8b
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/qr-stats → 200 (4 ms) d2fdc05cdbb83b33
+# Subtest: 14.16 — tout est conservé après actualisation et reconnexion
+ok 144 - 14.16 — tout est conservé après actualisation et reconnexion
+  ---
+  duration_ms: 381.690096
+  ...
+# [http] DELETE /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables/526b67d7-54e9-4eee-860f-2088ca0b010c → 200 (5 ms) d4b860c5ea321595
+# [http] GET /api/venues/af9d6839-5bee-4a48-9ade-bd5d40183dea/tables → 200 (5 ms) 4df8c77d23a613e6
+# Subtest: 14.17 — archivage : la table et son QR sortent du service, l’historique reste
+ok 145 - 14.17 — archivage : la table et son QR sortent du service, l’historique reste
+  ---
+  duration_ms: 21.042319
+  ...
+# [http] POST /api/auth/login → 200 (373 ms) 2c7c5cc707ce0190
+# [http] POST /api/auth/login → 200 (385 ms) 0226863e16f09aeb
+# [http] POST /api/auth/login → 200 (341 ms) c9b75f171af90223
+# [http] POST /api/auth/login → 200 (344 ms) 4ba8e7e7e2de0505
+# [http] POST /api/auth/login → 200 (347 ms) 9fc360a5db06fe4b
+# [http] POST /api/auth/login → 200 (356 ms) e6e76e6d7e59587f
+# [http] POST /api/auth/login → 200 (340 ms) ff5dd5ef5f9cad90
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables → 201 (11 ms) 9f6bb563428cca5c
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables → 201 (9 ms) 5f5fc6230d94fb3c
+# [http] POST /api/venues/1682ea45-47a4-4856-b93e-0a2a4c9a9664/tables → 201 (14 ms) 94b2a57b4c11841c
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/d98a2e4d-298e-4014-8d41-1c9fb55acf4e/qr-code → 201 (30 ms) 831d15967234528c
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/qr-code → 201 (11 ms) 8468742526493a7e
+# [http] POST /api/venues/1682ea45-47a4-4856-b93e-0a2a4c9a9664/tables/75f8f1e7-13b7-41b7-8729-7682eff4ac3b/qr-code → 201 (12 ms) 13b3b460e0349ed4
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/products → 201 (8 ms) e0b65cb2ef1186b8
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/products → 201 (5 ms) a38f38a7c5e329a7
+# [http] POST /api/venues/1682ea45-47a4-4856-b93e-0a2a4c9a9664/products → 201 (6 ms) 5d153e952c2d5adf
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables → 200 (10 ms) ab24f00f5a11a272
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/qr-codes → 200 (9 ms) a4b600b5dfa35d35
+# [http] GET /api/public/qr/5tmyvjjghs → 200 (16 ms) 0571c3142c5fee2c
+# Subtest: 15.1 — les phases 1 à 4 répondent toujours (aucune régression introduite)
+ok 146 - 15.1 — les phases 1 à 4 répondent toujours (aucune régression introduite)
+  ---
+  duration_ms: 5560.049152
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (15 ms) 57c13d353b4f18e7
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/nouvelles → 200 (10 ms) bc5123f359e8f1a4
+# Subtest: 15.2 — une commande passée depuis un QR arrive au marchand, avec un numéro unique
+ok 147 - 15.2 — une commande passée depuis un QR arrive au marchand, avec un numéro unique
+  ---
+  duration_ms: 29.469969
+  ...
+# [http] POST /api/public/qr/a2uipdxudg/orders → 201 (7 ms) 63be68003d4793d1
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/nouvelles → 200 (8 ms) e8ccabc00e50a9d2
+# [http] GET /api/venues/1682ea45-47a4-4856-b93e-0a2a4c9a9664/orders/nouvelles → 200 (5 ms) eaa086894390cdad
+# Subtest: 15.3 — les numéros sont uniques et propres à chaque établissement
+ok 148 - 15.3 — les numéros sont uniques et propres à chaque établissement
+  ---
+  duration_ms: 26.555787
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (6 ms) 93caec7a83b431f0
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00002 → 200 (7 ms) c9278eb97a3e5c31
+# Subtest: 15.4 — une commande de démonstration enregistre tout : articles, quantités, prix, totaux, notes
+ok 149 - 15.4 — une commande de démonstration enregistre tout : articles, quantités, prix, totaux, notes
+  ---
+  duration_ms: 16.748897
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (6 ms) 2963edc131fa32b6
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 200 (5 ms) ac7d9fa5f1041e43
+# Subtest: 15.5 — un double envoi ne crée jamais de doublon
+ok 150 - 15.5 — un double envoi ne crée jamais de doublon
+  ---
+  duration_ms: 14.686677
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/nouvelles → 200 (6 ms) 9334e885ce062e1a
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/fc65d937-f07a-479d-b177-2cdc95eb9a4c/refuser → 200 (11 ms) d29df9d2c4b133f8
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/nouvelles → 200 (13 ms) eec9503e134012c6
+# Subtest: 15.6 — « Nouvelles commandes » ne contient que ce qui reste à traiter
+ok 151 - 15.6 — « Nouvelles commandes » ne contient que ce qui reste à traiter
+  ---
+  duration_ms: 37.035661
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (8 ms) 77fc2b98b7ff2c39
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00004/accepter → 200 (7 ms) 5113df1209b2b00b
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00004 → 200 (7 ms) 2e7f0a8de0da2d09
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00004/accepter → 200 (6 ms) 6b6b34b6586c0f60
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00004 → 200 (9 ms) fd9325df54621646
+# Subtest: 15.7 — acceptation : statut, auteur et heure enregistrés
+ok 152 - 15.7 — acceptation : statut, auteur et heure enregistrés
+  ---
+  duration_ms: 54.553471
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (11 ms) 852caa05503ab1d6
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00005/refuser → 200 (7 ms) 5f9a5eb9bc5d00f9
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00005 → 200 (8 ms) f1198e5797d4abf4
+# Subtest: 15.8 — refus avec motif obligatoire, conservé et visible
+ok 153 - 15.8 — refus avec motif obligatoire, conservé et visible
+  ---
+  duration_ms: 35.184612
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) 2927267563a30e69
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00006/accepter → 200 (6 ms) 784dff8528891aaa
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00006/preparer → 200 (5 ms) aec15fc63dc26366
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00006/prete → 200 (5 ms) b1df1cd8c8718d3c
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00006 → 200 (10 ms) bc7c457235cd8992
+# Subtest: 15.9 — passage en préparation puis prête, dans l’ordre
+ok 154 - 15.9 — passage en préparation puis prête, dans l’ordre
+  ---
+  duration_ms: 44.501351
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) ab191ae357583e42
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00007/accepter → 200 (6 ms) 5700ace87b1fd102
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00007/preparer → 200 (8 ms) 1e2832abcd228f4b
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00007/prete → 200 (5 ms) 901f1c146ec02107
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00007/servie → 200 (5 ms) 10531ba1a0341705
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00007 → 200 (6 ms) 7464712b637fdc1e
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/nouvelles → 200 (5 ms) 729d171a5f57c128
+# Subtest: 15.10 — confirmation de la remise au client : « servie »
+ok 155 - 15.10 — confirmation de la remise au client : « servie »
+  ---
+  duration_ms: 48.836492
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) 80339b5850e316ea
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00008 → 200 (7 ms) d452868f74adae47
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00008/items/a5f3d720-ef98-4608-9734-ddc3a8247de0/indisponible → 200 (10 ms) 506dd317e28ba158
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00008 → 200 (6 ms) b61831227d611660
+# Subtest: 15.11 — un produit indisponible est signalé, retiré du total et tracé
+ok 156 - 15.11 — un produit indisponible est signalé, retiré du total et tracé
+  ---
+  duration_ms: 34.995954
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (6 ms) b5cdf7ad21b6bc35
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00009/annuler → 200 (5 ms) 059b18a1d54ead29
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/validees-payees → 200 (5 ms) 44191bcb1ea8de29
+# Subtest: 15.12 — annulation réservée, jamais sur une commande payée
+ok 157 - 15.12 — annulation réservée, jamais sur une commande payée
+  ---
+  duration_ms: 23.754036
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) ff25eaee88fae299
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010 → 200 (5 ms) 9ad93bfd6fe920ac
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010/payments → 201 (6 ms) b6586c96fbf1c219
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/validees-payees → 200 (5 ms) 20a91f6a3096f87a
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010 → 200 (7 ms) 20ba42a76873e034
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/payments/d94013e2-9d78-41b1-bc8e-9369ea1beb87/confirm → 200 (6 ms) ced97bf11544024f
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010 → 200 (6 ms) 0b885360ca38170b
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/validees-payees → 200 (4 ms) e8dbce7f604819f6
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010/accepter → 200 (6 ms) 5541e963afaf1d00
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010/preparer → 200 (5 ms) bb1ba2cf7b5970aa
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010/prete → 200 (5 ms) 70883ce1b2e3649e
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00010/servie → 200 (6 ms) 6f55e3bbfcea4d2b
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/validees-payees → 200 (5 ms) e2dbec5005e7ff79
+# Subtest: 15.13 — payer ne suffit pas : sans acceptation ni remise, rien dans « validées et payées »
+ok 158 - 15.13 — payer ne suffit pas : sans acceptation ni remise, rien dans « validées et payées »
+  ---
+  duration_ms: 84.571088
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) ff585ac5436cb854
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00011/payments → 201 (9 ms) 61bf357ff577ae18
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/payments/f0639302-383f-4508-ae36-fe0d1b14ee6f/confirm → 200 (5 ms) d737c29e38b2fd39
+# Subtest: 15.14 — espèces : la confirmation par une personne autorisée est obligatoire
+ok 159 - 15.14 — espèces : la confirmation par une personne autorisée est obligatoire
+  ---
+  duration_ms: 29.690761
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (5 ms) fd3bcaab695d22ab
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00012/payments → 201 (5 ms) e8a19483cd8fb2b9
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00012 → 200 (6 ms) d1a4532332257f71
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/payments/c16b0cf6-7171-473b-be66-8e11c72c0fb1/confirm → 200 (5 ms) 41ecd1aab3e53470
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00012 → 200 (6 ms) 0606423492c5df3c
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (4 ms) 798b693404ccdfe6
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/CMD-00013/payments → 201 (5 ms) 3a173a74afcdc15c
+# [erreur] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/payments/568a2173-e93b-4380-b85c-7522e2e25912/confirm ERROR 23505 duplicate key value violates unique constraint "payments_reference_unique" Key (venue_id, method, reference)=(10411a02-0049-4ff1-be85-a551caf6a3d0, mobile_money, WAVE-P5-0001) already exists.     at /home/user/mikedigital/node_modules/pg/lib/client.js:694:17
+# Subtest: 15.15 — paiement électronique : transaction en attente puis confirmée avec sa référence
+ok 160 - 15.15 — paiement électronique : transaction en attente puis confirmée avec sa référence
+  ---
+  duration_ms: 47.78093
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (8 ms) e9e6e693d13290fe
+# [http] POST /api/auth/logout → 200 (4 ms) 81bfad72b18cf223
+# [http] POST /api/auth/login → 200 (334 ms) 1d32753688ecfc62
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) 52ea12a446378793
+# [http] POST /api/auth/login → 200 (332 ms) d3fe776632a6c1ad
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (15 ms) 1a05c9919e01704f
+# Subtest: 15.16 — tout est conservé après déconnexion et reconnexion
+ok 161 - 15.16 — tout est conservé après déconnexion et reconnexion
+  ---
+  duration_ms: 708.478626
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (11 ms) f556508b86f7e204
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) aec6cdf3919c83c7
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) d648197a7da93083
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (6 ms) 4b03d109d7bec061
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) 8f6e0033536ca878
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (6 ms) ab840d87346f395b
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (6 ms) ec579a1bfd5fd018
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) 7be51da90ddb7bd6
+# Subtest: 15.17 — recherche dans l’historique par numéro, nom, table, statut et paiement
+ok 162 - 15.17 — recherche dans l’historique par numéro, nom, table, statut et paiement
+  ---
+  duration_ms: 72.011485
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/orders → 200 (7 ms) 042db287f015a997
+# [http] POST /api/public/qr/iy8dhpcj9j/orders → 201 (9 ms) 2c7cb74e6a7030e0
+# [http] POST /api/public/qr/iy8dhpcj9j/orders → 201 (7 ms) 4eeabc51fe7594ff
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/orders → 200 (8 ms) 3b16bcbe1479dd06
+# Subtest: 15.18 — une table reçoit plusieurs commandes sans que les anciennes soient écrasées
+ok 163 - 15.18 — une table reçoit plusieurs commandes sans que les anciennes soient écrasées
+  ---
+  duration_ms: 34.521983
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables → 200 (5 ms) 984909e1954f49ec
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578 → 200 (6 ms) cd09d41d3f066654
+# Subtest: 15.19 — fiche d’une table occupée : commandes, dette et statut réels
+ok 164 - 15.19 — fiche d’une table occupée : commandes, dette et statut réels
+  ---
+  duration_ms: 14.138853
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/orders → 200 (5 ms) 11116613ec18b0a1
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/release → 200 (7 ms) fb524bf80d0a067a
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578/orders → 200 (5 ms) 059936871da1b9e7
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/tables/7699744f-1294-46d8-b4e6-a4aadce99578 → 200 (5 ms) 9b1c801d92bdcbad
+# [http] GET /api/public/qr/iy8dhpcj9j → 200 (3 ms) 48750b1a4d2732ff
+# Subtest: 15.20 — libérer une table ne supprime ni commande ni paiement, et le QR reste valable
+ok 165 - 15.20 — libérer une table ne supprime ni commande ni paiement, et le QR reste valable
+  ---
+  duration_ms: 32.024024
+  ...
+# [http] GET /api/equipe/etat → 200 (3 ms) c789bdd81992a732
+# Subtest: 15.21 — un serveur ne peut faire que ce que ses permissions autorisent
+ok 166 - 15.21 — un serveur ne peut faire que ce que ses permissions autorisent
+  ---
+  duration_ms: 12.379276
+  ...
+# Subtest: 15.22 — aucun accès aux commandes d’un autre établissement
+ok 167 - 15.22 — aucun accès aux commandes d’un autre établissement
+  ---
+  duration_ms: 34.13609
+  ...
+# [http] PUT /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/3bade7fe-317c-4070-b251-a228e52bd8f5/permissions → 200 (7 ms) fd7213a259185692
+# [http] GET /api/equipe/etat → 200 (3 ms) f1167aa486345ed8
+# [http] PUT /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/3bade7fe-317c-4070-b251-a228e52bd8f5/permissions → 200 (6 ms) ad969768f6091a2b
+# [http] GET /api/equipe/etat → 200 (3 ms) 40aa76b10d8e3e83
+# [http] PUT /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/3bade7fe-317c-4070-b251-a228e52bd8f5/permissions → 200 (6 ms) 2bba4b2a451e0747
+# [http] GET /api/equipe/etat → 200 (3 ms) 6040670d76c2e6a4
+# Subtest: 15.23 — un gérant ne peut pas élever ses propres droits ni ceux d’un supérieur
+ok 168 - 15.23 — un gérant ne peut pas élever ses propres droits ni ceux d’un supérieur
+  ---
+  duration_ms: 54.823576
+  ...
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff → 201 (338 ms) 2812730b1aaff1d1
+# [http] POST /api/auth/login → 200 (348 ms) 1290f98b01606097
+# [http] GET /api/equipe/etat → 200 (4 ms) 7d0cc263b82b0174
+# Subtest: 15.24 — création d’un compte de serveur : mot de passe initial, connexion réelle, changement imposé
+ok 169 - 15.24 — création d’un compte de serveur : mot de passe initial, connexion réelle, changement imposé
+  ---
+  duration_ms: 702.478013
+  ...
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/07c49c15-805e-43e3-be31-a8fec9816a4a/statut → 200 (6 ms) 93be9daeeb5315dd
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/07c49c15-805e-43e3-be31-a8fec9816a4a/statut → 200 (6 ms) cee873fc7fc13463
+# [http] POST /api/auth/login → 200 (342 ms) 7fc3e8e141f02453
+# Subtest: 15.25 — suspension : connexion refusée et sessions coupées ; réactivation effective
+ok 170 - 15.25 — suspension : connexion refusée et sessions coupées ; réactivation effective
+  ---
+  duration_ms: 692.471521
+  ...
+# [http] POST /api/auth/login → 200 (338 ms) 338c14afbaa68662
+# [http] GET /api/equipe/etat → 200 (3 ms) 1ddfd47365286ba0
+# [http] POST /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/07c49c15-805e-43e3-be31-a8fec9816a4a/reinitialiser → 200 (334 ms) 2ae5362b81ab2466
+# [http] POST /api/auth/login → 200 (340 ms) 6f2418f263a524d9
+# Subtest: 15.26 — réinitialisation d’accès : nouveau mot de passe, anciennes sessions révoquées
+ok 171 - 15.26 — réinitialisation d’accès : nouveau mot de passe, anciennes sessions révoquées
+  ---
+  duration_ms: 1353.835772
+  ...
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff/3bade7fe-317c-4070-b251-a228e52bd8f5/activite → 200 (9 ms) d90302b87a10d2fe
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/staff → 200 (8 ms) dcc3f308a2f09ded
+# Subtest: 15.27 — la fiche d’équipe expose l’activité réelle de chaque membre, en lecture seule
+ok 172 - 15.27 — la fiche d’équipe expose l’activité réelle de chaque membre, en lecture seule
+  ---
+  duration_ms: 24.257697
+  ...
+# Subtest: 15.28 — l’activité ne peut pas être effacée ni modifiée par le serveur
+ok 173 - 15.28 — l’activité ne peut pas être effacée ni modifiée par le serveur
+  ---
+  duration_ms: 11.563401
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (11 ms) cae2bc34d2d0083c
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/compteurs → 200 (4 ms) 4219c689da8f775d
+# Subtest: 15.29 — le flux temps réel signale une nouvelle commande, et récupère ce qui a été manqué
+ok 174 - 15.29 — le flux temps réel signale une nouvelle commande, et récupère ce qui a été manqué
+  ---
+  duration_ms: 1531.970248
+  ...
+# [http] POST /api/public/qr/5tmyvjjghs/orders → 201 (6 ms) fb422478d615c666
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/historique → 200 (7 ms) a823b14b058d8030
+# [http] GET /api/venues/10411a02-0049-4ff1-be85-a551caf6a3d0/orders/compteurs → 200 (3 ms) d0d42a3272b862c5
+# Subtest: 15.30 — coupure réseau : rien ne se perd, la commande est là au retour
+ok 175 - 15.30 — coupure réseau : rien ne se perd, la commande est là au retour
+  ---
+  duration_ms: 20.283066
+  ...
+# [http] POST /api/auth/login → 200 (336 ms) 0e160cef93396781
+# [http] POST /api/auth/login → 200 (356 ms) 8848d8b17da887f9
+# Subtest: 15.30 bis — la connexion aiguille chacun vers son espace (personnel ≠ marchand)
+ok 176 - 15.30 bis — la connexion aiguille chacun vers son espace (personnel ≠ marchand)
+  ---
+  duration_ms: 696.663052
+  ...
+# Subtest: 15.31 — les erreurs de routage restent propres (404, identifiant inconnu, commande d’un autre)
+ok 177 - 15.31 — les erreurs de routage restent propres (404, identifiant inconnu, commande d’un autre)
+  ---
+  duration_ms: 17.679533
+  ...
+# [http] POST /api/auth/login → 200 (349 ms) 43885beee2fe5ea6
+# [http] POST /api/auth/login → 200 (385 ms) 8145a2e851ba5b45
+# [http] POST /api/auth/login → 200 (336 ms) addbffcbc24e71a5
+# [http] POST /api/auth/login → 200 (339 ms) 4986bb344afeb912
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/tables → 201 (10 ms) 3733cd12b9ddd1db
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/tables → 201 (7 ms) 94f881d5bed61e68
+# [http] POST /api/venues/6d19b12a-7b50-4133-90fb-d1c03e572af8/tables → 201 (8 ms) e4df9a6115d89ea0
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/tables/3fcd82b5-44e6-4765-a304-14a4cb996e1d/qr-code → 201 (8 ms) 1f7eb20d741b649c
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/tables/4832545f-8117-4936-aad8-918195375ec6/qr-code → 201 (7 ms) 6c98da68362d0436
+# [http] POST /api/venues/6d19b12a-7b50-4133-90fb-d1c03e572af8/tables/4a5496ef-7fc3-432b-a530-2c06c0807a57/qr-code → 201 (6 ms) 40e275aece781c11
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/products → 201 (6 ms) 502e19f131de111a
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/products → 201 (6 ms) 023a4ad6702d9938
+# [http] POST /api/venues/6d19b12a-7b50-4133-90fb-d1c03e572af8/products → 201 (6 ms) bed18130d679d649
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/products → 201 (5 ms) ebd61bf7493ea0af
+# [http] GET /api/public/qr/6gid9kdshq → 200 (13 ms) 484dd7e9f931e931
+# Subtest: 16.1 — le parcours public donne l’établissement, le thème, la table du QR et le menu
+ok 178 - 16.1 — le parcours public donne l’établissement, le thème, la table du QR et le menu
+  ---
+  duration_ms: 3461.244398
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (15 ms) 35e951b96c524b08
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00001 → 200 (11 ms) 39a62b95d10013ac
+# Subtest: 16.2 — la table vient du QR : ni l’URL ni le corps de la requête ne peuvent la changer
+ok 179 - 16.2 — la table vient du QR : ni l’URL ni le corps de la requête ne peuvent la changer
+  ---
+  duration_ms: 29.98566
+  ...
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/tables/4832545f-8117-4936-aad8-918195375ec6/qr-code → 201 (8 ms) 96a9e5ebdc31c77a
+# Subtest: 16.3 — un QR inconnu, remplacé ou d’une table désactivée ne donne aucun menu
+ok 180 - 16.3 — un QR inconnu, remplacé ou d’une table désactivée ne donne aucun menu
+  ---
+  duration_ms: 28.328743
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (6 ms) 34cf90b92c67df87
+# Subtest: 16.4 — les prix et les disponibilités sont relus en base, jamais repris du navigateur
+ok 181 - 16.4 — les prix et les disponibilités sont relus en base, jamais repris du navigateur
+  ---
+  duration_ms: 20.541603
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (6 ms) 25e8b158a3fe8efb
+# Subtest: 16.5 — la commande renvoie un numéro lisible ET un jeton de suivi distinct
+ok 182 - 16.5 — la commande renvoie un numéro lisible ET un jeton de suivi distinct
+  ---
+  duration_ms: 8.261576
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (5 ms) 1f0e55415c0f10dd
+# [http] GET /api/public/suivi/HXzOIwAfhJ2LnLccH5AOj3b4UJuXpgZUcpMhWACqcbc → 200 (11 ms) 10188584c865222d
+# [http] POST /api/public/qr/g8bfeqvvi7/orders → 201 (11 ms) 9fa95abaa1abbf08
+# [http] GET /api/public/suivi/ss9PSU8YQzMRbY9k0tQgvSpLXaByhg5cUFxBKcgw5mo → 200 (4 ms) d6f697e3b46e5c0c
+# Subtest: 16.6 — le suivi n’est lisible qu’avec le jeton, jamais avec le numéro de commande
+ok 183 - 16.6 — le suivi n’est lisible qu’avec le jeton, jamais avec le numéro de commande
+  ---
+  duration_ms: 43.647765
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (12 ms) f047cd1b5f1024c9
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00005/accepter → 200 (9 ms) 051c75bbb3149a61
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00005/preparer → 200 (9 ms) 6681aff47f2b4173
+# [http] GET /api/public/suivi/t4Ym1OstzuhSUDqeLB7_Il6bmJFkxcB54vhGPW4ySfU → 200 (5 ms) 2662ac13de95fc02
+# Subtest: 16.7 — le suivi montre statuts, articles, quantités, total, paiement et historique
+ok 184 - 16.7 — le suivi montre statuts, articles, quantités, total, paiement et historique
+  ---
+  duration_ms: 53.540054
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (8 ms) a98894349590dd5c
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (6 ms) 5bdc9ae1d2879925
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (9 ms) 1e641214bda2896e
+# [http] GET /api/public/suivi/NocT2AJdq74SatK2gJvm5lEAmZ58THfrWSy83k0Fipc → 200 (16 ms) 7046f3080e042653
+# [http] GET /api/public/suivi/SDp78QTDqn1gvYP1OkW0UnFabzJqyQgMEiBsBIPXHSw → 200 (25 ms) 047cf1167b94e1e2
+# [http] GET /api/public/suivi/lavTZNF0m7jLMdbBQkdVXjqikK34ssQ4lEbDcAZTR7s → 200 (26 ms) 704a512d05cb5e54
+# Subtest: 16.8 — plusieurs commandes sur la même table : numéros distincts, aucune écrasée
+ok 185 - 16.8 — plusieurs commandes sur la même table : numéros distincts, aucune écrasée
+  ---
+  duration_ms: 59.46573
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (11 ms) 1e1c1190d5fd9e3d
+# [http] POST /api/public/qr/6gid9kdshq/orders → 200 (8 ms) 0b773eece6851c31
+# Subtest: 16.9 — une clé d’envoi rejouée renvoie la même commande (protection anti-doublon)
+ok 186 - 16.9 — une clé d’envoi rejouée renvoie la même commande (protection anti-doublon)
+  ---
+  duration_ms: 24.16959
+  ...
+# [http] POST /api/public/qr/3kxiqy86yr/orders → 201 (8 ms) c9eb017842cd1804
+# [http] GET /api/public/suivi/LSOmgAccIOu9c7aICaUoZTJcx5RyVKzkBXfFUeZDWUg → 200 (4 ms) 042daad7282d8775
+# [http] POST /api/public/suivi/LSOmgAccIOu9c7aICaUoZTJcx5RyVKzkBXfFUeZDWUg/annulation → 200 (6 ms) c41f7756d12dd95a
+# [http] GET /api/public/suivi/LSOmgAccIOu9c7aICaUoZTJcx5RyVKzkBXfFUeZDWUg → 200 (4 ms) 875dc6d3bc476a98
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/historique → 200 (10 ms) 1b3bbe0604413807
+# Subtest: 16.10 — une commande encore « reçue » est annulable par le client, avec motif et trace
+ok 187 - 16.10 — une commande encore « reçue » est annulable par le client, avec motif et trace
+  ---
+  duration_ms: 41.115917
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (9 ms) fdce63aecc4cccdc
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00011/accepter → 200 (8 ms) b7e03aaa2168e5df
+# [http] GET /api/public/suivi/B43gO8umMp1_YIzkrzwaBGNg9Cz7Dhb-IsV4qlB6UN0 → 200 (4 ms) f5d446ca07a922ae
+# [http] POST /api/public/suivi/B43gO8umMp1_YIzkrzwaBGNg9Cz7Dhb-IsV4qlB6UN0/annulation → 200 (3 ms) 86d3a8c56119d80a
+# [http] GET /api/public/suivi/B43gO8umMp1_YIzkrzwaBGNg9Cz7Dhb-IsV4qlB6UN0 → 200 (3 ms) a696ff809da106a3
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/annulations → 200 (4 ms) 02124e997d998d0d
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/annulations/ea29b746-763a-4928-9d53-f65b0c31aed9 → 200 (5 ms) cee1dcbc4cf144c7
+# [http] GET /api/public/suivi/B43gO8umMp1_YIzkrzwaBGNg9Cz7Dhb-IsV4qlB6UN0 → 200 (3 ms) 724c80cba658e6fc
+# Subtest: 16.11 — au-delà de la prise en charge, le client ne peut que DEMANDER l’annulation
+ok 188 - 16.11 — au-delà de la prise en charge, le client ne peut que DEMANDER l’annulation
+  ---
+  duration_ms: 57.473442
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (5 ms) 9f038025da700fed
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00012/accepter → 200 (7 ms) 4f163a275229b99b
+# [http] POST /api/public/suivi/B0jWFaOw-wBiBz4y4LBjd9acGLvokgUmkOSFDpr2gIU/annulation → 200 (1 ms) a5c7bccdc88b0655
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/annulations → 200 (4 ms) a6ce9cfac9eb4fe5
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/annulations/dd053b57-4dd2-4cbf-b8f6-a759acd383c9 → 200 (8 ms) 94568e7adb8a24a7
+# [http] GET /api/public/suivi/B0jWFaOw-wBiBz4y4LBjd9acGLvokgUmkOSFDpr2gIU → 200 (3 ms) 7f510b1deb435ae5
+# Subtest: 16.12 — le personnel qui accepte une demande annule réellement la commande (trace complète)
+ok 189 - 16.12 — le personnel qui accepte une demande annule réellement la commande (trace complète)
+  ---
+  duration_ms: 37.161939
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (6 ms) aed3ca2997d82c8f
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00013/accepter → 200 (6 ms) ab24e904e8738115
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00013/preparer → 200 (11 ms) 65030ae0a33d75b7
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00013/prete → 200 (6 ms) ca902b5c48fd683c
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00013/servie → 200 (6 ms) edcbbad794882bb7
+# [http] GET /api/public/suivi/gUYobvqWIzYZTUIB6zA3wnca558uIyh5kq1wRKYvApc → 200 (5 ms) 8cb87f39489aa57a
+# Subtest: 16.13 — une commande servie, refusée ou payée ne peut plus être annulée par le client
+ok 190 - 16.13 — une commande servie, refusée ou payée ne peut plus être annulée par le client
+  ---
+  duration_ms: 48.951835
+  ...
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (8 ms) 705a0502778ca647
+# [http] GET /api/public/suivi/llXhpcBAx57IqnTkD_LqP3fQcbXPJKBY6-RWizJx2mg → 200 (2 ms) f0f39baa0e8b6f3b
+# [http] PATCH /api/public/suivi/llXhpcBAx57IqnTkD_LqP3fQcbXPJKBY6-RWizJx2mg/paiement → 200 (2 ms) 52ec487b1b70fdc0
+# [http] GET /api/public/suivi/llXhpcBAx57IqnTkD_LqP3fQcbXPJKBY6-RWizJx2mg → 200 (3 ms) ea03e580e7088c8d
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/CMD-00014/payments → 201 (8 ms) 7cb5981f5e4e3f47
+# [http] POST /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/payments/07004d31-c030-4e8a-ab1d-fb5624c27e00/confirm → 200 (6 ms) 67cf741e158e2ee5
+# [http] GET /api/public/suivi/llXhpcBAx57IqnTkD_LqP3fQcbXPJKBY6-RWizJx2mg → 200 (4 ms) 027e69fe50b6d6cd
+# Subtest: 16.14 — le client choisit un moyen de paiement, sans jamais simuler un encaissement
+ok 191 - 16.14 — le client choisit un moyen de paiement, sans jamais simuler un encaissement
+  ---
+  duration_ms: 42.27324
+  ...
+# [http] GET /api/public/qr/6gid9kdshq → 200 (5 ms) 157f06095f980c76
+# [http] GET /api/public/qr/g8bfeqvvi7 → 200 (5 ms) ad4221e9aa5099ea
+# [http] POST /api/public/qr/6gid9kdshq/orders → 201 (6 ms) d39766473c526af3
+# [http] POST /api/public/qr/g8bfeqvvi7/orders → 201 (5 ms) d0a49b98de2262c4
+# [http] GET /api/venues/6d19b12a-7b50-4133-90fb-d1c03e572af8/annulations → 200 (4 ms) edcc768a13144903
+# Subtest: 16.15 — deux établissements : menus, commandes et suivis strictement séparés
+ok 192 - 16.15 — deux établissements : menus, commandes et suivis strictement séparés
+  ---
+  duration_ms: 42.473912
+  ...
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/orders/nouvelles → 200 (6 ms) b513916a35d4fc5f
+# [http] GET /api/venues/efdad522-6209-44eb-880a-33955bd1c0de/annulations → 200 (4 ms) 0d052f39b60f4fcd
+# Subtest: 16.16 — les droits du personnel ne changent pas : la serveuse ne gère ni la carte ni l’équipe
+ok 193 - 16.16 — les droits du personnel ne changent pas : la serveuse ne gère ni la carte ni l’équipe
+  ---
+  duration_ms: 23.696794
+  ...
+# Subtest: 16.17 — un établissement fermé aux commandes refuse proprement
+ok 194 - 16.17 — un établissement fermé aux commandes refuse proprement
+  ---
+  duration_ms: 3.8964
+  ...
+# Subtest: 16.18 — une commande vide ou sans produit valide est refusée par le serveur
+ok 195 - 16.18 — une commande vide ou sans produit valide est refusée par le serveur
+  ---
+  duration_ms: 5.227569
+  ...
+# [http] POST /api/auth/login → 200 (357 ms) f3146bf885b02096
+# [http] POST /api/auth/login → 200 (347 ms) 687db3f0e2c8675e
+# [http] POST /api/auth/login → 200 (358 ms) 293556ee0c0f4109
+# [http] POST /api/admin/merchants/876fa0b3-3832-4b61-a0bd-68c0015414f1/status → 200 (10 ms) a62f251ff0f92675
+# [http] POST /api/admin/merchants/876fa0b3-3832-4b61-a0bd-68c0015414f1/activation → 201 (25 ms) bf0ac141a96a9b1b
+# [http] POST /api/public/activation/2zd5wau2/verify → 200 (353 ms) a873354c298a5596
+# Subtest: 17.21 — après un redémarrage du serveur, un code de secours déjà remis reste valable
+ok 196 - 17.21 — après un redémarrage du serveur, un code de secours déjà remis reste valable
+  ---
+  duration_ms: 3711.670182
+  ...
+# [http] POST /api/admin/merchants → 201 (343 ms) d7d1909c75c1f3b4
+# [http] POST /api/admin/merchants → 201 (336 ms) 6349858d4ac3a1ef
+# Subtest: 17.1 — le PDG crée un marchand, qui naît en attente d’activation
+ok 197 - 17.1 — le PDG crée un marchand, qui naît en attente d’activation
+  ---
+  duration_ms: 686.114602
+  ...
+# [http] POST /api/admin/merchants/dc472975-e434-4527-a295-c9760da672a1/activation → 201 (19 ms) fd4521ff55b95317
+# Subtest: 17.2 — le PDG génère le QR d’activation : code public, secret, jeton, expiration
+ok 198 - 17.2 — le PDG génère le QR d’activation : code public, secret, jeton, expiration
+  ---
+  duration_ms: 31.800185
+  ...
+# [http] POST /api/admin/merchants/31a49ebb-3e75-4481-941f-f78fae89acee/activation → 201 (27 ms) 5fb2e666242dbe85
+# Subtest: 17.3 — un gestionnaire autorisé génère aussi un QR, et l’opération est journalisée
+ok 199 - 17.3 — un gestionnaire autorisé génère aussi un QR, et l’opération est journalisée
+  ---
+  duration_ms: 33.312429
+  ...
+# [http] POST /api/admin/merchants/b44c9f1e-06ba-473d-8abb-da0bdfde65f9/status → 200 (6 ms) d6164d80722f1b59
+# [http] POST /api/auth/login → 200 (379 ms) 2fadb14b734e723f
+# [http] GET /api/merchant/state → 200 (6 ms) 8d371104082f9804
+# Subtest: 17.4 — sans activation, le marchand n’accède à RIEN (serveur, pas seulement l’écran)
+ok 200 - 17.4 — sans activation, le marchand n’accède à RIEN (serveur, pas seulement l’écran)
+  ---
+  duration_ms: 778.472596
+  ...
+# [http] GET /api/public/activation/99gfmr97 → 200 (1 ms) e33bb11cb0c1c8a3
+# Subtest: 17.5 — le QR SEUL ne suffit pas : il faut le code secret
+ok 201 - 17.5 — le QR SEUL ne suffit pas : il faut le code secret
+  ---
+  duration_ms: 702.988887
+  ...
+# [http] POST /api/public/activation/99gfmr97/verify → 200 (343 ms) e7b9e353eef49786
+# [http] POST /api/auth/login → 200 (334 ms) 8ea3973fc61d115f
+# [http] GET /api/merchant/state → 200 (4 ms) fadaf375712e8c33
+# [http] GET /api/merchant/dashboard → 200 (7 ms) 941a0e8b1dfed980
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables → 201 (7 ms) 3725a9a2e3eb7dc7
+# Subtest: 17.6 — le marchand scanne le QR, saisit son code : l’espace est activé
+ok 202 - 17.6 — le marchand scanne le QR, saisit son code : l’espace est activé
+  ---
+  duration_ms: 702.127991
+  ...
+# Subtest: 17.7 — un même QR ne peut pas être réutilisé
+ok 203 - 17.7 — un même QR ne peut pas être réutilisé
+  ---
+  duration_ms: 335.614762
+  ...
+# [http] POST /api/auth/login → 200 (338 ms) b3a0cf079698c400
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables → 201 (7 ms) 332bad83dba5cce5
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables/f331fc1d-ae2f-471b-b2c9-3c8b565f85ce/qr-code → 201 (10 ms) 92ea472a85243e1b
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables → 201 (6 ms) ee4af2e35d9406f2
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables/f0f00537-61f9-48c2-960c-cbf544135f2c/qr-code → 201 (6 ms) 2dcb8b9a3452b9b2
+# [http] GET /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/qr-stats → 200 (5 ms) 9d39135a1b092de5
+# Subtest: 17.8 — après activation, plusieurs QR de tables se créent normalement
+ok 204 - 17.8 — après activation, plusieurs QR de tables se créent normalement
+  ---
+  duration_ms: 382.127015
+  ...
+# [http] POST /api/public/activation/a3hj45ux/verify → 200 (352 ms) bde30fa85ba162d3
+# Subtest: 17.9 — le QR d’un marchand n’active pas l’espace d’un autre
+ok 205 - 17.9 — le QR d’un marchand n’active pas l’espace d’un autre
+  ---
+  duration_ms: 354.6898
+  ...
+# [http] POST /api/admin/merchants/92d0fa06-064b-4df9-966d-c93a4377c679/status → 200 (5 ms) 32fa8ac8967c94b5
+# [http] POST /api/auth/login → 200 (350 ms) 9c23cb9b340b08c0
+# Subtest: 17.10 — un marchand ne peut pas activer ni gérer l’établissement d’un autre
+ok 206 - 17.10 — un marchand ne peut pas activer ni gérer l’établissement d’un autre
+  ---
+  duration_ms: 370.576048
+  ...
+# [http] POST /api/admin/merchants/dc472975-e434-4527-a295-c9760da672a1/status → 200 (4 ms) 9098e272f7870788
+# [http] POST /api/admin/merchants/dc472975-e434-4527-a295-c9760da672a1/status → 200 (5 ms) c0a2b3e0e7e9502c
+# [http] POST /api/auth/login → 200 (347 ms) 04b81c63728ef14c
+# [http] GET /api/merchant/dashboard → 200 (6 ms) b486bd6720608a97
+# Subtest: 17.11 — marchand suspendu : plus aucune création de QR de table
+ok 207 - 17.11 — marchand suspendu : plus aucune création de QR de table
+  ---
+  duration_ms: 708.834539
+  ...
+# [http] POST /api/admin/merchants/92d0fa06-064b-4df9-966d-c93a4377c679/activation → 201 (16 ms) ba06710b096b1de1
+# [http] POST /api/admin/merchants/92d0fa06-064b-4df9-966d-c93a4377c679/activation/revoke → 200 (5 ms) 31461f24807d40f5
+# Subtest: 17.12 — QR révoqué : son utilisation ultérieure est refusée, la trace est conservée
+ok 208 - 17.12 — QR révoqué : son utilisation ultérieure est refusée, la trace est conservée
+  ---
+  duration_ms: 359.268652
+  ...
+# [http] POST /api/admin/merchants/b44c9f1e-06ba-473d-8abb-da0bdfde65f9/activation → 201 (14 ms) 338123c5831d398b
+# [http] GET /api/public/activation/j2s3w2w6 → 200 (1 ms) ff020fa76f5c68c6
+# Subtest: 17.13 — un code expiré est refusé
+ok 209 - 17.13 — un code expiré est refusé
+  ---
+  duration_ms: 348.938967
+  ...
+# [http] POST /api/admin/merchants/b44c9f1e-06ba-473d-8abb-da0bdfde65f9/activation → 201 (20 ms) d9c07b1d70876c85
+# Subtest: 17.14 — trop de tentatives : le code se suspend de lui-même
+ok 210 - 17.14 — trop de tentatives : le code se suspend de lui-même
+  ---
+  duration_ms: 3150.163158
+  ...
+# Subtest: 17.15 — un gestionnaire sans le droit « merchants.activation » ne peut rien générer
+ok 211 - 17.15 — un gestionnaire sans le droit « merchants.activation » ne peut rien générer
+  ---
+  duration_ms: 7.684226
+  ...
+# [http] POST /api/auth/login → 200 (332 ms) c9349aee3d8c4e6c
+# [http] POST /api/auth/login → 200 (344 ms) 736b151eee85eb59
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables → 201 (7 ms) c3117b6166994deb
+# [http] POST /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables/097998e0-259a-4084-ae17-5b83f477fe27/qr-code → 201 (6 ms) a9f5e7dc91fa1dee
+# [http] GET /api/venues/65343570-6a04-47b0-bd49-f3ea9d8876c9/tables → 200 (5 ms) fad9d03304d7d7f3
+# Subtest: 17.16 — gérant et serveur : leurs droits réels, ni plus ni moins
+ok 212 - 17.16 — gérant et serveur : leurs droits réels, ni plus ni moins
+  ---
+  duration_ms: 1374.592505
+  ...
+# [http] POST /api/auth/login → 200 (381 ms) ed66f5136914bf53
+# Subtest: 17.17 — un dépendant ne peut pas s’approprier l’établissement ni ses QR
+ok 213 - 17.17 — un dépendant ne peut pas s’approprier l’établissement ni ses QR
+  ---
+  duration_ms: 387.796774
+  ...
+# [http] GET /api/public/settings → 200 (1 ms) 90f0d8f6cb725974
+# [http] PUT /api/admin/settings → 200 (8 ms) 44bb305f9774e017
+# [http] GET /api/public/settings → 200 (1 ms) e03fbe769dcb534c
+# [http] GET /api/public/qr/gqf8cf7wts → 200 (5 ms) b6328a7bb4c9ff3c
+# [http] POST /api/auth/login → 200 (358 ms) 3b1919914ac3cfb4
+# [http] GET /api/admin/settings → 200 (4 ms) 7d14e54d9722a7cf
+# Subtest: 17.18 — le PDG change les couleurs : toute l’application suit, même après reconnexion
+ok 214 - 17.18 — le PDG change les couleurs : toute l’application suit, même après reconnexion
+  ---
+  duration_ms: 392.796552
+  ...
+# [http] POST /api/auth/login → 200 (405 ms) 5383e3bdd9352788
+# [http] PUT /api/admin/settings → 200 (5 ms) 812cc3a3519a18ce
+# Subtest: 17.19 — un gestionnaire peut changer le logo mais jamais les couleurs
+ok 215 - 17.19 — un gestionnaire peut changer le logo mais jamais les couleurs
+  ---
+  duration_ms: 804.416212
+  ...
+# Subtest: 17.20 — aucune donnée existante n’a été perdue par la migration
+ok 216 - 17.20 — aucune donnée existante n’a été perdue par la migration
+  ---
+  duration_ms: 3.63135
+  ...
+# [http] GET /api/health → 503 (5 ms) d1a2df7541e6130f
+# Subtest: 18.1 — /api/health annonce un schéma en retard (503), au lieu de dire « ok »
+ok 217 - 18.1 — /api/health annonce un schéma en retard (503), au lieu de dire « ok »
+  ---
+  duration_ms: 241.394716
+  ...
+# [erreur] POST /api/public/qr/testretard/orders  DATABASE_NOT_MIGRATED Le service des commandes n’est pas encore disponible (base de données incomplète). Signalez-le à l’établissement : la commande n’a pas été enregistrée. relation absente : p.service_mode     at App.handle (/home/user/mikedigital/src/http/http.js:182:17)
+# Subtest: 18.2 — sur une base en retard, la commande répond 503 avec une consigne (jamais 500)
+ok 218 - 18.2 — sur une base en retard, la commande répond 503 avec une consigne (jamais 500)
+  ---
+  duration_ms: 18.819048
+  ...
+# [http] GET /api/health → 200 (2 ms) c76b8013d2d21c6c
+# Subtest: 18.3 — le serveur applique ses migrations au démarrage (cas de production impossible)
+ok 219 - 18.3 — le serveur applique ses migrations au démarrage (cas de production impossible)
+  ---
+  duration_ms: 448.733552
+  ...
+# [http] GET /api/public/qr/testcommande → 200 (14 ms) 70ac60d1b7feec3b
+# [http] POST /api/public/qr/testcommande/orders → 201 (17 ms) dc494318a26180d5
+# Subtest: 18.4 — une base à jour : le parcours de commande complet fonctionne
+ok 220 - 18.4 — une base à jour : le parcours de commande complet fonctionne
+  ---
+  duration_ms: 43.035922
+  ...
+# [http] POST /api/auth/login → 200 (374 ms) 1a69827358d1ab22
+# [http] POST /api/auth/login → 200 (366 ms) 15be5d0122445a7a
+# [http] POST /api/auth/login → 200 (361 ms) ec84bc019069a308
+# [http] POST /api/auth/login → 200 (334 ms) ac6bffd1eb57c3eb
+# [http] POST /api/auth/login → 200 (328 ms) b47f805403d9ce67
+# [http] POST /api/auth/login → 200 (329 ms) 1b125370ab72dc12
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 201 (8 ms) 39a936fe72d8712d
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 201 (5 ms) c93f26b6893415b9
+# [http] GET /api/admin/accounts → 200 (6 ms) b3f24cf3e4628f04
+# Subtest: 19.1 — le PDG voit tous les comptes, tous rôles confondus
+ok 221 - 19.1 — le PDG voit tous les comptes, tous rôles confondus
+  ---
+  duration_ms: 4436.085553
+  ...
+# [http] GET /api/admin/accounts → 200 (7 ms) dd11579ebf5c4f33
+# [http] GET /api/admin/accounts → 200 (4 ms) 6900da50ab945e05
+# Subtest: 19.2 — recherche et filtres par rôle et par statut
+ok 222 - 19.2 — recherche et filtres par rôle et par statut
+  ---
+  duration_ms: 16.071018
+  ...
+# [http] PATCH /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60 → 200 (11 ms) 777656682920f0c8
+# [http] GET /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60/historique → 200 (4 ms) 2007ad910f893777
+# Subtest: 19.3 — modifier les informations d’un compte : enregistré en base et journalisé
+ok 223 - 19.3 — modifier les informations d’un compte : enregistré en base et journalisé
+  ---
+  duration_ms: 18.630626
+  ...
+# [http] PATCH /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60 → 200 (7 ms) f30ffc3fa1808135
+# [http] POST /api/auth/login → 200 (332 ms) 76ad859de4c61425
+# Subtest: 19.4 — le changement d’identifiant est réservé au PDG, et son unicité est vérifiée
+ok 224 - 19.4 — le changement d’identifiant est réservé au PDG, et son unicité est vérifiée
+  ---
+  duration_ms: 358.075276
+  ...
+# [http] POST /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60/reinitialiser → 200 (343 ms) 45748bb638692d75
+# [http] POST /api/auth/login → 200 (359 ms) 4b72a46bb208885d
+# Subtest: 19.5 — réinitialisation : mot de passe provisoire remis une fois, jamais stocké en clair, changement imposé
+ok 225 - 19.5 — réinitialisation : mot de passe provisoire remis une fois, jamais stocké en clair, changement imposé
+  ---
+  duration_ms: 1050.391624
+  ...
+# [http] POST /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60/statut → 200 (11 ms) 057ace8186f53104
+# [http] POST /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60/statut → 200 (7 ms) 9a305d3c02cc1a00
+# Subtest: 19.6 — suspension : immédiate, motivée, et le compte ne peut plus se connecter
+ok 226 - 19.6 — suspension : immédiate, motivée, et le compte ne peut plus se connecter
+  ---
+  duration_ms: 376.351241
+  ...
+# [http] GET /api/admin/accounts → 200 (5 ms) 58847d9d62d044c4
+# Subtest: 19.7 — le compte principal du PDG est protégé
+ok 227 - 19.7 — le compte principal du PDG est protégé
+  ---
+  duration_ms: 16.875074
+  ...
+# [http] POST /api/auth/login → 200 (326 ms) ed6f52ef2dbfc276
+# Subtest: 19.8 — un gestionnaire sans la permission ne peut pas agir, et ne voit pas les comptes
+ok 228 - 19.8 — un gestionnaire sans la permission ne peut pas agir, et ne voit pas les comptes
+  ---
+  duration_ms: 673.818435
+  ...
+# [http] POST /api/auth/login → 200 (338 ms) cf2b30120960c15b
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 200 (5 ms) ad425a360cb7f07f
+# [http] POST /api/admin/accounts/36d5dd00-a638-48dc-87f4-fb13650f5a60/sessions/revoquer → 200 (5 ms) 706d870da4b0eff7
+# [http] POST /api/auth/login → 200 (329 ms) 4897eb95a614b29a
+# Subtest: 19.9 — fermer les sessions sans suspendre le compte
+ok 229 - 19.9 — fermer les sessions sans suspendre le compte
+  ---
+  duration_ms: 1031.032758
+  ...
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 200 (5 ms) 5630d20755216cd3
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 201 (7 ms) 65e2adfb04e91f9a
+# [http] GET /api/public/qr/z5phbfjsyr → 200 (13 ms) abb82dfd2d6bd456
+# Subtest: 20.1 — le marchand génère son QR public ; le code ne contient aucune donnée privée
+ok 230 - 20.1 — le marchand génère son QR public ; le code ne contient aucune donnée privée
+  ---
+  duration_ms: 42.177603
+  ...
+# [http] POST /api/auth/login → 200 (333 ms) 78a9523b1eee1fdc
+# Subtest: 20.2 — le gérant salarié et l’administration ne peuvent pas générer le QR public
+ok 231 - 20.2 — le gérant salarié et l’administration ne peuvent pas générer le QR public
+  ---
+  duration_ms: 680.796987
+  ...
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 200 (4 ms) dd4cd644bbf4361b
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public/revoquer → 200 (6 ms) bf2ff61f12a983c5
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 201 (6 ms) e33acfa2c6f8d537
+# Subtest: 20.3 — un second QR actif est refusé ; révoquer puis régénérer, sans rien supprimer
+ok 232 - 20.3 — un second QR actif est refusé ; révoquer puis régénérer, sans rien supprimer
+  ---
+  duration_ms: 26.763094
+  ...
+# [http] GET /api/admin/qr-publics → 200 (4 ms) f2ac155112cc4536
+# [http] GET /api/admin/qr-publics → 200 (3 ms) 3991bf0a781cd74e
+# [http] POST /api/admin/qr-publics/68f2dd14-db89-4966-834d-61fceaf47039/revoquer → 200 (5 ms) fc602f495b34780d
+# Subtest: 20.4 — l’administration consulte et peut révoquer, mais ne génère pas
+ok 233 - 20.4 — l’administration consulte et peut révoquer, mais ne génère pas
+  ---
+  duration_ms: 16.349804
+  ...
+# [http] POST /api/auth/login → 200 (332 ms) 113f32f4b101da96
+# Subtest: 20.5 — un marchand non activé ne génère aucun QR public
+ok 234 - 20.5 — un marchand non activé ne génère aucun QR public
+  ---
+  duration_ms: 686.290602
+  ...
+# [http] GET /api/admin/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/quotas → 200 (3 ms) ab5760c1d0cfe152
+# [http] PUT /api/admin/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/quotas → 200 (5 ms) 8b5329a30f5010a0
+# [http] PUT /api/admin/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/quotas → 200 (5 ms) 012a0b0be28772c1
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/staff → 201 (336 ms) 72e60852d782f13b
+# Subtest: 21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur
+ok 235 - 21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur
+  ---
+  duration_ms: 362.917095
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/staff → 201 (337 ms) 7d7a0886c3930dcd
+# [http] GET /api/admin/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/quotas → 200 (3 ms) 3bf8b501eec7c0f7
+# Subtest: 21.2 — quota de serveurs distinct du quota de gérants
+ok 236 - 21.2 — quota de serveurs distinct du quota de gérants
+  ---
+  duration_ms: 343.467385
+  ...
+# [http] POST /api/auth/login → 200 (341 ms) f1d554aaa735a92d
+# Subtest: 21.3 — un gestionnaire sans staff.quotas ne fixe pas les quotas
+ok 237 - 21.3 — un gestionnaire sans staff.quotas ne fixe pas les quotas
+  ---
+  duration_ms: 697.075202
+  ...
+# [http] PUT /api/admin/venues/30d2df23-30e8-49db-a949-b32c4406e597/quotas → 200 (6 ms) 19b054f5ceecf981
+# Subtest: 21.4 — aucune limite (null) reste possible et n’invente pas de plafond
+ok 238 - 21.4 — aucune limite (null) reste possible et n’invente pas de plafond
+  ---
+  duration_ms: 7.851688
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (10 ms) 0851dfe9f153864b
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/47bfe4b4-de17-461b-9a7b-1ce934d0b422/qr-code → 201 (8 ms) 45b70684b17bf59b
+# [http] POST /api/public/qr/agdp4sygy3/orders → 201 (16 ms) 97d66246f95f05ad
+# Subtest: 22.1 — la vente décrémente le stock, le mouvement est enregistré
+ok 239 - 22.1 — la vente décrémente le stock, le mouvement est enregistré
+  ---
+  duration_ms: 42.613166
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/stocks/43984259-c388-41e6-9e39-bba5ef636919 → 201 (8 ms) 128a620103384a84
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (8 ms) 4d3c5266b8db7558
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/d3847603-9b1d-428e-84d6-3b779025e7dd/qr-code → 201 (7 ms) b235d3d81240c138
+# [http] GET /api/public/qr/wj3nfr8ces → 200 (4 ms) 7a953cc6fa7028ba
+# [http] POST /api/public/qr/wj3nfr8ces/orders → 201 (8 ms) 0252ef57c9b31990
+# [http] GET /api/public/qr/wj3nfr8ces → 200 (3 ms) 027725fee088746c
+# Subtest: 22.2 — impossible de commander au-delà du stock ; rupture = non commandable
+ok 240 - 22.2 — impossible de commander au-delà du stock ; rupture = non commandable
+  ---
+  duration_ms: 61.288141
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/stocks/43984259-c388-41e6-9e39-bba5ef636919 → 201 (6 ms) 3fc6a61d35f7b295
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (6 ms) 40038fba59b3e57a
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/c7fbdb99-fa2a-4fbc-9553-ca1499171ba3/qr-code → 201 (5 ms) 8f696d3e5f59afda
+# [http] GET /api/public/qr/vr727fng5v → 200 (4 ms) 342ae4a6898e5ab2
+# [http] GET /api/public/qr/vr727fng5v → 200 (3 ms) 4de150145ac7d9d8
+# Subtest: 22.3 — affichage du stock au choix du marchand : exact ou disponible
+ok 241 - 22.3 — affichage du stock au choix du marchand : exact ou disponible
+  ---
+  duration_ms: 36.069705
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (7 ms) ae960419d5f93e3e
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/f58f1307-9330-4f8d-bf39-e5afdd1f4ecd/qr-code → 201 (6 ms) 01089f5e367c55b3
+# [http] POST /api/public/qr/qrubcasuix/orders → 201 (6 ms) dd29aa8f38b2e72e
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00003/annuler → 200 (8 ms) bbb5f64340284810
+# Subtest: 22.4 — annulation : le stock revient, une seule fois ; le motif est obligatoire
+ok 242 - 22.4 — annulation : le stock revient, une seule fois ; le motif est obligatoire
+  ---
+  duration_ms: 44.756269
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) c2336072d12bcb14
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/b2853f7f-7c3d-416f-9fb9-c23ad8839094/qr-code → 201 (4 ms) 3a4d9f2d64679ee4
+# [http] POST /api/public/qr/3xfmhs6ji3/orders → 201 (6 ms) 33e954207a9209cf
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00004/refuser → 200 (7 ms) d896a0f0aef72b80
+# Subtest: 22.5 — refus : pas de déduction définitive non plus
+ok 243 - 22.5 — refus : pas de déduction définitive non plus
+  ---
+  duration_ms: 28.561171
+  ...
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/stocks → 200 (5 ms) defc83e6db3e1b21
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/stocks/43984259-c388-41e6-9e39-bba5ef636919 → 200 (4 ms) 8fc16e4f908f9c0f
+# Subtest: 22.6 — le tableau de stock est vrai : vendus, restant, ruptures, historique
+ok 244 - 22.6 — le tableau de stock est vrai : vendus, restant, ruptures, historique
+  ---
+  duration_ms: 10.940709
+  ...
+# Subtest: 22.7 — une sortie de stock non motivée est refusée ; le stock ne devient jamais négatif
+ok 245 - 22.7 — une sortie de stock non motivée est refusée ; le stock ne devient jamais négatif
+  ---
+  duration_ms: 10.913566
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 201 (5 ms) 71d3c6254bc2f01e
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) fc90fa2c3fce3de9
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/76c78c37-96f6-4c29-b2e6-48790004e177/qr-code → 201 (6 ms) 6f166fb5dca1314d
+# [http] POST /api/public/qr/7w3g4krege/orders → 201 (10 ms) 9a414cd5adaaa7cc
+# Subtest: 22.8 — un stock à zéro alors que la commande est en cours : la seconde commande simultanée échoue
+ok 246 - 22.8 — un stock à zéro alors que la commande est en cours : la seconde commande simultanée échoue
+  ---
+  duration_ms: 33.162055
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) b35130e342fbb535
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/4b840a35-e6c4-4fd2-95e1-9fa2898aff4f/qr-code → 201 (5 ms) 8169045b697f0663
+# [http] POST /api/public/qr/x7sdd7c7nh/orders → 201 (5 ms) b658fdae765b88be
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00006/accepter → 200 (6 ms) 3f68499e80c2b335
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00006/payments → 201 (7 ms) ce3d61eacacf377a
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/payments/e3bbb483-16e9-4773-8b3f-9d920a6b394b/confirm → 200 (6 ms) d4ee1ee2eb3a8177
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00006/terminee → 200 (6 ms) 2ec45c67ee210e8c
+# Subtest: 23.1 — service direct : Nouvelle → OK, servi → payée et terminée
+ok 247 - 23.1 — service direct : Nouvelle → OK, servi → payée et terminée
+  ---
+  duration_ms: 55.270178
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (10 ms) 9f2922b9367647e0
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/26945bc8-e329-469f-aa66-4c1aa9f79323/qr-code → 201 (5 ms) 9cab4506c39c3f17
+# [http] POST /api/public/qr/iaidb95int/orders → 201 (5 ms) 2729de8d4dcb1026
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/accepter → 200 (5 ms) 3c76e13cc1332cfa
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/preparer → 200 (5 ms) e3710fc3278ab8dc
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/prete → 200 (6 ms) 10e1f8fe48db8dd3
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/servie → 200 (5 ms) 9afbbf38eb9e1504
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/payments → 201 (5 ms) 109a158d9cbab188
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/payments/d892010d-533c-491a-ab69-8ff186858e7d/confirm → 200 (6 ms) 7b22bee6f5c51b8a
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/orders/CMD-00007/terminee → 200 (5 ms) 9d68a13713ac5ff1
+# Subtest: 23.2 — préparation : Nouvelle → En préparation → Prête → Servie → Terminée
+ok 248 - 23.2 — préparation : Nouvelle → En préparation → Prête → Servie → Terminée
+  ---
+  duration_ms: 73.734114
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) 68e189cd498843a8
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/ce6d27b9-edf6-4b15-b4b6-cc2b27c49e68/qr-code → 201 (4 ms) bb4f7bca624b8aff
+# [http] POST /api/public/qr/v6ryyyypui/orders → 201 (5 ms) e26f48f48edcc11d
+# Subtest: 23.3 — commande mixte (boisson + plat) : le parcours de préparation prime
+ok 249 - 23.3 — commande mixte (boisson + plat) : le parcours de préparation prime
+  ---
+  duration_ms: 18.529152
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/categories → 201 (7 ms) 5649ddcda97d4932
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 201 (5 ms) 2f6dd970b2a1ca20
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 200 (5 ms) 9eb5855937a1750c
+# [http] PATCH /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/categories/07688cdf-8449-4f8f-bd43-b7b626a6bf8c → 200 (4 ms) bd2c9de9bd6776cc
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/products → 200 (6 ms) 2db2e6d05226a34d
+# Subtest: 23.4 — le mode de service se règle par catégorie et reste modifiable
+ok 250 - 23.4 — le mode de service se règle par catégorie et reste modifiable
+  ---
+  duration_ms: 35.327203
+  ...
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) f939f2ee4ccfcbb5
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/08312823-dc14-43aa-9ca8-e25c74160b15/qr-code → 201 (5 ms) 3aa243aef1a66048
+# [http] GET /api/public/qr/zxmvri3iu7 → 200 (3 ms) e20ea4b89a80072c
+# Subtest: 23.5 — la quantité affichée par le client est exacte quand le marchand le demande
+ok 251 - 23.5 — la quantité affichée par le client est exacte quand le marchand le demande
+  ---
+  duration_ms: 16.41874
+  ...
+# [http] GET /api/admin/settings → 200 (3 ms) e32e078949a5ffdc
+# [http] PUT /api/admin/settings → 200 (5 ms) 1bc6a4cda0df287c
+# [http] GET /api/public/settings → 200 (1 ms) 3ab3722d97729a6c
+# [http] GET /api/public/settings → 200 (1 ms) 89671432108b44db
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) fe5b9c96a86f952e
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/e67bf293-3aee-4923-9e92-2849b8f39e60/qr-code → 201 (6 ms) e336871b9f2f80a7
+# [http] GET /api/public/qr/cjq4wdhr3z → 200 (4 ms) d2c88dd521e0b004
+# Subtest: 24.1 — la palette du PDG s’applique partout et survit à une actualisation
+ok 252 - 24.1 — la palette du PDG s’applique partout et survit à une actualisation
+  ---
+  duration_ms: 33.636703
+  ...
+# [http] POST /api/auth/login → 200 (327 ms) 9b3e60b076d125a0
+# [http] GET /api/public/settings → 200 (1 ms) c766033570ca2265
+# Subtest: 24.2 — le marchand ne peut pas remplacer les couleurs générales
+ok 253 - 24.2 — le marchand ne peut pas remplacer les couleurs générales
+  ---
+  duration_ms: 673.18876
+  ...
+# Subtest: 24.3 — une couleur invalide est refusée, jamais appliquée en silence
+ok 254 - 24.3 — une couleur invalide est refusée, jamais appliquée en silence
+  ---
+  duration_ms: 3.620186
+  ...
+# [http] GET /api/public/settings → 200 (2 ms) 9717cd79b8ec2109
+# [http] PUT /api/admin/settings → 200 (5 ms) 90e691e97789918e
+# [http] GET /api/public/settings → 200 (0 ms) 1190b4d463bed7c2
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables → 201 (5 ms) 17f93f9494395463
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/tables/7206432c-b8cb-41c6-a65b-290c7b210cda/qr-code → 201 (5 ms) 673d65d691f7e383
+# [http] GET /api/public/qr/stjgsqwwzd → 200 (3 ms) e314846e2f2ee8f7
+# [http] GET /api/public/settings → 200 (0 ms) 44cb7f55aa0d36ad
+# [http] PUT /api/admin/settings → 200 (5 ms) 80dc3d7a183fb4e2
+# Subtest: 24.4 — les sept teintes de la palette sont réglables, validées et servies
+ok 255 - 24.4 — les sept teintes de la palette sont réglables, validées et servies
+  ---
+  duration_ms: 36.934628
+  ...
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 200 (4 ms) d638c8d6622f2540
+# [http] GET /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 200 (4 ms) d3e9d63e1a60b056
+# [http] POST /api/venues/2c9e38cf-af21-427e-91cd-fc50dbd25365/qr-public → 201 (5 ms) d9403963d1c36dbd
+# Subtest: 24.5 — une écriture venue d’un autre site est refusée (QR public, stocks, comptes)
+ok 256 - 24.5 — une écriture venue d’un autre site est refusée (QR public, stocks, comptes)
+  ---
+  duration_ms: 17.143666
+  ...
+# [http] POST /api/admin/accounts/37313602-f768-4e12-8eba-e2d507a38bcf/reinitialiser → 200 (341 ms) 5d7cc831c28c9436
+# [http] GET /api/admin/accounts/37313602-f768-4e12-8eba-e2d507a38bcf → 200 (4 ms) 9a5894adbb9bb1de
+# [http] POST /api/auth/login → 200 (357 ms) 5cc530d59b569d96
+# Subtest: 24.6 — un mot de passe provisoire est affiché une seule fois et impose son changement
+ok 257 - 24.6 — un mot de passe provisoire est affiché une seule fois et impose son changement
+  ---
+  duration_ms: 706.254771
+  ...
+# Subtest: 20.1 — une URL de QR public se relit à l’identique
+ok 258 - 20.1 — une URL de QR public se relit à l’identique
+  ---
+  duration_ms: 61.772296
+  ...
+# Subtest: 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+ok 259 - 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+  ---
+  duration_ms: 72.476187
+  ...
+# Subtest: 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+ok 260 - 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+  ---
+  duration_ms: 205.178037
+  ...
+# Subtest: 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+ok 261 - 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+  ---
+  duration_ms: 8.767219
+  ...
+# Subtest: 20.5 — le dessin SVG est complet et sans dépendance externe
+ok 262 - 20.5 — le dessin SVG est complet et sans dépendance externe
+  ---
+  duration_ms: 1.631839
+  ...
+# Subtest: 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+ok 263 - 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+  ---
+  duration_ms: 0.500432
+  ...
+1..263
+# tests 263
+# suites 0
+# pass 263
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 117638.818381

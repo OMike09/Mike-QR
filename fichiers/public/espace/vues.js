@@ -1,0 +1,635 @@
+/* Vues de l'espace marchand.
+   Chaque vue reçoit son conteneur et l'état courant, puis affiche des données réelles.
+   Aucune vue n'invente de chiffre : tout vient de /api/merchant/*. */
+
+window.VUES = (() => {
+  'use strict';
+
+  const { echapper, fcfa, dateHeure, dateCourte, message, chargement, vide, modale, demanderMotif, selecteurImage } = UI;
+
+  const badgeStatut = (statut) => {
+    const info = UI.STATUTS[statut] || { libelle: statut || 'Inconnu', classe: 'info' };
+    return `<span class="etiquette ${statut === 'active' ? 'actif' : statut === 'pending' ? 'inactif' : ''}">${echapper(info.libelle)}</span>`;
+  };
+
+  // ---------------------------------------------------------------- tableau de bord
+  async function tableauDeBord(conteneur) {
+    conteneur.innerHTML = chargement('Chargement de vos chiffres…');
+    const donnees = await API.get('/api/merchant/dashboard');
+    const etab = donnees.etablissement;
+    const indicateur = (valeur, libelle, detail, lien, cle) => `
+      <a class="indicatif" href="${lien}" data-indicateur="${cle}">
+        <span class="fleche" aria-hidden="true">→</span>
+        <div class="valeur">${valeur}</div><div class="libelle">${echapper(libelle)}</div>
+        ${detail ? `<div class="detail">${echapper(detail)}</div>` : ''}
+      </a>`;
+    conteneur.innerHTML = `
+      <div class="entete-page">
+        <div>
+          <div class="fil">${echapper(UI.TYPES_ETABLISSEMENT[etab.venue_type] || 'Établissement')} · ${echapper(etab.city || '')}</div>
+          <h1>${echapper(etab.name)}</h1>
+          <p class="petit-texte">${badgeStatut(etab.status)} &nbsp; Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.</p>
+        </div>
+        <a class="bouton secondaire" href="/espace/#/etablissement">Modifier ma fiche</a>
+      </div>
+      <div class="indicatifs">
+        ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
+        ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
+        ${indicateur(donnees.tables, 'Tables', `${donnees.tablesLibres} libre(s) · ${donnees.tablesOccupees} occupée(s)`, '#/tables', 'tables')}
+        ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes', 'commandes-nouvelles')}
+        ${indicateur(donnees.commandesPayees, 'Commandes validées et payées', 'Encaissements confirmés', '#/commandes', 'commandes-payees')}
+        ${indicateur(fcfa(donnees.encaisse), 'Encaissé', 'Commandes payées, hors annulées', '#/commandes', 'encaisse')}
+      </div>
+      <div class="deux-colonnes">
+        <section class="carte">
+          <div class="entete-carte"><h2>Dernières commandes</h2><a href="#/commandes" class="petit-texte">Tout voir</a></div>
+          ${donnees.dernieresCommandes.length ? `<div class="liste">${donnees.dernieresCommandes.map((commande) => `
+            <div class="ligne-info"><span>${echapper(commande.reference)} · ${dateHeure(commande.created_at)}</span>
+              <span>${fcfa(commande.total_xof)}</span></div>`).join('')}</div>`
+    : '<p class="petit-texte">Aucune commande enregistrée pour le moment.</p>'}
+        </section>
+        <section class="carte">
+          <div class="entete-carte"><h2>Activité récente</h2></div>
+          ${donnees.activite.length ? `<div class="liste">${donnees.activite.map((ligne) => `
+            <div style="padding:8px 0;border-bottom:1px solid var(--bord)">
+              <div style="font-size:.9rem">${echapper(ligne.summary)}</div>
+              <div class="petit-texte">${dateHeure(ligne.occurred_at)}</div></div>`).join('')}</div>`
+    : '<p class="petit-texte">Aucune activité enregistrée.</p>'}
+        </section>
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- mon établissement
+  async function etablissement(conteneur) {
+    conteneur.innerHTML = chargement('Chargement de votre fiche…');
+    const donnees = await API.get('/api/merchant/venue');
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><div class="fil">Mon établissement</div><h1>Fiche de l’établissement</h1>
+        <p class="petit-texte">Ces informations apparaissent sur votre page publique et votre menu.</p></div></div>
+      <div class="carte">
+        <form id="form-etablissement" novalidate>
+          <div class="grille-deux">
+            <div class="champ"><label for="nom">Nom de l’établissement</label>
+              <input id="nom" name="name" type="text" required maxlength="120" value="${echapper(donnees.name)}"></div>
+            <div class="champ"><label for="type">Type</label>
+              <select id="type" name="venueType">
+                ${Object.entries(UI.TYPES_ETABLISSEMENT).map(([cle, libelle]) =>
+                  `<option value="${cle}" ${donnees.venue_type === cle ? 'selected' : ''}>${libelle}</option>`).join('')}
+              </select></div>
+            <div class="champ"><label for="telephone">Téléphone</label>
+              <input id="telephone" name="phone" type="tel" inputmode="tel" value="${echapper(donnees.phone || '')}"
+                     placeholder="07 07 00 00 00"></div>
+            <div class="champ"><label for="ville">Ville</label>
+              <input id="ville" name="city" type="text" maxlength="60" value="${echapper(donnees.city || '')}"></div>
+          </div>
+          <div class="champ"><label for="adresse">Adresse</label>
+            <input id="adresse" name="address" type="text" maxlength="300" value="${echapper(donnees.address || '')}"
+                   placeholder="Rue, quartier, repère"></div>
+          <div class="champ"><label for="presentation">Présentation</label>
+            <textarea id="presentation" name="description" maxlength="1500"
+              placeholder="Quelques mots sur votre maison, vos spécialités…">${echapper(donnees.description || '')}</textarea></div>
+
+          <div class="grille-deux">
+            <div class="champ"><label>Logo</label><div id="zone-logo"></div></div>
+            <div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>
+          </div>
+
+          <div class="separation"></div>
+          <div class="ligne-info"><dt>Statut de l’établissement</dt><dd>${badgeStatut(donnees.status)}</dd></div>
+          <div class="ligne-info"><dt>Adresse de votre page publique</dt>
+            <dd><a href="/q/…" data-lien-public>/${echapper(donnees.slug)}</a></dd></div>
+          <div class="ligne-info"><dt>Commandes en ligne</dt>
+            <dd><label style="display:flex;gap:8px;align-items:center;font-weight:400">
+              <input type="checkbox" name="orderingEnabled" ${donnees.ordering_enabled ? 'checked' : ''}> Autoriser la commande depuis le menu</label></dd></div>
+          <div class="separation"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="bouton" type="submit" id="enregistrer-fiche">Enregistrer les modifications</button>
+            <a class="bouton discret" href="#/tableau-de-bord">Annuler</a>
+          </div>
+        </form>
+      </div>`;
+
+    const logo = selecteurImage({ conteneur: conteneur.querySelector('#zone-logo'), urlActuelle: donnees.logo_url, libelle: 'Choisir un logo' });
+    const cover = selecteurImage({ conteneur: conteneur.querySelector('#zone-cover'), urlActuelle: donnees.cover_url, forme: 'large', libelle: 'Choisir une couverture' });
+    // Le lien public réel est celui du QR : on renvoie vers la liste des QR de la phase 4.
+    const lienPublic = conteneur.querySelector('[data-lien-public]');
+    if (lienPublic) {
+      lienPublic.href = '#/tables';
+      lienPublic.title = 'Votre page publique s’obtient avec les QR de table (phase 4).';
+    }
+
+    conteneur.querySelector('#form-etablissement').addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const formulaire = evenement.currentTarget;
+      const bouton = formulaire.querySelector('#enregistrer-fiche');
+      const donneesEnvoi = {
+        name: formulaire.name.value, venueType: formulaire.venueType.value,
+        phone: formulaire.phone.value, city: formulaire.city.value,
+        address: formulaire.address.value, description: formulaire.description.value,
+        orderingEnabled: formulaire.orderingEnabled.checked,
+      };
+      if (logo.fichier) donneesEnvoi.logo = logo.fichier;
+      if (logo.retirer) donneesEnvoi.supprimerLogo = true;
+      if (cover.fichier) donneesEnvoi.cover = cover.fichier;
+      if (cover.retirer) donneesEnvoi.supprimerCouverture = true;
+      bouton.disabled = true; bouton.textContent = 'Enregistrement…';
+      try {
+        const maj = await API.patch('/api/merchant/venue', donneesEnvoi);
+        APP.majEtablissement({ name: maj.name, logo_url: maj.logo_url, cover_url: maj.cover_url });
+        message('Votre fiche est enregistrée. Elle est conservée après déconnexion.', 'succes');
+        await etablissement(conteneur);
+      } catch (erreur) {
+        message(erreur.message, 'erreur');
+      } finally {
+        bouton.disabled = false; bouton.textContent = 'Enregistrer les modifications';
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- catégories
+  async function categories(conteneur) {
+    conteneur.innerHTML = chargement('Chargement de vos catégories…');
+    const donnees = await API.get('/api/merchant/categories');
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><div class="fil">Catégories</div><h1>Organisation du menu</h1>
+        <p class="petit-texte">L’ordre ci-dessous est celui du menu vu par vos clients. ${donnees.categories.length}/${donnees.max} catégories.</p></div>
+        <button class="bouton" id="nouvelle-categorie" type="button">+ Nouvelle catégorie</button></div>
+      <div class="carte">
+        <div id="liste-categories">${donnees.categories.length ? `
+          <div class="liste">${donnees.categories.map((categorie, index) => `
+            <div class="ligne" data-categorie="${categorie.id}">
+              <div class="photo">${categorie.image_url ? `<img class="photo" src="${echapper(categorie.image_url)}" alt="">` : '<span>sans image</span>'}</div>
+              <div>
+                <div class="titre">${echapper(categorie.name)} ${categorie.is_active ? '' : '<span class="etiquette inactif">masquée</span>'}</div>
+                <div class="sous">${categorie.produits} produit(s)${categorie.description ? ` · ${echapper(categorie.description)}` : ''}</div>
+              </div>
+              <div class="actions">
+                <button class="bouton discret petit" type="button" data-monter="${categorie.id}" ${index === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+                <button class="bouton discret petit" type="button" data-descendre="${categorie.id}" ${index === donnees.categories.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
+                <button class="bouton secondaire petit" type="button" data-modifier="${categorie.id}">Modifier</button>
+                <button class="bouton discret petit" type="button" data-basculer="${categorie.id}">${categorie.is_active ? 'Masquer' : 'Réactiver'}</button>
+                <button class="bouton discret petit" type="button" data-archiver="${categorie.id}">Archiver</button>
+              </div>
+            </div>`).join('')}</div>`
+    : vide({ titre: 'Aucune catégorie', texte: 'Commencez par créer « Bières », « Grillades » ou ce qui correspond à votre carte.',
+      action: '<button class="bouton" type="button" data-exemple>Créer une première catégorie</button>' })}
+        </div>
+      </div>
+      <div class="carte">
+        <h2>Exemples de catégories</h2>
+        <p class="petit-texte">Ces boutons créent une catégorie réelle, que vous pourrez renommer ou supprimer. Rien n’est imposé.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${['Bières', 'Boissons gazeuses', 'Jus', 'Eau', 'Vins', 'Spiritueux', 'Plats', 'Grillades', 'Accompagnements']
+    .map((nom) => `<button class="bouton secondaire petit" type="button" data-suggestion="${nom}">+ ${nom}</button>`).join('')}
+        </div>
+      </div>`;
+
+    const rafraichir = () => categories(conteneur);
+    const action = async (promesse, succes) => {
+      try { await promesse; message(succes, 'succes'); await rafraichir(); }
+      catch (erreur) { message(erreur.message, 'erreur'); }
+    };
+
+    const ouvrirFormulaire = (categorie = null) => {
+      const estEdition = Boolean(categorie);
+      let image;
+      const { dialogue } = modale({
+        titre: estEdition ? 'Modifier la catégorie' : 'Nouvelle catégorie',
+        corps: `<div class="champ"><label for="nom-categorie">Nom</label>
+            <input id="nom-categorie" type="text" maxlength="60" value="${echapper(categorie?.name || '')}" placeholder="Ex. Grillades">
+            <span class="aide">Ce nom apparaît en tête de section dans le menu.</span></div>
+          <div class="champ"><label for="description-categorie">Description (facultative)</label>
+            <input id="description-categorie" type="text" maxlength="300" value="${echapper(categorie?.description || '')}"></div>
+          <div class="champ"><label for="mode-categorie">Ce que contient cette catégorie</label>
+            <select id="mode-categorie">
+              <option value="" ${!categorie || !categorie.service_mode ? 'selected' : ''}>Non défini (chaque produit décide)</option>
+              <option value="direct" ${categorie && categorie.service_mode === 'direct' ? 'selected' : ''}>Boissons : servies tout de suite</option>
+              <option value="prepared" ${categorie && categorie.service_mode === 'prepared' ? 'selected' : ''}>Plats : à préparer</option>
+            </select>
+            <span class="aide">S’applique à tous les produits de la catégorie qui n’ont pas leur propre réglage.</span></div>
+          <div class="champ"><label>Image (facultative)</label><div id="zone-image-categorie"></div></div>
+          <div class="erreur-champ" id="erreur-categorie" hidden></div>`,
+        actions: [
+          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+          { cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer', auClic: async ({ dialogue: d }) => {
+            const nom = d.querySelector('#nom-categorie').value.trim();
+            const erreur = d.querySelector('#erreur-categorie');
+            if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
+            const corps = { name: nom, description: d.querySelector('#description-categorie').value.trim(),
+              serviceMode: d.querySelector('#mode-categorie').value };
+            if (image.fichier) corps.image = image.fichier;
+            if (image.retirer) corps.supprimerImage = true;
+            try {
+              if (estEdition) await API.patch(`/api/merchant/categories/${categorie.id}`, corps);
+              else await API.post('/api/merchant/categories', corps);
+              dialogue.close();
+              message(estEdition ? 'Catégorie modifiée.' : `Catégorie « ${nom} » créée.`, 'succes');
+              await rafraichir();
+            } catch (e) { erreur.textContent = e.message; erreur.hidden = false; }
+          } },
+        ],
+      });
+      image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-categorie'),
+        urlActuelle: categorie?.image_url || '', libelle: 'Choisir une image' });
+      setTimeout(() => dialogue.querySelector('#nom-categorie').focus(), 30);
+    };
+
+    conteneur.querySelector('#nouvelle-categorie').addEventListener('click', () => ouvrirFormulaire());
+    conteneur.querySelector('[data-exemple]')?.addEventListener('click', () => ouvrirFormulaire());
+    conteneur.querySelectorAll('[data-suggestion]').forEach((bouton) => bouton.addEventListener('click', () => {
+      action(API.post('/api/merchant/categories', { name: bouton.dataset.suggestion }), `Catégorie « ${bouton.dataset.suggestion} » créée.`);
+    }));
+    const parId = Object.fromEntries(donnees.categories.map((c) => [c.id, c]));
+    conteneur.querySelectorAll('[data-modifier]').forEach((bouton) => bouton.addEventListener('click', () => ouvrirFormulaire(parId[bouton.dataset.modifier])));
+    conteneur.querySelectorAll('[data-basculer]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const categorie = parId[bouton.dataset.basculer];
+      action(API.patch(`/api/merchant/categories/${categorie.id}`, { isActive: !categorie.is_active }),
+        categorie.is_active ? `« ${categorie.name} » masquée du menu.` : `« ${categorie.name} » réactivée.`);
+    }));
+    conteneur.querySelectorAll('[data-archiver]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const categorie = parId[bouton.dataset.archiver];
+      const motif = await demanderMotif({
+        titre: `Archiver « ${categorie.name} » ?`,
+        texte: 'La catégorie disparaîtra du menu. Elle ne peut être archivée que si elle ne contient plus de produit. Aucune donnée n’est effacée.',
+        libelleConfirmation: 'Archiver',
+      });
+      if (motif === null) return;
+      action(API.del(`/api/merchant/categories/${categorie.id}`), `Catégorie « ${categorie.name} » archivée.`);
+    }));
+    const deplacer = async (id, sens) => {
+      const ordre = donnees.categories.map((c) => c.id);
+      const index = ordre.indexOf(id);
+      const cible = index + sens;
+      if (cible < 0 || cible >= ordre.length) return;
+      [ordre[index], ordre[cible]] = [ordre[cible], ordre[index]];
+      action(API.post('/api/merchant/categories/reorder', { ordre }), 'Ordre d’affichage enregistré.');
+    };
+    conteneur.querySelectorAll('[data-monter]').forEach((b) => b.addEventListener('click', () => deplacer(b.dataset.monter, -1)));
+    conteneur.querySelectorAll('[data-descendre]').forEach((b) => b.addEventListener('click', () => deplacer(b.dataset.descendre, 1)));
+  }
+
+  // ---------------------------------------------------------------- produits
+  async function produits(conteneur, etat) {
+    const filtres = etat.filtresProduits || { categorie: '', recherche: '', statut: 'tous' };
+    conteneur.innerHTML = chargement('Chargement de votre carte…');
+    const [donnees, listeCategories] = await Promise.all([
+      API.get(`/api/merchant/products?statut=${encodeURIComponent(filtres.statut)}&categorie=${encodeURIComponent(filtres.categorie)}&recherche=${encodeURIComponent(filtres.recherche)}`),
+      API.get('/api/merchant/categories'),
+    ]);
+    const categoriesActives = listeCategories.categories.filter((c) => c.is_active);
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><div class="fil">Mes produits</div><h1>La carte</h1>
+        <p class="petit-texte">${donnees.compteurs.total} produit(s) · ${donnees.compteurs.disponibles} disponible(s) · ${donnees.compteurs.sans_photo} sans photo.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="bouton secondaire" type="button" id="ajout-serie">Ajout en série</button>
+          <button class="bouton" type="button" id="nouveau-produit">+ Nouveau produit</button></div></div>
+
+      <div class="carte">
+        <form class="filtres" id="filtres-produits">
+          <div class="champ"><label for="f-recherche">Rechercher</label>
+            <input id="f-recherche" type="search" placeholder="Nom du produit" value="${echapper(filtres.recherche)}"></div>
+          <div class="champ"><label for="f-categorie">Catégorie</label>
+            <select id="f-categorie"><option value="">Toutes</option>
+              ${listeCategories.categories.map((c) => `<option value="${c.id}" ${filtres.categorie === c.id ? 'selected' : ''}>${echapper(c.name)}</option>`).join('')}
+            </select></div>
+          <div class="champ"><label for="f-statut">Disponibilité</label>
+            <select id="f-statut">
+              <option value="tous" ${filtres.statut === 'tous' ? 'selected' : ''}>Tous</option>
+              <option value="actifs" ${filtres.statut === 'actifs' ? 'selected' : ''}>Disponibles seulement</option>
+              <option value="indisponibles" ${filtres.statut === 'indisponibles' ? 'selected' : ''}>Indisponibles seulement</option>
+            </select></div>
+        </form>
+      </div>
+
+      <div class="carte">
+        ${donnees.produits.length ? `<div class="liste">${donnees.produits.map((produit) => `
+          <div class="ligne" data-produit="${produit.id}">
+            <div>${produit.image_url ? `<img class="photo" src="${echapper(produit.image_url)}" alt="">`
+    : '<div class="photo-vide">sans photo</div>'}</div>
+            <div>
+              <div class="titre">${echapper(produit.name)} ${produit.is_available ? '' : '<span class="etiquette inactif">indisponible</span>'}</div>
+              <div class="sous">${echapper(produit.category_name || 'Sans catégorie')}${produit.description ? ` · ${echapper(produit.description)}` : ''}</div>
+            </div>
+            <div>
+              <div class="prix" style="text-align:right">${fcfa(produit.price_xof)}</div>
+              <div class="actions" style="margin-top:8px">
+                <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
+                <button class="bouton discret petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
+                <button class="bouton discret petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
+              </div>
+            </div>
+          </div>`).join('')}</div>`
+    : vide({ titre: 'Aucun produit dans cette sélection', texte: 'Créez votre premier produit : un nom, un prix en FCFA, une catégorie.',
+      action: '<button class="bouton" type="button" data-premier-produit>Ajouter un produit</button>' })}
+      </div>`;
+
+    const rafraichir = () => produits(conteneur, APP.etat);
+    conteneur.querySelector('#filtres-produits').addEventListener('change', (evenement) => {
+      const formulaire = evenement.currentTarget;
+      APP.etat.filtresProduits = {
+        recherche: formulaire.querySelector('#f-recherche').value.trim(),
+        categorie: formulaire.querySelector('#f-categorie').value,
+        statut: formulaire.querySelector('#f-statut').value,
+      };
+      rafraichir();
+    });
+    conteneur.querySelector('#f-recherche').addEventListener('keydown', (evenement) => {
+      if (evenement.key === 'Enter') { evenement.preventDefault(); conteneur.querySelector('#f-recherche').dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+
+    const parId = Object.fromEntries(donnees.produits.map((p) => [p.id, p]));
+    const apres = async (promesse, succes) => {
+      try { await promesse; message(succes, 'succes'); await rafraichir(); }
+      catch (erreur) { message(erreur.message, 'erreur'); }
+    };
+
+    const formulaireProduit = async (produit = null) => {
+      const estEdition = Boolean(produit);
+      let image;
+      const { dialogue } = modale({
+        titre: estEdition ? 'Modifier le produit' : 'Nouveau produit',
+        corps: `<div class="champ"><label for="p-nom">Nom du produit</label>
+            <input id="p-nom" type="text" maxlength="100" value="${echapper(produit?.name || '')}" placeholder="Ex. Poulet braisé"></div>
+          <div class="grille-deux">
+            <div class="champ"><label for="p-prix">Prix (FCFA)</label>
+              <input id="p-prix" type="number" inputmode="numeric" min="0" step="1" value="${produit ? produit.price_xof : ''}" placeholder="2500">
+              <span class="aide">Nombre entier, sans virgule.</span></div>
+            <div class="champ"><label for="p-categorie">Catégorie</label>
+              <select id="p-categorie"><option value="">Sans catégorie</option>
+                ${categoriesActives.map((c) => `<option value="${c.id}" ${produit?.category_id === c.id ? 'selected' : ''}>${echapper(c.name)}</option>`).join('')}
+              </select></div>
+          </div>
+          <div class="champ"><label for="p-description">Description (facultative)</label>
+            <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div></div>
+          <div class="grille-deux">
+            <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
+              <select id="p-mode">
+                <option value="" ${!produit || produit.service_mode === '' ? 'selected' : ''}>Suivre la catégorie</option>
+                <option value="direct" ${produit && produit.service_mode === 'direct' ? 'selected' : ''}>Service direct (boisson) : « OK, servi »</option>
+                <option value="prepared" ${produit && produit.service_mode === 'prepared' ? 'selected' : ''}>À préparer (plat, grillade)</option>
+              </select>
+              <span class="aide">Le parcours de la commande dépend de ce réglage.</span></div>
+            <div class="champ"><label style="display:flex;gap:8px;align-items:center">
+              <input type="checkbox" id="p-suivi" ${produit && produit.track_stock ? 'checked' : ''}>
+              Suivre le stock</label>
+              <div id="zone-stock-initial" ${produit ? 'hidden' : ''}>
+                <input id="p-quantite" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantité disponible">
+                <span class="aide">Quantité initiale. Ensuite, les mouvements se font dans la rubrique Stocks.</span>
+              </div>
+              ${produit ? '<span class="aide">La quantité se modifie dans la rubrique Stocks (chaque mouvement est enregistré).</span>' : ''}
+            </div>
+          </div>
+          <div class="champ"><label style="display:flex;gap:8px;align-items:center">
+            <input type="checkbox" id="p-disponible" ${produit ? (produit.is_available ? 'checked' : '') : 'checked'}>
+            Disponible à la commande</label>
+            <span class="aide">Un produit masqué reste dans votre carte, mais n’est plus proposé au menu QR.</span></div>
+          <div class="erreur-champ" id="erreur-produit" hidden></div>`,
+        actions: [
+          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+          { cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer le produit', auClic: async ({ dialogue: d }) => {
+            const erreur = d.querySelector('#erreur-produit');
+            const nom = d.querySelector('#p-nom').value.trim();
+            const prixBrut = d.querySelector('#p-prix').value;
+            if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
+            if (!/^\d+$/.test(String(prixBrut))) { erreur.textContent = 'Le prix doit être un nombre entier de francs CFA.'; erreur.hidden = false; return; }
+            const suivi = d.querySelector('#p-suivi').checked;
+            const corps = { name: nom, price: Number(prixBrut), description: d.querySelector('#p-description').value.trim(),
+              categoryId: d.querySelector('#p-categorie').value || null, isAvailable: d.querySelector('#p-disponible').checked,
+              serviceMode: d.querySelector('#p-mode').value, trackStock: suivi };
+            if (!estEdition && suivi) {
+              const quantite = Number(d.querySelector('#p-quantite').value || 0);
+              if (!Number.isInteger(quantite) || quantite < 0) {
+                erreur.textContent = 'Indiquez une quantité initiale entière (0 si le produit n’est pas encore en stock).';
+                erreur.hidden = false; return;
+              }
+              corps.stockQuantity = quantite;
+            }
+            if (image.fichier) corps.image = image.fichier;
+            if (image.retirer) corps.supprimerImage = true;
+            try {
+              if (estEdition) await API.patch(`/api/merchant/products/${produit.id}`, corps);
+              else await API.post('/api/merchant/products', corps);
+              dialogue.close();
+              message(estEdition ? 'Produit modifié.' : `Produit « ${nom} » créé.`, 'succes');
+              await rafraichir();
+            } catch (e) { erreur.textContent = e.message; erreur.hidden = false; }
+          } },
+        ],
+      });
+      image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
+        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
+      setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
+    };
+
+    conteneur.querySelector('#nouveau-produit').addEventListener('click', () => formulaireProduit());
+    conteneur.querySelector('[data-premier-produit]')?.addEventListener('click', () => formulaireProduit());
+    conteneur.querySelectorAll('[data-modifier-produit]').forEach((bouton) => bouton.addEventListener('click', () => formulaireProduit(parId[bouton.dataset.modifierProduit])));
+    conteneur.querySelectorAll('[data-basculer-produit]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const produit = parId[bouton.dataset.basculerProduit];
+      apres(API.patch(`/api/merchant/products/${produit.id}`, { isAvailable: !produit.is_available }),
+        produit.is_available ? `« ${produit.name} » n’est plus proposé au menu.` : `« ${produit.name} » est de nouveau disponible.`);
+    }));
+    conteneur.querySelectorAll('[data-archiver-produit]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const produit = parId[bouton.dataset.archiverProduit];
+      const motif = await demanderMotif({ titre: `Archiver « ${produit.name} » ?`,
+        texte: 'Le produit disparaîtra de votre carte. Les commandes déjà passées restent intactes.',
+        libelleConfirmation: 'Archiver' });
+      if (motif === null) return;
+      apres(API.del(`/api/merchant/products/${produit.id}`), `« ${produit.name} » archivé.`);
+    }));
+
+    conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
+      let ligne = 1;
+      const ligneHtml = () => `
+        <div class="grille-serie" style="display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;margin-bottom:8px" data-ligne="${ligne}">
+          <input type="text" placeholder="Nom" data-nom maxlength="100">
+          <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
+          <select data-categorie><option value="">Sans catégorie</option>
+            ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
+          <button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
+        </div>`;
+      const { dialogue } = modale({
+        titre: 'Ajouter plusieurs produits d’un coup',
+        taille: 'min(760px, calc(100vw - 24px))',
+        corps: `<p class="petit-texte">Saisissez jusqu’à 50 produits. Chaque ligne est enregistrée séparément : un refus n’empêche pas les autres.</p>
+          <div id="lignes-serie">${ligneHtml()}${ligneHtml()}</div>
+          <button class="bouton secondaire petit" type="button" id="ajouter-ligne">+ Ajouter une ligne</button>
+          <div id="bilan-serie" style="margin-top:12px"></div>`,
+        actions: [
+          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
+          { cle: 'enregistrer', libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
+            const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
+              name: rangee.querySelector('[data-nom]').value.trim(),
+              price: rangee.querySelector('[data-prix]').value,
+              categoryId: rangee.querySelector('[data-categorie]').value || null,
+            })).filter((l) => l.name && l.price !== '');
+            if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
+            try {
+              const bilan = await API.post('/api/merchant/products', { produits: corps });
+              d.querySelector('#bilan-serie').innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
+                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map((r) => `Ligne ${r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '');
+              d.querySelectorAll('[data-ligne] input').forEach((entree) => { entree.value = ''; });
+            } catch (erreur) {
+              d.querySelector('#bilan-serie').innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
+            }
+          } },
+        ],
+      });
+      dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
+        ligne += 1;
+        dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
+      });
+      dialogue.addEventListener('click', () => {});
+      dialogue.addEventListener('click', (evenement) => {
+        const bouton = evenement.target.closest('[data-retirer-ligne]');
+        if (bouton) {
+          const rangees = dialogue.querySelectorAll('[data-ligne]');
+          if (rangees.length > 1) bouton.closest('[data-ligne]').remove();
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- apparence (charte imposée)
+  async function theme(conteneur, etat) {
+    conteneur.innerHTML = chargement('Chargement de votre apparence…');
+    const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
+    const style = `
+      <div class="entete-page"><div><div class="fil">Paramètres</div><h1>Apparence</h1>
+        <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
+      <div class="carte">
+        <h2>Couleurs de la plateforme</h2>
+        <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0">
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.accentColor};border:1px solid var(--bord)"></div>
+            <small>Accent<br><span class="mono">${echapper(charte.accentColor)}</span></small>
+          </div>
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.backgroundColor};border:1px solid var(--bord)"></div>
+            <small>Fond<br><span class="mono">${echapper(charte.backgroundColor)}</span></small>
+          </div>
+          <div style="text-align:center">
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.priceColor};border:1px solid var(--bord)"></div>
+            <small>Prix<br><span class="mono">${echapper(charte.priceColor)}</span></small>
+          </div>
+        </div>
+        <p class="petit-texte">Version de la charte : ${Number(charte.charteVersion || 1)}.</p>
+      </div>
+      <div class="carte">
+        <h2>Ce que vous personnalisez vous-même</h2>
+        <ul style="margin:0 0 0 18px">
+          <li>Le nom, la description et l’adresse de votre établissement.</li>
+          <li>Votre logo et vos photos de produits.</li>
+          <li>Vos catégories, vos prix et la disponibilité de vos plats.</li>
+        </ul>
+        <p class="petit-texte" style="margin-top:10px">La couleur des boutons, des menus, des tableaux et des pages de connexion reste celle du PDG.</p>
+      </div>
+      <div class="carte">
+        <h2>Aperçu de votre menu public</h2>
+        <div style="max-width:360px;border:1px solid var(--bord);border-radius:14px;overflow:hidden">
+          <div style="padding:16px;background:var(--accent);color:var(--sur-accent)">
+            <div style="font-weight:700">${echapper(etat.etablissement?.name || 'Votre établissement')}</div>
+            <div style="font-size:.85rem;opacity:.85">Table 4 · Menu</div>
+          </div>
+          <div style="padding:14px;background:var(--carte)">
+            <div style="font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texte-doux)">Grillades</div>
+            <div style="display:flex;justify-content:space-between;margin-top:8px">
+              <span>Poulet braisé</span><strong style="color:var(--prix)">2 500 FCFA</strong></div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;color:var(--texte-doux)">
+              <span>Poisson grillé</span><strong style="color:var(--prix)">3 000 FCFA</strong></div>
+            <button class="bouton petit" type="button" style="margin-top:14px;pointer-events:none">Commander</button>
+          </div>
+        </div>
+      </div>`;
+    conteneur.innerHTML = style;
+    if (window.CHARTE) await window.CHARTE.charger();
+  }
+
+  // ---------------------------------------------------------------- mon compte
+  async function compte(conteneur) {
+    conteneur.innerHTML = chargement('Chargement de votre compte…');
+    const moi = await API.get('/api/merchant/me');
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><div class="fil">Mon compte</div><h1>Identifiants et sécurité</h1></div></div>
+      <div class="carte">
+        <div class="ligne-info"><dt>Responsable</dt><dd>${echapper(moi.display_name)}</dd></div>
+        <div class="ligne-info"><dt>Identifiant de connexion</dt><dd>${echapper(moi.username || '—')}</dd></div>
+        <div class="ligne-info"><dt>Téléphone</dt><dd>${echapper(moi.phone || '—')}</dd></div>
+        <div class="ligne-info"><dt>E-mail</dt><dd>${echapper(moi.email || 'non renseigné')}</dd></div>
+        <div class="ligne-info"><dt>Statut du compte</dt><dd>${badgeStatut(moi.status)}</dd></div>
+        <div class="ligne-info"><dt>Dernière connexion</dt><dd>${dateHeure(moi.last_login_at)}</dd></div>
+      </div>
+      <div class="carte">
+        <h2>Changer mon mot de passe</h2>
+        <p class="petit-texte">12 caractères minimum, avec au moins trois types de caractères. Vos autres sessions seront fermées.</p>
+        <form id="form-mdp" novalidate>
+          <div class="champ"><label for="mdp-actuel">Mot de passe actuel</label>
+            <div class="champ-mot-de-passe"><input id="mdp-actuel" type="password" autocomplete="current-password">
+              <button type="button" class="voir-mdp" data-voir="mdp-actuel">Afficher</button></div></div>
+          <div class="grille-deux">
+            <div class="champ"><label for="mdp-nouveau">Nouveau mot de passe</label>
+              <div class="champ-mot-de-passe"><input id="mdp-nouveau" type="password" autocomplete="new-password">
+                <button type="button" class="voir-mdp" data-voir="mdp-nouveau">Afficher</button></div></div>
+            <div class="champ"><label for="mdp-confirme">Confirmer</label>
+              <div class="champ-mot-de-passe"><input id="mdp-confirme" type="password" autocomplete="new-password">
+                <button type="button" class="voir-mdp" data-voir="mdp-confirme">Afficher</button></div></div>
+          </div>
+          <div class="erreur-champ" id="erreur-mdp" hidden></div>
+          <button class="bouton" type="submit" id="bouton-mdp">Changer le mot de passe</button>
+        </form>
+      </div>`;
+    conteneur.querySelectorAll('[data-voir]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const entree = conteneur.querySelector(`#${bouton.dataset.voir}`);
+      const visible = entree.type === 'text';
+      entree.type = visible ? 'password' : 'text';
+      bouton.textContent = visible ? 'Afficher' : 'Masquer';
+    }));
+    conteneur.querySelector('#form-mdp').addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const erreur = conteneur.querySelector('#erreur-mdp');
+      const actuel = conteneur.querySelector('#mdp-actuel').value;
+      const nouveau = conteneur.querySelector('#mdp-nouveau').value;
+      const confirme = conteneur.querySelector('#mdp-confirme').value;
+      erreur.hidden = true;
+      if (nouveau !== confirme) { erreur.textContent = 'Les deux nouveaux mots de passe ne correspondent pas.'; erreur.hidden = false; return; }
+      try {
+        await API.post('/api/auth/change-password', { currentPassword: actuel, newPassword: nouveau });
+        window.location.assign('/?mot-de-passe=change');
+      } catch (e) { erreur.textContent = e.message; erreur.hidden = false; }
+    });
+  }
+
+  // ---------------------------------------------------------------- rubriques à venir
+  function aVenir(titre, description, points) {
+    return (conteneur) => {
+      conteneur.innerHTML = `
+        <div class="entete-bientot">
+          <div class="pictogramme" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </div>
+          <h1>${echapper(titre)}</h1>
+          <p>${echapper(description)}</p>
+          <div class="message info" style="text-align:left">
+            <strong>Cette rubrique n’est pas encore disponible.</strong>
+            <p style="margin:8px 0 0">Elle fait partie de la phase suivante. Rien n’est simulé ici : aucune donnée fictive, aucun bouton sans effet.</p>
+          </div>
+          <div class="carte" style="text-align:left">
+            <h2>Ce qui sera possible</h2>
+            <ul>${points.map((point) => `<li>${echapper(point)}</li>`).join('')}</ul>
+          </div>
+          <p class="petit-texte" style="margin-top:16px">En attendant, votre menu et votre fiche fonctionnent déjà : <a href="#/produits">Mes produits</a> · <a href="#/etablissement">Mon établissement</a>.</p>
+        </div>`;
+    };
+  }
+
+  return {
+    tableauDeBord, etablissement, categories, produits, theme, compte,
+    commandes: aVenir('Commandes', 'Le suivi des commandes arrive à la phase suivante.',
+      ['Recevoir les commandes passées par les clients', 'Confirmer, préparer, servir', 'Encaisser et suivre les paiements']),
+    equipe: aVenir('Mon équipe', 'La gestion des employés arrive à la phase suivante.',
+      ['Inviter un serveur ou un gérant', 'Définir ses droits', 'Retirer un accès immédiatement']),
+  };
+})();

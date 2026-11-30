@@ -3,107 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Correction architecturale — ouvrir d'abord</title>
+<title>OYMIKE — Colis de la phase 6.5</title>
 <style>
-  :root { --accent:#2563eb; --fond:#0e1626; --carte:#16233a; --texte:#e7eefc; --doux:#9fb0cc; --ok:#12805c; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--fond); color:var(--texte); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 40px 22px 80px; }
-  h1 { font-size: 1.9rem; margin: 0 0 6px; line-height:1.2; }
-  .sous { color: var(--doux); margin: 0 0 28px; }
-  .bandeau { display:grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin: 0 0 32px; }
-  .mesure { background: var(--carte); border:1px solid #24365a; border-radius:14px; padding:16px 18px; }
-  .mesure b { display:block; font-size:1.7rem; color:#7ee0b4; line-height:1.1; }
-  .mesure span { color: var(--doux); font-size:.86rem; }
-  h2 { font-size:1.15rem; margin: 34px 0 10px; padding-bottom:6px; border-bottom:1px solid #24365a; }
-  ol, ul { padding-left: 22px; }
-  li { margin: 6px 0; }
-  code, .mono { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.86em; background:#0b1322; padding:2px 6px; border-radius:6px; border:1px solid #22314f; }
-  pre { background:#0b1322; border:1px solid #22314f; border-radius:12px; padding:14px 16px; overflow:auto; }
-  pre code { background:none; border:none; padding:0; }
-  table { width:100%; border-collapse:collapse; margin: 10px 0 6px; font-size:.93rem; }
-  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid #22314f; vertical-align:top; }
-  th { color: var(--doux); font-weight:600; font-size:.82rem; text-transform:uppercase; letter-spacing:.04em; }
-  .note { border-left:3px solid var(--accent); background:#12203a; padding:12px 16px; border-radius:0 10px 10px 0; margin: 16px 0; }
-  .alerte { border-left-color:#f59e0b; background:#251d0e; }
-  .fichier { color:#9fd0ff; }
-  footer { margin-top:44px; color:var(--doux); font-size:.85rem; border-top:1px solid #24365a; padding-top:16px; }
+  :root { --fond:#0f172a; --carte:#16223a; --bord:#2a3a57; --texte:#f1f5f9; --doux:#9fb0c9; --accent:#f59e0b; --ok:#22c55e; --alerte:#fbbf24; --rouge:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte);
+         font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:32px 20px 60px; }
+  .page { max-width:900px; margin:0 auto; }
+  h1 { font-size:1.75rem; margin:0 0 4px; letter-spacing:-.02em; }
+  .sous { color:var(--doux); margin:0 0 28px; }
+  h2 { font-size:1.05rem; margin:32px 0 10px; letter-spacing:.01em; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:18px 20px; margin:12px 0; }
+  .grille { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+  .chiffre { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:14px 16px; }
+  .chiffre strong { display:block; font-size:1.7rem; line-height:1.1; }
+  .chiffre span { color:var(--doux); font-size:.82rem; }
+  .ok { color:var(--ok); } .alerte { color:var(--alerte); } .rouge { color:var(--rouge); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  code { background:#0b1220; border:1px solid var(--bord); border-radius:5px; padding:1px 6px; font-size:.88em; }
+  pre { background:#0b1220; border:1px solid var(--bord); border-radius:10px; padding:14px 16px; overflow-x:auto; font-size:.85rem; }
+  ul { padding-left:20px; } li { margin:5px 0; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--bord); }
+  th { color:var(--doux); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; }
+  .etape { display:flex; gap:12px; align-items:flex-start; margin:10px 0; }
+  .num { flex:0 0 26px; height:26px; border-radius:50%; background:var(--accent); color:#111827;
+         font-weight:700; font-size:.82rem; display:flex; align-items:center; justify-content:center; }
+  .panneau { border-left:3px solid var(--rouge); background:rgba(248,113,113,.07); border-radius:0 8px 8px 0; padding:12px 16px; }
+  .panneau.vert { border-color:var(--ok); background:rgba(34,197,94,.07); }
+  a { color:var(--accent); }
 </style>
 </head>
 <body>
-<main>
-  <h1>Correction architecturale du parcours marchand</h1>
-  <p class="sous">Livraison du 30 novembre 2026 — phase 6 uniquement. <b>La phase 7 n'est pas commencée.</b></p>
+<div class="page">
 
-  <div class="bandeau">
-    <div class="mesure"><b>220 / 220</b><span>tests automatisés (18 fichiers)</span></div>
-    <div class="mesure"><b>43 / 43</b><span>contrôles navigateur — parcours marchand</span></div>
-    <div class="mesure"><b>43 / 43</b><span>contrôles navigateur — phase 6</span></div>
-    <div class="mesure"><b>0</b><span>donnée existante supprimée</span></div>
+  <h1>Colis de la phase 6.5</h1>
+  <p class="sous">OYMIKE / MikeDigital — 30 novembre 2026 · stocks, parcours de commande, QR public, comptes, palette</p>
+
+  <div class="grille">
+    <div class="chiffre"><strong class="ok">263 / 263</strong><span>tests réussis (exécution complète)</span></div>
+    <div class="chiffre"><strong class="ok">19 / 19</strong><span>étapes de recette navigateur</span></div>
+    <div class="chiffre"><strong>54</strong><span>fichiers à appliquer</span></div>
+    <div class="chiffre"><strong>4</strong><span>migrations (014 → 017)</span></div>
   </div>
 
-  <h2>1. Ce que contient le colis</h2>
+  <h2>Installer — trois commandes</h2>
+  <pre>./appliquer.sh /chemin/vers/l-installation
+cd /chemin/vers/l-installation
+npm ci &amp;&amp; npm run migrate &amp;&amp; npm test</pre>
+  <div class="carte">
+    Le script <strong>refuse</strong> un dossier qui n'est pas une installation OYMIKE, <strong>refuse</strong>
+    Node antérieur à 20, <strong>sauvegarde</strong> chaque fichier remplacé, et <strong>ne supprime rien</strong>.
+    <br><br>
+    <span class="doux">Pour regarder sans écrire :</span> <code>./appliquer.sh --verifier /chemin/...</code><br>
+    <span class="doux">Pour revenir aux fichiers d'avant :</span> <code>./appliquer.sh --restaurer /chemin/...</code>
+  </div>
+
+  <h2>Le seul critère d'acceptation</h2>
+  <div class="panneau vert">
+    <code># tests 263</code> · <code># pass 263</code> · <code># fail 0</code><br>
+    <strong>Ne déployez pas avant d'avoir vu ce résultat sur votre machine.</strong>
+  </div>
+
+  <h2>Ce qui a changé, en cinq lignes</h2>
+  <ul>
+    <li><strong>Stocks</strong> — ventes, ruptures, réappro, historique avec auteur. Jamais de stock négatif, jamais de quantité modifiée depuis la fiche produit.</li>
+    <li><strong>Mode de service</strong> — boissons servies tout de suite, plats à préparer, réglable par catégorie et par produit.</li>
+    <li><strong>Parcours serveur</strong> — « OK, servi » d'un seul geste en service direct ; « Clôturer » seulement une fois la commande payée.</li>
+    <li><strong>QR public</strong> — généré par le marchand seul, imprimable, révocable avec motif. L'administration consulte, jamais ne génère.</li>
+    <li><strong>Palette du PDG</strong> — sept teintes, aperçu sur cinq écrans réels, contrôle de lisibilité avant enregistrement.</li>
+  </ul>
+
+  <h2>À lire avant de déployer</h2>
+  <div class="panneau">
+    <strong>La panne <code>42P01</code> est toujours active en production.</strong>
+    Le correctif <code>DATABASE_NOT_MIGRATED</code> est prêt et testé, mais pas déployé sur Render.
+    Après installation de ce colis, il faut appliquer les migrations 014 à 017 sur la base de production.
+  </div>
+
+  <h2>Ce que la recette à l'écran a révélé</h2>
+  <div class="carte">
+    <strong>Les rubriques « QR public » et « Stocks » n'apparaissaient pas dans le menu marchand.</strong><br>
+    Fichiers chargés, vues écrites, API testée — mais rubriques jamais déclarées.
+    Fonctionnalités livrées et inaccessibles. <em>Aucun test d'API ne pouvait le voir.</em>
+    <br><br>
+    Quatre autres défauts ont été trouvés et corrigés de la même manière : liste des comptes en
+    plantage, boutons « Réessayer » morts (CSP), sélecteur de quotas vide, fausse alerte « session
+    expirée ». Détail dans le rapport, section 3.
+  </div>
+
+  <h2>Une faille corrigée</h2>
+  <div class="carte">
+    Une requête forgée par un site tiers, avec le cookie du marchand, <strong>créait réellement un QR
+    public</strong> (201 Created, mesuré). Le cookie était <code>SameSite=Strict</code>, mais rien côté
+    serveur ne vérifiait l'origine.<br><br>
+    Désormais : <code>403 CROSS_SITE_REQUEST</code>. Étapes légitimes intactes, test de non-régression ajouté.
+  </div>
+
+  <h2>Contenu du colis</h2>
   <table>
-    <tr><th>Élément</th><th>Contenu</th></tr>
-    <tr><td class="fichier">RAPPORT-CORRECTION-ARCHITECTURALE.md</td><td>Le rapport complet : ce qui a été cassé, corrigé, et comment c'est prouvé (10 volets).</td></tr>
-    <tr><td class="fichier">DIAGNOSTIC-COMMANDE-CLIENT.md</td><td><b>Le correctif du 30/11 au soir</b> : « le client scanne, mais la commande ne passe pas ». Cause, correction, preuves, gestes à faire.</td></tr>
-    <tr><td class="fichier">test/18-sante-et-base-en-retard.test.js</td><td>4 tests qui figent la panne : santé honnête, refus 503 lisible, migration au démarrage.</td></tr>
-    <tr><td class="fichier">src/</td><td>Le code, dont la migration <code>013_activation_marchands_et_couleurs.sql</code> et le service d'activation.</td></tr>
-    <tr><td class="fichier">test/17-architecture-activation.test.js</td><td>21 tests couvrant les points 17.1 → 17.21.</td></tr>
-    <tr><td class="fichier">preuves/</td><td>Journal de la suite automatisée, journaux des deux recettes, JSON horodatés, <b>46 captures d'écran</b>.</td></tr>
-    <tr><td class="fichier">docs/</td><td>Les livrables de conception des phases 1 à 6, inchangés.</td></tr>
+    <tr><th>Fichier</th><th>Contenu</th></tr>
+    <tr><td><code>RAPPORT-PHASE-6.5.md</code></td><td>Rapport complet : tests, recette, défauts, sécurité, points ouverts</td></tr>
+    <tr><td><code>LIRE-MOI.md</code></td><td>Installation, migrations, points d'attention technique</td></tr>
+    <tr><td><code>appliquer.sh</code></td><td>Installation / contrôle / restauration</td></tr>
+    <tr><td><code>fichiers/</code></td><td>Les 54 fichiers, arborescence identique à l'application</td></tr>
+    <tr><td><code>preuves/</code></td><td>Sortie intégrale des tests, recette, migrations, 10 captures</td></tr>
+    <tr><td><code>EMPREINTES-SHA256.txt</code></td><td>Contrôle d'intégrité après transfert</td></tr>
   </table>
 
-  <h2>2. Installer et lancer</h2>
-  <pre><code>npm ci
-cp .env.example .env      # renseigner DATABASE_URL, SESSION_SECRET, TOKEN_SECRET
-npm run migrate           # applique la migration 013 (additive, rien n'est supprimé)
-npm start        # applique les migrations manquantes, puis écoute
-                 # (AUTO_MIGRATE=false pour les gérer séparément)</code></pre>
-  <div class="note">
-    <b>ACTIVATION_SECRET</b> est facultatif : s'il est absent, la clé du code de secours est
-    dérivée de <code>TOKEN_SECRET</code>. À retenir : si <code>TOKEN_SECRET</code> change, ou si
-    vous passez à une clé dédiée, <b>régénérez les QR encore en attente</b>.
-  </div>
-
-  <h2>3. Rejouer les vérifications</h2>
-  <pre><code>npm test                                  # 216 tests, base de test dédiée
-
-# recette navigateur du parcours marchand (serveur de recette sur :4000)
-cd preuves/recette-archi &amp;&amp; node recette-archi.js
-
-# recette navigateur de la phase 6 : script fourni dans le colis de la phase 6
-#   BASE=http://127.0.0.1:4000 node recette-p6.js</code></pre>
-
-  <h2>4. Ce qu'il faut savoir avant la production</h2>
-  <div class="note alerte">
-    <b>Cause de la panne « la commande ne passe pas » — corrigée.</b> Le code était déployé, la base
-    ne l'était pas : la migration 012 manquait, chaque commande échouait en 500 (<code>42P01</code>)
-    et <code>/api/health</code> disait pourtant « ok ». Désormais le serveur applique ses migrations
-    au démarrage, et la route de santé renvoie 503 si le schéma est en retard.
-    <b>Tant que ce code n'est pas déployé, la production reste cassée.</b>
-  </div>
+  <h2>Questions pour votre relecteur</h2>
   <ol>
-    <li><b>La migration 013 n'est pas appliquée sur Neon</b> (la 012 non plus) — le démarrage s'en
-      chargera, à condition de déployer ce code.</li>
-    <li><b><code>qr.oymiketech.com</code> n'a pas reçu cette version.</b></li>
-    <li><b>Aucun téléphone physique n'a été testé</b> : les contrôles mobiles sont des émulations
-      (Pixel 7, iPhone 13).</li>
-    <li><b>Aucun paiement électronique</b> n'est branché ni simulé.</li>
-    <li>Les codes générés <b>avant</b> le correctif du 30/11 ne sont plus vérifiables : un dernier
-      « Régénérer le QR » suffit.</li>
+    <li>Le contrôle d'origine (<code>403 CROSS_SITE_REQUEST</code>) couvre-t-il correctement un déploiement derrière Render, où <code>X-Forwarded-Host</code> peut différer de <code>Host</code> ?</li>
+    <li>L'aperçu des couleurs duplique la logique de <code>public/charte.js</code>. Faut-il l'extraire dans un module partagé avant la phase 7 ?</li>
+    <li>L'encodeur QR maison (v1–v10, ECC M) suffit-il pour des URL longues une fois le domaine de production fixé ?</li>
   </ol>
 
-  <div class="note alerte">
-    <b>Rappel de méthode.</b> Le journal d'audit est immuable : les comptes de recette ne sont donc
-    jamais effacés. Ils sont <b>archivés</b> en fin de parcours (contrôles J1 et J2), ce qui préserve
-    l'historique et ne contourne aucune protection.
-  </div>
-
-  <footer>
-    Mike Digital — colis de livraison de la correction architecturale, 30 novembre 2026.<br>
-    Empreintes SHA-256 dans <span class="mono">OYMIKE-CORRECTION-ARCHITECTURALE-SHA256.txt</span>.
-  </footer>
-</main>
+</div>
 </body>
 </html>

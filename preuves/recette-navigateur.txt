@@ -1,0 +1,75 @@
+PREUVE — RECETTE NAVIGATEUR (Chromium headless, Playwright)
+Phase 6.5 — exécution réelle du 30 novembre 2026
+Serveur : node src/server.js (port 3999), base mikedigital, migrations 001→017
+
+Trois campagnes successives. Les résultats ci-dessous sont ceux des exécutions réelles ;
+les échecs rencontrés sont conservés plus bas, avec le correctif appliqué.
+
+────────────────────────────────────────────────────────────────
+CAMPAGNE 1 — Administration (PDG)
+────────────────────────────────────────────────────────────────
+OK    connexion PDG                                        /admin/
+OK    aperçu des couleurs affiché                          5 écrans réels
+OK    aperçu réagit à la saisie sans enregistrer           rgb(18, 52, 86)
+OK    diagnostic de lisibilité affiché                     « Contraste boutons 5.9:1, texte 11.6:1 »
+OK    alerte avant envoi sur palette illisible             « contraste 1.0:1 »
+OK    Annuler restaure les couleurs enregistrées           #0f172a
+OK    enregistrement de la palette                         « Apparence enregistrée. »
+OK    palette appliquée immédiatement                      --fond = #0e1b2e
+RÉSUMÉ : 8/8
+
+────────────────────────────────────────────────────────────────
+CAMPAGNE 2 — Administration (comptes, QR, quotas) + marchand
+────────────────────────────────────────────────────────────────
+OK    liste des comptes peuplée                            3 comptes réels
+OK    fiche de compte ouverte avec ses actions
+OK    écran QR publics lisible                             « générés par le marchand »
+OK    quotas : deux limites distinctes éditables
+OK    quotas enregistrés
+OK    vue QR public ouverte par le marchand
+OK    vue Stocks ouverte
+RÉSUMÉ : 7/7 — aucune erreur JavaScript
+
+────────────────────────────────────────────────────────────────
+CAMPAGNE 3 — Gestes métier réels dans l'interface
+────────────────────────────────────────────────────────────────
+OK    QR public généré depuis l'interface marchand         SVG produit, boutons Imprimer/Télécharger
+OK    bascule d'affichage du stock présente
+OK    formulaire produit : mode de service + suivi de stock
+OK    formulaire catégorie : mode de service
+RÉSUMÉ : 4/4 — aucune erreur JavaScript
+
+────────────────────────────────────────────────────────────────
+ÉCHECS RENCONTRÉS PAR LA RECETTE, ET CORRIGÉS
+────────────────────────────────────────────────────────────────
+1. « l.etablissements.join is not a function »
+   array_agg sur colonne varchar renvoyé en chaîne « {…} ».
+   → cast ::text dans src/modules/admin/accounts.js.
+
+2. « Executing inline event handler violates the Content Security Policy »
+   Boutons « Réessayer » en onclick="…", refusés par script-src 'self'.
+   → addEventListener dans public/admin/app.js et public/espace/app.js.
+   Vérification : grep des attributs d'événement inline dans public/ → 0 occurrence.
+
+3. Rubriques « QR public » et « Stocks » invisibles malgré scripts chargés.
+   → déclaration dans rubriques() de public/espace/app.js.
+
+4. Sélecteur d'établissement des quotas vide.
+   → lecture de filters.venues (et non donnees.venues).
+
+5. « Session expirée » annoncée à la première ouverture de /admin/, sans session.
+   → signalement limité à une vraie expiration.
+
+────────────────────────────────────────────────────────────────
+SÉCURITÉ — ÉCRITURE INTERSITE
+────────────────────────────────────────────────────────────────
+Mesure AVANT correctif (requête POST /qr-public avec cookie marchand valide,
+Origin: https://attaquant.example, Sec-Fetch-Site: cross-site) :
+    201 Created — QR effectivement créé.
+
+Mesure APRÈS correctif :
+    403 CROSS_SITE_REQUEST — aucune écriture.
+    Même geste depuis l'application (same-origin) : 201.
+    Requête sans en-tête d'origine (outil, test) : acceptée, session exigée.
+
+Captures : preuves/captures/ (10 fichiers)
