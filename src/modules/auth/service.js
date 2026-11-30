@@ -88,7 +88,7 @@ function createAuthService({ pool, sessions, config }) {
     if (!ok && user) ok = await verifierMotDePasseSupplementaire(user.id, password);
     // Mot de passe CORRECT mais compte non actif : on peut alors expliquer pourquoi, sans jamais
     // révéler l'existence d'un compte à quelqu'un qui ne connaît pas le mot de passe.
-    if (user && ok && user.status !== 'active') {
+    if (user && ok && user.status !== 'active' && user.status !== 'activated') {
       await recordAttempt(identifiant, false, `status_${user.status}`, ip, userAgent);
       const messages = {
         pending: 'Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé.',
@@ -130,7 +130,7 @@ function createAuthService({ pool, sessions, config }) {
       }
       throw erreur;
     }
-    if (user.status !== 'active') {
+    if (user.status !== 'active' && user.status !== 'activated') {
       await recordAttempt(identifiant, false, `status_${user.status}`, ip, userAgent);
       throw forbidden('Ce compte n’est pas actif. Contactez l’administrateur.', 'ACCOUNT_INACTIVE');
     }

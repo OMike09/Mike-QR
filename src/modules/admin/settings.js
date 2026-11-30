@@ -32,6 +32,8 @@ const DEFAUTS = {
   'brand.logo_url': '/icons/icone.svg',
   'brand.accent_color': '#f59e0b',
   'brand.background_color': '#0f172a',
+  'brand.price_color': '#dc2626',
+  'brand.charte_version': 1,
   'contact.email': 'contact@mikedigital.com',
   'contact.phone': '',
   'contact.address': '',
@@ -44,7 +46,8 @@ const DEFAUTS = {
 };
 
 const FAMILLES = {
-  branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color', 'contact.email', 'contact.phone', 'contact.address'],
+  branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color',
+    'brand.price_color', 'contact.email', 'contact.phone', 'contact.address'],
   general: ['commerce.price_style', 'commerce.currency'],
   security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
 };
@@ -70,6 +73,11 @@ function createSettingsService({ pool }) {
         throw forbidden('Les paramètres de sécurité sont réservés à l’administrateur général.', 'ADMIN_ONLY_SETTING');
       }
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
+      // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
+      // même s'il détient settings.branding (qui couvre le nom, le logo et le contact).
+      if (['brand.accent_color', 'brand.background_color', 'brand.price_color'].includes(cle) && !access.isPlatformAdmin) {
+        throw forbidden('Seul le PDG définit les couleurs de la plateforme.', 'ADMIN_ONLY_COLORS');
+      }
       if (famille[0] === 'general' && !access.can('settings.general')) throw forbidden('Permission manquante : settings.general.', 'MISSING_PERMISSION');
     }
 
@@ -78,7 +86,7 @@ function createSettingsService({ pool }) {
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
-      if (cle === 'brand.accent_color' || cle === 'brand.background_color') {
+      if (cle === 'brand.accent_color' || cle === 'brand.background_color' || cle === 'brand.price_color') {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
       }
       if (cle === 'brand.logo_url' && !/^(https:\/\/|\/)/.test(String(valeur))) {
@@ -91,18 +99,39 @@ function createSettingsService({ pool }) {
       }
     }
 
-    // Contraste : on contrôle le texte clair sur la couleur d'accent et sur le fond.
-    const accent = String(changes['brand.accent_color'] || (await all()).values['brand.accent_color']);
-    const fond = String(changes['brand.background_color'] || (await all()).values['brand.background_color']);
+    // Contraste : la charte du PDG s'applique à TOUS les espaces, elle doit rester lisible partout.
+    // On vérifie donc l'accent ET le texte posé dessus, sur fond clair comme sur fond sombre.
+    const actuels = (await all()).values;
+    const accent = String(changes['brand.accent_color'] || actuels['brand.accent_color']);
+    const fond = String(changes['brand.background_color'] || actuels['brand.background_color']);
     if (changes['brand.accent_color'] || changes['brand.background_color']) {
-      const ratioAccent = contraste(accent, '#1f2937');
-      if (ratioAccent < 3) {
-        throw badRequest(`Cette couleur d’accent rend le texte des boutons illisible (contraste ${ratioAccent}:1, minimum 3:1).`, 'LOW_CONTRAST');
+      // Le texte des boutons est choisi automatiquement (noir ou blanc) : il est donc toujours
+      // lisible. Ce qui peut réellement échouer, c'est un accent qui se CONFOND avec le fond :
+      // les boutons disparaîtraient dans la page.
+      const ratioFondAccent = contraste(accent, fond);
+      if (ratioFondAccent < 1.5) {
+        throw badRequest(`Cette couleur d’accent se confond avec la couleur de fond (contraste ${ratioFondAccent}:1, minimum 1.5:1).`, 'LOW_CONTRAST');
       }
+      const ratioFond = contraste(fond, '#ffffff');
+      if (ratioFond < 1.2 && contraste(fond, '#111827') < 1.2) {
+        throw badRequest('Cette couleur de fond ne se distingue ni du blanc ni du noir : choisissez une teinte plus marquée.', 'LOW_CONTRAST');
+      }
+    }
+    if (changes['brand.price_color']) {
+      const ratioPrix = contraste(String(changes['brand.price_color']), '#ffffff');
+      if (ratioPrix < 3) {
+        throw badRequest(`Cette couleur de prix est illisible sur fond clair (contraste ${ratioPrix}:1, minimum 3:1).`, 'LOW_CONTRAST');
+      }
+    }
+    // Toute modification de la charte incrémente sa version : les navigateurs déjà ouverts savent
+    // qu'ils doivent recharger leurs couleurs (aucun cache trompeur).
+    if (changes['brand.accent_color'] || changes['brand.background_color'] || changes['brand.price_color']) {
+      changes['brand.charte_version'] = Number(actuels['brand.charte_version'] || 1) + 1;
     }
 
     const resultat = {};
-    for (const [cle, valeur] of entrees) {
+    // `entrees` est recalculé : l'incrément de version ajouté plus haut doit être enregistré lui aussi.
+    for (const [cle, valeur] of Object.entries(changes)) {
       const { rows } = await pool.query(
         `INSERT INTO platform_settings (key, value) VALUES ($1,$2::jsonb)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
@@ -123,6 +152,8 @@ function createSettingsService({ pool }) {
     return {
       name: values['brand.name'], logoUrl: values['brand.logo_url'],
       accentColor: values['brand.accent_color'], backgroundColor: values['brand.background_color'],
+      priceColor: values['brand.price_color'],
+      charteVersion: Number(values['brand.charte_version'] || 1),
       contact: { email: values['contact.email'], phone: values['contact.phone'], address: values['contact.address'] },
       priceStyle: values['commerce.price_style'],
     };

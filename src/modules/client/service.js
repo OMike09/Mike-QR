@@ -38,8 +38,36 @@ function createClientService({ pool, orders, qr }) {
    * Tout ce qu'affiche la page publique : établissement, table imposée par le QR, menu.
    * La table n'est JAMAIS lue depuis l'URL ou le corps de la requête : elle vient du QR.
    */
+  /**
+   * Chartre publique : les trois couleurs imposées par le PDG, relues à CHAQUE appel.
+   * Aucune valeur n'est mise en cache longue durée : un changement de charte se voit au
+   * rechargement de la page, sur tous les appareils, sans redéploiement.
+   */
+  async function charte() {
+    const { rows } = await pool.query(
+      `SELECT key, value FROM platform_settings
+        WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color','brand.charte_version')`);
+    const valeurs = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
+    return {
+      accentColor: hex(valeurs['brand.accent_color'], '#f59e0b'),
+      backgroundColor: hex(valeurs['brand.background_color'], '#0f172a'),
+      priceColor: hex(valeurs['brand.price_color'], '#dc2626'),
+      version: Number(valeurs['brand.charte_version'] || 1),
+    };
+  }
+
+  /** Lisibilité : le texte posé sur l'accent sera noir ou blanc selon la luminance réelle. */
+  function texteSur(hex) {
+    const canal = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const l = 0.2126 * canal(parseInt(hex.slice(1, 3), 16)) + 0.7152 * canal(parseInt(hex.slice(3, 5), 16))
+      + 0.0722 * canal(parseInt(hex.slice(5, 7), 16));
+    return l > 0.42 ? '#111827' : '#ffffff';
+  }
+
   async function parcours(code, visitorKey) {
     const scan = await qr.resolve(code, visitorKey);
+    const charteDuJour = await charte();
     if (!['active', 'pending'].includes(scan.venue_status || 'active') || scan.venue_deleted_at) {
       throw forbidden('Cet établissement n’accepte pas de commandes pour le moment.', 'VENUE_UNAVAILABLE');
     }
@@ -97,7 +125,10 @@ function createClientService({ pool, orders, qr }) {
         slug: scan.slug,
         logoUrl: scan.logo_url || '',
         coverUrl: scan.cover_url || '',
+        // `theme` reste exposé (compatibilité : des clients déjà installés le lisent), mais les
+        // couleurs affichées sont désormais celles de la charte du PDG.
         theme: scan.theme || 'vert_blanc',
+        charte: { ...charteDuJour, texteSur: texteSur(charteDuJour.accentColor) },
         orderingEnabled: Boolean(scan.ordering_enabled),
         currency: 'FCFA',
         paymentMethods: Object.entries(METHODES).map(([id, label]) => ({ id, label })),

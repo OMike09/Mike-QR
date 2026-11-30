@@ -59,8 +59,8 @@
       ]
     },
     {
-      "name": "Commerçants",
-      "url": "/admin/#/commercants",
+      "name": "Marchands",
+      "url": "/admin/#/marchands",
       "icons": [
         {
           "src": "/icons/icone-192.png",

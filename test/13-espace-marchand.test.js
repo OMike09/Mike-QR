@@ -10,7 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = require('./helpers');
+const { freshDatabase, startServer, client, createUser, activerProprietaire, TEST_PASSWORD } = require('./helpers');
 
 let pool; let server; let base;
 let pdg;                       // administrateur général
@@ -130,6 +130,11 @@ test('13.5 — validation par un gestionnaire autorisé ; refus motivé enregist
   const valideB = await gest.post(`/api/admin/merchants/${demandeB.id}/status`, { status: 'active' });
   assert.equal(valideA.status, 200, JSON.stringify(valideA.body));
   assert.equal(valideB.status, 200);
+
+  // Étape suivante du parcours réel : les deux marchands utilisent leur QR d'activation.
+  // (Le détail complet de ce parcours est vérifié par test/17 ; ici on prépare les données.)
+  await activerProprietaire(pool, demandeA.id);
+  await activerProprietaire(pool, demandeB.id);
 
   const refus = await gest.post(`/api/admin/merchants/${demandeC.id}/status`, {
     status: 'refused', reason: 'Fiche incomplète : adresse introuvable.' });
@@ -365,23 +370,26 @@ test('13.12 — modification du prix, masquage, réactivation et archivage d’u
   assert.ok(rows[0].deleted_at, 'suppression logique : la ligne est conservée');
 });
 
-test('13.13 — thème : trois choix seulement, aperçu sans effet, choix conservé après reconnexion', async () => {
+test('13.13 — couleurs : imposées par le PDG, le marchand ne peut pas les changer', async () => {
   const { c } = await connexion(demandeA.username, MDP);
-  const avant = (await c.get('/api/merchant/venue')).body.data.theme;
-  assert.equal(avant, 'vert_blanc', 'thème par défaut');
+  // L'ancien choix libre est fermé côté serveur : la requête la plus directe est refusée.
+  const refus = await c.put('/api/merchant/theme', { theme: 'noir_or' });
+  assert.equal(refus.status, 403, JSON.stringify(refus.body));
+  assert.equal(refus.body.code, 'THEME_IMPOSE');
 
-  const invalide = await c.put('/api/merchant/theme', { theme: 'rose_flashy' });
-  assert.equal(invalide.status, 400);
-  assert.equal(invalide.body.code, 'THEME_INVALID');
+  // La charte du PDG est exposée publiquement, avec ses trois couleurs et sa version.
+  const fiche = await c.get('/api/merchant/venue');
+  assert.equal(fiche.status, 200, JSON.stringify(fiche.body));
+  const settings = await client(base).get('/api/public/settings');
+  assert.equal(settings.status, 200);
+  const charte = settings.body.data;
+  assert.match(charte.accentColor, /^#[0-9a-f]{6}$/i);
+  assert.match(charte.backgroundColor, /^#[0-9a-f]{6}$/i);
+  assert.match(charte.priceColor, /^#[0-9a-f]{6}$/i);
+  assert.ok(Number(charte.charteVersion) >= 1);
 
-  const change = await c.put('/api/merchant/theme', { theme: 'noir_or' });
-  assert.equal(change.body.data.theme, 'noir_or');
-  const { c: nouveau } = await connexion(demandeA.username, MDP);
-  assert.equal((await nouveau.get('/api/merchant/venue')).body.data.theme, 'noir_or');
-
-  // Le thème ne change ni les droits ni la sécurité : les routes protégées restent protégées.
+  // Les routes protégées restent protégées (aucun relâchement de sécurité).
   assert.equal((await client(base).get('/api/merchant/products')).status, 401);
-  await c.put('/api/merchant/theme', { theme: 'blanc_bleu' });
 });
 
 test('13.14 — isolation : aucun accès croisé par URL, corps ou identifiant deviné', async () => {

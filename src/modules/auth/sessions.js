@@ -31,7 +31,7 @@ function createSessionService({ pool, config }) {
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL
           AND s.idle_expires_at > now() AND s.absolute_expires_at > now()
-          AND u.deleted_at IS NULL AND u.status = 'active'`, [sha256(token)]);
+          AND u.deleted_at IS NULL AND u.status IN ('active','activated')`, [sha256(token)]);
     if (!rows.length) return null;
     const session = rows[0];
     // Prolongation de l'inactivité, sans jamais dépasser la durée absolue.

@@ -35,6 +35,8 @@ const { createMediaService } = require('./modules/media/service');
 const { createRegistrationService } = require('./modules/merchant/registration');
 const { createMerchantWorkspace } = require('./modules/merchant/workspace');
 const { registerMerchantRoutes } = require('./routes/merchant.routes');
+const { createActivationService } = require('./modules/activation/service');
+const { registerActivationRoutes } = require('./routes/activation.routes');
 
 function createApplication({ pool }) {
   const app = new App({
@@ -68,6 +70,8 @@ function createApplication({ pool }) {
   const registration = createRegistrationService({ pool, media });
   const workspace = createMerchantWorkspace({ pool, media });
   const staff = createStaffService({ pool });
+  // Activation des marchands par QR : seule porte d'entrée vers les QR de table.
+  const activation = createActivationService({ pool, config });
 
   // Middleware d'authentification : attache `context.auth` si un cookie valide est présent.
   // Aucune route ne lit le cookie directement.
@@ -76,7 +80,7 @@ function createApplication({ pool }) {
     context.auth = token ? await auth.authenticate(token) : null;
   });
 
-  registerPublicRoutes(app, { settings, config });
+  registerPublicRoutes(app, { settings, config, pool });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config });
@@ -87,6 +91,8 @@ function createApplication({ pool }) {
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
   registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config });
+  // QR d'activation : routes d'administration + routes publiques (scan du marchand).
+  registerActivationRoutes(app, { activation, config });
 
   return app;
 }
@@ -140,21 +146,24 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
     // Page de suivi : /suivi/<jeton>. Le jeton est aléatoire (43 caractères base64url) : sans lui
     // la page n'affiche rien et renvoie vers le menu. Aucun numéro de commande dans l'URL.
     const estSuivi = /^\/suivi\/[A-Za-z0-9_-]{20,64}\/?$/.test(demande);
+    // Page publique d'activation d'un marchand : /activation/<code>. Le code public est dans
+    // l'adresse ; le code secret, lui, est saisi à la main et n'apparaît jamais dans une URL.
+    const estActivation = /^\/activation\/[A-Za-z0-9]{6,12}\/?$/.test(demande);
     // Le gabarit du QR lit le code dans son adresse : il n'est donc pas un fichier.
     // Un code inconnu ou remplacé est signalé dans la page (« Ce QR code n'existe pas ou a été
     // retiré ») et reçoit un statut 404 réel — les robots ne doivent pas l'indexer.
     const codeQr = estQr ? demande.split('/')[2] : null;
     // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
     if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
-    if (demande === '/espace' || demande === '/inscription' || demande === '/equipe') {
+    if (demande === '/espace' || demande === '/inscription' || demande === '/equipe' || demande === '/activation') {
       res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
     }
     // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
-    let chemin = estQr ? '/q.html' : estSuivi ? '/suivi.html' : demande;
-    if (!estQr && !estSuivi && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
+    let chemin = estQr ? '/q.html' : estSuivi ? '/suivi.html' : estActivation ? '/activation.html' : demande;
+    if (!estQr && !estSuivi && !estActivation && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
     let filePath = path.join(root, chemin);
     if (!filePath.startsWith(root)) { res.statusCode = 403; return res.end('Interdit'); }
-    if (!estQr && !estSuivi && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
+    if (!estQr && !estSuivi && !estActivation && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
       res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.end('Page introuvable');
     }
@@ -194,6 +203,30 @@ function createHttpServer({ app, pool = null, publicDir = path.join(__dirname, '
 async function start() {
   const pool = createPool();
   await pool.query('SELECT 1');                        // échec immédiat si la base est injoignable
+
+  // MIGRATIONS AU DÉMARRAGE (par défaut).
+  // Cause d'une panne réelle : le code était déployé mais la base ne l'était pas, et chaque
+  // commande client échouait en 500. Un serveur qui ne connaît pas son schéma ne doit pas se
+  // déclarer prêt. Le moteur est idempotent et verrouille par advisory lock : deux instances qui
+  // démarrent ensemble ne se marchent pas dessus. `AUTO_MIGRATE=false` rend la main à une
+  // migration manuelle (déploiement qui gère lui-même `npm run migrate`).
+  if (process.env.AUTO_MIGRATE !== 'false') {
+    try {
+      const { migrate } = require('./db/migrate');
+      const resultat = await migrate(pool);
+      if (resultat.applied.length) {
+        console.log(`[migrations] appliquées : ${resultat.applied.join(', ')}`);
+      } else {
+        console.log(`[migrations] schéma à jour (${resultat.total} migrations vérifiées)`);
+      }
+    } catch (erreur) {
+      // On REFUSE de démarrer : mieux vaut un service qui ne répond pas (et une alerte) qu'un
+      // service qui répond « Une erreur interne » à chaque commande.
+      console.error('[migrations] échec, démarrage interrompu :', erreur.message);
+      throw erreur;
+    }
+  }
+
   const app = createApplication({ pool });
   const server = createHttpServer({ app, pool });
 

@@ -1,6 +1,6 @@
 'use strict';
 
-// Accès aux établissements. C'est ICI que se joue l'isolation entre commerçants : toute lecture ou
+// Accès aux établissements. C'est ICI que se joue l'isolation entre marchands : toute lecture ou
 // écriture passe par venueAccess(), qui renvoie null si l'utilisateur n'a aucun droit sur la ligne.
 
 const { notFound, forbidden, unauthorized } = require('../../http/http');
@@ -12,13 +12,15 @@ function createVenueService({ pool }) {
    * - le propriétaire (venues.owner_id) peut tout sur son établissement ;
    * - un membre actif (venue_members.status = 'active') peut ce que sa permission autorise.
    * Renvoie null si aucun droit : l'appelant répond alors 404 (et non 403), pour ne jamais
-   * révéler l'existence d'un établissement à un commerçant concurrent.
+   * révéler l'existence d'un établissement à un marchand concurrent.
    */
   async function venueAccess(access, venueId) {
     if (!access || !venueId) return null;
     const { rows } = await pool.query(
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.currency, v.timezone,
               v.ordering_enabled, v.owner_id, v.settings,
+              (SELECT c.status = 'used' FROM merchant_activation_codes c
+                WHERE c.merchant_id = v.owner_id AND c.status = 'used' LIMIT 1) AS owner_activated,
               (v.owner_id = $2) AS is_owner,
               vm.role_code AS member_role, vm.employee_code, vm.permissions AS member_permissions
          FROM venues v
@@ -28,6 +30,10 @@ function createVenueService({ pool }) {
     const venue = rows[0];
     const allowed = access.isPlatformAdmin || venue.is_owner || Boolean(venue.member_role);
     if (!allowed) return null;
+    // RÈGLE FONDAMENTALE : le propriétaire qui n'a pas activé son espace avec le QR délivré par
+    // l'administration n'a accès à rien — pas même à ses propres tables. Le personnel invité,
+    // lui, passe (c'est le marchand qui l'a fait entrer).
+    if (venue.is_owner && !access.isPlatformAdmin && !venue.owner_activated) return null;
     return { ...venue, isPlatformAdmin: access.isPlatformAdmin };
   }
 

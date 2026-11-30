@@ -1,8 +1,8 @@
 'use strict';
 
-// Gestion des commerçants par l'administration.
+// Gestion des marchands par l'administration.
 // Règles structurantes :
-//  - un commerçant est un utilisateur portant le rôle « merchant » ; ses établissements lui appartiennent ;
+//  - un marchand est un utilisateur portant le rôle « merchant » ; ses établissements lui appartiennent ;
 //  - les statuts sont ceux de la base : pending → active (validation), refused (motif obligatoire),
 //    suspended / active (suspension, réactivation) ;
 //  - une suspension révoque les sessions ouvertes : l'accès est coupé immédiatement ;
@@ -33,7 +33,7 @@ function createMerchantService({ pool }) {
         WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
           AND ($1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%'
                OR u.username ILIKE '%' || $1 || '%' OR u.phone ILIKE '%' || $1 || '%')
-          AND ($2 = 'all' OR u.status = $2)
+          AND ($2 = 'all' OR u.status = $2 OR ($2 = 'active' AND u.status = 'activated'))
           AND ($3 = '' OR EXISTS (SELECT 1 FROM venues v2 WHERE v2.owner_id = u.id AND v2.city = $3 AND v2.deleted_at IS NULL))
           AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM venues v3 WHERE v3.owner_id = u.id AND v3.id = $4 AND v3.deleted_at IS NULL))
         GROUP BY u.id
@@ -47,7 +47,8 @@ function createMerchantService({ pool }) {
       `SELECT v.id, v.name FROM venues v WHERE v.deleted_at IS NULL ORDER BY v.name`);
     const { rows: compteurs } = await pool.query(
       `SELECT count(*) FILTER (WHERE u.status = 'pending')::int AS pending,
-              count(*) FILTER (WHERE u.status = 'active')::int AS active,
+              -- « activated » est un compte actif qui a utilisé son QR : il compte comme actif.
+              count(*) FILTER (WHERE u.status IN ('active','activated'))::int AS active,
               count(*) FILTER (WHERE u.status = 'suspended')::int AS suspended,
               count(*) FILTER (WHERE u.status = 'refused')::int AS refused,
               count(*)::int AS total
@@ -64,7 +65,7 @@ function createMerchantService({ pool }) {
         WHERE u.id = $1 AND u.deleted_at IS NULL
           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')`,
       [merchantId]);
-    if (!rows.length) throw notFound('Commerçant introuvable.');
+    if (!rows.length) throw notFound('Marchand introuvable.');
     const merchant = rows[0];
 
     const { rows: venues } = await pool.query(
@@ -91,7 +92,7 @@ function createMerchantService({ pool }) {
     return { ...merchant, venues, staff, history };
   }
 
-  /** Change le statut d'un commerçant et journalise l'opération, dans une seule transaction. */
+  /** Change le statut d'un marchand et journalise l'opération, dans une seule transaction. */
   async function changeStatus({ merchantId, status, reason = '', actor, requestId = '', ip = '' }) {
     if (!STATUTS.has(status)) throw badRequest(`Statut inconnu : ${status}.`);
     if ((status === 'refused' || status === 'suspended') && String(reason).trim().length < 4) {
@@ -103,7 +104,7 @@ function createMerchantService({ pool }) {
           WHERE u.id = $1 AND u.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
           FOR UPDATE`, [merchantId]);
-      if (!rows.length) throw notFound('Commerçant introuvable.');
+      if (!rows.length) throw notFound('Marchand introuvable.');
       const avant = rows[0];
       if (avant.status === status) throw conflict('Le compte est déjà dans ce statut.', 'STATUS_UNCHANGED');
       // Un compte refusé ne peut pas être « réactivé » : il faut d'abord le repasser par la validation.
@@ -111,7 +112,16 @@ function createMerchantService({ pool }) {
         throw conflict('Un compte refusé doit repasser par la validation avant toute activation.', 'REFUSED_LOCKED');
       }
       const { rows: maj } = await client.query(
-        `UPDATE users SET status = $2, status_reason = $3 WHERE id = $1
+        `UPDATE users
+            SET status = CASE
+                  -- Un marchand réactivé qui avait déjà utilisé son QR d'activation retrouve
+                  -- directement son statut « activated » : le retirer à chaque suspension
+                  -- l'obligerait à rescanner un code qui n'existe plus.
+                  WHEN $2 = 'active' AND EXISTS (SELECT 1 FROM merchant_activation_codes c
+                                                  WHERE c.merchant_id = users.id AND c.status = 'used')
+                  THEN 'activated' ELSE $2 END,
+                status_reason = $3
+          WHERE id = $1
          RETURNING id, display_name, status, status_reason`, [merchantId, status, String(reason).slice(0, 500)]);
       // Suspension / refus : toutes les sessions ouvertes sont révoquées immédiatement.
       if (status === 'suspended' || status === 'refused') {
@@ -119,7 +129,7 @@ function createMerchantService({ pool }) {
           `UPDATE sessions SET revoked_at = now(), revoked_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`,
           [merchantId, status]);
       }
-      // Le compte et SES établissements avancent ensemble : valider un commerçant sans ouvrir son
+      // Le compte et SES établissements avancent ensemble : valider un marchand sans ouvrir son
       // établissement le laisserait devant une porte fermée. On ne touche qu'aux établissements
       // qui suivent réellement le compte (en attente, actifs ou suspendus) — jamais aux fermés.
       const etablissementCible = { active: 'active', refused: 'suspended', suspended: 'suspended' }[status];
@@ -139,7 +149,7 @@ function createMerchantService({ pool }) {
          VALUES ($1,$2,$3,$4,'user',$5,$6,$7,$8,$9)`,
         [actor.userId, actor.displayName, (actor.roles || []).join(','),
           `merchant.${status === 'active' ? (avant.status === 'suspended' ? 'reactivated' : 'validated') : status}`,
-          merchantId, `Compte commerçant « ${avant.display_name} » ${libelles[status]}.${reason ? ` Motif : ${reason}` : ''}`,
+          merchantId, `Compte marchand « ${avant.display_name} » ${libelles[status]}.${reason ? ` Motif : ${reason}` : ''}`,
           JSON.stringify({ status: avant.status }), JSON.stringify({ status, reason }), requestId]);
       return maj[0];
     });
@@ -157,7 +167,7 @@ function createMerchantService({ pool }) {
           WHERE u.id = $1 AND u.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
           FOR UPDATE`, [merchantId]);
-      if (!rows.length) throw notFound('Commerçant introuvable.');
+      if (!rows.length) throw notFound('Marchand introuvable.');
       const { rows: ouvertes } = await client.query(
         `SELECT count(*)::int AS n FROM orders o JOIN venues v ON v.id = o.venue_id
           WHERE v.owner_id = $1 AND o.status NOT IN ('completed','cancelled')`, [merchantId]);
@@ -177,12 +187,12 @@ function createMerchantService({ pool }) {
         `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
          VALUES ($1,$2,$3,'merchant.archived','user',$4,$5,$6)`,
         [actor.userId, actor.displayName, (actor.roles || []).join(''), merchantId,
-          `Compte commerçant « ${rows[0].display_name} » archivé (aucune donnée commerciale supprimée). Motif : ${reason}`, requestId]);
+          `Compte marchand « ${rows[0].display_name} » archivé (aucune donnée commerciale supprimée). Motif : ${reason}`, requestId]);
       return { id: merchantId, status: 'archived' };
     });
   }
 
-  /** Création d'un commerçant par l'administration (inscription assistée). */
+  /** Création d'un marchand par l'administration (inscription assistée). */
   async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', actor, requestId = '' }) {
     return withTransaction(pool, async (client) => {
       const { rows } = await client.query(
@@ -203,7 +213,7 @@ function createMerchantService({ pool }) {
         `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
          VALUES ($1,$2,$3,'merchant.created','user',$4,$5,$6)`,
         [actor.userId, actor.displayName, (actor.roles || []).join(''), user.id,
-          `Commerçant « ${displayName} » créé par l'administration (en attente de validation).`, requestId]);
+          `Marchand « ${displayName} » créé par l'administration (en attente de validation).`, requestId]);
       return { ...user, venue };
     });
   }

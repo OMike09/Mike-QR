@@ -63,6 +63,13 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
     const access = besoin(context);
     let etablissement = null;
     try { etablissement = await workspace.etablissementDe(access); } catch (_) { etablissement = null; }
+    // État d'activation : l'interface doit pouvoir dire « scannez le QR remis par
+    // l'administration » au lieu d'afficher des rubriques vides.
+    const { rows: activation } = await context.app.pool.query(
+      `SELECT c.status, c.public_code, c.expires_at FROM merchant_activation_codes c
+        WHERE c.merchant_id = $1 ORDER BY c.created_at DESC LIMIT 1`, [access.userId]);
+    const code = activation[0] || null;
+    const active = access.status === 'activated' && code?.status === 'used';
     return {
       data: {
         compte: { statut: access.status, motif: access.statusReason || '' },
@@ -72,7 +79,21 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
           ville: etablissement.city, logo: etablissement.logo_url, theme: etablissement.theme,
           slug: etablissement.slug,
         },
-        acces: access.status === 'active' && etablissement?.status === 'active',
+        activation: {
+          active,
+          etat: code ? code.status : 'aucun',
+          expiresAt: code?.expires_at || null,
+          message: active
+            ? 'Espace activé : vous pouvez gérer votre établissement et créer vos QR codes de table.'
+            : (code && code.status === 'pending'
+              ? 'Votre QR code d’activation a été délivré : scannez-le pour ouvrir votre espace.'
+              : code && code.status === 'revoked'
+                ? 'Votre QR code d’activation a été révoqué : demandez-en un nouveau à l’administration.'
+                : code && code.status === 'suspended'
+                  ? 'Votre QR code d’activation est suspendu : contactez l’administration.'
+                  : 'Aucun QR code d’activation ne vous a encore été délivré.'),
+        },
+        acces: active && etablissement?.status === 'active',
       },
     };
   });
@@ -159,9 +180,11 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
   });
 
   // Thème ----------------------------------------------------------------------
-  app.put('/api/merchant/theme', async (context) => {
-    const access = besoin(context);
-    return { data: await workspace.choisirTheme(access, (context.body || {}).theme) };
+  app.put('/api/merchant/theme', async () => {
+    // Les couleurs sont fixées par le PDG. L'ancien choix libre est fermé côté serveur, pas
+    // seulement retiré de l'écran : une requête fabriquée à la main reçoit la même réponse.
+    throw forbidden('Les couleurs sont définies par l’administration pour toute la plateforme.',
+      'THEME_IMPOSE');
   });
 
   // Mon compte (mot de passe) --------------------------------------------------

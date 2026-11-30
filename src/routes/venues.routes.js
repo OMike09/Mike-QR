@@ -3,7 +3,7 @@
 // Établissements, personnel, catalogue, tables : les routes qui prouvent l'isolation.
 // Chaque route commence par getVenueOr404(access, :venueId, permission) — aucune exception.
 
-const { badRequest, notFound, conflict } = require('../http/http');
+const { badRequest, notFound, conflict, forbidden } = require('../http/http');
 
 function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
   const actor = (context) => ({
@@ -21,7 +21,7 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
   app.post('/api/venues', async (context) => {
     const access = context.auth?.access;
     if (!access) throw require('../http/http').unauthorized();
-    // Seuls un commerçant, un gestionnaire autorisé ou le PDG peuvent créer un établissement.
+    // Seuls un marchand, un gestionnaire autorisé ou le PDG peuvent créer un établissement.
     if (!access.can('platform.manage_venues') && !access.roles.includes('merchant')) {
       throw require('../http/http').forbidden('Permission manquante pour créer un établissement.', 'MISSING_PERMISSION');
     }
@@ -77,6 +77,12 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
   // ---------------------------------------------------------------- tables
   app.post('/api/venues/:venueId/tables', async (context) => {
     const venue = await venues.getVenueOr404(context.auth?.access, context.params.venueId, 'tables.manage');
+    const { rows: activation } = await context.app.pool.query(
+      `SELECT 1 FROM merchant_activation_codes c WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`,
+      [venue.owner_id]);
+    if (!activation.length) {
+      throw forbidden('Espace marchand non activé : aucun QR de table ne peut être créé avant l’activation.', 'MERCHANT_NOT_ACTIVATED');
+    }
     const table = await tables.create(venue.id, context.body || {});
     await audit.record({ actor: actor(context), venueId: venue.id, action: 'table.created', entityType: 'service_point',
       entityId: table.id, summary: `${table.label} créée (numéro ${table.number} fourni par le serveur).`, ip: context.ip, requestId: context.requestId });

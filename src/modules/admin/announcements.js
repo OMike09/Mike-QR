@@ -1,6 +1,6 @@
 'use strict';
 
-// Annonces : brouillon → publiée → archivée. Ciblage : tous les commerçants, tous les
+// Annonces : brouillon → publiée → archivée. Ciblage : tous les marchands, tous les
 // gestionnaires, ou une liste d'établissements. Suivi de lecture par utilisateur.
 
 const { badRequest, conflict, notFound } = require('../../http/http');
@@ -131,7 +131,7 @@ function createAnnouncementService({ pool }) {
     return rows[0];
   }
 
-  /** Annonces destinées à un utilisateur donné (commerçants et gestionnaires). */
+  /** Annonces destinées à un utilisateur donné (marchands et gestionnaires). */
   async function forUser(userId) {
     const { rows } = await pool.query(
       `SELECT a.id, a.title, a.body, a.image_url, a.published_at, a.expires_at,

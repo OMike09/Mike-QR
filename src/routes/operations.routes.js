@@ -29,10 +29,26 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
   };
   // Isolation : un établissement d'autrui est traité comme inexistant (404 uniforme, règle 04.2).
   const venueFor = (context, permission) => venues.getVenueOr404(context.auth?.access, context.params.venueId, permission);
+  /**
+   * Verrou d'activation. Le PDG n'est pas concerné (il administre). Pour un établissement dont le
+   * propriétaire n'a pas utilisé son QR d'activation, TOUTE la gestion est fermée : la lecture
+   * aussi, pour que l'écran explique la situation au lieu d'afficher une liste trompeuse.
+   */
+  const exigerActivation = async (venue, context) => {
+    if (context.auth?.access?.isPlatformAdmin) return;
+    const { rows } = await app.pool.query(
+      `SELECT 1 FROM merchant_activation_codes c
+        WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`, [venue.owner_id]);
+    if (!rows.length) {
+      throw forbidden('Espace marchand non activé : le QR code d’activation délivré par l’administration n’a pas encore été utilisé.',
+        'MERCHANT_NOT_ACTIVATED');
+    }
+  };
 
   // ------------------------------------------------------------------ tables
   app.get('/api/venues/:venueId/tables', async (context) => {
     const venue = await venueFor(context, 'tables.view');
+    await exigerActivation(venue, context);
     return { data: await tables.list(venue.id) };
   });
 
@@ -114,11 +130,15 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
   // ------------------------------------------------------------------ QR codes
   app.get('/api/venues/:venueId/qr-codes', async (context) => {
     const venue = await venueFor(context, 'venue.manage_qr');
+    await exigerActivation(venue, context);
     return { data: await qr.list(venue.id) };
   });
 
   app.post('/api/venues/:venueId/tables/:tableId/qr-code', async (context) => {
     const venue = await venueFor(context, 'venue.manage_qr');
+    // Un QR de table n'existe que pour un espace marchand activé : la vérification est ici,
+    // côté serveur, et pas seulement dans un bouton masqué de l'interface.
+    await exigerActivation(venue, context);
     const rotation = Boolean(context.body?.rotate);
     const result = await qr.createForTable(venue.id, context.params.tableId, context.body || {},
       { actorId: context.auth.access.userId });

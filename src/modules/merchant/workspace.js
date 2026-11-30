@@ -20,7 +20,7 @@ function createMerchantWorkspace({ pool, media }) {
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
-      `SELECT v.id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
               v.created_at, v.updated_at,
               u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -32,7 +32,7 @@ function createMerchantWorkspace({ pool, media }) {
     // Un membre du personnel (venue_members) voit aussi l'établissement, sans en être propriétaire.
     if (!rows.length) {
       const { rows: membre } = await pool.query(
-        `SELECT v.id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
                 v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -49,13 +49,49 @@ function createMerchantWorkspace({ pool, media }) {
   /**
    * Accès « actif » : l'espace marchand n'ouvre ses rubriques que si le compte ET l'établissement
    * sont validés. Un compte en attente ou refusé n'obtient rien d'autre que son état.
+   *
+   * RÈGLE FONDAMENTALE (correction du 30/11/2026) : le PROPRIÉTAIRE d'un établissement doit en
+   * plus avoir activé son espace avec le QR d'activation délivré par l'administration. Sans cela,
+   * il n'obtient rien — y compris les QR de table. Les membres du personnel (gérant, serveur,
+   * serveuse) ne sont pas concernés : c'est le marchand qui les invite.
    */
   async function etablissementActif(access) {
     const venue = await etablissementDe(access);
-    if (access.status !== 'active' || venue.status !== 'active') {
+    const estProprietaire = String(venue.owner_id || '') === String(access.userId || '')
+      || venue.owner_id === access.userId;
+    if (!estProprietaire) {
+      // Personnel invité : la validation du compte et de l'établissement suffit.
+      if (access.status !== 'active' || venue.status !== 'active') {
+        throw forbidden('Votre compte doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
+      }
+      return venue;
+    }
+    if (access.status !== 'active' && access.status !== 'activated') {
       throw forbidden('Votre compte doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
     }
+    const { rows } = await pool.query(
+      `SELECT 1 FROM merchant_activation_codes c
+        WHERE c.merchant_id = $1 AND c.status = 'used'
+          AND (c.venue_id = $2 OR c.venue_id IS NULL)
+        LIMIT 1`, [access.userId, venue.id]);
+    if (!rows.length || access.status !== 'activated') {
+      throw forbidden('Activez votre espace avec le QR code remis par l’administration avant de gérer votre établissement.',
+        'MERCHANT_NOT_ACTIVATED');
+    }
+    if (venue.status !== 'active') {
+      throw forbidden('Votre établissement doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
+    }
     return venue;
+  }
+
+  /** Vrai si ce marchand a activé son espace (utilisé par les écrans d'état, jamais par erreur). */
+  async function estActive(access) {
+    const venue = await etablissementDe(access);
+    const { rows } = await pool.query(
+      `SELECT 1 FROM merchant_activation_codes c WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`,
+      [access.userId]);
+    return { active: access.status === 'activated' && rows.length > 0, venue,
+      compte: access.status };
   }
 
   // ------------------------------------------------------------------ tableau de bord
@@ -103,7 +139,7 @@ function createMerchantWorkspace({ pool, media }) {
 
   // ------------------------------------------------------------------ établissement
   async function lireEtablissement(access) {
-    const venue = await etablissementDe(access);
+    const venue = await etablissementActif(access);
     return { ...venue, compte: { statut: access.status, motif: access.statusReason || '' } };
   }
 
@@ -172,7 +208,7 @@ function createMerchantWorkspace({ pool, media }) {
 
   // ------------------------------------------------------------------ catégories
   async function listerCategories(access) {
-    const venue = await etablissementDe(access);      // lecture autorisée même en attente
+    const venue = await etablissementActif(access);   // un compte non activé n'a aucune rubrique
     const { rows } = await pool.query(
       `SELECT c.id, c.name, c.description, c.position, c.is_active, c.image_url, c.created_at,
               (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.deleted_at IS NULL) AS produits
@@ -275,7 +311,7 @@ function createMerchantWorkspace({ pool, media }) {
 
   // ------------------------------------------------------------------ produits
   async function listerProduits(access, { categorieId = '', recherche = '', statut = 'actifs' } = {}) {
-    const venue = await etablissementDe(access);
+    const venue = await etablissementActif(access);
     const { rows } = await pool.query(
       `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,
               p.category_id, c.name AS category_name, p.created_at, p.updated_at
@@ -431,13 +467,13 @@ function createMerchantWorkspace({ pool, media }) {
   }
 
   // ------------------------------------------------------------------ thème
-  async function choisirTheme(access, theme) {
-    const venue = await etablissementActif(access);
-    if (!THEMES.includes(String(theme))) throw badRequest('Thème inconnu. Choisissez parmi les trois proposés.', 'THEME_INVALID');
-    const { rows } = await pool.query(
-      'UPDATE venues SET theme = $2, updated_at = now() WHERE id = $1 RETURNING theme', [venue.id, String(theme)]);
-    await journaliser(access, venue.id, 'venue.theme_changed', `Thème de l’espace marchand : ${theme}.`);
-    return rows[0];
+  /**
+   * Choisir son thème n'est plus possible : la charte du PDG s'applique à tous les espaces
+   * (demande explicite du 30/11/2026). La colonne venues.theme est conservée — elle sert au
+   * menu public historique — mais elle n'est plus modifiable par le marchand.
+   */
+  async function choisirTheme() {
+    throw forbidden('Les couleurs sont définies par l’administration pour toute la plateforme.', 'THEME_IMPOSE');
   }
 
   async function journaliser(access, venueId, action, summary) {
@@ -448,7 +484,7 @@ function createMerchantWorkspace({ pool, media }) {
   }
 
   return {
-    etablissementDe, etablissementActif, tableauDeBord, lireEtablissement, modifierEtablissement,
+    etablissementDe, etablissementActif, estActive, tableauDeBord, lireEtablissement, modifierEtablissement,
     listerCategories, creerCategorie, modifierCategorie, archiverCategorie, reordonnerCategories,
     listerProduits, creerProduit, creerProduitsEnSerie, modifierProduit, archiverProduit, reordonnerProduits,
     choisirTheme, THEMES, TYPES, MAX_PRODUITS, MAX_CATEGORIES,

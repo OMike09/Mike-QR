@@ -6,7 +6,7 @@
 //   /api/manager/*      → espace gestionnaire : uniquement son propre compte, jamais les réglages PDG.
 // Aucune route ne teste un rôle « en dur » : tout passe par les permissions de la phase 1.
 
-const { badRequest, forbidden, notFound, unauthorized } = require('../http/http');
+const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
 function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
@@ -83,7 +83,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     return { data: rows, metric };
   });
 
-  // ------------------------------------------------------------------ commerçants
+  // ------------------------------------------------------------------ marchands
   app.get('/api/admin/merchants', async (context) => {
     changerMotDePasseDAbord(context);
     need(context, 'merchants.view');
@@ -92,6 +92,39 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
       city: context.query.get('city') || '', venueId: context.query.get('venueId') || '',
       limit: context.query.get('limit') || 50, offset: context.query.get('offset') || 0,
     }) };
+  });
+
+  /**
+   * Création d'un marchand par l'administration (PDG ou gestionnaire autorisé).
+   * Le compte naît « en attente » ; l'étape suivante est la génération de son QR d'activation.
+   */
+  app.post('/api/admin/merchants', async (context) => {
+    changerMotDePasseDAbord(context);
+    const access = need(context, 'merchants.validate');
+    const corps = context.body || {};
+    const { validatePassword, hashPassword } = require('../modules/security/passwords');
+    const nom = String(corps.displayName || '').trim();
+    if (nom.length < 3) throw badRequest('Indiquez le nom du responsable (3 caractères minimum).', 'NAME_REQUIRED');
+    const username = String(corps.username || '').trim().toLowerCase().replace(/\s+/g, '.');
+    const email = String(corps.email || '').trim().toLowerCase();
+    if (!username && !email) throw badRequest('Un identifiant ou un e-mail est obligatoire.', 'IDENTIFIER_REQUIRED');
+    if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) throw badRequest('Adresse e-mail invalide.', 'EMAIL_INVALID');
+    const mdp = String(corps.password || '');
+    const controle = validatePassword(mdp);
+    if (!controle.ok) throw badRequest(controle.message, 'WEAK_PASSWORD');
+    try {
+      const resultat = await merchants.create({
+        displayName: nom, email, username, phone: String(corps.phone || '').slice(0, 30),
+        passwordHash: await hashPassword(mdp), city: String(corps.city || 'Abidjan').slice(0, 60),
+        venueName: String(corps.venueName || '').trim().slice(0, 120),
+        actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles] },
+        requestId: context.requestId,
+      });
+      return { data: resultat, status: 201 };
+    } catch (erreur) {
+      if (erreur.code === '23505') throw conflict('Cet identifiant ou cet e-mail est déjà utilisé.', 'IDENTIFIER_TAKEN');
+      throw erreur;
+    }
   });
 
   app.get('/api/admin/merchants/:merchantId', async (context) => {

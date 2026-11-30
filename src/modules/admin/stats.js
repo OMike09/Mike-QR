@@ -2,7 +2,7 @@
 
 // Statistiques de la plateforme. Toutes les valeurs viennent de la base, aucune n'est simulée.
 // Définitions explicites (affichées telles quelles dans l'interface) :
-//   • commerçant      : utilisateur portant le rôle « merchant », non supprimé ;
+//   • marchand      : utilisateur portant le rôle « merchant », non supprimé ;
 //   • commande en attente : tout statut sauf « completed » et « cancelled » ;
 //   • commande validée et payée : payment_status = 'paid' et statut <> 'cancelled' ;
 //   • scan            : ouverture de menu par un visiteur distinct (les rechargements ne comptent pas) ;
@@ -64,7 +64,7 @@ function createStatsService({ pool }) {
               (SELECT count(*)::int FROM orders o WHERE date_trunc('day', o.created_at) = j.jour) AS commandes,
               (SELECT count(*)::int FROM qr_scans s WHERE date_trunc('day', s.scanned_at) = j.jour AND NOT s.is_repeat) AS scans,
               (SELECT count(*)::int FROM users u WHERE date_trunc('day', u.created_at) = j.jour
-                 AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')) AS commercants
+                 AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')) AS marchands
          FROM jours j ORDER BY j.jour`, [Math.min(30, Math.max(7, Number(days) || 7))]);
     return rows;
   }

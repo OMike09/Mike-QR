@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 // Configuration unique de la plateforme. Aucune valeur secrète n'est écrite ici : tout vient de
 // l'environnement (ou du fichier `.env`, lu ci-dessous quand les variables ne sont pas déjà
 // définies par le système). Une valeur manquante en production fait échouer le démarrage
@@ -50,6 +52,15 @@ const config = {
   // Deux secrets distincts : l'un signe les sessions, l'autre les jetons à usage unique.
   sessionSecret: required('SESSION_SECRET', 'dev-secret-session-32-caracteres-minimum-0000'),
   tokenSecret: required('TOKEN_SECRET', 'dev-secret-jeton-32-caracteres-minimum-000000'),
+  // Clé du code de secours à 8 chiffres. FIXE et lue dans la configuration, jamais tirée au
+  // hasard au démarrage : un redémarrage ne doit pas invalider un code déjà remis à un marchand.
+  // Si elle n'est pas fournie, elle est DÉRIVÉE de TOKEN_SECRET : les codes déjà en circulation
+  // restent donc valables après un simple déploiement, sans nouvelle variable à installer.
+  activationSecret: String(env.ACTIVATION_SECRET || '').trim()
+    || crypto.createHmac('sha256', String(env.TOKEN_SECRET || 'dev-secret-jeton-32-caracteres-minimum-000000'))
+      .update('mikedigital/activation-secours/v1').digest('hex'),
+  // Option de déploiement : refuser ACTIVATION_SECRET absent (migration vers une clé dédiée).
+  activationSecretRequis: env.ACTIVATION_SECRET_REQUIRED === 'true',
   // Adresse encodée dans les QR : domaine public par défaut. Une adresse d'hébergement
   // technique (onrender.com, localhost, IP) n'est JAMAIS encodée dans un QR destiné aux clients :
   // en production, on refuse de démarrer plutôt que d'imprimer des affiches inutilisables.
@@ -81,6 +92,12 @@ if (PRODUCTION) {
   // Deux secrets identiques annuleraient la séparation session / jeton.
   if (config.sessionSecret === config.tokenSecret) {
     throw new Error('SESSION_SECRET et TOKEN_SECRET doivent être différents.');
+  }
+  if (String(config.activationSecret).length < 32) {
+    throw new Error('ACTIVATION_SECRET doit faire au moins 32 caractères (openssl rand -hex 32).');
+  }
+  if (config.activationSecretRequis && !String(env.ACTIVATION_SECRET || '').trim()) {
+    throw new Error('ACTIVATION_SECRET est obligatoire (ACTIVATION_SECRET_REQUIRED=true).');
   }
 }
 

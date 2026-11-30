@@ -75,16 +75,42 @@ function client(base) {
   };
 }
 
+/**
+ * Comptes de test.
+ *
+ * Un compte marchand créé « actif » par les tests est considéré comme ACTIVÉ : la règle métier
+ * (aucun QR de table sans QR d'activation) est vérifiée par les tests 17, pas contournée ici.
+ * Le raccourci est visible et assumé : un code d'activation « utilisé » est posé dans la même
+ * transaction, exactement comme le fait l'administration pour un compte repris.
+ */
 async function createUser(pool, { email, username, displayName, roles = [], admin = false, password = TEST_PASSWORD, status = 'active' }) {
   const hash = await hashPassword(password);
+  const marchand = roles.includes('merchant') && status === 'active';
   const { rows } = await pool.query(
     `INSERT INTO users (email, username, display_name, password_hash, status, is_platform_admin, email_verified_at)
      VALUES ($1,$2,$3,$4,$5,$6, now()) RETURNING id`,
-    [email || null, username || null, displayName, hash, status, admin]);
+    [email || null, username || null, displayName, hash, marchand ? 'activated' : status, admin]);
   for (const role of roles) {
     await pool.query('INSERT INTO user_roles (user_id, role_code) VALUES ($1,$2)', [rows[0].id, role]);
+  }
+  if (marchand) {
+    await pool.query(
+      `INSERT INTO merchant_activation_codes (merchant_id, public_code, token_hash, code_secours_hash, status, used_at)
+       VALUES ($1, $2, $3, 'test', 'used', now())`,
+      [rows[0].id, `t${rows[0].id.slice(0, 7)}`, 'a'.repeat(64)]);
   }
   return rows[0].id;
 }
 
-module.exports = { freshDatabase, emptyDatabase, startServer, client, createUser, TEST_PASSWORD, createPool };
+/** Code d'activation utilisé : à poser sur un établissement dont le propriétaire est connu. */
+async function activerProprietaire(pool, proprietaireId) {
+  await pool.query("UPDATE users SET status = 'activated' WHERE id = $1", [proprietaireId]);
+  await pool.query(
+    `INSERT INTO merchant_activation_codes (merchant_id, public_code, token_hash, code_secours_hash, status, used_at)
+     SELECT $1::uuid, $2, $3, 'test', 'used', now()
+      WHERE NOT EXISTS (SELECT 1 FROM merchant_activation_codes WHERE merchant_id = $1 AND status = 'used')`,
+    [proprietaireId, `t${String(proprietaireId).slice(0, 7)}`, 'a'.repeat(64)]);
+}
+
+module.exports = { freshDatabase, emptyDatabase, startServer, client, createUser, activerProprietaire,
+  TEST_PASSWORD, createPool };

@@ -11,6 +11,10 @@ class HttpError extends Error {
     super(message);
     this.status = status;
     this.code = code;
+    // `expose` : le message est destiné au client, même sur un code 5xx. Sans cela, une panne
+    // EXPLIQUÉE (migration manquante, base indisponible) s'affichait « Une erreur interne est
+    // survenue » — vraie, mais inutile pour la personne qui essaie de commander.
+    this.expose = false;
   }
 }
 
@@ -165,6 +169,19 @@ class App {
       // Erreurs de CLASSE 22 = « données invalides » (texte non convertible en UTF-8, UUID mal formé,
       // valeur hors domaine…). C'est la demande qui est mal formée, pas le serveur : répondre 500
       // afficherait « Une erreur interne est survenue » pour une simple faute de saisie.
+      // 42P01 = « relation inexistante ». Ce n'est PAS une erreur du client : c'est le signe que
+      // la base n'a pas reçu ses migrations (cas réellement observé en production : la commande
+      // d'un client échouait en 500 « Une erreur interne »). On répond 503 avec un code dédié, pour
+      // que le client lise une consigne utile et que la supervision reconnaisse la cause.
+      if (error.code === '42P01') {
+        const manquante = /relation "([^"]+)" does not exist/.exec(error.message || '')?.[1];
+        error = new HttpError(503,
+          'Le service des commandes n’est pas encore disponible (base de données incomplète). '
+          + 'Signalez-le à l’établissement : la commande n’a pas été enregistrée.',
+          'DATABASE_NOT_MIGRATED');
+        error.expose = true;                       // message rédigé pour le client, sans terme technique
+        error.detail = manquante ? `relation absente : ${manquante}` : '';
+      }
       if (error.code === '22P02') {
         error = new HttpError(400, 'Identifiant mal formé.', 'INVALID_IDENTIFIER');
       } else if (typeof error.code === 'string' && /^22[0-9A-Z]{3}$/.test(error.code)) {
@@ -178,7 +195,7 @@ class App {
       }
       if (res.writableEnded) return;
       this.send(res, {
-        error: status >= 500 ? 'Une erreur interne est survenue.' : error.message,
+        error: status >= 500 && !error.expose ? 'Une erreur interne est survenue.' : error.message,
         code: error.code || (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR'),
         // Précisions facultatives (motif d'un refus, statut du compte) : jamais de secret ici.
         ...(error.details ? { details: error.details } : {}),

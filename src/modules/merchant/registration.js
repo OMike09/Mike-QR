@@ -76,7 +76,7 @@ function createRegistrationService({ pool, media }) {
       const { rows: utilisateurs } = await client.query(
         `INSERT INTO users (email, username, display_name, phone, password_hash, password_algo,
                             status, must_change_password, email_verified_at)
-         VALUES ($1,$2,$3,$4,$5,'bcrypt','pending',false,NULL) RETURNING id, username`,
+         VALUES ($1,$2,$3,$4,$5,'bcrypt','pending',true,NULL) RETURNING id, username`,
         [email || null, identifiant, responsable, telephone, hash]);
       const utilisateur = utilisateurs[0];
       await client.query("INSERT INTO user_roles (user_id, role_code) VALUES ($1,'merchant')", [utilisateur.id]);
