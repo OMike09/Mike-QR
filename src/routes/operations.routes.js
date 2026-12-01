@@ -10,7 +10,37 @@ const { versSvg, versPng } = require('../modules/qr/rendu');
 const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
 
-function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config, publicQr = null, stock = null }) {
+/**
+ * Un numéro de téléphone saisi par un client tolère beaucoup de formes (« 0700000000 »,
+ * « +225 07 00 00 00 00 », « 07-00-00-00-00 »). On ne juge pas la forme : on vérifie qu'il reste
+ * ASSEZ DE CHIFFRES pour être joignable, et que ce n'est pas un chiffre répété.
+ */
+function telephoneValide(valeur) {
+  const chiffres = String(valeur || '').replace(/[^0-9]/g, '');
+  if (chiffres.length < 8 || chiffres.length > 15) return false;
+  return new Set(chiffres).size >= 3;
+}
+
+/**
+ * Le téléphone est-il obligatoire ? Réglage GLOBAL (`orders.phone_required`) ET réglage de
+ * l'établissement (`venues.settings.phoneRequired`). Les deux doivent dire oui : un marchand ne
+ * peut pas rendre le téléphone facultatif si le PDG l'a imposé, et inversement.
+ * Base incomplète ou réglage absent → obligatoire (la règle la plus sûre).
+ */
+async function reglagePhoneRequis(pool, venueId = null) {
+  try {
+    const { rows } = await pool.query("SELECT value FROM platform_settings WHERE key = 'orders.phone_required'");
+    const global = !rows.length ? true : (rows[0].value === true || rows[0].value === 'true');
+    if (!global) return false;
+    if (!venueId) return true;
+    const { rows: etab } = await pool.query('SELECT settings FROM venues WHERE id = $1', [venueId]);
+    const local = etab[0]?.settings?.phoneRequired;
+    return typeof local === 'boolean' ? local : true;
+  } catch { return true; }
+}
+
+function registerOperationsRoutes(app, { venues, tables, qr, orders, circuit = null, audit, config,
+  publicQr = null, stock = null, settings = null }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
   const need = (context, permission) => {
     if (!context.auth) throw unauthorized();
@@ -253,12 +283,27 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
 
   app.post('/api/public/qr/:code/orders', async (context) => {
     // `compter:false` : une commande n'est pas un scan, elle ne doit pas gonfler les statistiques.
-    const scanned = await qr.resolve(context.params.code, null, { compter: false });
-    if (!scanned.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
+    const scan = await qr.resolve(context.params.code, null, { compter: false });
+    if (!scan.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
     // Clé d'idempotence OBLIGATOIRE : c'est elle qui empêche un double envoi après une coupure
     // réseau (le client réessaie, le serveur reconnaît la clé et renvoie la MÊME commande).
     const idempotencyKey = String(context.body?.idempotencyKey || '').trim();
     if (!idempotencyKey) throw badRequest('Clé d’envoi manquante : rechargez la page.', 'IDEMPOTENCY_KEY_REQUIRED');
+
+    // TÉLÉPHONE OBLIGATOIRE (demande du 1er décembre, point 4).
+    // Le personnel doit pouvoir appeler le client : sans numéro, une commande de table est
+    // impossible à rattacher en cas de litige. Le réglage peut être désactivé par le PDG.
+    const phoneRequis = await reglagePhoneRequis(context.app.pool, scan.venue_id);
+    const telephone = String(context.body?.customerPhone || '').trim();
+    if (phoneRequis && !telephoneValide(telephone)) {
+      throw badRequest('Un numéro de téléphone valide est obligatoire pour envoyer la commande.',
+        'PHONE_REQUIRED');
+    }
+
+    // LE MODE DE PAIEMENT N'EST PLUS DEMANDÉ AU CLIENT (point 4). Le champ reste ACCEPTÉ s'il est
+    // envoyé par un ancien écran encore ouvert, mais il n'est plus ni exigé ni proposé : on ne
+    // casse pas la compatibilité, on arrête de ralentir le parcours. Le règlement est confirmé
+    // par le personnel au moment où il marque la commande « Servie ».
     const methode = String(context.body?.paymentMethod || '').trim();
     if (methode && !Object.prototype.hasOwnProperty.call(client.METHODES, methode)) {
       throw badRequest('Moyen de paiement inconnu.', 'PAYMENT_METHOD_INVALID');
@@ -266,8 +311,8 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
     // Aucun compte : la commande est rattachée à la table du QR, créée par le QR (created_by NULL).
     const result = await withTransaction(context.app.pool, async (db) => {
       const creee = await orders.createOrderWithClient(db, {
-        venueId: scanned.venue_id, items: context.body?.items || [], servicePointId: scanned.service_point_id,
-        qrCodeId: scanned.id, customerName: context.body?.customerName, customerPhone: context.body?.customerPhone,
+        venueId: scan.venue_id, items: context.body?.items || [], servicePointId: scan.service_point_id,
+        qrCodeId: scan.id, customerName: context.body?.customerName, customerPhone: context.body?.customerPhone,
         customerNote: context.body?.customerNote, createdBy: null, idempotencyKey });
       // Le jeton n'est créé qu'avec la commande : un rejeu (duplicated) le retrouve tel quel.
       const jeton = await client.creerJeton(db, creee.order.id);
@@ -284,9 +329,13 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
     const numero = detail.order_number !== null && detail.order_number !== undefined
       ? `CMD-${String(detail.order_number).padStart(5, '0')}` : detail.reference;
     return { data: {
+      // `id` : identifiant technique de la commande. Utile au suivi (annulation demandée par le
+      // client) et à la reprise après coupure ; il ne donne aucun droit supplémentaire, toutes les
+      // routes qui l'utilisent revérifient la session et le jeton de suivi.
+      id: result.order.id,
       orderNumber: numero, reference: detail.reference, total: Number(detail.total_xof), subtotal: Number(detail.subtotal_xof),
       status: detail.status, paymentStatus: detail.payment_status, createdAt: detail.created_at,
-      table: scanned.table_label, duplicated: Boolean(result.duplicated),
+      table: scan.table_label, duplicated: Boolean(result.duplicated),
       // `trackingToken` : à conserver par le client (localStorage) pour retrouver SA commande.
       trackingToken: result.jeton,
       trackingUrl: `/suivi/${result.jeton}`,

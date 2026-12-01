@@ -20,7 +20,7 @@ function registerPublicRoutes(app, { settings, config, pool, apparence = null })
         // Phase 6.5 : pouvoir répondre à « le colis est-il réellement en ligne ? ».
         // Sans ces trois champs, un déploiement réussi ne se distinguait pas d'un déploiement
         // resté en arrière : /api/health renvoyait la même chose depuis la phase 1.
-        phase: '6.5', correction: '2026-12-01',
+        phase: '7.0', correction: '2026-12-02-commandes-simplifiees',
         // Version du cache des fichiers statiques : c'est elle qui doit changer à chaque livraison,
         // sinon le navigateur ressert les anciens CSS et JS (panne constatée deux fois).
         cacheStatique: (() => {

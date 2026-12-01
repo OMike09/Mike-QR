@@ -81,9 +81,9 @@ function createClientService({ pool, orders, qr }) {
     const [{ rows: produits }, annonces] = await Promise.all([
       pool.query(
         `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, p.is_available,
-                p.track_stock, p.stock_quantity, p.category_id, p.service_mode,
+                p.track_stock, p.stock_quantity, p.stock_visible, p.category_id, p.service_mode,
                 c.id AS cat_id, c.name AS category, c.image_url AS category_image, c.position AS cat_position,
-                c.service_mode AS category_service_mode, v.stock_display
+                c.service_mode AS category_service_mode, v.stock_display, v.settings
            FROM products p
            JOIN venues v ON v.id = p.venue_id
            LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
@@ -92,10 +92,29 @@ function createClientService({ pool, orders, qr }) {
           ORDER BY c.position NULLS LAST, c.name NULLS LAST, p.position, p.name`, [scan.venue_id]),
       qr.announcementsForVenue(scan.venue_id).catch(() => []),
     ]);
+    // Réglages qui décident de l'affichage du stock (points 3 et 5) :
+    //   • `features.stock_visible` (PDG) ferme l'affichage pour TOUTE la plateforme ;
+    //   • `venues.settings.stockVisible` (marchand) ferme l'affichage pour SON établissement ;
+    //   • `products.stock_visible` masque UN produit ;
+    //   • `venues.stock_display` = 'disponible' ne montre jamais de chiffre.
+    // Le stock continue d'être décompté dans tous les cas : seule sa mise à l'écran change.
+    let globalStock = true;
+    try {
+      const { rows } = await pool.query("SELECT value FROM platform_settings WHERE key = 'features.stock_visible'");
+      if (rows.length) globalStock = !(rows[0].value === false || rows[0].value === 'false');
+    } catch (_) { globalStock = true; }
+
     const categories = [];
     const index = new Map();
     const plat = [];   // liste à plat, au format historique (compatibilité des clients déjà déployés)
     for (const p of produits) {
+      // Deux verrous, dans cet ordre :
+      //   1. l'établissement (`venues.stock_display`) : s'il a choisi « disponible », AUCUN chiffre
+      //      n'est jamais montré, quel que soit le réglage du produit — c'est son intention ;
+      //   2. le produit (`products.stock_visible`) : le marchand peut masquer un produit précis.
+      const etablissementVisible = p.settings?.stockVisible !== false;
+      const visible = globalStock && etablissementVisible && p.track_stock
+        && p.stock_visible !== false && p.stock_display === 'exact';
       const cle = p.cat_id || 'sans-categorie';
       if (!index.has(cle)) {
         const cat = {
@@ -121,12 +140,22 @@ function createClientService({ pool, orders, qr }) {
         soldOut: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
         // Rupture de stock : jamais commandable, quel que soit le mode d'affichage.
         rupture: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
-        // Choix du marchand : « exact » montre la quantité, « disponible » ne montre qu'un état.
-        // Quand le stock n'est pas suivi, on n'affiche rien du tout (pas de chiffre inventé).
+        // Visibilité du stock, RÉGLÉE PAR PRODUIT (demande du 1er décembre, point 3).
+        //   • stock non suivi            → rien n'est montré (aucun chiffre inventé) ;
+        //   • `stock_visible = false`    → rien n'est montré, mais le stock est décompté ;
+        //   • `stock_visible = true`     → le client lit la quantité restante.
+        // `v.stock_display` reste lu en repli pour les produits créés avant la migration 023 :
+        // son réglage d'établissement 'disponible' ne montrait pas le chiffre, on le respecte.
         stock: !p.track_stock ? null
-          : (p.stock_display === 'exact'
+          : (visible
             ? { mode: 'exact', restant: Number(p.stock_quantity) }
             : { mode: 'disponible', disponible: Number(p.stock_quantity) > 0 }),
+        // Quantité restante brute : sert au client pour borner son panier SANS attendre un refus.
+        // Elle n'est transmise que si l'établissement et le produit acceptent de la montrer :
+        // un chiffre masqué ne doit pas fuiter par un autre champ.
+        restant: visible ? Number(p.stock_quantity) : null,
+        stockVisible: visible,
+        stockSuivi: Boolean(p.track_stock),
         // Parcours de service : `direct` (boisson) ou `prepared` (plat). Le produit prime sur la
         // catégorie, qui prime sur le défaut de la plateforme.
         serviceMode: p.service_mode && p.service_mode !== '' ? p.service_mode

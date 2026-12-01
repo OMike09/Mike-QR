@@ -20,8 +20,12 @@ const { createCatalogService } = require('./modules/catalog/service');
 const { createTableService } = require('./modules/tables/service');
 const { createQrService } = require('./modules/qr/service');
 const { createOrderService } = require('./modules/orders/service');
+// Circuit simplifié (point 2) : Nouvelle → Acceptée → Servie, sans fiche d'encaissement.
+const { createCircuitService } = require('./modules/orders/circuit');
 const { registerOperationsRoutes } = require('./routes/operations.routes');
 const { registerOrdersStaffRoutes } = require('./routes/orders-staff.routes');
+const { registerCircuitRoutes } = require('./routes/circuit.routes');
+const { registerServiceSettingsRoutes } = require('./routes/service-settings.routes');
 const { createStaffService } = require('./modules/staff/service');
 const { registerAdminRoutes } = require('./routes/admin.routes');
 const { registerAccountsRoutes } = require('./routes/accounts.routes');
@@ -66,6 +70,7 @@ function createApplication({ pool }) {
   // restitution à l'annulation). L'ordre de création compte : `stock` d'abord.
   const stock = createStockService({ pool, audit });
   const orders = createOrderService({ pool, stock });
+  const circuit = createCircuitService({ pool, stock });
   // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
   config.verifierBasePublique(config.publicBaseUrl, { production: config.env === 'production' });
 
@@ -154,9 +159,13 @@ function createApplication({ pool }) {
   registerDemandesRoutes(app, { merchants, audit });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config, publicQr, stock });
+  registerOperationsRoutes(app, { venues, tables, qr, orders, circuit, audit, config, publicQr, stock, settings });
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
-  registerOrdersStaffRoutes(app, { venues, orders, staff, quotas, audit, sessions, auth, config });
+  registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });
+  // Point 2 : circuit à trois étapes (Nouvelle → Acceptée → Servie), sans fiche d'encaissement.
+  registerCircuitRoutes(app, { venues, circuit });
+  // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
+  registerServiceSettingsRoutes(app, { venues, settings });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
   registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock });
 

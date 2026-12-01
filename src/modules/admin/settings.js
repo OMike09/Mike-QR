@@ -51,6 +51,17 @@ const DEFAUTS = {
   'security.session_max_hours': 12,
   'security.max_login_attempts': 8,
   'security.lock_minutes': 15,
+  // ------------------------------------------------------------------ circuit des commandes (023)
+  // Le circuit simple est le défaut : le client envoie, le personnel accepte puis sert.
+  'orders.flow': 'simple',
+  'orders.sound_enabled': true,
+  'orders.stock_visible_default': true,
+  'orders.phone_required': true,
+  'orders.allow_berth_table': true,
+  // Interrupteurs généraux : le PDG peut fermer une fonctionnalité à TOUT le monde.
+  'features.stock_visible': true,
+  'features.realtime_orders': true,
+  'features.public_ordering': true,
 };
 
 // Les sept teintes que le PDG choisit, et que tous les espaces consomment.
@@ -63,6 +74,10 @@ const FAMILLES = {
     'brand.notification_color', 'contact.email', 'contact.phone', 'contact.address'],
   general: ['commerce.price_style', 'commerce.currency'],
   security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
+  // Réglages du service : ils décident du parcours du client ET du travail du personnel.
+  // `features.*` relève du PDG seul (voir `update`) ; `orders.*` peut être délégué.
+  orders: ['orders.flow', 'orders.sound_enabled', 'orders.stock_visible_default', 'orders.phone_required',
+    'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
 };
 
 function createSettingsService({ pool }) {
@@ -92,6 +107,15 @@ function createSettingsService({ pool }) {
         throw forbidden('Seul le PDG définit les couleurs de la plateforme.', 'ADMIN_ONLY_COLORS');
       }
       if (famille[0] === 'general' && !access.can('settings.general')) throw forbidden('Permission manquante : settings.general.', 'MISSING_PERMISSION');
+      // Les interrupteurs de fonctionnalité engagent toute la plateforme : PDG seul.
+      if (cle.startsWith('features.') && !access.isPlatformAdmin) {
+        throw forbidden('Seul le PDG active ou désactive une fonctionnalité de la plateforme.',
+          'ADMIN_ONLY_FEATURE');
+      }
+      if (famille[0] === 'orders' && !access.isPlatformAdmin && !access.can('orders.settings')) {
+        throw forbidden('Paramètres du service réservés au PDG et aux gestionnaires délégués.',
+          'MISSING_PERMISSION');
+      }
     }
 
     // Validation par famille : on refuse une valeur douteuse AVANT d'écrire.
