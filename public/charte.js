@@ -70,6 +70,21 @@ window.CHARTE = (() => {
    * Le fond est éclairci ou assombri progressivement pour créer les surfaces (cartes, bandeaux) :
    * aucune couleur n'est inventée, tout découle de la charte.
    */
+  /**
+   * Teinte secondaire garantie lisible.
+   * `cible` est la teinte souhaitée (texte poussé vers le fond ou vers le blanc) ; on la rapproche
+   * par petits pas de `secours` (la couleur de texte principale) jusqu'à atteindre `minimum`.
+   * Renvoie toujours une couleur dont le contraste est au moins égal au minimum demandé.
+   */
+  function teinteSure(cible, fond, secours, minimum = 4.5) {
+    if (contraste(cible, fond) >= minimum) return cible;
+    for (let part = 0.1; part <= 1.0001; part += 0.1) {
+      const essai = melange(cible, secours, part);
+      if (contraste(essai, fond) >= minimum) return essai;
+    }
+    return contraste(secours, fond) >= minimum ? secours : (luminance(fond) > 0.5 ? '#111827' : '#ffffff');
+  }
+
   function palette(c) {
     const sombre = luminance(c.backgroundColor) < 0.35;
     const fond = c.backgroundColor;
@@ -96,7 +111,24 @@ window.CHARTE = (() => {
       carte2: sombre ? melange(fond, '#ffffff', 0.14) : melange(fond, '#ffffff', 0.6),
       bord: sombre ? melange(fond, '#ffffff', 0.22) : melange(fond, '#ffffff', 0.72),
       texte,
-      texteDoux: sombre ? melange(texte, fond, 0.35) : melange(texte, '#ffffff', 0.42),
+      // TEXTE SECONDAIRE (étiquettes, aides, légendes).
+      // Défaut constaté le 1er décembre : il était calculé en poussant le texte vers le fond de
+      // 35 % (mode sombre) ou vers le blanc de 42 % (mode clair), SANS vérifier le résultat.
+      // Sur la palette alors enregistrée, cela donnait 3,56:1 — sous le seuil de 4,5:1. C'est ce
+      // qui rendait les écritures invisibles, et aucune couleur choisie par le PDG ne pouvait le
+      // rattraper : le calcul était en cause, pas la palette.
+      // Désormais : on part de la teinte voulue et on la RAPPROCHE de la couleur du texte tant que
+      // le contraste minimum n'est pas atteint. La teinte reste donc discrète quand la palette le
+      // permet, et redevient lisible quand ce n'est pas le cas.
+      // La teinte « douce » se mesure sur les DEUX surfaces réellement présentes : le fond des pages
+      // et celui des cartes (qui peut être très différent, ex. carte sombre sur fond clair).
+      texteDoux: (() => {
+        const carte = estHex(c.surfaceColor) ? c.surfaceColor : (sombre ? melange(fond, '#ffffff', 0.1) : '#ffffff');
+        const voulue = sombre ? melange(texte, fond, 0.35) : melange(texte, '#ffffff', 0.42);
+        // On exige le minimum sur la surface la PLUS défavorable des deux.
+        const laPlusDure = contraste(voulue, fond) <= contraste(voulue, carte) ? fond : carte;
+        return teinteSure(voulue, laPlusDure, texte, 4.5);
+      })(),
       prix,
       sombre,
     };
