@@ -35,6 +35,7 @@ async function etatSchema(pool) {
     if (!rows[0].t) {
       valeur = {
         ok: false, migration: 'absente',
+        versionAttendue: versionAttendue(), dernier: null,
         message: 'La base ne contient aucune migration : exécutez `npm run migrate`.',
       };
     } else {
@@ -51,7 +52,7 @@ async function etatSchema(pool) {
           message: `Schéma en retard : ${manquantes.length} migration(s) non appliquée(s) — exécutez \`npm run migrate\`. `
             + 'Les commandes et les pages publiques peuvent échouer tant que ce n’est pas fait.',
         }
-        : { ok: true, migration: 'à jour', dernier: derniere };
+        : { ok: true, migration: 'à jour', dernier: derniere, versionAttendue: versionAttendue() };
     }
   } catch (erreur) {
     // Base injoignable : c'est aussi un problème de santé, mais distinct d'un schéma en retard.

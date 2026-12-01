@@ -834,7 +834,12 @@ test('24.7 — un déploiement est identifiable : la santé dit la version ET la
   // Le service worker porte une version de cache propre à la 6.5 : sans cela, un navigateur déjà
   // servi par l’ancien cache garderait un espace marchand sans les rubriques QR public et Stocks.
   const sw = await client(base).get('/sw.js');
-  assert.match(sw.body, /md-v3/, 'le cache du service worker doit être versionné pour la 6.5');
+  // Le numéro exact n'est pas figé (il change à chaque livraison, c'est le but) ; ce qui est
+  // exigé, c'est qu'il soit présent, versionné, et IDENTIQUE à celui annoncé par /api/health.
+  assert.match(sw.body, /const VERSION = 'md-v\d+'/, 'le cache du service worker doit être versionné');
+  assert.ok(sante.body.data.cacheStatique, '/api/health doit annoncer la version du cache statique');
+  assert.ok(sw.body.includes(`const VERSION = '${sante.body.data.cacheStatique}'`),
+    `le cache annoncé (${sante.body.data.cacheStatique}) doit être celui réellement servi`);
   for (const fichier of ['/espace/qr.js', '/espace/stocks.js', '/qr-code.js']) {
     assert.ok(sw.body.includes(fichier), `${fichier} doit figurer dans le précache`);
   }

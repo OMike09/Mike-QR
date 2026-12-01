@@ -20,7 +20,20 @@ function registerPublicRoutes(app, { settings, config, pool, apparence = null })
         // Phase 6.5 : pouvoir répondre à « le colis est-il réellement en ligne ? ».
         // Sans ces trois champs, un déploiement réussi ne se distinguait pas d'un déploiement
         // resté en arrière : /api/health renvoyait la même chose depuis la phase 1.
-        phase: '6.5',
+        phase: '6.5', correction: '2026-12-01',
+        // Version du cache des fichiers statiques : c'est elle qui doit changer à chaque livraison,
+        // sinon le navigateur ressert les anciens CSS et JS (panne constatée deux fois).
+        cacheStatique: (() => {
+          try {
+            return (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'public', 'sw.js'), 'utf8')
+              .match(/const VERSION = '([^']+)'/) || [])[1] || null;
+          } catch { return null; }
+        })(),
+        // Le correctif du 2026-12-01 porte sur les verrous (020) et l'apparence par interface (021).
+        // Les trois champs ci-dessous sont AJOUTÉS à côté de `schema`, qui garde sa forme d'origine.
+        versionAttendue: schema.versionAttendue || null,
+        derniereMigration: schema.dernier ?? null,
+        migrationEnRetard: schema.ok === false,
         // Renseigné par Render (RENDER_GIT_COMMIT) : le commit effectivement déployé, s'il est connu.
         revision: String(process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '').slice(0, 12) || null,
         demarreLe: demarrageLe,
