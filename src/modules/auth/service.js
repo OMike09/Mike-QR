@@ -96,6 +96,9 @@ function createAuthService({ pool, sessions, config }) {
         suspended: 'Votre compte est suspendu. Contactez l’administrateur de la plateforme.',
         blocked: 'Votre compte est bloqué. Contactez l’administrateur de la plateforme.',
         archived: 'Ce compte n’existe plus. Contactez l’administrateur de la plateforme.',
+        // Statut introduit avec l'inscription autonome : l'administration a demandé une
+        // correction, le motif est transmis pour que le marchand sache EXACTEMENT quoi corriger.
+        correction: 'L’administration demande une correction de votre dossier. Le motif est indiqué ci-dessous : corrigez votre demande depuis la page d’inscription.',
       };
       const erreur = forbidden(messages[user.status] || 'Ce compte n’est pas actif.', `ACCOUNT_${user.status.toUpperCase()}`);
       erreur.details = { statut: user.status, motif: user.status_reason || '' };
@@ -172,7 +175,13 @@ function createAuthService({ pool, sessions, config }) {
     return rows.map((ligne) => ligne.permission_code);
   }
 
-  async function changePassword(userId, { currentPassword, newPassword, pin = false }) {
+  /**
+   * `sessionCouranteId` : la session d'où vient le changement. Elle est ÉPARGNÉE par la révocation,
+   * et un nouveau jeton lui est délivré (l'ancien est invalidé). Sans cela, changer son mot de passe
+   * imposé déconnectait l'utilisateur et le renvoyait à la page de connexion : il devait retaper son
+   * mot de passe à peine créé. L'exigence est l'« accès direct à l'espace ».
+   */
+  async function changePassword(userId, { currentPassword, newPassword, pin = false, sessionCouranteId = null }) {
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1 AND deleted_at IS NULL', [userId]);
     if (!rows.length) throw unauthorized();
     if (rows[0].password_hash && !(await verifyPassword(currentPassword, rows[0].password_hash))) {
@@ -183,8 +192,11 @@ function createAuthService({ pool, sessions, config }) {
     const hash = await hashPassword(newPassword);
     await pool.query('UPDATE users SET password_hash = $2, password_algo = $3, password_updated_at = now(), must_change_password = false WHERE id = $1',
       [userId, hash, pin ? 'bcrypt-pin6' : 'bcrypt']);
-    const revoked = await sessions.revokeAllForUser(userId, 'password_changed');
-    return { revokedSessions: revoked };
+    const revoked = await sessions.revokeAllSauf(userId, sessionCouranteId, 'password_changed');
+    // Le jeton de la session courante est remplacé : vol de cookie antérieur inutilisable, mais
+    // l'utilisateur reste dans son espace sans se reconnecter.
+    const nouveau = sessionCouranteId ? await sessions.remplacerJeton(sessionCouranteId) : null;
+    return { revokedSessions: revoked, nouveauJeton: nouveau };
   }
 
   /** Demande de réinitialisation : crée un jeton à usage unique. La réponse est toujours identique. */

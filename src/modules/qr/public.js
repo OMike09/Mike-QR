@@ -42,8 +42,8 @@ function createPublicQrService({ pool, config, audit }) {
   async function verifierMarchand(access, venueId) {
     const { rows } = await pool.query(
       `SELECT v.id, v.name, v.status, v.owner_id, u.status AS compte_statut,
-              (SELECT count(*)::int FROM merchant_activation_codes c
-                WHERE c.merchant_id = v.owner_id AND c.status = 'used') AS codes_utilises
+              -- Plus de QR d'activation (décision A) : la validation du compte en tient lieu.
+              (CASE WHEN u.status IN ('active', 'activated') THEN 1 ELSE 0 END)::int AS codes_utilises
          FROM venues v JOIN users u ON u.id = v.owner_id
         WHERE v.id = $1 AND v.deleted_at IS NULL`, [venueId]);
     if (!rows.length) throw notFound('Établissement introuvable.', 'VENUE_NOT_FOUND');
@@ -54,10 +54,10 @@ function createPublicQrService({ pool, config, audit }) {
       throw forbidden('Seul le marchand propriétaire de l’établissement peut générer son QR public.',
         'MERCHANT_QR_OWNER_ONLY');
     }
-    // Règle inchangée depuis la correction architecturale : pas d'activation, pas d'accès.
-    if (!['active', 'activated'].includes(venue.compte_statut) || venue.codes_utilises === 0) {
-      throw forbidden('Activez d’abord votre espace avec le QR remis par l’administration : '
-        + 'le QR public de votre établissement sera alors disponible.', 'MERCHANT_NOT_ACTIVATED');
+    // Décision A : un compte non validé n'accède à rien ; un compte validé n'a plus de QR à scanner.
+    if (!['active', 'activated'].includes(venue.compte_statut)) {
+      throw forbidden('Votre compte doit être validé par l’administration avant de générer '
+        + 'le QR public de votre établissement.', 'MERCHANT_NOT_ACTIVATED');
     }
     if (venue.status !== 'active') {
       throw forbidden('Votre établissement n’est pas actif : le QR public ne peut pas être généré.', 'VENUE_INACTIVE');

@@ -7,7 +7,7 @@ const { etatSchema } = require('../db/etat-schema');
 // Instant de démarrage du processus : un redéploiement le fait changer, une simple requête non.
 const demarrageLe = new Date().toISOString();
 
-function registerPublicRoutes(app, { settings, config, pool }) {
+function registerPublicRoutes(app, { settings, config, pool, apparence = null }) {
   app.get('/api/health', async () => {
     // « ok » ne veut plus dire « le processus répond » mais « la base est joignable ET à jour ».
     // Un schéma en retard renvoie 503 : la supervision, et non le client, voit le problème.
@@ -31,7 +31,13 @@ function registerPublicRoutes(app, { settings, config, pool }) {
   });
 
   // Ce que le navigateur peut afficher sans être connecté : nom, logo, couleurs, contact.
-  app.get('/api/public/settings', async () => ({ data: await settings.publicSettings() }));
+  app.get('/api/public/settings', async () => {
+    const données = await settings.publicSettings();
+    // Point 3 : les surcharges par interface voyagent avec la charte, pour que chaque écran
+    // s'habille comme le PDG l'a décidé. Aucune donnée personnelle n'y figure.
+    if (apparence) données.interfaces = await apparence.publiques();
+    return { data: données };
+  });
 }
 
 module.exports = { registerPublicRoutes };

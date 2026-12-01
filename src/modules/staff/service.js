@@ -45,7 +45,7 @@ const ACCORDABLES_EQUIPE = [
 
 const ROLES_LABEL = { venue_manager: 'Gérant général', waiter: 'Serveur', waitress: 'Serveuse' };
 
-function createStaffService({ pool }) {
+function createStaffService({ pool, quotas = null }) {
   const identifiantValide = (valeur) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(String(valeur || ''));
 
   /** Les droits maximum que `access` peut distribuer : ses propres droits, moins les interdits. */
@@ -159,6 +159,8 @@ function createStaffService({ pool }) {
     if (existant.length) throw conflict('Cet identifiant est déjà utilisé.', 'IDENTIFIER_TAKEN');
 
     return withTransaction(pool, async (client) => {
+      // Quota vérifié sous verrou : deux créations simultanées ne peuvent pas dépasser la limite.
+      if (quotas) await quotas.verifierPlace(client, venueId, role);
       const hash = await hashPassword(motDePasse);
       const { rows: utilisateur } = await client.query(
         `INSERT INTO users (username, display_name, phone, password_hash, status, must_change_password, locale)

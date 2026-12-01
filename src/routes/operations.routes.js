@@ -30,17 +30,17 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, audit, conf
   // Isolation : un établissement d'autrui est traité comme inexistant (404 uniforme, règle 04.2).
   const venueFor = (context, permission) => venues.getVenueOr404(context.auth?.access, context.params.venueId, permission);
   /**
-   * Verrou d'activation. Le PDG n'est pas concerné (il administre). Pour un établissement dont le
-   * propriétaire n'a pas utilisé son QR d'activation, TOUTE la gestion est fermée : la lecture
-   * aussi, pour que l'écran explique la situation au lieu d'afficher une liste trompeuse.
+   * Verrou de validation. Le PDG n'est pas concerné (il administre). Pour un établissement dont le
+   * compte propriétaire n'est pas validé, TOUTE la gestion est fermée : la lecture aussi, pour que
+   * l'écran explique la situation au lieu d'afficher une liste trompeuse.
+   * Décision A (point 6-A) : ce n'est plus le QR d'activation qui ouvre l'accès, mais la validation.
    */
   const exigerActivation = async (venue, context) => {
     if (context.auth?.access?.isPlatformAdmin) return;
     const { rows } = await app.pool.query(
-      `SELECT 1 FROM merchant_activation_codes c
-        WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`, [venue.owner_id]);
-    if (!rows.length) {
-      throw forbidden('Espace marchand non activé : le QR code d’activation délivré par l’administration n’a pas encore été utilisé.',
+      `SELECT u.status FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`, [venue.owner_id]);
+    if (!rows.length || !['active', 'activated'].includes(rows[0].status)) {
+      throw forbidden('Compte non validé : demandez la validation de votre établissement à l’administration.',
         'MERCHANT_NOT_ACTIVATED');
     }
   };

@@ -55,6 +55,14 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
     // Modifier un établissement exige la permission, même pour le propriétaire.
     if (!context.auth.access.can('venue.update')) throw require('../http/http').forbidden('Permission manquante : venue.update.', 'MISSING_PERMISSION');
     const body = context.body || {};
+    // Les couleurs appartiennent au PDG (point 3). L'ancienne route PATCH ignorait ces champs en
+    // silence : le marchand croyait avoir changé ses couleurs, rien ne changeait. On refuse
+    // désormais explicitement, comme le fait déjà la modification depuis l'espace marchand.
+    if (body.colors !== undefined || body.couleurs !== undefined || body.theme !== undefined) {
+      throw require('../http/http').forbidden(
+        'Les couleurs de la plateforme sont définies par l’administrateur général. '
+        + 'Vous gardez votre logo, vos photos et les informations de votre établissement.', 'ADMIN_ONLY_COLORS');
+    }
     const fields = [];
     const values = [venue.id];
     for (const [key, column] of [['name', 'name'], ['description', 'description'], ['phone', 'phone'], ['address', 'address'], ['city', 'city']]) {
@@ -77,12 +85,8 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
   // ---------------------------------------------------------------- tables
   app.post('/api/venues/:venueId/tables', async (context) => {
     const venue = await venues.getVenueOr404(context.auth?.access, context.params.venueId, 'tables.manage');
-    const { rows: activation } = await context.app.pool.query(
-      `SELECT 1 FROM merchant_activation_codes c WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`,
-      [venue.owner_id]);
-    if (!activation.length) {
-      throw forbidden('Espace marchand non activé : aucun QR de table ne peut être créé avant l’activation.', 'MERCHANT_NOT_ACTIVATED');
-    }
+    // Décision A : la création de tables ne dépend plus d'un QR d'activation (il n'en existe plus).
+    // Le contrôle des droits `tables.manage` et l'état de l'établissement restent, eux, en place.
     const table = await tables.create(venue.id, context.body || {});
     await audit.record({ actor: actor(context), venueId: venue.id, action: 'table.created', entityType: 'service_point',
       entityId: table.id, summary: `${table.label} créée (numéro ${table.number} fourni par le serveur).`, ip: context.ip, requestId: context.requestId });

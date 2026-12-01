@@ -335,7 +335,8 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
     })();
     return { data: {
       compte: { id: utilisateur.userId, nom: utilisateur.displayName, roles: utilisateur.roles,
-        statut: utilisateur.status },
+        statut: utilisateur.status,
+        motDePasseProvisoire: Boolean(utilisateur.mustChangePassword) },
       etablissement: etablissement && { id: etablissement.id, name: etablissement.name, slug: etablissement.slug },
       permissions: [...utilisateur.permissions].sort(),
       peut: {

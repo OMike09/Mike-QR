@@ -69,10 +69,18 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
       `SELECT c.status, c.public_code, c.expires_at FROM merchant_activation_codes c
         WHERE c.merchant_id = $1 ORDER BY c.created_at DESC LIMIT 1`, [access.userId]);
     const code = activation[0] || null;
-    const active = access.status === 'activated' && code?.status === 'used';
+    // Décision A : plus de QR d'activation exigé. L'espace s'ouvre dès que l'administration a
+    // validé le compte ET l'établissement. Les anciens codes restent lisibles (aucune donnée
+    // supprimée) mais ne conditionnent plus l'accès.
+    const active = ['active', 'activated'].includes(access.status);
     return {
       data: {
-        compte: { statut: access.status, motif: access.statusReason || '' },
+        // `motDePasseProvisoire` : l'écran doit SAVOIR qu'il doit réclamer un nouveau mot de passe
+        // avant tout usage. Sans ce drapeau, l'espace s'ouvrait sur les rubriques et l'utilisateur
+        // ne comprenait pas pourquoi chaque action était refusée.
+        compte: { statut: access.status, motif: access.statusReason || '',
+          motDePasseProvisoire: Boolean(access.mustChangePassword),
+          nom: access.displayName },
         etablissement: etablissement && {
           id: etablissement.id, name: etablissement.name, status: etablissement.status,
           statusMotif: etablissement.status_reason || '', type: etablissement.venue_type,
@@ -84,7 +92,7 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
           etat: code ? code.status : 'aucun',
           expiresAt: code?.expires_at || null,
           message: active
-            ? 'Espace activé : vous pouvez gérer votre établissement et créer vos QR codes de table.'
+            ? 'Compte validé : vous pouvez gérer votre établissement et créer vos QR codes de table.'
             : (code && code.status === 'pending'
               ? 'Votre QR code d’activation a été délivré : scannez-le pour ouvrir votre espace.'
               : code && code.status === 'revoked'

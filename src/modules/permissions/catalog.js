@@ -20,6 +20,9 @@ const PERMISSIONS = [
   'managers.view', 'managers.create', 'managers.edit', 'managers.suspend', 'managers.permissions',
   'qr.view_all', 'stats.view_platform', 'announcements.manage', 'audit.view', 'support.manage',
   'settings.branding', 'settings.general',
+  // Phase 6.5 — contrôle des comptes, quotas de personnel, QR public, stocks.
+  'accounts.view', 'accounts.edit', 'accounts.reset_password', 'accounts.suspend',
+  'staff.quotas', 'qr.public_revoke', 'stock.view', 'stock.adjust',
 ];
 
 module.exports = { PERMISSIONS };

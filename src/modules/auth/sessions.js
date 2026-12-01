@@ -50,6 +50,29 @@ function createSessionService({ pool, config }) {
     return rowCount > 0;
   }
 
+  /**
+   * Révocation de toutes les sessions SAUF une. Sert au changement de mot de passe : les autres
+   * appareils sont déconnectés (le mot de passe a changé), celui depuis lequel l'utilisateur vient
+   * d'agir reste ouvert — mais son jeton est remplacé juste après par `remplacerJeton`.
+   */
+  async function revokeAllSauf(userId, saufId, reason = 'password_changed') {
+    const { rowCount } = await pool.query(
+      `UPDATE sessions SET revoked_at = now(), revoked_reason = $2
+        WHERE user_id = $1 AND revoked_at IS NULL AND id IS DISTINCT FROM $3::uuid`,
+      [userId, reason, saufId]);
+    return rowCount;
+  }
+
+  /** Nouveau jeton opaque pour une session conservée : un cookie volé avant le changement meurt. */
+  async function remplacerJeton(sessionId) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    const { rows } = await pool.query(
+      `UPDATE sessions SET token_hash = $2, last_seen_at = now(),
+              idle_expires_at = LEAST(now() + ($3 || ' minutes')::interval, absolute_expires_at)
+        WHERE id = $1 AND revoked_at IS NULL RETURNING id`, [sessionId, sha256(token), config.sessionIdleMinutes]);
+    return rows.length ? token : null;
+  }
+
   async function revokeAllForUser(userId, reason = 'password_changed') {
     const { rowCount } = await pool.query(
       'UPDATE sessions SET revoked_at = now(), revoked_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL',
@@ -76,7 +99,7 @@ function createSessionService({ pool, config }) {
     return rowCount;
   }
 
-  return { COOKIE, create, verify, revoke, revokeAllForUser, setCookie, clearCookie, purgeExpired, sha256 };
+  return { COOKIE, create, verify, revoke, revokeAllForUser, revokeAllSauf, remplacerJeton, setCookie, clearCookie, purgeExpired, sha256 };
 }
 
 module.exports = { createSessionService, sha256 };

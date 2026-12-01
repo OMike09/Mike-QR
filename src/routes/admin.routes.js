@@ -9,7 +9,7 @@
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
 function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
-  publicQr = null, stock = null }) {
+  publicQr = null, stock = null, apparence = null }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
   // compte (et la déconnexion) reste possible. Le contrôle est ici, côté serveur : l'interface
   // ne peut pas le contourner.
@@ -138,7 +138,10 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     changerMotDePasseDAbord(context);
     const access = need(context, 'merchants.view');
     const cible = context.body?.status;
-    const permission = { active: 'merchants.validate', refused: 'merchants.refuse', suspended: 'merchants.suspend', pending: 'merchants.validate' }[cible];
+    // `correction` : demander une précision au marchand. C'est un geste de validation (on ne
+    // refuse pas), donc la même permission que la validation.
+    const permission = { active: 'merchants.validate', refused: 'merchants.refuse', suspended: 'merchants.suspend',
+      pending: 'merchants.validate', correction: 'merchants.validate' }[cible];
     if (!permission) throw badRequest('Statut invalide.');
     if (!access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
     const resultat = await merchants.changeStatus({
@@ -337,6 +340,57 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     const changes = corps.values && typeof corps.values === 'object' ? corps.values : corps;
     return { data: await settings.update({ changes, access: context.auth.access,
       actor: actor(context), requestId: context.requestId }) };
+  });
+
+  // ------------------------------------------------------------------ apparence par interface (point 3)
+  // Le PDG seul personnalise : les permissions « settings.branding » ne suffisent pas à changer
+  // l'apparence d'une autre interface que celle qu'il administre.
+  const peutApparence = (context) => Boolean(context.auth && (context.auth.access.isPlatformAdmin
+    || context.auth.access.can('settings.branding')));
+
+  app.get('/api/admin/apparence', async (context) => {
+    changerMotDePasseDAbord(context);
+    if (!context.auth) throw unauthorized();
+    if (!peutApparence(context)) throw forbidden('Permission manquante : personnaliser l’application.', 'MISSING_PERMISSION');
+    return { data: {
+      catalogue: apparence.catalogue(),
+      interfaces: await apparence.publiques(),
+      // Valeurs par défaut de la charte : « Annuler » et « Rétablir » y reviennent.
+      globales: await settings.publicSettings(),
+    } };
+  });
+
+  app.put('/api/admin/apparence/:interface', async (context) => {
+    changerMotDePasseDAbord(context);
+    if (!context.auth) throw unauthorized();
+    // Les couleurs de la plateforme sont une décision du PDG (règle déjà tenue par les
+    // paramètres). Un gestionnaire peut CONSULTER l'apparence, pas la modifier.
+    if (!context.auth.access.isPlatformAdmin) {
+      throw forbidden('Seul le PDG définit l’apparence de la plateforme.', 'ADMIN_ONLY_APPEARANCE');
+    }
+    const corps = context.body || {};
+    // `portee` : 'interface' (défaut) ou 'toutes'. Rien n'est appliqué avant cet appel : l'écran
+    // ne fait que prévisualiser.
+    const portee = corps.portee === 'toutes' ? 'toutes' : 'interface';
+    const resultat = await apparence.enregistrer({
+      interfaceCle: context.params.interface, changements: corps.changements || {},
+      portee, actor: actor(context),
+    });
+    await audit.record({ actor: actor(context), action: 'appearance.applied', entityType: 'apparence',
+      entityId: null, summary: portee === 'toutes'
+        ? 'Apparence appliquée à toute l’application.'
+        : `Apparence appliquée à l’interface « ${context.params.interface} ».`,
+      after: corps.changements || {}, ip: context.ip, requestId: context.requestId });
+    return { data: resultat };
+  });
+
+  app.delete('/api/admin/apparence/:interface', async (context) => {
+    changerMotDePasseDAbord(context);
+    if (!context.auth) throw unauthorized();
+    if (!context.auth.access.isPlatformAdmin) {
+      throw forbidden('Seul le PDG définit l’apparence de la plateforme.', 'ADMIN_ONLY_APPEARANCE');
+    }
+    return { data: await apparence.retablir({ interfaceCle: context.params.interface, actor: actor(context) }) };
   });
 
   // ------------------------------------------------------------------ comptes et sessions (phase 1 conservée)

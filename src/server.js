@@ -33,6 +33,7 @@ const { createStockService } = require('./modules/catalog/stock');
 const { creerQuotasService } = require('./modules/staff/quotas');
 const { createAnnouncementService } = require('./modules/admin/announcements');
 const { createSettingsService } = require('./modules/admin/settings');
+const { createApparenceService } = require('./modules/admin/apparence');
 const { createActivityService } = require('./modules/admin/activity');
 const { createStatsService } = require('./modules/admin/stats');
 const { createQrDirectory } = require('./modules/admin/qr-directory');
@@ -42,6 +43,7 @@ const { createMerchantWorkspace } = require('./modules/merchant/workspace');
 const { registerMerchantRoutes } = require('./routes/merchant.routes');
 const { createActivationService } = require('./modules/activation/service');
 const { registerActivationRoutes } = require('./routes/activation.routes');
+const { registerDemandesRoutes } = require('./routes/demandes.routes');
 
 function createApplication({ pool }) {
   const app = new App({
@@ -74,6 +76,8 @@ function createApplication({ pool }) {
   const publicQr = createPublicQrService({ pool, config, audit });
   const announcements = createAnnouncementService({ pool });
   const settings = createSettingsService({ pool });
+  // Point 3 : personnalisation par interface (couleurs + formes), appliquée seulement sur validation.
+  const apparence = createApparenceService({ pool, settings });
   const activity = createActivityService({ pool });
   const stats = createStatsService({ pool });
   const qrDirectory = createQrDirectory({ pool });
@@ -101,7 +105,11 @@ function createApplication({ pool }) {
     if (context.auth?.access?.mustChangePassword) {
       const libres = new Set(['/api/auth/me', '/api/auth/change-password', '/api/auth/logout',
         '/api/auth/login', '/api/auth/session']);
-      const gestesQuotidiens = /^\/api\/(equipe|venues\/[^/]+\/(orders|tables|qr-codes|stocks|products|categories))/.test(context.path);
+      // GESTES QUOTIDIENS : ce dont un écran de travail a besoin pour s'OUVRIR et fonctionner.
+      // `/api/merchant/state` et `/api/merchant/me` manquaient ici : l'espace marchand recevait 403
+      // au démarrage et affichait « Espace indisponible », sans aucun accès au formulaire de
+      // changement de mot de passe — l'utilisateur était bloqué sans issue (reproduit en recette).
+      const gestesQuotidiens = /^\/api\/(equipe|merchant\/(state|me)|venues\/[^/]+\/(orders|tables|qr-codes|stocks|products|categories))/.test(context.path);
       if (context.path.startsWith('/api/') && !libres.has(context.path) && !gestesQuotidiens) {
         // 403 + code dédié : contrat déjà en place depuis la phase 2 (test 11.14), que l'interface
         // sait interpréter. On ne change pas le statut, on étend seulement la PORTÉE du contrôle à
@@ -141,7 +149,9 @@ function createApplication({ pool }) {
     }
   });
 
-  registerPublicRoutes(app, { settings, config, pool });
+  registerPublicRoutes(app, { settings, config, pool, apparence });
+  // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
+  registerDemandesRoutes(app, { merchants, audit });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, audit, config, publicQr, stock });
@@ -151,7 +161,7 @@ function createApplication({ pool }) {
   registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock });
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
-  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
+  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config, apparence,
     accounts, publicQr, stock });
   registerAccountsRoutes(app, { accounts });
   // QR d'activation : routes d'administration + routes publiques (scan du marchand).

@@ -11,7 +11,8 @@
 const { badRequest, conflict, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
 
-const STATUTS = new Set(['pending', 'active', 'refused', 'suspended']);
+// `correction` : l'administration demande une précision au marchand sans refuser son dossier.
+const STATUTS = new Set(['pending', 'active', 'refused', 'suspended', 'correction']);
 
 function createMerchantService({ pool }) {
   /**
@@ -95,7 +96,7 @@ function createMerchantService({ pool }) {
   /** Change le statut d'un marchand et journalise l'opération, dans une seule transaction. */
   async function changeStatus({ merchantId, status, reason = '', actor, requestId = '', ip = '' }) {
     if (!STATUTS.has(status)) throw badRequest(`Statut inconnu : ${status}.`);
-    if ((status === 'refused' || status === 'suspended') && String(reason).trim().length < 4) {
+    if ((status === 'refused' || status === 'suspended' || status === 'correction') && String(reason).trim().length < 4) {
       throw badRequest('Un motif est obligatoire pour ce statut.', 'REASON_REQUIRED');
     }
     return withTransaction(pool, async (client) => {
@@ -149,6 +150,7 @@ function createMerchantService({ pool }) {
       const libelles = {
         active: avant.status === 'suspended' ? 'réactivé' : 'validé',
         refused: 'refusé', suspended: 'suspendu', pending: 'remis en attente de validation',
+        correction: 'mis en correction (une précision est demandée au marchand)',
       };
       await client.query(
         `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, before_data, after_data, request_id)

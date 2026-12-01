@@ -30,16 +30,18 @@ function contraste(a, b) {
 const DEFAUTS = {
   'brand.name': 'MikeDigital',
   'brand.logo_url': '/icons/icone.svg',
-  'brand.accent_color': '#f59e0b',
-  'brand.background_color': '#0f172a',
-  'brand.price_color': '#dc2626',
+  // PALETTE PAR DÉFAUT (intervention complémentaire §2). Source unique de vérité : public/palette.css.
+  // Tant que le PDG n'a rien personnalisé, c'est CETTE palette que voit l'utilisateur.
+  'brand.accent_color': '#0F766E',
+  'brand.background_color': '#F5F7F4',
+  'brand.price_color': '#123C32',
   // Phase 6.5 : quatre teintes supplémentaires, réglables par le PDG (elles existaient en base
   // depuis la migration 014, mais n'étaient pas déclarées ici — donc invisibles et non validées).
-  'brand.surface_color': '#16223a',
-  'brand.text_color': '#f8fafc',
-  'brand.heading_color': '#ffffff',
-  'brand.notification_color': '#22c55e',
-  'brand.charte_version': 1,
+  'brand.surface_color': '#FFFFFF',
+  'brand.text_color': '#1F2937',
+  'brand.heading_color': '#123C32',
+  'brand.notification_color': '#D6A84F',
+  'brand.charte_version': 4,
   'contact.email': 'contact@mikedigital.com',
   'contact.phone': '',
   'contact.address': '',
@@ -123,6 +125,9 @@ function createSettingsService({ pool }) {
       if (ratioFondAccent < 1.5) {
         throw badRequest(`Cette couleur d’accent se confond avec la couleur de fond (contraste ${ratioFondAccent}:1, minimum 1.5:1).`, 'LOW_CONTRAST');
       }
+      // Note : on n'exige PAS ici un contraste accent/carte de 3:1. L'accent sert surtout de FOND
+      // de bouton, avec un texte choisi automatiquement pour rester lisible (or sur blanc, par
+      // exemple, reste un choix valide). Exiger 3:1 rejetterait la palette validée elle-même.
       const ratioFond = contraste(fond, '#ffffff');
       if (ratioFond < 1.2 && contraste(fond, '#111827') < 1.2) {
         throw badRequest('Cette couleur de fond ne se distingue ni du blanc ni du noir : choisissez une teinte plus marquée.', 'LOW_CONTRAST');
@@ -163,7 +168,9 @@ function createSettingsService({ pool }) {
     await pool.query(
       `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, after_data, request_id)
        VALUES ($1,$2,$3,'settings.updated','platform_setting','',$4,$5::jsonb,$6)`,
-      [actor.userId, actor.displayName, (actor.roles || []).join(''),
+      // `actor.displayName` est OBLIGATOIRE (colonne NOT NULL). Un appel interne sans acteur
+      // nommé ne doit pas faire échouer un réglage : on retombe sur un libellé explicite.
+      [actor.userId || null, actor.displayName || 'Administrateur général', (actor.roles || []).join(''),
         `Paramètres modifiés : ${entrees.map(([cle]) => cle).join(', ')}.`, JSON.stringify(changes), requestId]);
     return resultat;
   }

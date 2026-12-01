@@ -64,15 +64,20 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
   app.post('/api/auth/change-password', async (context) => {
     if (!context.auth) throw unauthorized();
     const { currentPassword, newPassword } = context.body || {};
-    const result = await auth.changePassword(context.auth.access.userId, { currentPassword, newPassword });
+    const result = await auth.changePassword(context.auth.access.userId,
+      { currentPassword, newPassword, sessionCouranteId: context.auth.session?.id || null });
     await audit.record({
       actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles },
       action: 'auth.password_changed', entityType: 'user', entityId: context.auth.access.userId,
       summary: `Mot de passe changé ; ${result.revokedSessions} session(s) révoquée(s).`,
       ip: context.ip, requestId: context.requestId,
     });
-    sessions.clearCookie(context);
-    return { data: { ok: true, revokedSessions: result.revokedSessions } };
+    // La session courante survit au changement (jeton remplacé) : l'utilisateur entre directement
+    // dans son espace, il ne retape pas le mot de passe qu'il vient de choisir. Les AUTRES sessions
+    // sont révoquées, et un cookie volé avant le changement ne vaut plus rien.
+    if (result.nouveauJeton) sessions.setCookie(context, result.nouveauJeton);
+    else sessions.clearCookie(context);
+    return { data: { ok: true, revokedSessions: result.revokedSessions, sessionConservee: Boolean(result.nouveauJeton) } };
   });
 
   app.post('/api/auth/password-reset/request', async (context) => {

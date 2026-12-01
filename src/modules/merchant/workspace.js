@@ -69,29 +69,19 @@ function createMerchantWorkspace({ pool, media }) {
     if (access.status !== 'active' && access.status !== 'activated') {
       throw forbidden('Votre compte doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
     }
-    const { rows } = await pool.query(
-      `SELECT 1 FROM merchant_activation_codes c
-        WHERE c.merchant_id = $1 AND c.status = 'used'
-          AND (c.venue_id = $2 OR c.venue_id IS NULL)
-        LIMIT 1`, [access.userId, venue.id]);
-    if (!rows.length || access.status !== 'activated') {
-      throw forbidden('Activez votre espace avec le QR code remis par l’administration avant de gérer votre établissement.',
-        'MERCHANT_NOT_ACTIVATED');
-    }
+    // Décision A (point 6-A) : aucun QR d'activation n'est plus délivré. Le propriétaire dont le
+    // compte est validé gère son établissement ; il n'y a plus de second verrou à franchir.
     if (venue.status !== 'active') {
       throw forbidden('Votre établissement doit être validé avant d’accéder à cette rubrique.', 'VENUE_NOT_ACTIVE');
     }
     return venue;
   }
 
-  /** Vrai si ce marchand a activé son espace (utilisé par les écrans d'état, jamais par erreur). */
+  /** Vrai si ce marchand a un espace utilisable (compte et établissement validés). */
   async function estActive(access) {
     const venue = await etablissementDe(access);
-    const { rows } = await pool.query(
-      `SELECT 1 FROM merchant_activation_codes c WHERE c.merchant_id = $1 AND c.status = 'used' LIMIT 1`,
-      [access.userId]);
-    return { active: access.status === 'activated' && rows.length > 0, venue,
-      compte: access.status };
+    const compteValide = ['active', 'activated'].includes(access.status);
+    return { active: compteValide && venue?.status === 'active', venue, compte: access.status };
   }
 
   // ------------------------------------------------------------------ tableau de bord
