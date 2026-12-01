@@ -65,12 +65,39 @@ window.APP = (() => {
     });
   }
 
+  /**
+   * Familles du profil courant.
+   * Attention : ESPACE désigne l'INTERFACE ouverte (/espace/ ou /equipe/), pas le métier de la
+   * personne. Un gérant se connecte sur /espace/ et se voit proposer les rubriques de son rôle :
+   * c'est donc la présence des rubriques de direction qui décide, et non l'URL.
+   */
+  function famillesDuProfil(visibles) {
+    if (!window.FAMILLES || !window.grouperEnFamilles) return null;
+    const cles = new Set((visibles || []).map((r) => r.cle));
+    const direction = ['produits', 'categories', 'etablissement', 'equipe'].some((c) => cles.has(c));
+    return window.FAMILLES[direction ? 'marchand' : 'equipe'];
+  }
+
   function construireMenu() {
     RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
-    menu.innerHTML = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu).map((rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}">${ICONE}<span>${echapper(rubrique.titre)}</span>
-        ${rubrique.cle === 'commandes' && etat.compteurs && etat.compteurs.nouvelles ? `<span class="puce-nombre">${etat.compteurs.nouvelles}</span>` : ''}</a>`).join('')
+    const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
+    const familles = famillesDuProfil(visibles);
+    const ligne = (rubrique) => `
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>
+        ${rubrique.cle === 'commandes' && etat.compteurs && etat.compteurs.nouvelles ? `<span class="puce-nombre">${etat.compteurs.nouvelles}</span>` : ''}</a>`;
+    // §7 : le menu est regroupé en familles. Un écran non déclaré n'est jamais perdu (famille « Autres »).
+    let htmlMenu;
+    if (familles) {
+      const groupes = window.grouperEnFamilles(visibles, familles);
+      const connues = new Set(familles.flatMap((f) => f.vues));
+      htmlMenu = groupes.map((groupe) => `<div class="famille"><div class="famille-titre">${echapper(groupe.titre)}</div>`
+        + groupe.rubriques.map((r) => ligne({ ...r, famille: connues.has(r.cle) ? groupe.cle : null })).join('')
+        + '</div>').join('');
+    } else {
+      htmlMenu = visibles.map(ligne).join('');
+    }
+    menu.innerHTML = htmlMenu
       + '<div class="separateur"></div>'
       + `<button class="bouton discret" type="button" id="deconnexion" style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
@@ -204,30 +231,20 @@ window.APP = (() => {
         classe: 'erreur',
       },
     };
-    // Cas nouveau (correction du 30/11) : le compte est validé mais le QR d'activation n'a pas
-    // encore été utilisé. Le message doit dire EXACTEMENT quoi faire, pas « attendez ».
-    const activation = etat.activation || {};
-    // « activated » = QR utilisé (accès ouvert) ; « active » sans QR = attente d'activation.
-    const enAttenteActivation = ['active', 'activated'].includes(statut) && !activation.active;
-    const texte = enAttenteActivation ? {
-      titre: 'Votre espace attend son QR d’activation',
-      texte: activation.message || 'Scannez le QR code d’activation remis par l’administration, puis saisissez le code secret qui l’accompagne.',
-      classe: 'avertissement',
-      activation: true,
-    } : (textes[statut] || textes.pending);
+    // Le QR d'activation a été RETIRÉ (décision A) : un compte validé n'attend plus de QR. S'il
+    // n'a pas d'établissement, c'est un rattachement qui manque, et le message doit le dire ainsi.
+    const texte = textes[statut] || textes.pending;
+    const sansEtablissement = ['active', 'activated'].includes(statut) && !etat.etablissement;
     document.getElementById('demarrage').innerHTML = `
       <div class="marque" style="margin-bottom:20px">${ICONE} Mike Digital · Espace marchand</div>
       <div class="carte-publique">
         <h1>${echapper(texte.titre)}</h1>
         <div class="message ${texte.classe}">${echapper(texte.texte)}</div>
-        ${texte.activation ? `<div class="separation"></div>
-        <p style="font-weight:600;margin-bottom:6px">Comment activer</p>
-        <ol style="margin:0 0 14px 20px;padding:0;font-size:.95rem">
-          <li>Scannez le QR code remis par l’administration.</li>
-          <li>Saisissez le code secret qui l’accompagne (8 chiffres).</li>
-          <li>Indiquez le mot de passe de votre compte.</li>
-        </ol>
-        <a class="bouton" href="/activation">Saisir mon code d’activation</a>` : ''}
+        ${sansEtablissement ? `<div class="separation"></div>
+        <p style="font-weight:600;margin-bottom:6px">Que faire maintenant</p>
+        <p style="margin:0 0 10px">Votre compte est validé, mais aucun établissement n’y est encore rattaché.
+          Demandez à l’administration de rattacher votre établissement à ce compte. Aucun QR code n’est
+          nécessaire : vous vous connectez avec votre identifiant et votre mot de passe.</p>` : ''}
         <div class="ligne-info"><dt>Établissement</dt><dd>${echapper(etab.name || '—')}</dd></div>
         <div class="ligne-info"><dt>Statut</dt><dd>${echapper((UI.STATUTS[statut] || {}).libelle || statut)}</dd></div>
         ${motif ? `<div class="ligne-info"><dt>Motif communiqué</dt><dd>${echapper(motif)}</dd></div>` : ''}
@@ -279,6 +296,18 @@ window.APP = (() => {
     // de l'application et doit être aux mêmes couleurs que le reste.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
 
+    // Mot de passe provisoire : on demande le nouveau AVANT toute autre chose, y compris avant
+    // l'écran d'état. Un compte sans accès ouvert doit lui aussi changer son mot de passe : sinon
+    // il verrait l'écran d'activation au lieu de l'écran de changement, et resterait bloqué.
+    if (donnees.compte && donnees.compte.motDePasseProvisoire) {
+      demarrage.hidden = false;
+      await MDP_IMPOSE.afficher(demarrage, {
+        nom: donnees.compte.nom || '',
+        refaire: () => demarrer(),
+      });
+      return;
+    }
+
     if (!etat.acces) {
       demarrage.hidden = false;
       ecranEtat();
@@ -287,6 +316,7 @@ window.APP = (() => {
 
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
+
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
     construireMenu();
@@ -312,6 +342,16 @@ window.APP = (() => {
       return;
     }
     etat.compte = { ...donnees.compte, peut: donnees.peut, permissions: donnees.permissions };
+    // Mot de passe provisoire : avant l'écran « aucun établissement », sinon un serveur ou un gérant
+    // pas encore rattaché resterait bloqué sur ce message sans jamais pouvoir changer son mot de passe.
+    if (donnees.compte && donnees.compte.motDePasseProvisoire) {
+      demarrage.hidden = false;
+      await MDP_IMPOSE.afficher(demarrage, {
+        nom: donnees.compte.nom || '',
+        refaire: () => demarrer(),
+      });
+      return;
+    }
     etat.etablissement = donnees.etablissement;
     etat.droitsFrais = true;
     if (!etat.etablissement) {

@@ -200,7 +200,8 @@ window.Vues = (() => {
   }
 
   /**
-   * Création d'un marchand : une fiche simple, puis le QR d'activation dans la foulée.
+   * Création d'un marchand par un gestionnaire autorisé (voie B de la décision). Le compte est
+   * créé avec un mot de passe provisoire que le marchand devra changer : plus aucun QR.
    * Le gestionnaire doit détenir merchants.validate ; le serveur le vérifie de toute façon.
    */
   function formulaireNouveauMarchand() {
@@ -212,7 +213,8 @@ window.Vues = (() => {
     boite.innerHTML = `
       <form class="modale-corps" id="form-nouveau-marchand">
         <h2>Nouveau marchand</h2>
-        <p class="aide">Le compte est créé « en attente d’activation ». Le QR d’activation est généré juste après.</p>
+        <p class="aide">Le compte est créé immédiatement utilisable. Vous remettez le mot de passe
+          provisoire au marchand : il devra en choisir un nouveau à sa première connexion.</p>
         <div class="duo">
           <label class="champ"><span>Nom du responsable *</span><input name="displayName" required minlength="3" maxlength="80" autocomplete="name"></label>
           <label class="champ"><span>Téléphone</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="07 07 00 00 00"></label>
@@ -226,8 +228,8 @@ window.Vues = (() => {
           <label class="champ"><span>Ville</span><input name="city" maxlength="60" value="Abidjan"></label>
         </div>
         <label class="champ"><span>Mot de passe initial *</span>
-          <input name="password" type="password" required minlength="10" autocomplete="new-password">
-          <small>10 caractères minimum, une lettre et un chiffre. Le marchand pourra le changer.</small></label>
+          <input name="password" type="password" required minlength="12" autocomplete="new-password">
+          <small>12 caractères minimum, avec au moins trois types de caractères. Le marchand devra le changer à sa première connexion.</small></label>
         <p class="message" id="message-nouveau" role="alert"></p>
         <div class="modale-actions">
           <button type="button" class="secondaire" data-fermer>Annuler</button>
@@ -246,8 +248,8 @@ window.Vues = (() => {
       try {
         const cree = await API.post('/api/admin/merchants', donnees);
         boite.remove();
-        // Le marchand est créé : on ouvre sa fiche, où le QR d'activation s'obtient en un clic.
-        // Enchaînement : on ouvre sa fiche, où le bouton de génération est prêt.
+        // Le marchand est créé : on ouvre sa fiche. Aucun QR ne s'y trouve plus : l'accès se fait
+        // par identifiant et mot de passe, le compte étant déjà actif.
         window.location.hash = `#/marchands-fiche/${cree.id}`;
       } catch (erreur) {
         message(document.getElementById('message-nouveau'), erreur.message, 'erreur');
@@ -258,90 +260,10 @@ window.Vues = (() => {
     boite.showModal();
   }
 
-  /**
-   * Affichage du code fraîchement généré : le code public, le code secret et le code de secours.
-   * C'est le SEUL moment où ils sont visibles. Rien n'est écrit dans le journal du navigateur.
-   */
-  function afficherCodeGenere(marchand, donnees) {
-    const existante = document.getElementById('modale-activation-code');
-    if (existante) existante.remove();
-    const boite = document.createElement('dialog');
-    boite.id = 'modale-activation-code';
-    boite.className = 'modale modale-large';
-    // Mise en page volontairement en colonne et en styles locaux : le QR ne doit jamais
-    // chevaucher les codes, quelle que soit la largeur de l'écran.
-    boite.innerHTML = `
-      <div class="modale-corps" style="max-width:640px">
-        <h2>QR d’activation de ${echapper(marchand)}</h2>
-        <p><strong>Notez ces deux codes maintenant :</strong> le code secret ne sera plus jamais affiché.
-          Remettez le QR au marchand et le code secret par un autre moyen (SMS, de vive voix).</p>
-        <div style="display:flex;justify-content:center;margin:14px 0">
-          <div style="width:200px;max-width:60%;background:#fff;padding:10px;border-radius:12px;border:1px solid var(--bord)">
-            <div style="width:100%">${donnees.qrSvg || ''}</div>
-          </div>
-        </div>
-        <div class="champ"><span>Code public (dans le QR)</span>
-          <input readonly value="${echapper(donnees.publicCode)}" class="mono"
-                 style="font-size:1.15rem;letter-spacing:.12em;text-align:center"></div>
-        <div class="champ"><span>Code secret (à saisir après le scan)</span>
-          <input readonly value="${echapper(donnees.secours)}" class="mono"
-                 style="font-size:1.5rem;letter-spacing:.3em;text-align:center"></div>
-        <div class="champ"><span>Jeton de sécurité (autre forme du même code)</span>
-          <input readonly value="${echapper(donnees.token)}" class="mono" style="font-size:.7rem"></div>
-        <p class="aide">Lien d’activation : <span class="mono">${echapper(donnees.url)}</span><br>
-          Valable jusqu’au ${dateHeure(donnees.expiresAt)}.</p>
-        <div class="actions-fiche">
-          <button type="button" class="secondaire" data-copie="public">Copier le code public</button>
-          <button type="button" class="secondaire" data-copie="secret">Copier le code secret</button>
-          <button type="button" class="principal" data-fermer>J’ai noté les codes</button>
-        </div>
-      </div>`;
-    document.body.appendChild(boite);
-    // Le SVG du serveur a une largeur fixe : on le rend fluide dans son cadre.
-    boite.querySelectorAll('svg').forEach((image) => {
-      image.style.width = '100%'; image.style.height = 'auto'; image.style.display = 'block';
-    });
-    boite.querySelector('[data-fermer]').onclick = () => boite.remove();
-    boite.querySelector('[data-copie="public"]').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(donnees.publicCode);
-        boite.querySelector('[data-copie="public"]').textContent = 'Code public copié ✓';
-      } catch (_) { boite.querySelector('[data-copie="public"]').textContent = 'Copie impossible : notez-le'; }
-    };
-    boite.querySelector('[data-copie="secret"]').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(donnees.secours);
-        boite.querySelector('[data-copie="secret"]').textContent = 'Code secret copié ✓';
-      } catch (_) { boite.querySelector('[data-copie="secret"]').textContent = 'Copie impossible : notez-le'; }
-    };
-    boite.showModal();
-  }
-
-  /** QR seul, en grand, pour l'impression : le code secret n'y figure jamais. */
-  function afficherQrActivation(marchand, qr) {
-    const existante = document.getElementById('modale-activation-qr');
-    if (existante) existante.remove();
-    const boite = document.createElement('dialog');
-    boite.id = 'modale-activation-qr';
-    boite.className = 'modale';
-    boite.innerHTML = `
-      <div class="modale-corps">
-        <h2>QR d’activation — ${echapper(marchand)}</h2>
-        <div style="width:300px;max-width:100%;margin:12px auto;background:#fff;padding:14px;border-radius:14px">${qr.svg}</div>
-        <p style="text-align:center">
-          <strong class="mono" style="font-size:1.3rem;letter-spacing:.2em">${echapper(qr.code)}</strong><br>
-          <span class="aide">Valable jusqu’au ${dateHeure(qr.expiresAt)}. Le marchand scanne ce QR, puis saisit le code secret remis séparément.</span>
-        </p>
-        <div class="modale-actions">
-          <button type="button" class="secondaire" data-imprimer>Imprimer</button>
-          <button type="button" class="principal" data-fermer>Fermer</button>
-        </div>
-      </div>`;
-    document.body.appendChild(boite);
-    boite.querySelector('[data-fermer]').onclick = () => boite.remove();
-    boite.querySelector('[data-imprimer]').onclick = () => window.print();
-    boite.showModal();
-  }
+  const LIBELLES_STATUT = {
+    pending: 'En attente de validation', active: 'Actif', activated: 'Actif',
+    refused: 'Refusé', suspended: 'Suspendu', archived: 'Archivé', blocked: 'Bloqué',
+  };
 
   async function ficheMarchand(id) {
     const f = await API.get(`/api/admin/merchants/${id}`);
@@ -376,12 +298,24 @@ window.Vues = (() => {
         ${actions.length ? `<div class="actions-fiche">${actions.join('')}</div>` : ''}
       </div>
 
-      <div class="bloc" id="bloc-activation">
-        <div class="bloc-entete"><h2>QR code d’activation</h2><span id="activation-etat"></span></div>
-        <p class="aide">Ce QR code est la seule porte d’entrée : sans lui, le marchand ne peut pas gérer son
-          établissement ni créer les QR codes de ses tables. Il contient un code public ; le code secret
-          qui l’accompagne est remis séparément et affiché une seule fois.</p>
-        <div id="activation-contenu"><p class="aide">Chargement…</p></div>
+      <!-- Le QR d'activation marchand a été RETIRÉ des interfaces (décision A du PDG). Les comptes
+           déjà activés restent activés : leur code historique est conservé en base avec sa trace.
+           Aucun nouvel accès ne passe plus par un QR. -->
+      <div class="bloc" id="bloc-acces-marchand">
+        <div class="bloc-entete"><h2>Accès du marchand</h2></div>
+        <p class="aide">Le marchand accède à son espace avec son identifiant et son mot de passe, une fois
+          son inscription validée. Aucun QR code n’est nécessaire ni délivré.</p>
+        <dl class="detail-liste">
+          <div><dt>Compte</dt><dd>${echapper(LIBELLES_STATUT[f.status] || f.status)}</dd></div>
+          <div><dt>Mot de passe</dt><dd>${f.must_change_password
+            ? 'Provisoire : changement imposé à la première connexion'
+            : 'Choisi par le marchand'}</dd></div>
+          <div><dt>Identifiant</dt><dd class="mono">${echapper(f.username || '—')}</dd></div>
+        </dl>
+        ${['pending', 'refused'].includes(f.status) ? `<div class="actions-fiche">
+          <button type="button" class="principal" data-action="active">Valider l’inscription</button>
+          <button type="button" class="danger" data-action="refused">Refuser</button>
+        </div>` : ''}
       </div>
 
       <div class="grille-indicateurs">
@@ -424,77 +358,16 @@ window.Vues = (() => {
         </div>
       </div>`;
 
-    // ---------------------------------------------------------------- QR d'activation
+    // ---------------------------------------------------------------- accès du marchand
+    // Le QR d'activation n'est plus proposé : plus d'appel à l'API d'activation, plus de bouton
+    // « Générer », plus de modale de code. Le code existant reste en base, pour la trace.
     const chargerActivation = async () => {
-      const fiche = await API.get(`/api/admin/merchants/${id}/activation`);
-      const zoneActivation = document.getElementById('activation-contenu');
-      const etatActivation = document.getElementById('activation-etat');
-      if (!zoneActivation) return;
-      const libelles = {
-        pending: ['En attente d’utilisation', 'badge'],
-        active: ['Actif', 'badge'],
-        used: ['Utilisé — espace activé', 'badge ok'],
-        revoked: ['Révoqué', 'badge danger'],
-        suspended: ['Suspendu', 'badge danger'],
-        expired: ['Expiré', 'badge danger'],
-        aucun: ['Aucun code', 'badge'],
-      };
-      const [libelle, classe] = libelles[fiche.etat] || ['Inconnu', 'badge'];
-      etatActivation.innerHTML = `<span class="${classe}">${echapper(libelle)}</span>`;
-      const boutons = [];
-      if (Admin.etat.isAdmin || peut('merchants.activation')) {
-        boutons.push(`<button type="button" class="principal" data-activation="generer">${fiche.courant ? 'Régénérer le QR d’activation' : 'Générer le QR d’activation'}</button>`);
-        if (fiche.courant) {
-          boutons.push('<button type="button" class="secondaire" data-activation="imprimer">Afficher / imprimer le QR</button>');
-          boutons.push('<button type="button" class="danger" data-activation="revoquer">Révoquer le code</button>');
-        }
-      }
-      const code = fiche.courant;
-      zoneActivation.innerHTML = code ? `
-        <dl class="detail-liste">
-          <div><dt>Code public (contenu du QR)</dt><dd class="mono">${echapper(code.public_code)}</dd></div>
-          <div><dt>Statut</dt><dd>${echapper(code.status)}</dd></div>
-          <div><dt>Délivré le</dt><dd>${dateHeure(code.issued_at)}</dd></div>
-          <div><dt>Valable jusqu’au</dt><dd>${code.expires_at ? dateHeure(code.expires_at) : '—'}</dd></div>
-          <div><dt>Utilisé le</dt><dd>${code.used_at ? dateHeure(code.used_at) : '—'}</dd></div>
-          <div><dt>Établissement associé</dt><dd>${echapper((f.venues.find((v) => v.id === code.venue_id) || {}).name || '—')}</dd></div>
-          <div><dt>Délivré par</dt><dd>${echapper(code.issued_by_name || '—')}</dd></div>
-          <div><dt>Tentatives</dt><dd>${Number(code.attempts || 0)}</dd></div>
-        </dl>
-        <div class="actions-fiche">${boutons.join('')}</div>
-        <p class="aide">Le code secret n’est plus affichable : il n’est jamais stocké en clair. S’il est perdu,
-          régénérez le QR (l’ancien est alors révoqué).</p>`
-        : `<p class="aide">Aucun QR d’activation n’a encore été délivré à ce marchand.</p>
-           <div class="actions-fiche">${boutons.join('')}</div>`;
-
-      zoneActivation.querySelectorAll('[data-activation]').forEach((bouton) => {
-        bouton.addEventListener('click', async () => {
-          const action = bouton.dataset.activation;
-          if (action === 'imprimer') {
-            const qr = await API.get(`/api/admin/merchants/${id}/activation/qr.svg`);
-            afficherQrActivation(f.display_name, qr);
-            return;
-          }
-          const configuration = action === 'generer'
-            ? { titre: 'Générer un QR d’activation ?', texte: 'Un nouveau code remplace l’ancien, qui est immédiatement révoqué. Le code secret sera affiché UNE SEULE FOIS.', libelle: 'Générer', motif: false, danger: false }
-            : { titre: 'Révoquer ce QR d’activation ?', texte: 'Le code cessera immédiatement de fonctionner. Le marchand devra en recevoir un nouveau.', libelle: 'Révoquer', motif: true, danger: true };
-          const accord = await confirmer(configuration);
-          if (!accord) return;
-          bouton.disabled = true;
-          try {
-            if (action === 'generer') {
-              const resultat = await API.post(`/api/admin/merchants/${id}/activation`, {});
-              afficherCodeGenere(f.display_name, resultat);
-            } else {
-              await API.post(`/api/admin/merchants/${id}/activation/revoke`, { motif: accord.motif });
-              message('QR d’activation révoqué.', 'succes');
-            }
-            await chargerActivation();
-          } catch (erreur) { message(erreur.message, 'erreur'); }
-          bouton.disabled = false;
-        });
-      });
+      const zone = document.getElementById('activation-contenu');
+      if (zone) zone.innerHTML = '<p class="aide">Aucun QR d’activation n’est utilisé.</p>';
     };
+    // NOTE DE MAINTENANCE : toute la machinerie du QR d'activation (génération, affichage du
+    // code secret, impression, révocation) a été retirée des interfaces. Elle reste dans l'API et
+    // en base, intacte, pour les comptes déjà activés et pour l'historique — rien n'a été supprimé.
     await chargerActivation().catch(() => {});
 
     zone().querySelectorAll('button[data-action]').forEach((bouton) => {
@@ -1304,10 +1177,10 @@ window.Vues = (() => {
         <div class="bloc-entete"><h2>Changer mon mot de passe</h2></div>
         <form class="formulaire" id="formulaire-mdp">
           ${champMotDePasse({ id: 'mdp-actuel', label: 'Mot de passe actuel', autocomplete: 'current-password' })}
-          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '12 caractères minimum, avec majuscule, minuscule et chiffre.' })}
+          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '12 caractères minimum, avec au moins trois types de caractères. Vous restez connecté.' })}
           ${champMotDePasse({ id: 'mdp-confirmation', label: 'Confirmer le nouveau mot de passe' })}
           <p class="message" id="message-mdp" role="status"></p>
-          <div><button type="submit" class="principal">Enregistrer et me reconnecter</button></div>
+          <div><button type="submit" class="principal">Enregistrer mon mot de passe</button></div>
         </form>
       </div>
 
@@ -1357,5 +1230,127 @@ window.Vues = (() => {
     });
   }
 
-  return { tableauDeBord, marchands, ficheMarchand, gestionnaires, qr, annonces, historique, parametres, monCompte };
+
+  // ==========================================================================================
+  // DEMANDES D'INSCRIPTION (§6 de l'intervention complémentaire)
+  //
+  // Le QR d'activation a été retiré : un marchand dépose lui-même son dossier depuis la page
+  // d'inscription. Cette rubrique est le seul endroit où l'administration l'instruit :
+  //   Valider             → le compte et son établissement s'ouvrent
+  //   Refuser             → motif obligatoire, le compte reste fermé
+  //   Demander une correction → motif obligatoire, le marchand peut corriger et resoumettre
+  // ==========================================================================================
+  // Les statuts renvoyés par l'API sont ceux du COMPTE (pending, active, activated, refused,
+  // suspended, archived, correction). La table couvre les deux formes pour qu'aucun code
+  // technique ne s'affiche jamais à l'écran.
+  const LIBELLES_DEMANDE = {
+    pending: ['En attente', 'attente'],
+    correction: ['Correction demandée', 'attente'],
+    active: ['Validé', 'actif'],
+    activated: ['Validé', 'actif'],
+    validated: ['Validé', 'actif'],
+    refused: ['Refusé', 'refuse'],
+    suspended: ['Suspendu', 'suspendu'],
+    archived: ['Archivé', 'archive'],
+  };
+
+  /** Bandeau de résultat en haut de la vue : un simple retour visuel, sans modale. */
+  function titreBandeau(texte, erreur = false) {
+    let bandeau = document.getElementById('bandeau-demandes');
+    if (!bandeau) {
+      bandeau = document.createElement('div');
+      bandeau.id = 'bandeau-demandes';
+      bandeau.setAttribute('role', 'status');
+      zone().prepend(bandeau);
+    }
+    bandeau.className = `message ${erreur ? 'erreur' : 'succes'} visible`;
+    bandeau.textContent = texte;
+  }
+
+  async function demandes() {
+    const donnees = await API.get('/api/admin/inscriptions');
+    const { demandes: liste, compteurs } = donnees;
+    const peutValider = peut('merchants.validate');
+    const peutRefuser = peut('merchants.refuse');
+
+    zone().innerHTML = `
+      <div class="bloc">
+        <div class="bloc-entete">
+          <h2>Demandes d’inscription</h2>
+          <div class="a-droite">
+            <a class="bouton petit" href="/inscription" target="_blank" rel="noopener">Voir le formulaire public</a>
+          </div>
+        </div>
+        <p class="aide">Un marchand dépose son dossier depuis la page d’inscription. Aucun QR code n’est
+          nécessaire : une fois validé, il accède à son espace avec son identifiant et son mot de passe.</p>
+        <div class="grille-indicateurs" style="margin:14px 0">
+          <div class="indicateur ${compteurs.pending ? 'accent' : ''}">
+            <div class="libelle">En attente</div><div class="valeur">${compteurs.pending}</div>
+            <div class="detail">À instruire</div></div>
+          <div class="indicateur">
+            <div class="libelle">Correction demandée</div><div class="valeur">${compteurs.correction}</div>
+            <div class="detail">Attente du marchand</div></div>
+          <div class="indicateur">
+            <div class="libelle">Comptes ouverts</div><div class="valeur">${compteurs.validated}</div>
+            <div class="detail">Ont accès à leur espace</div></div>
+          <div class="indicateur">
+            <div class="libelle">Refusées</div><div class="valeur">${compteurs.refused}</div>
+            <div class="detail">Motif conservé</div></div>
+        </div>
+        ${liste.length ? `
+        <table class="tableau">
+          <thead><tr>
+            <th>Établissement</th><th>Responsable</th><th>Contact</th><th>Déposée le</th><th>État</th><th>Actions</th>
+          </tr></thead>
+          <tbody>${liste.map((d) => {
+            const [libelle, classe] = LIBELLES_DEMANDE[d.demande_statut] || [d.demande_statut, ''];
+            const enAttente = d.demande_statut === 'pending';
+            return `<tr>
+              <td><strong>${echapper(d.venue_name)}</strong><br><span class="aide">${echapper(d.venue_type)} · ${echapper(d.city)}</span></td>
+              <td>${echapper(d.display_name)}<br><span class="mono aide">${echapper(d.username || '')}</span></td>
+              <td>${echapper(d.phone || '—')}<br><span class="aide">${echapper(d.email || '—')}</span></td>
+              <td>${dateHeure(d.created_at)}</td>
+              <td><span class="etat ${classe}">${echapper(libelle)}</span>
+                ${d.motif ? `<br><span class="aide">${echapper(d.motif)}</span>` : ''}</td>
+              <td>
+                ${enAttente && peutValider ? `<button type="button" class="principal petit" data-demande="valider" data-id="${echapper(d.id)}">Valider</button>` : ''}
+                ${enAttente && peutValider ? `<button type="button" class="secondaire petit" data-demande="correction" data-id="${echapper(d.id)}">Demander une correction</button>` : ''}
+                ${enAttente && peutRefuser ? `<button type="button" class="danger petit" data-demande="refuser" data-id="${echapper(d.id)}">Refuser</button>` : ''}
+                ${!enAttente ? `<a class="bouton petit" href="#/marchands-fiche/${echapper(d.user_id)}">Voir la fiche</a>` : ''}
+              </td></tr>`;
+          }).join('')}</tbody>
+        </table>` : vide('Aucune demande d’inscription pour le moment.')}
+      </div>`;
+
+    zone().querySelectorAll('[data-demande]').forEach((bouton) => {
+      bouton.addEventListener('click', async () => {
+        const action = bouton.dataset.demande;
+        const id = bouton.dataset.id;
+        const textes = {
+          valider: { titre: 'Valider cette inscription ?', texte: 'Le compte et son établissement seront ouverts immédiatement. Le marchand pourra se connecter avec son mot de passe.',
+            libelle: 'Valider', motif: false, danger: false, url: `/api/admin/inscriptions/${id}/valider` },
+          refuser: { titre: 'Refuser cette inscription ?', texte: 'Le marchand ne pourra pas se connecter. Le motif est conservé et lui sera communiqué.',
+            libelle: 'Refuser', motif: true, danger: true, url: `/api/admin/inscriptions/${id}/refuser` },
+          correction: { titre: 'Demander une correction ?', texte: 'Le dossier reste ouvert : le marchand peut se connecter pour lire le motif et corriger sa demande. Il repassera ensuite en validation.',
+            libelle: 'Demander la correction', motif: true, danger: false, url: `/api/admin/inscriptions/${id}/correction` },
+        };
+        const configuration = textes[action];
+        const accord = await confirmer(configuration);
+        if (!accord) return;
+        try {
+          await API.post(configuration.url, { motif: accord.motif || '' });
+          // `message` du module admin prend (élément, texte, type) : on affiche dans la zone de contenu.
+          const confirmation = { valider: 'Inscription validée : le compte est ouvert.',
+            refuser: 'Inscription refusée : le motif est conservé.',
+            correction: 'Correction demandée : le marchand peut corriger son dossier.' }[action];
+          titreBandeau(confirmation);
+          await demandes();
+        } catch (erreur) {
+          titreBandeau(erreur.message, true);
+        }
+      });
+    });
+  }
+
+  return { tableauDeBord, marchands, ficheMarchand, demandes, gestionnaires, qr, annonces, historique, parametres, monCompte };
 })();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-interface="administration">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,8 +9,11 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/palette.css">
+<link rel="stylesheet" href="/espace/espace.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/charte.js"></script>
+<script src="/familles.js" defer></script>
 </head>
 <body class="admin">
 
@@ -27,17 +30,19 @@
   </div>
 
   <nav class="lateral-nav" id="nav">
-    <a href="#/tableau-de-bord" data-vue="tableau-de-bord"><span class="ico">▦</span> Tableau de bord</a>
-    <a href="#/marchands" data-vue="marchands"><span class="ico">🏪</span> Marchands</a>
-    <a href="#/gestionnaires" data-vue="gestionnaires"><span class="ico">👤</span> Gestionnaires</a>
-    <a href="#/comptes" data-vue="comptes" data-perm="accounts.view"><span class="ico">🗂</span> Tous les comptes</a>
-    <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view"><span class="ico">▤</span> QR publics</a>
-    <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas"><span class="ico">👥</span> Quotas de personnel</a>
-    <a href="#/qr" data-vue="qr" data-perm="qr.view_all"><span class="ico">▣</span> QR codes &amp; scans</a>
-    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage"><span class="ico">📣</span> Annonces</a>
-    <a href="#/historique" data-vue="historique" data-perm="audit.view"><span class="ico">🕘</span> Historique</a>
-    <a href="#/parametres" data-vue="parametres"><span class="ico">⚙</span> Paramètres</a>
-    <a href="#/mon-compte" data-vue="mon-compte"><span class="ico">🔑</span> Mon compte</a>
+    <a href="#/tableau-de-bord" data-vue="tableau-de-bord" data-famille="vue-generale"><span class="ico">▦</span> Tableau de bord</a>
+    <a href="#/marchands" data-vue="marchands" data-famille="comptes"><span class="ico">🏪</span> Marchands</a>
+    <a href="#/demandes" data-vue="demandes" data-perm="merchants.view" data-famille="comptes"><span class="ico">📥</span> Demandes d’inscription</a>
+    <a href="#/gestionnaires" data-vue="gestionnaires" data-famille="comptes"><span class="ico">👤</span> Gestionnaires</a>
+    <a href="#/comptes" data-vue="comptes" data-perm="accounts.view" data-famille="comptes"><span class="ico">🗂</span> Tous les comptes</a>
+    <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view" data-famille="plateforme"><span class="ico">▤</span> QR publics</a>
+    <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas" data-famille="plateforme"><span class="ico">👥</span> Quotas de personnel</a>
+    <a href="#/qr" data-vue="qr" data-perm="qr.view_all" data-famille="plateforme"><span class="ico">▣</span> QR codes &amp; scans</a>
+    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage" data-famille="communication"><span class="ico">📣</span> Annonces</a>
+    <a href="#/historique" data-vue="historique" data-perm="audit.view" data-famille="activites"><span class="ico">🕘</span> Historique</a>
+    <a href="#/apparence" data-vue="apparence" data-famille="apparence"><span class="ico">🎨</span> Apparence</a>
+    <a href="#/parametres" data-vue="parametres" data-famille="parametres"><span class="ico">⚙</span> Paramètres</a>
+    <a href="#/mon-compte" data-vue="mon-compte" data-famille="parametres"><span class="ico">🔑</span> Mon compte</a>
   </nav>
 
   <div class="lateral-pied">
@@ -91,8 +96,10 @@
 
 <script src="/admin/api.js" defer></script>
 <script src="/admin/ui.js" defer></script>
+<script src="/espace/mdp-impose.js" defer></script>
 <script src="/admin/vues.js" defer></script>
 <script src="/admin/comptes.js" defer></script>
+<script src="/admin/apparence.js" defer></script>
 <script src="/admin/app.js" defer></script>
 </body>
 </html>

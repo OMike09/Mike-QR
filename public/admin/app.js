@@ -21,11 +21,66 @@ window.Admin = (() => {
         && (lien.dataset.vue !== 'gestionnaires' || detient('managers.view'));
       lien.hidden = !visible;
     });
+    // L'écran « Apparence » exige le même droit que le serveur ; sinon le lien mène à un refus.
+    const apparence = document.querySelector('#nav a[data-vue="apparence"]');
+    if (apparence) apparence.hidden = !detient('settings.branding');
     // Un gestionnaire sans droit d'administration n'a aucune raison de voir « Paramètres ».
     const parametres = document.querySelector('#nav a[data-vue="parametres"]');
     if (parametres) {
       parametres.hidden = !(detient('settings.branding') || detient('settings.general'));
     }
+    regrouperMenu();
+  }
+
+  /**
+   * Regroupe les liens VISIBLES en familles (§7). L'ordre des familles vient de familles.js :
+   * un seul endroit à modifier pour réorganiser, sans toucher au HTML.
+   * Une famille dont tous les liens sont masqués par les droits n'affiche pas son titre.
+   */
+  function regrouperMenu() {
+    const nav = document.querySelector('#nav');
+    if (!nav || !window.FAMILLES || !nav.querySelector('a[data-famille]')) return;
+    if (nav.dataset.groupe === 'oui') { afficherFamilles(); return; }
+    nav.dataset.groupe = 'oui';
+    const liens = [...nav.querySelectorAll('a[data-vue]')];
+    const familles = window.FAMILLES.administration;
+    nav.innerHTML = '';
+    for (const famille of familles) {
+      const membres = liens.filter((l) => l.dataset.famille === famille.cle);
+      if (!membres.length) continue;
+      const bloc = document.createElement('div');
+      bloc.className = 'famille';
+      bloc.dataset.famille = famille.cle;
+      const titre = document.createElement('div');
+      titre.className = 'famille-titre';
+      titre.textContent = famille.titre;
+      titre.id = `famille-${famille.cle}`;
+      bloc.appendChild(titre);
+      membres.forEach((l) => bloc.appendChild(l));
+      nav.appendChild(bloc);
+    }
+    // Sécurité : un lien sans famille déclarée n'est jamais perdu.
+    const restants = liens.filter((l) => !l.dataset.famille || !familles.some((f) => f.cle === l.dataset.famille));
+    if (restants.length) {
+      const bloc = document.createElement('div');
+      bloc.className = 'famille';
+      const titre = document.createElement('div');
+      titre.className = 'famille-titre';
+      titre.textContent = 'Autres';
+      bloc.appendChild(titre);
+      restants.forEach((l) => bloc.appendChild(l));
+      nav.appendChild(bloc);
+    }
+    afficherFamilles();
+  }
+
+  /** Un titre de famille dont toutes les rubriques sont masquées disparaît aussi. */
+  function afficherFamilles() {
+    document.querySelectorAll('#nav .famille').forEach((bloc) => {
+      const vues = [...bloc.querySelectorAll('a[data-vue]')];
+      const visible = vues.some((l) => !l.hidden);
+      bloc.hidden = !visible;
+    });
   }
 
   function peindreIdentite() {
@@ -52,10 +107,13 @@ window.Admin = (() => {
     'tableau-de-bord': { titre: 'Tableau de bord', rendu: () => Vues.tableauDeBord() },
     'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
     'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
+    'demandes': { titre: 'Demandes d’inscription', rendu: () => Vues.demandes() },
     'gestionnaires': { titre: 'Gestionnaires', rendu: () => Vues.gestionnaires() },
     'qr': { titre: 'QR codes & scans', rendu: () => Vues.qr() },
     'annonces': { titre: 'Annonces', rendu: (parametres) => Vues.annonces(parametres) },
     'historique': { titre: 'Historique', rendu: (parametres) => Vues.historique(parametres) },
+    // Point 3 : personnalisation par le PDG (couleurs et formes, par interface ou globalement).
+    'apparence': { titre: 'Apparence', rendu: () => VueApparence.vue() },
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon compte', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
@@ -152,17 +210,13 @@ window.Admin = (() => {
 
   /** Écran unique tant que le changement de mot de passe imposé n'a pas eu lieu : aucune donnée
    *  d'administration n'est demandée ni affichée (le serveur la refuserait de toute façon). */
-  function afficherChangementImpose() {
+  async function afficherChangementImpose() {
+    if (!window.MDP_IMPOSE) return;
     $('#titre-vue').textContent = 'Premier accès';
-    document.querySelectorAll('#nav a').forEach((lien) => { lien.hidden = lien.dataset.vue !== 'mon-compte'; });
-    zone().innerHTML = `<div class="bloc" style="border-color:rgba(245,158,11,.5)">
-      <h2 style="margin:0 0 6px">Changement de mot de passe obligatoire</h2>
-      <p class="aide" style="margin:0 0 12px">Votre mot de passe a été créé par un administrateur général.
-        Choisissez le vôtre : l'accès au reste de la plateforme sera ouvert immédiatement après.</p>
-      <button type="button" class="principal" id="aller-mon-compte">Choisir mon mot de passe</button></div>`;
-    document.getElementById('aller-mon-compte').addEventListener('click', () => {
-      if (!window.location.hash.includes('mon-compte')) window.location.hash = '#/mon-compte';
-      else rendre();
+    document.querySelectorAll('#nav a').forEach((lien) => { lien.hidden = true; });
+    await MDP_IMPOSE.afficher(zone(), {
+      nom: etat.moi?.display_name || etat.moi?.displayName || '',
+      refaire: () => demarrer(),
     });
   }
 
@@ -193,13 +247,11 @@ window.Admin = (() => {
 
     etat.mustChangePassword = Boolean(moi.user.mustChangePassword);
     if (etat.mustChangePassword) {
-      // Premier accès : on propose immédiatement le changement, et l'écran reste bloqué là.
-      afficherChangementImpose();
-      if (!window.location.hash.includes('mon-compte')) {
-        window.location.hash = '#/mon-compte';
-        return;
-      }
-      return;   // la vue « Mon compte » se charge elle-même
+      // Mot de passe provisoire : MÊME écran que l'espace marchand et l'équipe (règles affichées,
+      // contrôles avant envoi, jeton conservé). L'ancien écran « Premier accès » renvoyait vers
+      // « Mon compte », où l'utilisateur devait deviner les règles.
+      await afficherChangementImpose();
+      return;
     }
 
     try {

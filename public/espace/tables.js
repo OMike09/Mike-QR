@@ -91,7 +91,9 @@ window.TABLES = (() => {
         <div class="ligne-qr">
           ${qrActif && peutQr
     ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy" onerror="this.hidden=true">`
-    : '<span class="vignette-qr muette" aria-hidden="true"></span>'}
+    // Sans droit sur les QR, on n'affiche AUCUN cadre : un carré hachuré vide laissait croire à une
+    // image en panne. Le texte à côté dit déjà qui gère le QR.
+    : ''}
           <span class="etat-qr">${!qrActif ? 'Aucun QR généré'
     : (peutQr
       ? `QR actif${table.last_scan_at ? ` · dernier scan ${dateHeure(table.last_scan_at)}` : ' · pas encore scanné'}`

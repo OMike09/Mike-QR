@@ -43,7 +43,7 @@ p { margin: 0 0 .8em; }
 input[type="text"], input[type="tel"], input[type="email"], input[type="password"],
 input[type="number"], input[type="search"], select, textarea {
   width: 100%; padding: 11px 12px; font: inherit; color: var(--texte); background: var(--fond);
-  border: 1px solid var(--bord); border-radius: var(--rayon-petit); min-height: 46px;
+  border: 1px solid var(--md-bordure-champ, #7A948A); border-radius: var(--rayon-petit); min-height: 46px;
 }
 textarea { min-height: 90px; resize: vertical; }
 input:disabled, textarea:disabled, select:disabled { opacity: .65; cursor: not-allowed; }
@@ -276,7 +276,6 @@ dialog .pied { padding: 14px 18px; border-top: 1px solid var(--bord); display: f
 
 .ligne-qr { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: .84rem; color: var(--texte-doux); }
 .vignette-qr { border: 1px solid var(--bord); border-radius: 6px; background: #fff; width: 48px; height: 48px; flex: none; }
-.vignette-qr.muette { background: repeating-linear-gradient(45deg, #f3f3f1 0 4px, #faf9f6 4px 8px); border-style: dashed; }
 
 .actions-table { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .actions-table .bouton { min-height: 42px; }
@@ -455,3 +454,49 @@ nav.menu a .puce-nombre {
 .section-encaissement { margin-top: 26px; padding-top: 16px; border-top: 2px solid var(--bord); }
 .section-encaissement h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .section-encaissement > .petit-texte { margin: 0 0 12px; }
+
+/* ---------------------------------------------------------------- mot de passe imposé
+   Après une réinitialisation, l'utilisateur n'a qu'un mot de passe provisoire. Cet écran est
+   volontairement isolé : il ne montre ni menu, ni données de l'établissement. */
+.mdp-impose { max-width: 480px; margin: 8vh auto 40px; text-align: left; }
+.mdp-impose h1 { font-size: 1.25rem; margin: 0; }
+.mdp-entete { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; }
+.mdp-icone {
+  flex: 0 0 42px; height: 42px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 1.15rem;
+  background: var(--accent-doux, rgba(15,118,110,.13)); color: var(--accent, #0f766e);
+}
+.mdp-icone.ok { background: rgba(34,197,94,.15); color: #15803d; }
+.regles-mdp { list-style: none; padding: 0; margin: 8px 0 6px; display: grid; gap: 3px; }
+.regle { font-size: .84rem; color: var(--texte-doux, #64756f); display: flex; gap: 7px; align-items: center; }
+.regle .coche { font-size: .8rem; width: 14px; text-align: center; }
+.regle.ok { color: #15803d; }
+.jauge { height: 4px; background: var(--bord, #dce5df); border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
+.jauge span { display: block; height: 100%; width: 0; transition: width .18s ease; background: #dc2626; }
+.jauge span[data-niveau="moyen"] { background: #d97706; }
+.jauge span[data-niveau="fort"] { background: #15803d; }
+.champ-mdp { position: relative; display: flex; }
+.champ-mdp input { flex: 1; padding-right: 82px; }
+.bouton-oeil {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  font-size: .78rem; padding: 4px 9px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--bord, #dce5df); background: transparent; color: var(--texte-doux, #64756f);
+}
+
+/* Jauge de robustesse : la couleur ne suffit pas, le mot est écrit à côté. */
+.jauge-ligne { display: flex; align-items: center; gap: 10px; }
+.jauge-ligne .jauge { flex: 1; }
+.jauge-texte { font-size: 12px; color: #64756F; white-space: nowrap; }
+.mdp-icone svg { display: block; }
+
+/* =============================================================================================
+   FAMILLES DE NAVIGATION (§7) — espace marchand et espace équipe
+   Le titre de famille situe la rubrique ; il ne remplace jamais le libellé de la rubrique.
+   ============================================================================================= */
+.famille { display: flex; flex-direction: column; gap: 2px; }
+.famille + .famille { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--md-bordure, #e3e8e5); }
+.famille-titre {
+  font-size: .68rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--md-texte-secondaire, #64756F); font-weight: 700;
+  padding: 2px 12px 4px;
+}

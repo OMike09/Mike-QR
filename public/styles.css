@@ -2,19 +2,28 @@
    même quand le réseau est mauvais ou qu'un CDN est bloqué. */
 
 :root {
-  --fond: #0f172a;
-  --fond-2: #16213c;
-  --carte: #1e293b;
-  --bord: #334155;
-  --texte: #f8fafc;
-  --texte-doux: #cbd5e1;
-  --accent: #f59e0b;
-  --accent-doux: rgba(245, 158, 11, .14);
-  --danger: #f87171;
-  --succes: #34d399;
-  --rayon: 14px;
-  --ombre: 0 10px 30px rgba(2, 6, 23, .45);
-  color-scheme: dark;
+  /* ==========================================================================================
+     PALETTE PAR DÉFAUT (public/palette.css définit les valeurs de référence --md-*).
+     Les variables ci-dessous sont celles qu'utilisent TOUTES les feuilles historiques : en les
+     faisant pointer sur la palette, l'application entière change de couleurs sans qu'aucune
+     règle de structure soit réécrite. Les valeurs de repli sont écrites en dur : même si
+     palette.css n'était pas chargée, l'écran reste lisible.
+     ========================================================================================== */
+  --fond: var(--md-vert-foret, #123C32);
+  --fond-2: var(--md-fond, #F5F7F4);
+  --carte: var(--md-carte, #FFFFFF);
+  --bord: var(--md-bordure, #DCE5DF);
+  --texte: var(--md-texte, #1F2937);
+  --texte-doux: var(--md-texte-2, #64756F);
+  --accent: var(--md-or, #D6A84F);
+  --accent-fort: var(--md-teal, #0F766E);
+  --danger: var(--md-danger, #B42318);
+  --succes: var(--md-succes, #0F766E);
+  --sur-accent: var(--md-vert-foret, #123C32);
+  --accent-doux: rgba(15, 118, 110, .12);
+  --rayon: 14px; --rayon-petit: 10px;
+  --ombre: var(--md-ombre, 0 1px 2px rgba(18,60,50,.06));
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -24,7 +33,7 @@ html, body { margin: 0; padding: 0; }
 body {
   min-height: 100vh;
   min-height: 100dvh;
-  background: radial-gradient(1200px 600px at 50% -10%, #1e293b 0%, var(--fond) 55%);
+  background: radial-gradient(1200px 600px at 50% -10%, #1B4F42 0%, var(--fond) 55%);
   color: var(--texte);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-size: 16px;
@@ -47,7 +56,7 @@ body {
 .entete p { margin: 0; color: var(--texte-doux); font-size: .92rem; }
 
 .carte {
-  background: linear-gradient(180deg, rgba(30, 41, 59, .95), rgba(22, 33, 60, .95));
+  background: var(--carte);
   border: 1px solid var(--bord);
   border-radius: var(--rayon);
   padding: 20px;
@@ -63,8 +72,8 @@ input[type="text"], input[type="email"], input[type="password"] {
   padding: 13px 14px;
   font-size: 1rem;                  /* ≥ 16px : iOS ne zoome pas */
   color: var(--texte);
-  background: #0b1226;
-  border: 1px solid var(--bord);
+  background: var(--carte);
+  border: 1px solid var(--md-bordure-champ, #7A948A);
   border-radius: 12px;
   outline: none;
   transition: border-color .15s, box-shadow .15s;
@@ -100,7 +109,7 @@ button.principal {
   padding: 14px 18px;
   font-size: 1rem;
   font-weight: 650;
-  color: #1f2937;
+  color: var(--sur-accent, #FFFFFF);
   background: var(--accent);
   border: 0;
   border-radius: 12px;
@@ -113,19 +122,19 @@ button.principal[disabled] { opacity: .6; cursor: progress; }
 
 .message { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; font-size: .9rem; display: none; }
 .message.visible { display: block; }
-.message.erreur { background: rgba(248, 113, 113, .12); border: 1px solid rgba(248, 113, 113, .4); color: #fecaca; }
-.message.succes { background: rgba(52, 211, 153, .12); border: 1px solid rgba(52, 211, 153, .4); color: #a7f3d0; }
-.message.info { background: rgba(148, 163, 184, .12); border: 1px solid rgba(148, 163, 184, .35); color: var(--texte-doux); }
+.message.erreur { background: var(--md-danger-fond, #FDECEA); border: 1px solid var(--md-danger, #B42318); color: var(--md-danger, #B42318); }
+.message.succes { background: var(--md-succes-fond, #E6F4F1); border: 1px solid var(--md-succes, #0F766E); color: var(--md-succes, #0F766E); }
+.message.info { background: var(--md-info-fond, #EAF0FE); border: 1px solid var(--md-info, #1D4ED8); color: var(--md-info, #1D4ED8); }
 
 .lien { color: var(--accent); text-decoration: none; font-size: .9rem; }
 .lien:hover { text-decoration: underline; }
 
-.pied { margin-top: 18px; text-align: center; color: #94a3b8; font-size: .8rem; line-height: 1.6; }
+.pied { margin-top: 18px; text-align: center; color: var(--texte-doux); font-size: .8rem; line-height: 1.6; }
 
 .drapeau-reseau {
   position: fixed; left: 0; right: 0; bottom: 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: #7f1d1d; color: #fee2e2; text-align: center; font-size: .86rem;
+  background: var(--md-danger, #B42318); color: #FFFFFF; text-align: center; font-size: .86rem;
   transform: translateY(100%); transition: transform .2s;
   /* Hors écran tant que le réseau est disponible : sans cela, le bandeau resterait posé sur
      les boutons « + » du menu et empêcherait de composer la commande sur téléphone. */
@@ -157,20 +166,20 @@ button.principal[disabled] { opacity: .6; cursor: progress; }
   display: inline-block; margin-top: 10px; padding: 8px 16px; border-radius: 999px;
   background: var(--accent-doux); color: var(--accent); font-weight: 600; font-size: .95rem;
 }
-.categorie { margin: 26px 0 10px; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: #94a3b8; }
+.categorie { margin: 26px 0 10px; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: var(--texte-doux); }
 .article {
   display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 10px;
   background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
 }
 .article .infos { flex: 1; min-width: 0; }
 .article .nom { font-weight: 600; }
-.article .desc { color: #94a3b8; font-size: .84rem; margin-top: 2px; }
+.article .desc { color: var(--texte-doux); font-size: .84rem; margin-top: 2px; }
 /* Prix : rouge italique — réglage commercial par défaut, modifiable dans les paramètres. */
-.article .prix { color: #f87171; font-style: italic; font-weight: 700; white-space: nowrap; }
+.article .prix { color: var(--prix, var(--md-vert-foret)); font-style: italic; font-weight: 700; white-space: nowrap; }
 .compteur { display: flex; align-items: center; gap: 6px; }
 .compteur button {
   width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--bord);
-  background: #0b1226; color: var(--texte); font-size: 1.15rem; cursor: pointer;
+  background: var(--carte); color: var(--texte); font-size: 1.15rem; cursor: pointer;
 }
 .compteur button[disabled] { opacity: .4; }
 .compteur .nombre { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -180,5 +189,5 @@ button.principal[disabled] { opacity: .6; cursor: progress; }
   background: rgba(15, 23, 42, .97); border-top: 1px solid var(--bord);
 }
 .panier .ligne { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: .95rem; }
-.panier .total { color: #f87171; font-style: italic; font-weight: 700; }
+.panier .total { color: var(--prix, var(--md-vert-foret)); font-style: italic; font-weight: 700; }
 .page-menu { padding-bottom: 150px; }

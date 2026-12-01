@@ -11,7 +11,10 @@
 // absents du précache et de l'ancien cache : sans changement de version, un navigateur déjà
 // muni du service worker pouvait continuer à servir un espace marchand SANS les nouvelles
 // rubriques — un déploiement réussi qui ne se voit pas.
-const VERSION = 'md-v3';
+// VERSION DU CACHE : à incrémenter à chaque livraison de fichiers statiques. Sans cela, un
+// navigateur déjà venu continue de servir les anciens CSS et JS depuis son cache : le correctif
+// est en ligne mais invisible. (Constaté lors de la 6.5 : « je ne vois pas de changement ».)
+const VERSION = 'md-v4';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [

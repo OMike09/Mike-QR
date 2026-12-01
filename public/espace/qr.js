@@ -82,8 +82,6 @@ window.QR_PUBLIC = (() => {
         + `<div class="carte" style="margin-top:16px">
              <h2 style="margin-top:0">À ne pas confondre</h2>
              <ul class="petit-texte" style="margin:8px 0 0 18px;line-height:1.7">
-               <li><strong>QR d’activation</strong> : remis par l’administration à la création du compte. Il sert une seule fois,
-                 à l’ouverture de votre espace. Il n’est jamais à afficher.</li>
                <li><strong>QR public</strong> (celui ci-dessus) : l’affiche de votre établissement, pour vos clients.</li>
                <li><strong>QR de table</strong> : facultatif, il indique au personnel la table du client. Rubrique « Mes tables ».</li>
              </ul>

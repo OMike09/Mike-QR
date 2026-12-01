@@ -1,0 +1,141 @@
+/* ============================================================================================
+   PALETTE PROFESSIONNELLE PAR DÉFAUT — MikeDigital
+   --------------------------------------------------------------------------------------------
+   Un seul endroit pour les couleurs imposées. Toutes les feuilles de l'application lisent ces
+   variables ; changer une valeur ici change TOUTE l'application, sans toucher aux structures.
+
+   Rôles des couleurs :
+     --md-vert-foret  #123C32  titres, barres latérales, texte fort sur fond clair
+     --md-teal        #0F766E  actions principales, liens, focus
+     --md-or          #D6A84F  accents, badges d'attention, mise en avant
+     --md-fond        #F5F7F4  fond général des pages
+     --md-carte       #FFFFFF  cartes, panneaux, champs
+     --md-texte       #1F2937  texte principal
+     --md-texte-2     #64756F  texte secondaire, aides, légendes
+     --md-bordure     #DCE5DF  bordures, séparateurs
+
+   Contrastes mesurés (WCAG 2.1, texte normal = 4.5:1 minimum) :
+     #1F2937 sur #FFFFFF  = 14,7:1  ✔ AAA
+     #1F2937 sur #F5F7F4  = 13,7:1  ✔ AAA
+     #64756F sur #FFFFFF  =  4,9:1  ✔ AA
+     #64756F sur #F5F7F4  =  4,6:1  ✔ AA
+     #FFFFFF sur #0F766E  =  5,4:1  ✔ AA  (boutons)
+     #FFFFFF sur #123C32  = 12,0:1  ✔ AAA
+     #123C32 sur #D6A84F  =  6,4:1  ✔ AA  (or utilisé comme fond d'accent)
+   Ces valeurs sont revérifiées par le test 22.2 : elles ne sont pas affirmées, elles sont calculées.
+   ============================================================================================ */
+
+:root {
+  --md-vert-foret: #123C32;
+  --md-teal: #0F766E;
+  --md-teal-fonce: #0B5B55;
+  --md-or: #D6A84F;
+  --md-or-fonce: #A87B22;
+  --md-fond: #F5F7F4;
+  --md-carte: #FFFFFF;
+  --md-texte: #1F2937;
+  --md-texte-2: #64756F;
+  --md-bordure: #DCE5DF;          /* séparateurs, cartes : décoratifs, 1,4:1 — volontairement discret */
+  /* Bordure des CHAMPS : un composant doit être distinguable (WCAG 1.4.11, 3:1 minimum).
+     #DCE5DF est trop pâle pour cela : on utilise une teinte dédiée, mesurée. */
+  --md-bordure-champ: #7A948A;
+
+  /* États — le sens ne dépend jamais de la seule couleur : chaque état porte aussi un mot. */
+  --md-succes: #0F766E;
+  --md-succes-fond: #E6F4F1;
+  --md-attente: #B45309;
+  --md-attente-fond: #FDF3E3;
+  --md-danger: #B42318;
+  --md-danger-fond: #FDECEA;
+  --md-info: #1D4ED8;
+  --md-info-fond: #EAF0FE;
+
+  --md-rayon: 14px;
+  --md-rayon-petit: 10px;
+  --md-ombre: 0 1px 2px rgba(18, 60, 50, .06), 0 8px 24px rgba(18, 60, 50, .07);
+}
+
+/* Déclinaison par rôle : la même palette, avec une dominante différente. Aucune ne change la
+   lisibilité — seuls le bandeau et l'accent changent, jamais le texte sur son fond. */
+[data-role="pdg"],
+[data-role="gestionnaire"] { --md-accent-role: #123C32; --md-accent-role-2: #D6A84F; }
+
+[data-role="marchand"] { --md-accent-role: #0F766E; --md-accent-role-2: #D6A84F; }
+
+[data-role="gerant"] { --md-accent-role: #0F766E; --md-accent-role-2: #0F766E; }
+
+[data-role="serveur"] { --md-accent-role: #0B5B55; --md-accent-role-2: #D6A84F; }
+
+[data-role="client"] { --md-accent-role: #123C32; --md-accent-role-2: #D6A84F; }
+
+/* =============================================================================================
+   APPARENCE — RÉGLAGES DE FORME (point 3)
+   ---------------------------------------------------------------------------------------------
+   Le PDG choisit la police, les angles des boutons, le style des cartes, l'épaisseur des
+   bordures, le fond du menu, la forme des notifications et des statuts. public/charte.js pose
+   ces valeurs en attributs sur <html> ; ce fichier s'en sert.
+   Aucune règle ne dépend d'une seule couleur : chaque forme reste lisible dans les deux sens.
+   ============================================================================================= */
+/* `!important` assumé : chaque feuille d'interface fixe sa propre police sur <body>. Sans cette
+   priorité, le réglage du PDG serait ignoré en silence — exactement ce qui s'est produit avant
+   vérification (la police mesurée restait celle de la feuille, pas celle choisie). */
+/* Taille du texte : les feuilles fixent la taille sur `body` et sur les blocs de contenu. On
+   applique donc la valeur choisie aux deux, avec priorité, sinon le réglage reste sans effet
+   visible (constaté : 16px mesurés alors que « grande » était enregistrée). */
+html { font-size: var(--forme-taille, 16px) !important; }
+html body, html .zone, html main, html .contenu { font-size: var(--forme-taille, 16px) !important; }
+html body, html button, html input, html select, html textarea, html .bouton {
+  font-family: var(--forme-police, system-ui, sans-serif) !important;
+}
+
+/* Angles : boutons, champs, cartes. */
+html button, html .bouton, html input, html select, html textarea {
+  border-radius: var(--forme-rayon, 10px) !important;
+}
+.bloc, .carte, .carte-publique, .carte-produit, .apercu-carte { border-radius: var(--forme-rayon-carte, 14px); }
+
+/* Cartes : ombre légère, plates ou bordure seule. */
+html[data-cartes="ombrées"] .bloc,
+html[data-cartes="ombrées"] .carte,
+html[data-cartes="ombrées"] .carte-produit { box-shadow: var(--md-ombre); border-color: transparent; }
+html[data-cartes="plates"] .bloc,
+html[data-cartes="plates"] .carte,
+html[data-cartes="plates"] .carte-produit { box-shadow: none; }
+
+/* Bordures : fine / marquée / aucune. */
+html[data-bordures="marquee"] .bloc,
+html[data-bordures="marquee"] .carte,
+html[data-bordures="marquee"] .carte-produit,
+html[data-bordures="marquee"] input,
+html[data-bordures="marquee"] select,
+html[data-bordures="marquee"] textarea { border-width: 2px; }
+/* « Aucune » = vraiment aucune : on met l'épaisseur à zéro (une bordure transparente laissait
+   un trait résiduel de 1 px et un décalage de mise en page). */
+html[data-bordures="aucune"] .bloc,
+html[data-bordures="aucune"] .carte,
+html[data-bordures="aucune"] .carte-produit { border-width: 0; }
+
+/* Menu latéral : fond sombre (par défaut) ou clair, avec un contraste toujours tenu. */
+html[data-menu="clair"] .lateral,
+html[data-menu="clair"] #menu { background: var(--carte); color: var(--texte); border-right: 1px solid var(--bord); }
+html[data-menu="clair"] .lateral-nav a,
+html[data-menu="clair"] #menu a { color: var(--texte-doux); }
+html[data-menu="clair"] .lateral-nav a.actif,
+html[data-menu="clair"] #menu a[aria-current="page"] { background: var(--accent-doux); color: var(--accent); }
+html[data-menu="clair"] .famille-titre { color: var(--texte-doux); }
+html[data-menu="clair"] .lateral-pied { border-top-color: var(--bord); }
+html[data-menu="clair"] .qui span,
+html[data-menu="clair"] .lateral-marque span { color: var(--texte-doux); }
+
+/* Notifications : pastille discrète ou bandeau. Dans les deux cas, la couleur choisie est un FOND
+   et le texte posé dessus est calculé (--sur-notification), jamais écrit en dur. */
+html[data-notifications="bandeau"] .message.visible {
+  border-left-width: 6px; border-radius: var(--forme-rayon-carte, 14px);
+  font-weight: 600;
+}
+
+/* Statuts : pastilles rondes ou étiquettes encadrées. */
+html[data-statuts="etiquettes"] .pastille-statut {
+  border-radius: var(--forme-rayon, 10px); border: 1px solid currentColor; background: transparent;
+}
+html[data-statuts="pastilles"] .pastille-statut { border: 0; }

@@ -6,12 +6,34 @@
 window.CHARTE = (() => {
   'use strict';
 
+  // PALETTE PAR DÉFAUT : celle validée par le PDG (voir public/palette.css, source unique).
+  // Tant qu'aucune personnalisation n'est enregistrée, l'application s'affiche ainsi — claire,
+  // professionnelle, contrastée. Un thème sombre reste possible, mais il doit être CHOISI.
   const DEFAUT = {
-    accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626',
-    surfaceColor: '#16223a', textColor: '#f8fafc', headingColor: '#ffffff', notificationColor: '#22c55e',
-    charteVersion: 1,
+    accentColor: '#0F766E', backgroundColor: '#F5F7F4', priceColor: '#123C32',
+    surfaceColor: '#FFFFFF', textColor: '#1F2937', headingColor: '#123C32', notificationColor: '#D6A84F',
+    charteVersion: 4,
   };
   let courante = { ...DEFAUT };
+  // INTERFACE COURANTE : chaque page annonce la sienne (`data-interface` sur <html> ou
+  // `window.INTERFACE_APPARENCE`). C'est ce qui permet au PDG d'habiller un écran sans toucher
+  // aux autres. Par défaut : « global ».
+  let interfaceCourante = 'global';
+  function declarerInterface(cle) {
+    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe'];
+    interfaceCourante = valides.includes(cle) ? cle : 'global';
+    return interfaceCourante;
+  }
+  // ATTENTION : au moment où ce fichier s'exécute, `<html>` peut ne pas encore porter son
+  // `data-interface` (l'attribut est lu plus tard, ou la page le pose après). Lire ici et figer
+  // « global » ferait retomber TOUTES les pages sur la charte commune : c'est le défaut constaté
+  // avant livraison. On relit donc au moment d'appliquer, et on ne fige rien maintenant.
+  function interfaceDeclaree() {
+    const brut = (typeof document !== 'undefined' && document.documentElement?.dataset?.interface)
+      || (typeof window !== 'undefined' && window.INTERFACE_APPARENCE) || 'global';
+    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe'];
+    return valides.includes(brut) ? brut : 'global';
+  }
 
   const estHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 
@@ -82,14 +104,21 @@ window.CHARTE = (() => {
 
   /** Applique la palette sur <html> : une seule écriture, tous les écrans suivent. */
   function appliquer(charte) {
+    // L'interface est relue À CHAQUE application : elle est déclarée par la page, jamais devinée.
+    declarerInterface(interfaceDeclaree());
+    // Point 3 : une interface peut surcharger des couleurs. On prend sa valeur si elle existe,
+    // sinon la valeur globale — jamais l'inverse (le PDG ne peut pas être contredit par un écran).
+    const surcharge = charte?.interfaces?.[interfaceCourante] || null;
+    const source = surcharge?.couleurs ? { ...charte, ...surcharge.couleurs } : charte;
+    const couleur = (cle) => (estHex(source?.[cle]) ? source[cle] : courante[cle]);
     const propre = {
-      accentColor: estHex(charte?.accentColor) ? charte.accentColor : courante.accentColor,
-      backgroundColor: estHex(charte?.backgroundColor) ? charte.backgroundColor : courante.backgroundColor,
-      priceColor: estHex(charte?.priceColor) ? charte.priceColor : courante.priceColor,
-      surfaceColor: estHex(charte?.surfaceColor) ? charte.surfaceColor : courante.surfaceColor,
-      textColor: estHex(charte?.textColor) ? charte.textColor : courante.textColor,
-      headingColor: estHex(charte?.headingColor) ? charte.headingColor : courante.headingColor,
-      notificationColor: estHex(charte?.notificationColor) ? charte.notificationColor : courante.notificationColor,
+      accentColor: couleur('accent_color') || couleur('accentColor'),
+      backgroundColor: couleur('background_color') || couleur('backgroundColor'),
+      priceColor: couleur('price_color') || couleur('priceColor'),
+      surfaceColor: couleur('surface_color') || couleur('surfaceColor'),
+      textColor: couleur('text_color') || couleur('textColor'),
+      headingColor: couleur('heading_color') || couleur('headingColor'),
+      notificationColor: couleur('notification_color') || couleur('notificationColor'),
       charteVersion: Number(charte?.charteVersion || courante.charteVersion || 1),
     };
     courante = propre;
@@ -114,6 +143,42 @@ window.CHARTE = (() => {
     poser('--notification', p.notification);
     poser('--sur-notification', texteSur(p.notification));
     r.dataset.charte = p.sombre ? 'sombre' : 'clair';
+    r.dataset.interface = interfaceCourante;
+
+    /* ------------------------------------------------------------------ FORMES (point 3)
+       Le PDG règle aussi la police, les boutons, les cartes, les bordures, le menu, les
+       notifications et les statuts. Ce sont des attributs, pas des styles en dur : les feuilles
+       de style décident de l'apparence exacte, et une seule valeur par réglage suffit partout.
+       Les valeurs d'une interface priment ; à défaut, celles du global. */
+    const formesGlobales = charte?.interfaces?.global?.formes || {};
+    const formesInterface = surcharge?.formes || {};
+    const formes = { ...formesGlobales, ...formesInterface };
+    const FORMES_VALIDES = {
+      police: ['systeme', 'serif', 'arrondie'],
+      taille_texte: ['normale', 'grande'],
+      boutons: ['arrondis', 'carres'],
+      cartes: ['ombrées', 'plates', 'bordées'],
+      bordures: ['fine', 'marquee', 'aucune'],
+      menu: ['sombre', 'clair'],
+      notifications: ['pastille', 'bandeau'],
+      statuts: ['pastilles', 'etiquettes'],
+    };
+    for (const [reglage, autorisees] of Object.entries(FORMES_VALIDES)) {
+      const valeur = formes[reglage];
+      if (autorisees.includes(valeur)) r.dataset[reglage.replace('_', '')] = valeur;
+      else delete r.dataset[reglage.replace('_', '')];
+    }
+    r.style.setProperty('--forme-rayon', (formes.boutons === 'carres') ? '2px' : '10px');
+    r.style.setProperty('--forme-rayon-carte', (formes.cartes === 'plates' ? '4px' : '14px'));
+    r.style.setProperty('--forme-bordure', (formes.bordures === 'aucune' ? '0px'
+      : (formes.bordures === 'marquee' ? '2px' : '1px')));
+    const PILES = {
+      serif: '"Times New Roman", Times, Georgia, "DejaVu Serif", "Noto Serif", "Liberation Serif", serif',
+      arrondie: 'ui-rounded, "Trebuchet MS", "Segoe UI", Verdana, "DejaVu Sans", system-ui, sans-serif',
+      systeme: 'system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif',
+    };
+    r.style.setProperty('--forme-police', PILES[formes.police] || PILES.systeme);
+    r.style.setProperty('--forme-taille', formes.taille_texte === 'grande' ? '17px' : '16px');
     r.style.colorScheme = p.sombre ? 'dark' : 'light';
     // La barre du système (PWA, téléphone) suit la charte.
     let meta = document.querySelector('meta[name="theme-color"]');
@@ -154,5 +219,17 @@ window.CHARTE = (() => {
     }, intervalleMs);
   }
 
-  return { DEFAUT, appliquer, charger, surveiller, palette, texteSur, contraste, courante: () => courante };
+  /**
+   * Démarrage automatique. Une page qui inclut ce fichier n'a rien d'autre à faire : la charte est
+   * lue dès que le DOM est prêt, puis surveillée. C'est ce qui garantit que l'écran client, le
+   * suivi de demande ou l'activation obéissent au PDG sans code spécifique.
+   */
+  if (typeof document !== 'undefined') {
+    const demarrer = () => { charger().then(() => surveiller()); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer, { once: true });
+    else demarrer();
+  }
+
+  return { DEFAUT, appliquer, charger, surveiller, palette, texteSur, contraste, declarerInterface,
+    interface: () => interfaceCourante, courante: () => courante };
 })();
