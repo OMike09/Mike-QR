@@ -33,9 +33,11 @@ window.APP = (() => {
       { cle: 'tables', titre: 'Mes tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
       { cle: 'tables-stats', titre: 'Statistiques de scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
         horsMenu: true, si: () => peut.stats },
-      { cle: 'commandes', titre: 'Commandes', vue: () => VUES_COMMANDES.commandes(), espaces: ['marchand', 'personnel'], si: () => peut.commandes },
-      { cle: 'commandes-payees', titre: 'Commandes validées et payées',
-        vue: () => VUES_COMMANDES.commandesPayees(), espaces: ['marchand', 'personnel'], si: () => peut.commandes },
+      // Une seule rubrique « Commandes » : elle contient les trois vues (Nouvelles / Acceptées /
+      // Servies). L'ancienne rubrique « Commandes validées et payées » n'est plus proposée : les
+      // commandes servies se lisent dans la troisième vue et dans l'historique.
+      { cle: 'commandes', titre: 'Commandes', vue: () => VUES_CIRCUIT.service(),
+        espaces: ['marchand', 'personnel'], si: () => peut.commandes },
       { cle: 'historique', titre: 'Historique des commandes', vue: () => VUES_COMMANDES.historique(),
         espaces: ['marchand', 'personnel'], si: () => peut.commandes },
       { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
@@ -47,6 +49,9 @@ window.APP = (() => {
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
       { cle: 'stocks', titre: 'Stocks et ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.stocks },
+      // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
+      { cle: 'service-reglages', titre: 'Service des commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
+        espaces: ['marchand', 'personnel'], si: () => peut.parametres || peut.commandes },
       { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand'],
         si: () => peut.gererTables || peut.equipe },
       { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
@@ -84,8 +89,10 @@ window.APP = (() => {
     const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
     const familles = famillesDuProfil(visibles);
     const ligne = (rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>
-        ${rubrique.cle === 'commandes' && etat.compteurs && etat.compteurs.nouvelles ? `<span class="puce-nombre">${etat.compteurs.nouvelles}</span>` : ''}</a>`;
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span></a>`;
+    // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
+    // n'importe quelle rubrique. Un menu reconstruit ne peut donc pas perdre le compteur ni en
+    // afficher un périmé.
     // §7 : le menu est regroupé en familles. Un écran non déclaré n'est jamais perdu (famille « Autres »).
     let htmlMenu;
     if (familles) {
@@ -322,6 +329,20 @@ window.APP = (() => {
     construireMenu();
     afficherEtablissement();
     menuMobile();
+    // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
+    // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
+    // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
+    // n'importe quelle page (voir public/espace/circuit.js).
+    if (window.CIRCUIT) {
+      CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
+      // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.
+      const redessiner = () => CIRCUIT.dessinerBadge(CIRCUIT.etat.compteurs.nouvelle);
+      CIRCUIT.sur('compteurs', redessiner);
+      // Observation SANS `subtree` : on veut réagir à une reconstruction du menu (innerHTML),
+      // pas à l'ajout de la puce elle-même — sinon le badge se redessinerait sans fin.
+      new MutationObserver(redessiner).observe(document.getElementById('menu') || document.body,
+        { childList: true });
+    }
     await afficherVue();
     window.addEventListener('hashchange', afficherVue);
   }
@@ -370,6 +391,20 @@ window.APP = (() => {
     construireMenu();
     afficherEtablissement();
     menuMobile();
+    // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
+    // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
+    // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
+    // n'importe quelle page (voir public/espace/circuit.js).
+    if (window.CIRCUIT) {
+      CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
+      // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.
+      const redessiner = () => CIRCUIT.dessinerBadge(CIRCUIT.etat.compteurs.nouvelle);
+      CIRCUIT.sur('compteurs', redessiner);
+      // Observation SANS `subtree` : on veut réagir à une reconstruction du menu (innerHTML),
+      // pas à l'ajout de la puce elle-même — sinon le badge se redessinerait sans fin.
+      new MutationObserver(redessiner).observe(document.getElementById('menu') || document.body,
+        { childList: true });
+    }
     await afficherVue();
     window.addEventListener('hashchange', afficherVue);
   }

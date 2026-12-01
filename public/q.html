@@ -64,20 +64,19 @@
   </div>
 
   <form class="carte formulaire" id="formulaire" novalidate>
-    <p class="titre-champ">Vos informations <span class="discret">(facultatif — pour que le serveur vous appelle)</span></p>
-    <label for="nom">Votre nom</label>
+    <p class="titre-champ">Vos informations</p>
+    <label for="telephone">Téléphone <span class="obligatoire" aria-hidden="true">*</span></label>
+    <input id="telephone" name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"
+      placeholder="Ex : 07 00 00 00 00" required aria-describedby="telephone-aide">
+    <p class="discret" id="telephone-aide">Obligatoire : c’est le seul moyen pour le personnel de vous joindre
+      à propos de cette commande.</p>
+    <label for="nom">Votre nom <span class="discret">(facultatif)</span></label>
     <input id="nom" name="nom" autocomplete="name" maxlength="80" placeholder="Ex : Awa">
-    <label for="telephone">Téléphone</label>
-    <input id="telephone" name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ex : 07 00 00 00 00">
     <label for="note">Note pour le personnel</label>
     <textarea id="note" name="note" rows="2" maxlength="300" placeholder="Ex : sans piment, apporter la monnaie"></textarea>
 
-    <p class="titre-champ">Paiement</p>
-    <div class="paiements" id="paiements">
-      <label class="paiement"><input type="radio" name="paiement" value="cash" checked> <span>Espèces au comptoir</span></label>
-      <label class="paiement"><input type="radio" name="paiement" value="mobile_money"> <span>Mobile money (au comptoir)</span></label>
-    </div>
-    <p class="discret" id="paiement-note">Le paiement n’est jamais prélevé depuis cette page : il se règle auprès du personnel.</p>
+    <p class="discret encadre-reglement">Vous réglez directement auprès du personnel, au moment du service.
+      Aucun paiement n’est demandé sur cette page.</p>
   </form>
 
   <div class="barre-envoi">
@@ -90,13 +89,12 @@
 <section class="ecran" id="ecran-confirmation">
   <div class="confirmation">
     <div class="coche">✓</div>
-    <h2>Commande envoyée</h2>
+    <h2>Commande envoyée. Merci !</h2>
     <p class="discret" id="confirme-detail">Le personnel vient de la recevoir.</p>
     <div class="ticket">
       <div class="ticket-numero" id="confirme-numero">—</div>
       <div class="ticket-ligne"><span>Table</span><strong id="confirme-table">—</strong></div>
       <div class="ticket-ligne"><span>Total</span><strong id="confirme-total">—</strong></div>
-      <div class="ticket-ligne"><span>Paiement</span><strong id="confirme-paiement">—</strong></div>
       <div class="ticket-ligne discret" id="confirme-heure"></div>
     </div>
     <a class="bouton-principal" id="confirme-suivi" href="#">Suivre ma commande</a>

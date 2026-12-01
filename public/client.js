@@ -194,6 +194,22 @@
       infos.appendChild(etiquette);
     }
 
+    // QUANTITÉ RESTANTE, près du prix (demande du 1er décembre, point 3).
+    // Le serveur ne transmet `restant` que si le marchand ET l'établissement acceptent d'afficher
+    // le chiffre : on ne devine rien, on ne montre jamais un stock masqué.
+    const restant = Number.isFinite(Number(produit.restant)) && produit.restant !== null
+      ? Number(produit.restant) : null;
+    if (produit.stock && produit.stock.mode === 'exact') {
+      const stock = document.createElement('div');
+      const valeur = restant !== null ? restant : Number(produit.stock.restant);
+      stock.className = `stock-restant${valeur <= 3 ? ' faible' : ''}`;
+      stock.textContent = valeur > 0
+        ? (valeur === 1 ? 'Dernier disponible' : `Il en reste ${valeur}`)
+        : 'Épuisé';
+      if (!produit.available && valeur === 0) stock.textContent = 'Épuisé';
+      infos.appendChild(stock);
+    }
+
     const pied = document.createElement('div');
     pied.className = 'pied';
     const prix = document.createElement('span');
@@ -273,11 +289,33 @@
   }
 
   // ------------------------------------------------------------------ panier
+  /** Plafond réel d'un produit : son stock s'il est suivi, sinon 99 (limite du panier). */
+  function plafond(produit) {
+    if (!produit) return 99;
+    const suivi = produit.stockSuivi || (produit.stock && produit.stock.mode);
+    if (!suivi) return 99;
+    const restant = produit.restant !== null && produit.restant !== undefined
+      ? Number(produit.restant) : Number(produit.stock && produit.stock.restant);
+    if (!Number.isFinite(restant)) return 99;
+    return Math.max(0, Math.min(99, restant));
+  }
+
   function changerQuantite(produitId, delta) {
     const produit = etat.produits.get(produitId);
     if (!produit || !produit.available) return;
     const actuelle = etat.panier.get(produitId) || 0;
-    const nouvelle = Math.max(0, Math.min(99, actuelle + delta));
+    // On bloque AVANT l'envoi, pas après : le client voit tout de suite qu'il ne peut pas en
+    // prendre davantage. Le serveur reste le juge final (stock réservé en transaction).
+    const limite = plafond(produit);
+    const nouvelle = Math.max(0, Math.min(limite, actuelle + delta));
+    if (delta > 0 && nouvelle === actuelle && limite > 0) {
+      message(`Il ne reste que ${limite} × ${produit.name} : quantité maximale atteinte.`, 'info');
+      return;
+    }
+    if (limite === 0) {
+      message(`${produit.name} vient d’être épuisé.`, 'erreur');
+      return;
+    }
     if (nouvelle === 0) etat.panier.delete(produitId);
     else etat.panier.set(produitId, nouvelle);
     // Toute modification du panier invalide la clé d'envoi : le prochain envoi est un NOUVEAU panier.
@@ -310,7 +348,28 @@
       bloc.querySelector('.nombre').textContent = String(quantite);
       const moins = bloc.querySelector('button');
       if (moins) moins.disabled = quantite <= 0;
+      const plus = bloc.querySelector('button.plus');
+      const produit = etat.produits.get(bloc.dataset.produit);
+      // Le bouton « + » s'arrête au stock réel : plus de commande refusée après coup.
+      if (plus && produit) plus.disabled = quantite >= plafond(produit);
     });
+  }
+
+  /** Après un rechargement du menu, on recale le panier sur les stocks réels (jamais au-delà). */
+  function recalerPanierSurStock() {
+    let retire = 0;
+    for (const [id, quantite] of [...etat.panier.entries()]) {
+      const produit = etat.produits.get(id);
+      if (!produit) { etat.panier.delete(id); continue; }
+      const limite = plafond(produit);
+      if (limite === 0) { etat.panier.delete(id); retire += 1; continue; }
+      if (quantite > limite) { etat.panier.set(id, limite); retire += 1; }
+    }
+    if (retire) {
+      etat.cleEnvoi = null;
+      sauverPanier();
+      message('Le stock a changé : votre panier a été ajusté aux quantités réellement disponibles.', 'info');
+    }
   }
 
   function sauverPanier() {
@@ -329,7 +388,9 @@
       if (!Array.isArray(contenu)) return;
       contenu.forEach(([id, quantite]) => {
         const produit = etat.produits.get(id);
-        if (produit && produit.available && Number(quantite) > 0) etat.panier.set(id, Math.min(99, Number(quantite)));
+        if (produit && produit.available && Number(quantite) > 0) {
+          etat.panier.set(id, Math.min(plafond(produit), Number(quantite)));
+        }
       });
     } catch (_) { /* contenu illisible : on repart d'un panier vide */ }
   }
@@ -500,9 +561,28 @@
     } catch (_) { /* stockage indisponible : le lien reste affiché à l'écran */ }
   }
 
+  /** Un numéro joignable : au moins 8 chiffres, pas un chiffre répété. Même règle que le serveur. */
+  function telephoneValide(valeur) {
+    const chiffres = String(valeur || '').replace(/[^0-9]/g, '');
+    return chiffres.length >= 8 && chiffres.length <= 15 && new Set(chiffres).size >= 3;
+  }
+
   async function envoyerCommande() {
     if (etat.envoiEnCours) return;           // anti-double-appui
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
+
+    // TÉLÉPHONE OBLIGATOIRE (point 4) : on le vérifie ICI, avant tout appel réseau, pour que le
+    // client reçoive une consigne claire et puisse corriger sans perdre son panier.
+    const champTelephone = $('#telephone');
+    if (champTelephone && !telephoneValide(champTelephone.value)) {
+      const texte = 'Un numéro de téléphone valide est obligatoire (au moins 8 chiffres).';
+      definirTexte('#etat-envoi', texte);
+      message(texte, 'erreur');
+      champTelephone.setAttribute('aria-invalid', 'true');
+      champTelephone.focus();
+      return;
+    }
+    if (champTelephone) champTelephone.removeAttribute('aria-invalid');
     if (navigator.onLine === false) {
       definirTexte('#etat-envoi', 'Vous êtes hors ligne : la commande n’a pas été envoyée.');
       return;
@@ -522,7 +602,8 @@
       customerName: ($('#nom') ? $('#nom').value : '').trim() || undefined,
       customerPhone: ($('#telephone') ? $('#telephone').value : '').trim() || undefined,
       customerNote: ($('#note') ? $('#note').value : '').trim() || undefined,
-      paymentMethod: (document.querySelector('input[name="paiement"]:checked') || {}).value || undefined,
+      // AUCUN mode de paiement n'est plus envoyé : le client règle auprès du personnel. Le serveur
+      // accepte encore ce champ pour les écrans déjà ouverts, mais il n'est plus demandé.
     };
 
     try {
@@ -557,8 +638,6 @@
     definirTexte('#confirme-numero', donnees.orderNumber);
     definirTexte('#confirme-table', donnees.table || (etat.donnees.table ? etat.donnees.table.label : '—'));
     definirTexte('#confirme-total', fcfa(donnees.total));
-    const etiquettes = { cash: 'Espèces au comptoir', mobile_money: 'Mobile money au comptoir', card: 'Carte bancaire', transfer: 'Virement' };
-    definirTexte('#confirme-paiement', `${etiquettes[corps.paymentMethod] || 'Au comptoir'} — non payé`);
     definirTexte('#confirme-heure', `Envoyée à ${new Date(donnees.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
     const lien = donnees.trackingToken ? `/suivi/${donnees.trackingToken}` : '#';
     const lienSuivi = $('#confirme-suivi');
@@ -589,6 +668,7 @@
       QR_NOT_FOUND: 'Ce QR code n’est plus valable.',
       PRICE_CHANGED: 'Les prix ont changé : vérifiez votre récapitulatif avant de renvoyer.',
       IDEMPOTENCY_KEY_REQUIRED: 'Envoi refusé : rechargez la page puis recommencez.',
+      PHONE_REQUIRED: 'Le téléphone est obligatoire : indiquez un numéro joignable, puis renvoyez.',
       NETWORK: 'Connexion perdue pendant l’envoi. Votre commande n’a PAS été confirmée.',
       // Refus serveur qui laissaient le client devant une erreur brute :
       VENUE_UNAVAILABLE: 'Cet établissement n’accepte pas de commandes pour le moment. Adressez-vous au personnel.',
@@ -659,6 +739,9 @@
       if (!produit || !produit.available) etat.panier.delete(id);
     }
     restaurerPanier();
+    // Le stock a pu changer depuis l'ouverture de la page (ou depuis hier, panier mémorisé) :
+    // on recale le panier AVANT d'afficher, jamais après le refus du serveur.
+    recalerPanierSurStock();
     afficherCategories();
     afficherMenu();
     afficherBarrePanier();

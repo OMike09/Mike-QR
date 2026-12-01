@@ -90,7 +90,7 @@ window.TABLES = (() => {
         ${detailOccupation}
         <div class="ligne-qr">
           ${qrActif && peutQr
-    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy" onerror="this.hidden=true">`
+    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy" data-masquer-si-erreur>`
     // Sans droit sur les QR, on n'affiche AUCUN cadre : un carré hachuré vide laissait croire à une
     // image en panne. Le texte à côté dit déjà qui gère le QR.
     : ''}
@@ -162,6 +162,16 @@ window.TABLES = (() => {
         action: '<button class="bouton" type="button" id="ajouter-table-vide">+ Ajouter une table</button>' });
     const resumeZone = conteneur.querySelector('#resume-tables');
     if (resumeZone) resumeZone.innerHTML = resume(tables);
+    // Vignette de QR indisponible : on la masque sans attribut inline (la CSP l'interdit et le
+    // navigateur le signale). Un écouteur en capture suffit, il fonctionne aussi sur les images
+    // déjà présentes dans le DOM.
+    if (!zone.dataset.erreurEcoutee) {
+      zone.addEventListener('error', (evenement) => {
+        const image = evenement.target;
+        if (image && image.matches?.('img[data-masquer-si-erreur]')) image.hidden = true;
+      }, true);
+      zone.dataset.erreurEcoutee = '1';
+    }
     brancherActions(conteneur, tables);
   }
 

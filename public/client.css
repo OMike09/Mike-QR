@@ -231,3 +231,20 @@ body.page-client {
   .liste-menu { padding-left: 24px; padding-right: 24px; }
   .barre-panier { left: 50%; transform: translateX(-50%); max-width: 620px; }
 }
+
+/* ------------------------------------------------------------------ parcours simplifié (déc. 2025)
+   Téléphone obligatoire, aucun choix de paiement, stock restant affiché près du prix.
+   Aucune couleur en dur : on réutilise les variables de la charte. */
+
+.obligatoire { color: var(--danger, #B42318); font-weight: 700; }
+.encadre-reglement {
+  border: 1px dashed var(--bord); border-radius: 11px; padding: 10px 12px;
+  background: var(--carte-2, transparent); margin: 4px 0 0;
+}
+input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B42318); }
+
+/* Stock restant : discret, mais lisible — il prévient AVANT l'ajout au panier. */
+.stock-restant { font-size: .82rem; color: var(--texte-doux); margin-top: 2px; }
+.stock-restant.faible { color: var(--danger, #B42318); font-weight: 700; }
+.produit .pied { flex-wrap: wrap; }
+.produit .compteur button[disabled] { opacity: .45; }

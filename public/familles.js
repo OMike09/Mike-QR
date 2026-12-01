@@ -23,9 +23,11 @@ window.FAMILLES = {
 
   /* ------------------------------------------------------------------ Marchand */
   marchand: [
+    // « Commandes » d'abord : c'est le geste le plus fréquent d'un service. Les rubriques de
+    // réglage viennent après, on ne les cherche pas pendant le coup de feu.
+    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats'] },
     { cle: 'pilotage', titre: 'Pilotage', vues: ['tableau-de-bord'] },
     { cle: 'carte', titre: 'Carte et menu', vues: ['etablissement', 'categories', 'produits'] },
-    { cle: 'service', titre: 'Service', vues: ['tables', 'tables-stats', 'commandes', 'commandes-payees', 'historique'] },
     { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks'] },
     { cle: 'acces', titre: 'Accès et équipe', vues: ['equipe', 'qr-public'] },
     { cle: 'reglages', titre: 'Réglages', vues: ['parametres', 'compte'] },
@@ -33,7 +35,7 @@ window.FAMILLES = {
 
   /* ------------------------------------------------------------------ Gérant / Serveur (espace équipe) */
   equipe: [
-    { cle: 'service', titre: 'Service', vues: ['tables', 'tables-stats', 'commandes', 'commandes-payees', 'historique'] },
+    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats'] },
     { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks'] },
     { cle: 'equipe', titre: 'Équipe', vues: ['equipe'] },
     // Le titre de famille ne répète jamais le libellé d'une rubrique (« Mon compte » / « Mon compte »).

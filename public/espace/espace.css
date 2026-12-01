@@ -500,3 +500,64 @@ nav.menu a .puce-nombre {
   color: var(--md-texte-secondaire, #64756F); font-weight: 700;
   padding: 2px 12px 4px;
 }
+
+/* ==========================================================================================
+   CIRCUIT SIMPLIFIÉ — trois vues, aucun formulaire d'encaissement (décembre 2025).
+   Ces règles n'introduisent aucune couleur en dur : elles réutilisent les variables de thème
+   (`--accent`, `--danger`, `--carte`, `--bord`), donc la palette choisie par le PDG s'applique.
+   ========================================================================================== */
+
+.onglets-etapes {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px;
+}
+.onglet-etape {
+  appearance: none; font: inherit; cursor: pointer; text-align: left;
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+  column-gap: 10px; align-items: center;
+  padding: 12px 14px; min-height: 64px;
+  background: var(--carte); color: var(--texte);
+  border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: var(--ombre);
+  border-top: 3px solid var(--bord);
+}
+.onglet-etape[aria-selected="true"] { border-color: var(--accent); border-top-color: var(--accent); }
+.onglet-etape.nouvelle { border-top-color: var(--danger); }
+.onglet-etape.acceptee { border-top-color: var(--accent); }
+.onglet-etape.servie { border-top-color: var(--texte-doux); }
+.onglet-etape .libelle { font-weight: 700; font-size: 1rem; }
+.onglet-etape .sous-titre { grid-column: 2; font-size: .78rem; color: var(--texte-doux); }
+.onglet-etape .pastille-etape {
+  grid-row: 1 / span 2; min-width: 34px; height: 34px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--danger); color: #fff; font-weight: 800; font-size: .95rem;
+}
+.onglet-etape.acceptee .pastille-etape { background: var(--accent); color: var(--sur-accent); }
+.onglet-etape.servie .pastille-etape { background: var(--texte-doux); }
+.onglet-etape .pastille-etape.vide { background: var(--fond-2); color: var(--texte-doux); }
+
+.carte-circuit { border-top-width: 3px; }
+.carte-circuit.etape-nouvelle { border-top-color: var(--danger); }
+.carte-circuit.etape-acceptee { border-top-color: var(--accent); }
+.carte-circuit.etape-servie { border-top-color: var(--texte-doux); }
+
+.faits-commande {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; color: var(--texte-doux);
+  margin: 8px 0 10px;
+}
+.faits-commande .attente { font-weight: 600; }
+.carte-circuit.etape-nouvelle .faits-commande .attente { color: var(--danger); }
+
+.resume-servies {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; margin-bottom: 14px;
+  background: var(--fond-2); border: 1px solid var(--bord); border-radius: var(--rayon);
+  font-size: .9rem;
+}
+
+/* Sur téléphone, les trois onglets restent lisibles : le sous-titre disparaît, pas le compteur. */
+@media (max-width: 560px) {
+  .onglets-etapes { gap: 6px; }
+  .onglet-etape { padding: 8px 10px; min-height: 56px; grid-template-columns: auto 1fr; }
+  .onglet-etape .sous-titre { display: none; }
+  .onglet-etape .libelle { font-size: .9rem; }
+  .onglet-etape .pastille-etape { min-width: 28px; height: 28px; font-size: .85rem; }
+}
