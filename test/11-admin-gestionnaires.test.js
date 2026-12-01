@@ -193,15 +193,18 @@ test('11.10 — le compte principal ne peut être ni rétrogradé, ni suspendu, 
   await demarrerServeur();
   const { rows } = await pool.query("SELECT id FROM users WHERE username = 'pdg'");
   const id = rows[0].id;
+  // Deux protections se cumulent et la première rencontrée parle : « dernier administrateur »
+  // (migration 020) ou « compte principal » (migration 006). Les deux refus sont valides ; ce qui
+  // compte est qu'aucun des quatre gestes ne passe.
+  const retrait = /ne peut pas être rétrogradé|dernier administrateur général/;
+  const suspension = /ne peut pas être suspendu|dernier administrateur général/;
   await assert.rejects(
-    () => pool.query('UPDATE users SET is_platform_admin = false WHERE id = $1', [id]),
-    /ne peut pas être rétrogradé/);
+    () => pool.query('UPDATE users SET is_platform_admin = false WHERE id = $1', [id]), retrait);
   await assert.rejects(
-    () => pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [id]),
-    /ne peut pas être suspendu/);
+    () => pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [id]), suspension);
   await assert.rejects(
     () => pool.query('UPDATE users SET deleted_at = now(), status = \'archived\' WHERE id = $1', [id]),
-    /ne peut pas être suspendu ni archivé/);
+    /ne peut pas être suspendu ni archivé|dernier administrateur général/);
   await assert.rejects(() => pool.query('DELETE FROM users WHERE id = $1', [id]), /ne peut pas être supprimé/);
   const { rows: intact } = await pool.query('SELECT is_platform_admin, status, deleted_at FROM users WHERE id = $1', [id]);
   assert.equal(intact[0].is_platform_admin, true);
@@ -214,10 +217,13 @@ test('11.11 — le dernier administrateur général ne peut pas perdre son rôle
   const { rows } = await pool.query("SELECT id FROM users WHERE username = 'pdg'");
   // Le PDG porte par ailleurs `is_platform_admin` : retirer le rôle ne le rétrograde pas vraiment,
   // le déclencheur ne s'y oppose donc pas. La protection réelle est celle de `is_platform_admin`.
+  // Le retrait du rôle du dernier administrateur est refusé en base — SAUF si le compte garde le
+  // drapeau `is_platform_admin` (il reste alors administrateur général : la règle protège le
+  // pouvoir réel, pas une ligne de table). C'est ce cas qui est vérifié ici.
   await pool.query("DELETE FROM user_roles WHERE user_id = $1 AND role_code = 'platform_admin'", [rows[0].id]);
   await assert.rejects(
     () => pool.query('UPDATE users SET is_platform_admin = false WHERE id = $1', [rows[0].id]),
-    /ne peut pas être rétrogradé/);
+    /ne peut pas être rétrogradé|dernier administrateur général/);
 });
 
 test('11.12 — la liste des gestionnaires n’expose ni hash ni secret', async () => {

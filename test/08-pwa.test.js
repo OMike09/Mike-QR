@@ -105,7 +105,11 @@ test('08.9 — la politique de sécurité du contenu interdit les scripts tiers'
   assert.match(csp, /frame-ancestors 'none'/);
 });
 
-test('08.10 — le menu public affiche les prix en rouge italique, paramétrable', async () => {
+test('08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG', async () => {
+  // La couleur n'est plus figée en dur : elle vient de la charte (--prix), donc de la palette
+  // par défaut ou de la personnalisation du PDG. Ce qui est promis, c'est le style italique gras
+  // ET le fait que la couleur soit paramétrable — pas une valeur hexadécimale particulière.
   const css = await (await fetch(`${base}/styles.css`)).text();
-  assert.match(css, /\.article \.prix \{[^}]*color:\s*#f87171[^}]*font-style:\s*italic/);
+  assert.match(css, /\.article \.prix \{[^}]*color:\s*var\(--prix[^}]*font-style:\s*italic/);
+  assert.match(css, /font-style:\s*italic[^}]*font-weight:\s*700/);
 });

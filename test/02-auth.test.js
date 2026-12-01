@@ -100,16 +100,26 @@ test('02.4 — verrouillage après trop de tentatives, puis message explicite', 
   assert.ok(rows[0].locked_until, 'le compte doit être verrouillé temporairement');
 });
 
-test('02.5 — changement de mot de passe : anciennes sessions révoquées', async () => {
+test('02.5 — changement de mot de passe : autres sessions révoquées, session courante conservée', async () => {
+  // Contrat revu avec l'exigence « accès direct à l'espace » : après un changement de mot de passe
+  // IMPOSÉ, l'utilisateur ne doit pas être renvoyé à la page de connexion pour retaper le mot de
+  // passe qu'il vient de choisir. Les AUTRES appareils sont déconnectés, et le jeton de la session
+  // courante est remplacé (un cookie volé avant le changement ne vaut plus rien).
   await createUser(pool, { email: 'change@test.ci', username: 'changeur', displayName: 'Changeur' });
   const c = client(base);
   const second = client(base);
   assert.equal((await c.post('/api/auth/login', { identifier: 'changeur', password: TEST_PASSWORD })).status, 200);
   assert.equal((await second.post('/api/auth/login', { identifier: 'changeur', password: TEST_PASSWORD })).status, 200);
+  const ancienCookie = c.cookie;
   const change = await c.post('/api/auth/change-password', { currentPassword: TEST_PASSWORD, newPassword: 'Nouveau-Secret-2026!' });
   assert.equal(change.status, 200, JSON.stringify(change.body));
+  assert.equal(change.body.data.sessionConservee, true, 'la session d’origine du changement est conservée');
   assert.equal((await second.get('/api/auth/me')).status, 401, 'la seconde session est révoquée');
-  assert.equal((await c.get('/api/auth/me')).status, 401, 'le cookie courant est effacé');
+  assert.equal((await c.get('/api/auth/me')).status, 200, 'la session courante reste ouverte : accès direct à l’espace');
+  // Le jeton a bien changé : rejouer l'ancien cookie échoue.
+  const rejoue = client(base);
+  rejoue.cookie = ancienCookie;
+  assert.equal((await rejoue.get('/api/auth/me')).status, 401, 'l’ancien jeton de la session courante ne vaut plus rien');
   const relogin = client(base);
   assert.equal((await relogin.post('/api/auth/login', { identifier: 'changeur', password: 'Nouveau-Secret-2026!' })).status, 200);
 });

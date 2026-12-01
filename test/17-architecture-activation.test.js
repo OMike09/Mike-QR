@@ -192,33 +192,42 @@ test('17.3 — un gestionnaire autorisé génère aussi un QR, et l’opération
   assert.ok(evenements.rows.some((e) => e.event === 'issued'));
 });
 
-// ------------------------------------------------------------------ 2. accès refusé avant activation
-test('17.4 — sans activation, le marchand n’accède à RIEN (serveur, pas seulement l’écran)', async () => {
+// ------------------------------------------------------------------ 2. accès refusé avant validation
+// RÈGLE ACTUELLE (point 6-A, décision A du PDG) : le QR d'activation n'existe plus. L'accès du
+// marchand s'ouvre à la VALIDATION de son compte ET de son établissement, jamais à un code scanné.
+test('17.4 — sans validation, le marchand n’accède à RIEN ; validé, il entre sans QR', async () => {
   // Le compte est en attente : la connexion elle-même est refusée.
   const refus = await client(base).post('/api/auth/login', { identifier: etat.marchandA.username, password: TEST_PASSWORD });
   assert.equal(refus.status, 403, JSON.stringify(refus.body));
 
-  // Le PDG valide le compte (étape 1 terminée) : la connexion passe, mais l'espace reste fermé.
+  // Le PDG valide le compte : la connexion passe, et l'espace s'ouvre — aucun QR n'est délivré.
   await comptes.pdg.post(`/api/admin/merchants/${etat.marchandA.id}/status`, { status: 'active', reason: 'Validation en test' });
   const c = await connexion(etat.marchandA.username);
 
   const etatApi = await c.get('/api/merchant/state');
   assert.equal(etatApi.status, 200);
-  assert.equal(etatApi.body.data.acces, false, 'accès fermé tant que le QR n’est pas utilisé');
-  assert.equal(etatApi.body.data.activation.active, false);
-  assert.match(etatApi.body.data.activation.message, /QR code d’activation/);
+  assert.equal(etatApi.body.data.acces, true, 'compte et établissement validés : accès ouvert');
+  assert.equal(etatApi.body.data.activation.active, true);
+  assert.match(etatApi.body.data.activation.message, /Compte validé/);
 
-  // Toutes les rubriques de gestion répondent 403 MERCHANT_NOT_ACTIVATED.
   for (const chemin of ['/api/merchant/dashboard', '/api/merchant/venue', '/api/merchant/products']) {
-    const r = await c.get(chemin);
-    assert.equal(r.status, 403, `${chemin} devrait être refusé`);
-    assert.equal(r.body.code, 'MERCHANT_NOT_ACTIVATED', chemin);
+    assert.equal((await c.get(chemin)).status, 200, `${chemin} doit être accessible après validation`);
   }
-  // Et surtout : impossible de créer un QR de table (les deux chemins possibles).
+  // Et surtout : la création d'une table ne demande plus aucun QR d'activation (il n'en existe
+  // plus). Le seul verrou restant est le droit `tables.manage`, détenu par le propriétaire.
   const table = await c.post(`/api/venues/${etat.marchandA.venueId}/tables`, { label: 'Table 1' });
-  assert.equal(table.status, 404, 'l’établissement est traité comme inexistant pour un compte non activé');
-  const second = await c.post(`/api/venues/${etat.marchandA.venueId}/tables`, { label: 'Table 1' });
-  assert.notEqual(second.status, 201);
+  assert.equal(table.status, 201, JSON.stringify(table.body));
+});
+
+// Le verrou qui subsiste : un compte NON validé (en attente) n'obtient rien, même avec un mot de
+// passe correct — la connexion est refusée avant d'atteindre la moindre rubrique.
+test('17.4bis — un compte en attente ne franchit pas la porte, QR ou pas', async () => {
+  const enAttente = await createUser(pool, {
+    username: 'marchand.attente17', displayName: 'Marchand En Attente', roles: ['merchant'], status: 'pending' });
+  const refus = await client(base).post('/api/auth/login', { identifier: 'marchand.attente17', password: TEST_PASSWORD });
+  assert.equal(refus.status, 403, JSON.stringify(refus.body));
+  assert.equal(refus.body.code, 'ACCOUNT_PENDING');
+  assert.ok(enAttente);
 });
 
 test('17.5 — le QR SEUL ne suffit pas : il faut le code secret', async () => {
@@ -311,9 +320,9 @@ test('17.10 — un marchand ne peut pas activer ni gérer l’établissement d�
   // Les comptes de test « marchand.b17 » : créés puis validés sans code (situation 17.4).
   await comptes.pdg.post(`/api/admin/merchants/${etat.marchandB.id}/status`, { status: 'active', reason: 'Validation en test' });
   const cB = await connexion(etat.marchandB.username);
-  // B n'est pas activé : il ne peut pas créer de table chez lui…
-  assert.equal((await cB.post(`/api/venues/${etat.marchandB.venueId}/tables`, { label: 'T' })).status, 404);
-  // … et pas davantage chez Fatou (établissement d'autrui = inexistant).
+  // B a été validé juste au-dessus (plus de QR à scanner) : il gère SON établissement…
+  assert.equal((await cB.post(`/api/venues/${etat.marchandB.venueId}/tables`, { label: 'T' })).status, 201);
+  // … et pas du tout celui de Fatou (établissement d'autrui = inexistant).
   assert.equal((await cB.post(`/api/venues/${etat.fatou.venueId}/tables`, { label: 'T' })).status, 404);
   assert.equal((await cB.get(`/api/venues/${etat.fatou.venueId}/tables`)).status, 404);
 });

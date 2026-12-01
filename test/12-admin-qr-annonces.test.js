@@ -246,9 +246,17 @@ test('12.13 — une couleur invalide est refusée et n’altère pas l’existan
 
 test('12.14 — un contraste insuffisant est refusé (lisibilité garantie)', async () => {
   await demarrerServeur();
-  const r = await pdg.put('/api/admin/settings', { values: { 'brand.accent_color': '#1e293b' } });
-  assert.equal(r.status, 400);
-  assert.equal(r.body.code, 'LOW_CONTRAST');
+  // Deux cas réellement invisibles, quelle que soit la palette :
+  //  1. un accent presque identique au fond ;
+  //  2. un accent presque identique à la surface des cartes (boutons qui disparaissent).
+  const avant = (await pool.query("SELECT value FROM platform_settings WHERE key = 'brand.accent_color'")).rows[0].value;
+  for (const accent of ['#F4F6F3', '#FEFEFE']) {
+    const r = await pdg.put('/api/admin/settings', { values: { 'brand.accent_color': accent } });
+    assert.equal(r.status, 400, `accent ${accent} doit être refusé`);
+    assert.equal(r.body.code, 'LOW_CONTRAST');
+  }
+  const apres = (await pool.query("SELECT value FROM platform_settings WHERE key = 'brand.accent_color'")).rows[0].value;
+  assert.deepEqual(apres, avant, 'la couleur précédente est conservée après refus');
 });
 
 test('12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les paramètres', async () => {

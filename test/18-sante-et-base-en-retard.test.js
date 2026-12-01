@@ -35,11 +35,13 @@ async function baseEnRetard() {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'mig11-'));
   const source = path.join(__dirname, '..', 'src', 'db', 'migrations');
   for (const fichier of fs.readdirSync(source).sort()) {
-    if (/^01[23]_/.test(fichier)) continue;            // 012 et 013 volontairement exclues
+    // On garde tout SAUF les migrations postérieures à la 011 : c'est l'état de la production
+    // (le nombre exact est calculé, il ne doit pas être codé en dur à chaque nouvelle migration).
+    if (Number(fichier.slice(0, 3)) > 11) continue;    // 012, 013, 014, 015… exclues
     fs.copyFileSync(path.join(source, fichier), path.join(dossier, fichier));
   }
   const resultat = await migrate(pool, { dir: dossier });
-  assert.equal(resultat.applied.length, 11, 'onze migrations doivent être appliquées');
+  assert.equal(resultat.applied.length, 11, 'les migrations 001 à 011 doivent être appliquées');
   return pool;
 }
 
@@ -119,7 +121,7 @@ test('18.3 — le serveur applique ses migrations au démarrage (cas de producti
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'mig11b-'));
   const source = path.join(__dirname, '..', 'src', 'db', 'migrations');
   for (const fichier of fs.readdirSync(source).sort()) {
-    if (/^01[23]_/.test(fichier)) continue;
+    if (Number(fichier.slice(0, 3)) > 11) continue;
     fs.copyFileSync(path.join(source, fichier), path.join(dossier, fichier));
   }
   await migrate(poolAJour, { dir: dossier });
@@ -132,7 +134,9 @@ test('18.3 — le serveur applique ses migrations au démarrage (cas de producti
 
   // Simulation fidèle : on relance le moteur tel que `start()` le fait, puis on vérifie l'état.
   const { applied } = await migrate(poolAJour);
-  assert.deepEqual(applied, ['012_espace_client.sql', '013_activation_marchands_et_couleurs.sql'].filter((f) => fs.existsSync(path.join(source, f))));
+  // Toutes les migrations livrées après la 011 doivent s'appliquer — quel qu'en soit le nombre.
+  const attendues = fs.readdirSync(source).sort().filter((f) => Number(f.slice(0, 3)) > 11);
+  assert.deepEqual(applied, attendues);
   oublierCache();
   // Le serveur « à jour » partage le pool complété par 18.3.
   serveurAJour = await startServer(poolAJour);
@@ -140,7 +144,8 @@ test('18.3 — le serveur applique ses migrations au démarrage (cas de producti
   const health = await c.get('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.body.data.schema.migration, 'à jour');
-  assert.equal(String(health.body.data.schema.dernier), '13', 'tri numérique des versions');
+  const derniere = fs.readdirSync(source).sort().filter((f) => /^\d{3}_/.test(f)).pop();
+  assert.equal(String(health.body.data.schema.dernier), String(Number(derniere.slice(0, 3))), 'tri numérique des versions');
 });
 
 test('18.4 — une base à jour : le parcours de commande complet fonctionne', async () => {

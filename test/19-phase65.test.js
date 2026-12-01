@@ -317,20 +317,22 @@ test('20.4 — l’administration consulte et peut révoquer, mais ne génère p
   assert.equal(apres.rows[0].is_active, false);
 });
 
-test('20.5 — un marchand non activé ne génère aucun QR public', async () => {
-  const nonActive = await createUser(pool, { username: 'marchand.nonactive65', displayName: 'Marchand Non Activé', roles: ['merchant'], status: 'active' });
-  await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [nonActive]);
-  await pool.query("DELETE FROM merchant_activation_codes WHERE merchant_id = $1", [nonActive]);
+// RÈGLE ACTUELLE (décision A) : ce n'est plus l'absence de QR d'activation qui ferme l'accès,
+// c'est l'absence de validation par l'administration. Le test porte donc sur un compte en attente.
+test('20.5 — un marchand non validé ne génère aucun QR public', async () => {
+  const nonActive = await createUser(pool, { username: 'marchand.nonactive65', displayName: 'Marchand Non Validé', roles: ['merchant'], status: 'active' });
+  await pool.query("UPDATE users SET status = 'pending' WHERE id = $1", [nonActive]);
   const { rows } = await pool.query(
     `INSERT INTO venues (name, slug, venue_type, owner_id, city, status, phone)
      VALUES ('Établissement non activé', 'etab-non-active-65', 'maquis', $1, 'Abidjan', 'active', '0709000013') RETURNING id`,
     [nonActive]);
   await pool.query(`INSERT INTO venue_members (venue_id, user_id, role_code) VALUES ($1,$2,'merchant')`, [rows[0].id, nonActive]);
-  const session = await connexion('marchand.nonactive65');
-  // Règle d'isolation déjà validée : un propriétaire non activé n'a accès à RIEN (404 uniforme,
-  // jamais l'aveu de l'existence de l'établissement). Le contrôle qui compte ici est le second.
-  const r = await session.post(`/api/venues/${rows[0].id}/qr-public`, {});
-  assert.ok([403, 404].includes(r.status), `aucun accès sans activation (${r.status})`);
+  // Un compte en attente ne franchit même pas la connexion : le refus est plus net qu'un 404.
+  const refus = await client(base).post('/api/auth/login',
+    { identifier: 'marchand.nonactive65', password: TEST_PASSWORD });
+  assert.equal(refus.status, 403, JSON.stringify(refus.body));
+  assert.equal(refus.body.code, 'ACCOUNT_PENDING');
+  // Et aucun QR public n'existe pour cet établissement : le geste n'a jamais pu aboutir.
   const { rows: qr } = await pool.query(
     "SELECT count(*)::int AS n FROM qr_codes WHERE venue_id = $1 AND kind = 'venue'", [rows[0].id]);
   assert.equal(qr[0].n, 0, 'aucun QR public n’a été créé');
@@ -835,5 +837,41 @@ test('24.7 — un déploiement est identifiable : la santé dit la version ET la
   assert.match(sw.body, /md-v3/, 'le cache du service worker doit être versionné pour la 6.5');
   for (const fichier of ['/espace/qr.js', '/espace/stocks.js', '/qr-code.js']) {
     assert.ok(sw.body.includes(fichier), `${fichier} doit figurer dans le précache`);
+  }
+});
+
+test('24.8 — mot de passe provisoire : l’espace marchand S’OUVRE, avec l’écran de changement', async () => {
+  // Constat de recette sur l'application en production : un marchand dont le mot de passe venait
+  // d'être réinitialisé voyait « Espace indisponible — Vous devez choisir un nouveau mot de passe
+  // avant de continuer » et AUCUN moyen de le faire. `/api/merchant/state`, seul appel dont
+  // l'espace a besoin pour démarrer, était bloqué comme une action de gestion. Impasse complète.
+  //
+  // Règle retenue : les routes qui permettent à un écran de S'OUVRIR restent accessibles ; les
+  // actions de gestion restent bloquées jusqu'au nouveau mot de passe.
+  const { rows } = await pool.query("SELECT id FROM users WHERE username = 'marchand.a65'");
+  await pool.query('UPDATE users SET must_change_password = true WHERE id = $1', [rows[0].id]);
+  try {
+    const session = await connexion('marchand.a65');
+    const etatEspace = await session.get('/api/merchant/state');
+    assert.equal(etatEspace.status, 200, `l’espace doit pouvoir s’ouvrir : ${JSON.stringify(etatEspace.body)}`);
+    const moi = await session.get('/api/merchant/me');
+    assert.equal(moi.status, 200, JSON.stringify(moi.body));
+
+    // Le blocage reste en place là où il compte : les actions de gestion.
+    const gestion = await session.post('/api/venues/' + venueA + '/qr-public', {});
+    assert.equal(gestion.status, 403, JSON.stringify(gestion.body));
+    assert.equal(gestion.body.code, 'PASSWORD_CHANGE_REQUIRED');
+
+    // Et le changement effectif lève le blocage. Le serveur ferme les sessions puis en ouvre une
+    // neuve (comportement voulu : un mot de passe changé invalide les autres appareils) : on se
+    // reconnecte donc avec le NOUVEAU mot de passe, comme le ferait le marchand.
+    const change = await session.post('/api/auth/change-password', {
+      currentPassword: TEST_PASSWORD, newPassword: `${TEST_PASSWORD}-Nouveau1` });
+    assert.equal(change.status, 200, JSON.stringify(change.body));
+    const reconnecte = await connexion('marchand.a65', `${TEST_PASSWORD}-Nouveau1`);
+    const apres = await reconnecte.post(`/api/venues/${venueA}/qr-public`, {});
+    assert.ok([200, 201, 409].includes(apres.status), `après changement : ${JSON.stringify(apres.body)}`);
+  } finally {
+    await pool.query('UPDATE users SET must_change_password = false WHERE id = $1', [rows[0].id]);
   }
 });
