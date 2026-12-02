@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-02T00:31:29.762Z",
+  "base": "http://127.0.0.1:4030",
+  "total": 30,
+  "reussis": 30,
+  "resultats": [
+    {
+      "nom": "connexion du marchand dans le navigateur",
+      "ok": true,
+      "detail": "http://127.0.0.1:4030/espace/"
+    },
+    {
+      "nom": "COMMANDES est la première rubrique du menu",
+      "ok": true,
+      "detail": "commandes > service-reglages > historique > tables"
+    },
+    {
+      "nom": "la famille « Service » arrive en tête",
+      "ok": true,
+      "detail": "Service | Pilotage | Carte et menu | Stocks | Accès et équipe | Réglages"
+    },
+    {
+      "nom": "le poste est sur « Mes tables », PAS sur les commandes",
+      "ok": true,
+      "detail": "tables"
+    },
+    {
+      "nom": "le flux temps réel est ouvert depuis une rubrique sans rapport",
+      "ok": true,
+      "detail": "en-ligne"
+    },
+    {
+      "nom": "plus AUCUN choix de mode de paiement",
+      "ok": true,
+      "detail": "0 bouton(s)"
+    },
+    {
+      "nom": "le champ téléphone est marqué obligatoire",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "le stock restant est affiché près du prix",
+      "ok": true,
+      "detail": "Il en reste 47 · Il en reste 36 · Il en reste 24"
+    },
+    {
+      "nom": "sans téléphone, l’envoi est bloqué AVANT le réseau",
+      "ok": true,
+      "detail": "Un numéro de téléphone valide est obligatoire (au moins · 0 requête(s) POST partie(s) · écran de confirmation non affiché"
+    },
+    {
+      "nom": "la commande est envoyée et confirmée",
+      "ok": true,
+      "detail": "CMD-00002"
+    },
+    {
+      "nom": "le message est « Commande envoyée. Merci ! »",
+      "ok": true,
+      "detail": "Commande envoyée. Merci !"
+    },
+    {
+      "nom": "le ticket ne mentionne plus aucun paiement",
+      "ok": true,
+      "detail": "CMD-00002 Table Table 1 Total 1 500 FCFA Envoyée à 00:31"
+    },
+    {
+      "nom": "le compteur rouge apparaît SANS être sur la rubrique Commandes",
+      "ok": true,
+      "detail": "avant null (0) → après 1"
+    },
+    {
+      "nom": "la commande est comptée une seule fois",
+      "ok": true,
+      "detail": "0 → 1"
+    },
+    {
+      "nom": "le titre de l’onglet signale la nouvelle commande",
+      "ok": true,
+      "detail": "(1) Maquis Le Baobab — Mike Digital"
+    },
+    {
+      "nom": "un message d’alerte visible est affiché",
+      "ok": true,
+      "detail": "Nouvelle commande reçue."
+    },
+    {
+      "nom": "le poste n’a PAS changé de rubrique tout seul",
+      "ok": true,
+      "detail": "tables"
+    },
+    {
+      "nom": "le moteur audio a été sollicité par l’alerte",
+      "ok": true,
+      "detail": "contexte running"
+    },
+    {
+      "nom": "la rubrique Commandes propose exactement TROIS vues",
+      "ok": true,
+      "detail": "[{\"etape\":\"nouvelle\",\"titre\":\"Nouvelles\",\"compte\":\"1\"},{\"etape\":\"acceptee\",\"titre\":\"Acceptées\",\"compte\":\"0\"},{\"etape\":\"servie\",\"titre\":\"Servies\",\"compte\":\"1\"}]"
+    },
+    {
+      "nom": "les trois vues sont Nouvelles / Acceptées / Servies",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "la fiche d’encaissement a disparu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "accepter déplace la commande dans « Acceptées »",
+      "ok": true,
+      "detail": "CMD-00002"
+    },
+    {
+      "nom": "« Servie » la place dans la vue Servies du jour",
+      "ok": true,
+      "detail": "CMD-00002"
+    },
+    {
+      "nom": "la carte servie affiche l’heure ET le nom du serveur",
+      "ok": true,
+      "detail": "Servie à 00:31 par Awa Koné"
+    },
+    {
+      "nom": "un serveur se connecte à l’interface équipe",
+      "ok": true,
+      "detail": "http://127.0.0.1:4030/equipe/"
+    },
+    {
+      "nom": "sur téléphone, les trois vues tiennent dans l’écran",
+      "ok": true,
+      "detail": "largeurs 117/117/117 px, débordement false"
+    },
+    {
+      "nom": "après un rechargement, le suivi reprend seul",
+      "ok": true,
+      "detail": "{\"nouvelle\":0,\"acceptee\":0,\"servie_jour\":2}"
+    },
+    {
+      "nom": "aucune erreur JavaScript sur le poste de service",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "nom": "aucune violation de sécurité introduite par le nouveau code",
+      "ok": true,
+      "detail": "0 violation(s) signalée(s)"
+    },
+    {
+      "nom": "aucune erreur JavaScript sur le téléphone client",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

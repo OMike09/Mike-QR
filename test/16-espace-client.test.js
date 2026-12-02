@@ -117,7 +117,7 @@ test('16.1 — le parcours public donne l’établissement, le thème, la table 
   assert.equal(d.venue.theme, 'vert_blanc');
   assert.equal(d.venue.logoUrl, 'https://exemple.test/logo.png');
   assert.equal(d.venue.coverUrl, 'https://exemple.test/cover.png');
-  assert.equal(d.table.label, 'Table 01');
+  assert.equal(d.table.label, 'TABLE 01');
   assert.equal(d.table.locked, true);
   const noms = d.categories.flatMap((c) => c.products.map((p) => p.name));
   assert.ok(noms.includes('Poulet braisé') && noms.includes('Attiéké'));
@@ -213,7 +213,7 @@ test('16.6 — le suivi n’est lisible qu’avec le jeton, jamais avec le numé
   const avecJeton = await client(base).get(`/api/public/suivi/${trackingToken}`);
   assert.equal(avecJeton.status, 200);
   assert.equal(avecJeton.body.data.order.number, orderNumber);
-  assert.equal(avecJeton.body.data.table.label, 'Table 01');
+  assert.equal(avecJeton.body.data.table.label, 'TABLE 01');
 
   for (const tentative of [orderNumber, orderNumber.replace('CMD-', ''), 'a'.repeat(43), 'x']) {
     const refus = await client(base).get(`/api/public/suivi/${encodeURIComponent(tentative)}`);

@@ -1,0 +1,28 @@
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE || 'http://127.0.0.1:4041';
+const PRODUCT = process.env.PRODUCT || '23b22a04-693d-41d8-8971-2fc328c8473f';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1500, height: 1050 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+await page.fill('#identifiant', 'marchand.stock.lot2');
+await page.fill('#mot-de-passe', 'MotDePasse-Test-2026!');
+await page.getByRole('button', { name: 'Se connecter' }).click();
+await page.waitForURL('**/espace/**', { timeout: 15000 });
+await page.getByRole('link', { name: /Stocks et ruptures/ }).waitFor({ state: 'visible', timeout: 15000 });
+await page.getByRole('link', { name: /Stocks et ruptures/ }).click();
+const historique = page.locator(`[data-historique="${PRODUCT}"]`);
+await historique.waitFor({ state: 'visible', timeout: 15000 });
+await historique.click();
+const dialog = page.locator('dialog[open]');
+await dialog.waitFor({ state: 'visible', timeout: 5000 });
+await page.waitForTimeout(200);
+const text = (await dialog.innerText()).replace(/\s+/g, ' ').trim();
+await dialog.screenshot({ path: '/home/user/preuves-lot2/03-marchand-historique-stock.png' });
+console.log('colonnes d’audit visibles:', ['Avant → après', 'Motif', 'Auteur'].map((v) => `${v}=${text.includes(v)}`).join(', '));
+console.log('motif d’inventaire visible:', text.includes('Correction depuis la fiche produit'));
+console.log('erreurs JavaScript:', errors.length ? JSON.stringify(errors) : 'aucune');
+await browser.close();

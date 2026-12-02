@@ -3,7 +3,7 @@
 // LOT 1 — LE NUMÉRO DE TABLE, PARTOUT.
 //
 // Convention d'affichage arrêtée ici : le numéro de table s'écrit TOUJOURS sur deux chiffres
-// (« Table 08 », « Terrasse 08 »), parce que les QR déjà imprimés le portent ainsi.
+// (« TABLE 08 », « Terrasse 08 »), parce que les QR déjà imprimés le portent ainsi.
 //
 // Défaut de production reproduit : un marchand avait nommé sa table « TABLE » (sans numéro).
 // Le client lisait « TABLE » sur son téléphone, le personnel ne voyait aucun numéro, et
@@ -11,7 +11,7 @@
 //
 // Ces tests couvrent :
 //   29.1  la règle de composition du libellé (unitaire, sans base)
-//   29.2  une table nommée « TABLE » s'affiche « Table 02 » chez le client
+//   29.2  une table nommée « TABLE » s'affiche « TABLE 02 » chez le client
 //   29.3  le numéro est gravé sur la commande, et lisible par le personnel
 //   29.4  un renommage ultérieur ne réécrit pas l'historique de la commande
 //   29.5  renommer sans numéro donne un nom qui porte le numéro
@@ -84,32 +84,32 @@ test('29.1 — la règle du libellé couvre les cas fautifs', () => {
   assert.equal(numeroLisible(120), '120');
 
   // Le défaut de production
-  assert.equal(libelleTable('TABLE', 8), 'Table 08');
-  assert.equal(libelleTable('', 12), 'Table 12');
-  assert.equal(libelleTable(null, 3), 'Table 03');
-  assert.equal(libelleTable('Terrasse', 2), 'Table 02', 'un nom sans numéro est remplacé, jamais affiché tel quel');
+  assert.equal(libelleTable('TABLE', 8), 'TABLE 08');
+  assert.equal(libelleTable('', 12), 'TABLE 12');
+  assert.equal(libelleTable(null, 3), 'TABLE 03');
+  assert.equal(libelleTable('Terrasse', 2), 'TABLE 02', 'un nom sans numéro est remplacé, jamais affiché tel quel');
   // Un nom qui PORTE son numéro est respecté tel quel
-  assert.equal(libelleTable('Table 08', 8), 'Table 08');
+  assert.equal(libelleTable('TABLE 08', 8), 'TABLE 08');
   assert.equal(libelleTable('Terrasse 2', 2), 'Terrasse 02', 'le numéro est harmonisé sur deux chiffres');
-  assert.equal(libelleTable('Table 12', 12), 'Table 12');
+  assert.equal(libelleTable('TABLE 12', 12), 'TABLE 12');
   // Piège : « Table 12 » ne doit pas contenir le numéro 2
-  assert.equal(libelleTable('Table 12', 2), 'Table 02');
+  assert.equal(libelleTable('TABLE 12', 2), 'TABLE 02');
 
   // Ce qu'on enregistre quand le marchand saisit un nom
-  assert.equal(nomEnregistre('TABLE', 2), 'Table 02');
+  assert.equal(nomEnregistre('TABLE', 2), 'TABLE 02');
   assert.equal(nomEnregistre('Terrasse', 3), 'Terrasse 3');
-  assert.equal(nomEnregistre('', 5), 'Table 05');
-  assert.equal(nomEnregistre('Table 08', 8), 'Table 08');
+  assert.equal(nomEnregistre('', 5), 'TABLE 05');
+  assert.equal(nomEnregistre('TABLE 08', 8), 'TABLE 08');
   assert.equal(nomEnregistre('Terrasse 2', 2), 'Terrasse 2');
 });
 
 // =================================================================== chez le client
 
-test('29.2 — une table nommée « TABLE » s’affiche « Table 08 » chez le client', async () => {
+test('29.2 — une table nommée « TABLE » s’affiche « TABLE 08 » chez le client', async () => {
   const r = await client(base).get('/api/public/qr/qrtable08');
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const d = r.body.data;
-  assert.equal(d.table.label, 'Table 08', `le client lit « ${d.table.label} »`);
+  assert.equal(d.table.label, 'TABLE 08', `le client lit « ${d.table.label} »`);
   assert.equal(d.table.number, 8);
   assert.equal(d.table.locked, true, 'la table reste imposée par le QR');
 });
@@ -122,7 +122,7 @@ test('29.3 — le numéro de table est gravé sur la commande et lisible par le 
     customerPhone: '0709076130', idempotencyKey: cle(),
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.data.table, 'Table 08', 'la réponse au client porte le numéro');
+  assert.equal(r.body.data.table, 'TABLE 08', 'la réponse au client porte le numéro');
 
   const { rows } = await pool.query('SELECT table_number, table_label FROM orders WHERE id = $1', [r.body.data.id]);
   assert.equal(rows[0].table_number, 8, 'le numéro est enregistré dans la base avec la commande');
@@ -135,7 +135,7 @@ test('29.3 — le numéro de table est gravé sur la commande et lisible par le 
   const lignes = vue.body.data.nouvelles || vue.body.data.commandes || [];
   const ligne = lignes.find((x) => x.id === r.body.data.id);
   assert.ok(ligne, 'la commande apparaît dans la vue Nouvelles');
-  assert.equal(ligne.table_label, 'Table 08', `le personnel lit « ${ligne.table_label} »`);
+  assert.equal(ligne.table_label, 'TABLE 08', `le personnel lit « ${ligne.table_label} »`);
   assert.equal(ligne.table_number, 8);
 });
 
@@ -162,13 +162,13 @@ test('29.4 — renommer la table ne réécrit pas l’historique de la commande'
   await pool.query(`UPDATE service_points SET label = 'TABLE' WHERE id = $1`, [tableHuit]);
 });
 
-test('29.5 — une table créée sans nom reçoit « Table NN »', async () => {
+test('29.5 — une table créée sans nom reçoit « TABLE NN »', async () => {
   const c = await connexion('lot1.marchand');
   const r = await c.post(`/api/venues/${venueId}/tables`, { number: 12, label: '' });
   assert.ok([200, 201].includes(r.status), JSON.stringify(r.body));
   const table = r.body.data;
   assert.equal(table.number, 12);
-  assert.equal(table.label, 'Table 12', `nom obtenu : « ${table.label} »`);
+  assert.equal(table.label, 'TABLE 12', `nom obtenu : « ${table.label} »`);
 
   // Et une table nommée sans numéro
   const r2 = await c.post(`/api/venues/${venueId}/tables`, { number: 13, label: 'Terrasse' });
@@ -183,7 +183,7 @@ test('29.6 — changer le numéro d’une table fait suivre son nom', async () =
   const r = await c.patch(`/api/venues/${venueId}/tables/${rows[0].id}`, { number: 21 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.data.number, 21);
-  assert.equal(r.body.data.label, 'Table 21', 'le nom a suivi le numéro');
+  assert.equal(r.body.data.label, 'TABLE 21', 'le nom a suivi le numéro');
 });
 
 test('29.7 — un QR rattaché à une table désactivée refuse la commande', async () => {
@@ -216,8 +216,8 @@ test('29.8 — la migration 025 a normalisé les anciens noms fautifs', async ()
             OR sp.label !~ ('(^|[^0-9])' || sp.number::text || '([^0-9]|$)'))`);
   const { rows: apres } = await pool.query(
     `SELECT number, label FROM service_points WHERE id = ANY($1::uuid[]) ORDER BY number`, [rows.map((r) => r.id)]);
-  assert.equal(apres[0].label, 'Table 41', 'un nom vide reçoit son numéro');
-  assert.equal(apres[1].label, 'Table 42', 'un nom sans numéro est réécrit');
+  assert.equal(apres[0].label, 'Table 41', 'la migration conserve sa normalisation historique en base');
+  assert.equal(apres[1].label, 'Table 42', 'la migration conserve son écriture historique en base');
 });
 
 test('29.9 — la table reste imposée par le QR : le corps ne peut pas la changer', async () => {

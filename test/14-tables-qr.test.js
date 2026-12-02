@@ -240,12 +240,11 @@ test('14.5 — impression : planche PDF de toutes les tables, décodable après 
   assert.ok(contenu.includes(Buffer.from('/Type /Pages')), 'structure PDF complète');
   assert.ok(contenu.includes(Buffer.from('Scannez pour consulter le menu et commander')), 'consigne imprimée');
   assert.ok(contenu.includes(Buffer.from('Maquis A')), 'nom de l’établissement imprimé');
-  // Le signe « ° » est écrit en Latin-1/octal dans le PDF : on vérifie les deux formes.
+  // Le libellé imprimé suit la convention publique « TABLE 01 », « TABLE 02 », etc.
+  const texte = contenu.toString('latin1');
   for (const table of tables) {
-    const numero = `Table n° ${table.number}`;
-    const octal = `Table n\\260 ${table.number}`;
-    const texte = contenu.toString('latin1');
-    assert.ok(texte.includes(numero) || texte.includes(octal), `numéro de la table ${table.number} imprimé`);
+    const numero = `TABLE ${String(table.number).padStart(2, '0')}`;
+    assert.ok(texte.includes(numero), `libellé de la table ${table.number} imprimé`);
   }
   // Autant de pages que de tables avec QR : la planche est complète.
   const { rows: qrActifs } = await pool.query(
@@ -258,10 +257,10 @@ test('14.5 — impression : planche PDF de toutes les tables, décodable après 
   // blanc entre les modules (défaut qui rend les repères illisibles au papier).
   const { planchePdf } = require('../src/modules/qr/planche');
   const unePage = planchePdf({ name: 'Maquis A' }, [{ number: 1, label: 'Table 1', url: 'https://mikedigital.com/q/abcd1234ef' }]);
-  const texte = unePage.toString('latin1');
-  assert.match(texte, /re\nf\b|re f|re\s+f/, 'les modules sont remplis en un seul chemin');
+  const texteUnePage = unePage.toString('latin1');
+  assert.match(texteUnePage, /re\nf\b|re f|re\s+f/, 'les modules sont remplis en un seul chemin');
   // Aucun rectangle de largeur nulle (un module « perdu » décale la grille).
-  assert.ok(!/ 0\.0 re/.test(texte), 'aucun rectangle de largeur nulle');
+  assert.ok(!/ 0\.0 re/.test(texteUnePage), 'aucun rectangle de largeur nulle');
 });
 
 // ------------------------------------------------------------------ 3. scan réel

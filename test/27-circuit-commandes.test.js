@@ -107,7 +107,7 @@ test('27.1 — une commande neuve apparaît avec tout ce que le personnel doit v
 
   // Les huit informations exigées par la demande.
   assert.ok(ligne.order_number !== null && ligne.order_number !== undefined, 'numéro de commande');
-  assert.equal(ligne.table_label, 'Table 04', 'numéro de table (convention : deux chiffres)');
+  assert.equal(ligne.table_label, 'TABLE 04', 'numéro de table (convention : deux chiffres)');
   assert.equal(ligne.customer_phone, '+225 07 00 00 00 00', 'téléphone');
   assert.equal(Number(ligne.total_xof), 2000, 'montant calculé');
   assert.ok(ligne.created_at, 'heure de réception');

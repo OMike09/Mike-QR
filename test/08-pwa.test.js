@@ -46,8 +46,9 @@ test('08.3 — le service worker ne met JAMAIS en cache les appels API', async (
   const blocApi = source.slice(source.indexOf("startsWith('/api/')"), source.indexOf("request.method !== 'GET'"));
   assert.ok(!/caches\.open|cache\.put|caches\.match/.test(blocApi), 'aucune écriture de cache dans la branche API');
   assert.match(source, /OFFLINE/, 'réponse explicite hors ligne');
-  assert.match(source, /const VERSION = 'md-v8'/, 'le cache change pour livrer les nouveaux écrans');
+  assert.match(source, /const VERSION = 'md-v9'/, 'le cache change pour livrer les nouveaux écrans');
   assert.match(source, /'\/espace\/notifications\.js'/, 'le module d’alertes est précaché pour le personnel');
+  assert.match(source, /'\/admin\/app\.js'/, 'la nouvelle interface d’administration est précachée');
 });
 
 test('08.4 — les fichiers PWA sont servis avec les bons types et en-têtes', async () => {

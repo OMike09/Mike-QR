@@ -38,8 +38,8 @@ test('05.1 — le numéro de table est choisi, contrôlé et unique par établis
   assert.equal(table1.number, 1);
   const second = await awa.post(`/api/venues/${venue}/tables`, { label: '' });
   assert.equal(second.body.data.number, 2, 'sans numéro, le serveur prend le suivant');
-  // Convention 0.7.1 : le numéro s'écrit sur deux chiffres (« Table 02 »), comme sur les QR.
-  assert.equal(second.body.data.label, 'Table 02');
+  // Convention 0.7.1 : le numéro s'écrit sur deux chiffres (« TABLE 02 »), comme sur les QR.
+  assert.equal(second.body.data.label, 'TABLE 02');
   const choisi = await awa.post(`/api/venues/${venue}/tables`, { number: 7, label: 'Terrasse 7' });
   assert.equal(choisi.body.data.number, 7, 'un numéro libre peut être choisi');
   const doublon = await awa.post(`/api/venues/${venue}/tables`, { number: 7 });
@@ -185,7 +185,7 @@ test('05.12 — commande publique par QR, sans compte, puis cloisonnement', asyn
     items: [{ productId: produit.id, quantity: 1 }], idempotencyKey: 'client-anonyme-1', customerName: 'Client de passage',
     customerPhone: '+225 07 00 00 00 00' });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.data.table, 'Table 01');
+  assert.equal(r.body.data.table, 'TABLE 01');
   const { rows } = await pool.query('SELECT customer_id, created_by, service_point_id FROM orders WHERE reference = $1', [r.body.data.reference]);
   assert.equal(rows[0].customer_id, null, 'aucun compte client créé');
   assert.equal(rows[0].created_by, null);
