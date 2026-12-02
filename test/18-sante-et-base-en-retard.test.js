@@ -104,7 +104,8 @@ test('18.2 — sur une base en retard, la commande répond 503 avec une consigne
 
   const c = client(serveurRetard.base);
   const r = await c.post(`/api/public/qr/${qr.public_code}/orders`, {
-    idempotencyKey: 'test-18-2', items: [{ productId: produit.id, quantity: 1 }] });
+    idempotencyKey: 'test-18-2', customerPhone: '+225 07 00 00 00 00',
+    items: [{ productId: produit.id, quantity: 1 }] });
   assert.equal(r.status, 503, `attendu 503, reçu ${r.status} ${JSON.stringify(r.body)}`);
   assert.equal(r.body.code, 'DATABASE_NOT_MIGRATED');
   // Le message est destiné au client : pas de SQLSTATE, pas de nom de table.
@@ -174,7 +175,8 @@ test('18.4 — une base à jour : le parcours de commande complet fonctionne', a
   assert.equal(menu.body.data.venue.name, 'Test Commande');
 
   const commande = await c.post(`/api/public/qr/${qr.public_code}/orders`, {
-    idempotencyKey: 'test-18-4', items: [{ productId: produit.id, quantity: 2 }] });
+    idempotencyKey: 'test-18-4', customerPhone: '+225 07 00 00 00 00',
+    items: [{ productId: produit.id, quantity: 2 }] });
   assert.equal(commande.status, 201, JSON.stringify(commande.body));
   assert.equal(commande.body.data.total, 3000);
   assert.ok(commande.body.data.trackingUrl.includes('/suivi/'));

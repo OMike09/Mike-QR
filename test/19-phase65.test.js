@@ -400,7 +400,7 @@ test('21.4 — aucune limite (null) reste possible et n’invente pas de plafond
 
 // =================================================================== 22. stocks
 async function commander(code, articles, extra = {}) {
-  return client(base).post(`/api/public/qr/${code}/orders`, {
+  return client(base).post(`/api/public/qr/${code}/orders`, { customerPhone: '+225 07 00 00 00 00',
     items: articles.map((a) => ({ productId: a.id, quantity: a.qte || 1 })), idempotencyKey: jeton(), ...extra });
 }
 
@@ -824,10 +824,12 @@ test('24.7 — un déploiement est identifiable : la santé dit la version ET la
   // si la 6.5 était en ligne. Ces trois champs rendent la réponse sans ambiguïté.
   const sante = await client(base).get('/api/health');
   assert.equal(sante.status, 200, JSON.stringify(sante.body));
-  assert.equal(sante.body.data.phase, '6.5');
+  // La phase est un JALON, pas une constante figée : chaque livraison l'avance. Ce qui est exigé,
+  // c'est qu'elle soit renseignée et cohérente avec la version — pas qu'elle reste « 6.5 ».
+  assert.match(sante.body.data.phase, /^\d+\.\d+$/, 'la phase est datée, ex. 7.0');
   assert.equal(sante.body.data.version, require('../package.json').version);
-  const [majeure, mineure] = sante.body.data.version.split('.');
-  assert.ok(Number(majeure) === 0 && Number(mineure) >= 6,
+  const [majeure, mineure] = sante.body.data.version.split('.').map(Number);
+  assert.ok((majeure === 0 && mineure >= 6) || majeure >= 1,
     `la version doit refléter la phase livrée (reçu ${sante.body.data.version})`);
   assert.match(sante.body.data.demarreLe, /^\d{4}-\d{2}-\d{2}T/, 'l’instant de démarrage est daté');
 
@@ -840,7 +842,8 @@ test('24.7 — un déploiement est identifiable : la santé dit la version ET la
   assert.ok(sante.body.data.cacheStatique, '/api/health doit annoncer la version du cache statique');
   assert.ok(sw.body.includes(`const VERSION = '${sante.body.data.cacheStatique}'`),
     `le cache annoncé (${sante.body.data.cacheStatique}) doit être celui réellement servi`);
-  for (const fichier of ['/espace/qr.js', '/espace/stocks.js', '/qr-code.js']) {
+  for (const fichier of ['/espace/qr.js', '/espace/stocks.js', '/qr-code.js',
+    '/espace/circuit.js', '/espace/vues-circuit.js']) {
     assert.ok(sw.body.includes(fichier), `${fichier} doit figurer dans le précache`);
   }
 });

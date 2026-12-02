@@ -224,7 +224,12 @@ test('12.12 — paramètres : le PDG lit et écrit, la sécurité est isolée', 
   await demarrerServeur();
   const lecture = await pdg.get('/api/admin/settings');
   assert.equal(lecture.status, 200);
-  assert.deepEqual(Object.keys(lecture.body.data.families).sort(), ['branding', 'general', 'security'], 'apparence, général et sécurité séparés');
+  // Les familles sont nommées et séparées. « orders » (circuit, stock, téléphone, temps réel) est
+  // la famille ajoutée en 0.7.0 : elle ne fusionne avec aucune autre et ne mélange pas la sécurité.
+  const familles = Object.keys(lecture.body.data.families).sort();
+  assert.deepEqual(familles.slice(0, 3), ['branding', 'general', 'orders'],
+    `apparence, général et service séparés (reçu : ${familles.join(', ')})`);
+  assert.ok(familles.includes('security'), 'la sécurité forme sa propre famille');
   assert.equal(lecture.body.data.securityVisible, true, 'sécurité visible pour le PDG seulement');
 
   const ecriture = await pdg.put('/api/admin/settings', { values: { 'brand.name': 'MikeDigital Test' } });

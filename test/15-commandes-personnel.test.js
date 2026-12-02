@@ -37,8 +37,10 @@ async function connexion(identifiant, motDePasse = TEST_PASSWORD) {
 /** Commande passée par un client depuis le menu ouvert par le QR (sans compte). */
 async function commanderParQr(code, produits, extra = {}) {
   const anonyme = client(base);
+  // Le téléphone est obligatoire depuis la simplification du parcours client (point 4) : il est
+  // posé par défaut ici, et `extra` peut le surcharger quand un test le veut.
   return anonyme.post(`/api/public/qr/${code}/orders`, {
-    items: produits, idempotencyKey: jeton(), ...extra,
+    customerPhone: '+225 07 00 00 00 00', items: produits, idempotencyKey: jeton(), ...extra,
   });
 }
 
@@ -187,9 +189,11 @@ test('15.5 — un double envoi ne crée jamais de doublon', async () => {
   const cle = jeton();
   const anonyme = client(base);
   const un = await anonyme.post(`/api/public/qr/${qrA1}/orders`, {
-    items: [{ productId: produitA2.id, quantity: 1 }], idempotencyKey: cle });
+    items: [{ productId: produitA2.id, quantity: 1 }], idempotencyKey: cle,
+    customerPhone: '+225 07 00 00 00 00' });
   const deux = await anonyme.post(`/api/public/qr/${qrA1}/orders`, {
-    items: [{ productId: produitA2.id, quantity: 1 }], idempotencyKey: cle });
+    items: [{ productId: produitA2.id, quantity: 1 }], idempotencyKey: cle,
+    customerPhone: '+225 07 00 00 00 00' });
   assert.equal(un.status, 201);
   assert.equal(deux.status, 200, 'rejeu : même commande, pas une nouvelle');
   assert.equal(deux.body.data.reference, un.body.data.reference);

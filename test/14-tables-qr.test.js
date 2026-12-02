@@ -106,6 +106,8 @@ async function commanderParQr(code, produitId) {
   return c.post(`/api/public/qr/${code}/orders`, {
     items: [{ productId: produitId, quantity: 2 }],
     customerName: 'Client QR',
+    // Le téléphone est obligatoire depuis la simplification du parcours client (point 4).
+    customerPhone: '+225 07 00 00 00 00',
     idempotencyKey: jeton(),
   });
 }
@@ -277,7 +279,10 @@ test('14.6 — scan réel du QR : le menu s’ouvre et la table est reconnue aut
   const scan = await client(base).get(`/api/public/qr/${attendu.public_code}`);
   assert.equal(scan.status, 200, JSON.stringify(scan.body));
   assert.equal(scan.body.data.table.number, attendu.number, 'la table est identifiée par le serveur');
-  assert.equal(scan.body.data.table.label, attendu.label);
+  // Depuis la 0.7.1, le nom affiché est COMPOSÉ à partir du numéro (convention deux chiffres) :
+  // on vérifie qu'il porte bien le numéro réel, pas qu'il soit identique au texte stocké.
+  assert.match(scan.body.data.table.label, new RegExp(`(^|[^0-9])0?${attendu.number}([^0-9]|$)`),
+    `le libellé « ${scan.body.data.table.label} » doit porter le numéro ${attendu.number}`);
   assert.equal(scan.body.data.venue.name, 'Maquis A');
   assert.ok(Array.isArray(scan.body.data.menu));
 });

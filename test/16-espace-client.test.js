@@ -47,7 +47,7 @@ async function avancer(compte, numero, statuts) {
 }
 
 async function commander(code, produits, extra = {}) {
-  return client(base).post(`/api/public/qr/${code}/orders`, {
+  return client(base).post(`/api/public/qr/${code}/orders`, { customerPhone: '+225 07 00 00 00 00',
     items: produits, idempotencyKey: jeton(), ...extra,
   });
 }
@@ -117,7 +117,7 @@ test('16.1 — le parcours public donne l’établissement, le thème, la table 
   assert.equal(d.venue.theme, 'vert_blanc');
   assert.equal(d.venue.logoUrl, 'https://exemple.test/logo.png');
   assert.equal(d.venue.coverUrl, 'https://exemple.test/cover.png');
-  assert.equal(d.table.label, 'Table 1');
+  assert.equal(d.table.label, 'Table 01');
   assert.equal(d.table.locked, true);
   const noms = d.categories.flatMap((c) => c.products.map((p) => p.name));
   assert.ok(noms.includes('Poulet braisé') && noms.includes('Attiéké'));
@@ -128,8 +128,19 @@ test('16.1 — le parcours public donne l’établissement, le thème, la table 
   assert.equal(epuise.price, 1000);
 });
 
+test('16.1bis — le parcours public ne propose AUCUN moyen de paiement (le règlement est au comptoir)', async () => {
+  const r = await client(base).get(`/api/public/qr/${qrA1}`);
+  assert.equal(r.status, 200);
+  // Point 2 du cahier des charges : « le client commande, le serveur accepte, et il paie au comptoir ».
+  // Le contrat public ne doit plus contenir de liste de moyens de paiement : un ancien client qui
+  // l'aurait lue en dur ne peut donc plus afficher de choix.
+  assert.equal(r.body.data.venue.paymentMethods, undefined,
+    'la liste des moyens de paiement ne fait plus partie du contrat public');
+});
+
 test('16.2 — la table vient du QR : ni l’URL ni le corps de la requête ne peuvent la changer', async () => {
   const corps = { items: [{ productId: produitA.id, quantity: 1 }], idempotencyKey: jeton(),
+    customerPhone: '+225 07 00 00 00 00',
     servicePointId: tableA2.id, tableId: tableA2.id, table: tableA2.id, tableNumber: 2 };
   const r = await client(base).post(`/api/public/qr/${qrA1}/orders?servicePointId=${tableA2.id}&table=2`, corps);
   assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -202,7 +213,7 @@ test('16.6 — le suivi n’est lisible qu’avec le jeton, jamais avec le numé
   const avecJeton = await client(base).get(`/api/public/suivi/${trackingToken}`);
   assert.equal(avecJeton.status, 200);
   assert.equal(avecJeton.body.data.order.number, orderNumber);
-  assert.equal(avecJeton.body.data.table.label, 'Table 1');
+  assert.equal(avecJeton.body.data.table.label, 'Table 01');
 
   for (const tentative of [orderNumber, orderNumber.replace('CMD-', ''), 'a'.repeat(43), 'x']) {
     const refus = await client(base).get(`/api/public/suivi/${encodeURIComponent(tentative)}`);
@@ -265,9 +276,9 @@ test('16.8 — plusieurs commandes sur la même table : numéros distincts, aucu
 test('16.9 — une clé d’envoi rejouée renvoie la même commande (protection anti-doublon)', async () => {
   const cle = jeton();
   const un = await client(base).post(`/api/public/qr/${qrA1}/orders`,
-    { items: [{ productId: produitA.id, quantity: 1 }], idempotencyKey: cle });
+    { customerPhone: '+225 07 00 00 00 00', items: [{ productId: produitA.id, quantity: 1 }], idempotencyKey: cle });
   const deux = await client(base).post(`/api/public/qr/${qrA1}/orders`,
-    { items: [{ productId: produitA.id, quantity: 1 }], idempotencyKey: cle });
+    { customerPhone: '+225 07 00 00 00 00', items: [{ productId: produitA.id, quantity: 1 }], idempotencyKey: cle });
   assert.equal(un.status, 201);
   assert.equal(deux.status, 200);
   assert.equal(deux.body.data.duplicated, true);
@@ -277,7 +288,7 @@ test('16.9 — une clé d’envoi rejouée renvoie la même commande (protection
     [venueA, cle]);
   assert.equal(rows[0].n, 1);
 
-  const sansCle = await client(base).post(`/api/public/qr/${qrA1}/orders`, { items: [{ productId: produitA.id, quantity: 1 }] });
+  const sansCle = await client(base).post(`/api/public/qr/${qrA1}/orders`, { customerPhone: '+225 07 00 00 00 00', items: [{ productId: produitA.id, quantity: 1 }] });
   assert.equal(sansCle.status, 400);
   assert.equal(sansCle.body.code, 'IDEMPOTENCY_KEY_REQUIRED');
 });
@@ -477,9 +488,9 @@ test('16.17 — un établissement fermé aux commandes refuse proprement', async
 });
 
 test('16.18 — une commande vide ou sans produit valide est refusée par le serveur', async () => {
-  const vide = await client(base).post(`/api/public/qr/${qrA1}/orders`, { items: [], idempotencyKey: jeton() });
+  const vide = await client(base).post(`/api/public/qr/${qrA1}/orders`, { customerPhone: '+225 07 00 00 00 00', items: [], idempotencyKey: jeton() });
   assert.equal(vide.status, 400);
   const etranger = await client(base).post(`/api/public/qr/${qrA1}/orders`,
-    { items: [{ productId: produitB.id, quantity: 1 }], idempotencyKey: jeton() });
+    { customerPhone: '+225 07 00 00 00 00', items: [{ productId: produitB.id, quantity: 1 }], idempotencyKey: jeton() });
   assert.ok(etranger.status >= 400, 'un produit d’un autre établissement est refusé');
 });
