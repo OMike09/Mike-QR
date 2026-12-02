@@ -28,12 +28,6 @@
     ['ready', 'Prête à être servie'],
     ['served', 'Servie'],
   ];
-  const PAIEMENTS = {
-    cash: 'Espèces au comptoir',
-    mobile_money: 'Mobile money (au comptoir)',
-    card: 'Carte bancaire',
-    transfer: 'Virement',
-  };
 
   const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
   const heure = (valeur) => (valeur ? new Date(valeur).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '');
@@ -124,9 +118,11 @@
     $('#suivi-reste').textContent = fcfa(donnees.order.amountDue);
     const paiements = { unpaid: 'Non payée', partial: 'Partiellement payée', paid: 'Payée', refunded: 'Remboursée' };
     $('#suivi-statut-paiement').textContent = paiements[donnees.order.paymentStatus] || donnees.order.paymentStatus;
-    $('#suivi-moyen').textContent = donnees.order.clientPaymentMethodLabel
-      ? `Moyen choisi : ${donnees.order.clientPaymentMethodLabel} (aucun prélèvement en ligne).`
-      : 'Aucun moyen de paiement choisi.';
+    // Point 2 du cahier : aucun choix de moyen de paiement. Le client commande, le serveur accepte,
+    // et le règlement se fait au comptoir. On dit seulement quand l'argent a été reçu.
+    $('#suivi-moyen').textContent = donnees.order.paymentStatus === 'paid'
+      ? 'Réglée au comptoir.'
+      : 'Règlement au comptoir, à la fin du service.';
 
     const liste = $('#suivi-articles');
     liste.innerHTML = '';
@@ -138,30 +134,6 @@
         <div class="montant">${fcfa(article.total)}</div>`;
       liste.appendChild(li);
     });
-
-    // Choix du moyen de paiement : possible tant que rien n'est payé ni terminé.
-    const cartePaiement = $('#carte-paiement');
-    const peutChoisir = !['cancelled', 'refused', 'completed'].includes(donnees.order.status)
-      && ['unpaid', 'partial'].includes(donnees.order.paymentStatus);
-    cartePaiement.hidden = !peutChoisir;
-    if (peutChoisir) {
-      const zone = $('#choix-paiement');
-      zone.innerHTML = '';
-      (donnees.venue.paymentMethods || Object.entries(PAIEMENTS).map(([id, label]) => ({ id, label }))).forEach((moyen) => {
-        const label = document.createElement('label');
-        label.className = 'paiement';
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'paiement';
-        radio.value = moyen.id;
-        radio.checked = donnees.order.clientPaymentMethod === moyen.id;
-        radio.addEventListener('change', () => choisirPaiement(moyen.id));
-        const texte = document.createElement('span');
-        texte.textContent = moyen.label;
-        label.append(radio, texte);
-        zone.appendChild(label);
-      });
-    }
 
     // Annulation : bouton visible seulement si le serveur l'autorise.
     const zone = $('#zone-annulation');
@@ -199,16 +171,6 @@
       });
       localStorage.setItem(CLE_SUIVI, JSON.stringify(liste.slice(0, 12)));
     } catch (_) { /* stockage indisponible : sans conséquence */ }
-  }
-
-  async function choisirPaiement(methode) {
-    try {
-      await api(`/api/public/suivi/${encodeURIComponent(jeton)}/paiement`, { method: 'PATCH', body: { method: methode } });
-      message('Moyen de paiement enregistré. Le règlement se fait au comptoir.', 'ok');
-      await rafraichir();
-    } catch (erreur) {
-      message(erreur.message);
-    }
   }
 
   async function annuler() {

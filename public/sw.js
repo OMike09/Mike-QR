@@ -14,7 +14,8 @@
 // VERSION DU CACHE : à incrémenter à chaque livraison de fichiers statiques. Sans cela, un
 // navigateur déjà venu continue de servir les anciens CSS et JS depuis son cache : le correctif
 // est en ligne mais invisible. (Constaté lors de la 6.5 : « je ne vois pas de changement ».)
-const VERSION = 'md-v7';
+// md-v8 ajoute les alertes de rupture et leur module de lecture aux espaces PWA marchand/personnel.
+const VERSION = 'md-v8';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -23,7 +24,7 @@ const PRECACHE = [
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/equipe/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
-  '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
+  '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
   '/espace/equipe.js', '/espace/app.js',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.

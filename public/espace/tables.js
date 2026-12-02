@@ -293,6 +293,33 @@ window.TABLES = (() => {
     await recharger(conteneur);
   }
 
+  /**
+   * Aperçu exact de ce que le client lira sur son téléphone : on applique d'avance la règle du
+   * serveur, pour qu'aucun marchand ne découvre « TABLE » après impression de ses QR.
+   */
+  function brancherApercuNom(boite) {
+    const numero = boite.querySelector('#table-numero');
+    const nom = boite.querySelector('#table-nom');
+    const apercu = boite.querySelector('#apercu-nom-table');
+    if (!numero || !nom || !apercu) return;
+    const maj = () => {
+      const n = numero.value === '' ? null : Number(numero.value);
+      const saisi = nom.value.trim();
+      const lisible = n !== null && Number.isInteger(n) && n > 0 ? String(n).padStart(2, '0') : '';
+      let texte;
+      if (!lisible) texte = 'Saisissez un numéro pour voir le nom affiché au client.';
+      else if (!saisi) texte = `Table ${lisible}`;
+      else if (new RegExp(`(^|[^0-9])${n}([^0-9]|$)`).test(saisi)) texte = saisi;
+      else if (/^table$/i.test(saisi)) texte = `Table ${lisible}`;
+      else texte = `${saisi} ${lisible}`;
+      apercu.textContent = `Le client lira : ${texte}`;
+      apercu.classList.toggle('invalide', !lisible);
+    };
+    numero.addEventListener('input', maj);
+    nom.addEventListener('input', maj);
+    maj();
+  }
+
   function formulaireTable(table = null) {
     return `
       <div class="champ">
@@ -302,9 +329,12 @@ window.TABLES = (() => {
         <span class="aide">Visible par vos clients. Il doit être unique dans votre établissement ; deux établissements peuvent avoir chacun leur table 1.</span>
       </div>
       <div class="champ">
-        <label for="table-nom">Nom affiché</label>
-        <input type="text" id="table-nom" maxlength="80" value="${table ? echapper(table.label) : ''}" placeholder="Table 1, Terrasse 2, Salon…">
+        <label for="table-nom">Nom affiché (facultatif)</label>
+        <input type="text" id="table-nom" maxlength="80" value="${table ? echapper(table.label) : ''}" placeholder="Terrasse, Salon, Près de la fenêtre…">
+        <span class="aide">Le numéro est toujours ajouté automatiquement : « Terrasse » sur la table 8 devient
+          <strong>Terrasse 8</strong>. Laissez vide pour obtenir « Table 08 ». C'est ce que lit le client sur son téléphone.</span>
       </div>
+      <p class="apercu-nom" id="apercu-nom-table" aria-live="polite"></p>
       <div class="grille-deux">
         <div class="champ"><label for="table-places">Places (facultatif)</label>
           <input type="number" id="table-places" min="1" max="100" inputmode="numeric" value="${table && table.seats ? echapper(table.seats) : ''}"></div>
@@ -341,11 +371,12 @@ window.TABLES = (() => {
         } },
       ],
     });
+    brancherApercuNom(dialogue);
     return dialogue;
   }
 
   function modifier(table, conteneur) {
-    modale({
+    const dialogue = modale({
       titre: `Modifier ${table.label}`,
       corps: formulaireTable(table),
       actions: [
@@ -366,6 +397,8 @@ window.TABLES = (() => {
         } },
       ],
     });
+    brancherApercuNom(dialogue);
+    return dialogue;
   }
 
   // ---------------------------------------------------------------- QR d'une table

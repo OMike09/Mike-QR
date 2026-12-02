@@ -139,18 +139,24 @@ window.STOCKS = (() => {
           const mouvements = detail.mouvements || [];
           modale({
             titre: `Historique — ${detail.produit.name}`,
-            taille: '640px',
+            // Le tableau contient maintenant sept champs d’audit : lui donner de la largeur évite
+            // de rendre invisibles l’auteur et le motif sur un écran de bureau.
+            taille: 'min(1120px, calc(100vw - 24px))',
+            largeurMax: 'min(1120px, calc(100vw - 24px))',
             corps: `<p class="petit-texte">Stock actuel : <strong>${detail.produit.stock_quantity}</strong>. `
               + `Chaque ligne est un mouvement enregistré, avec son auteur.</p>
               <div style="overflow-x:auto;margin-top:10px"><table class="tableau">
-                <thead><tr><th>Date</th><th>Mouvement</th><th style="text-align:right">Quantité</th><th>Commande</th><th>Auteur</th></tr></thead>
+                <thead><tr><th>Date</th><th>Mouvement</th><th>Avant → après</th><th style="text-align:right">Variation</th>
+                  <th>Motif</th><th>Commande</th><th>Auteur</th></tr></thead>
                 <tbody>${mouvements.length ? mouvements.map((m) => `<tr>
                   <td class="petit-texte">${echapper(UI.dateHeure(m.created_at))}</td>
                   <td><span class="etiquette ${(RAISONS[m.reason] || {}).classe || ''}">${echapper((RAISONS[m.reason] || {}).libelle || m.reason)}</span></td>
+                  <td style="white-space:nowrap">${m.quantite_avant == null ? '—' : Number(m.quantite_avant)} → ${m.quantite_apres == null ? '—' : Number(m.quantite_apres)}</td>
                   <td style="text-align:right">${Number(m.delta) > 0 ? '+' : ''}${Number(m.delta)}</td>
+                  <td class="petit-texte">${echapper(m.motif || '—')}</td>
                   <td class="petit-texte">${echapper(m.commande || '—')}</td>
                   <td class="petit-texte">${echapper(m.auteur || 'Système')}</td>
-                </tr>`).join('') : '<tr><td colspan="5" class="petit-texte">Aucun mouvement enregistré : le stock n’a jamais bougé.</td></tr>'}</tbody>
+                </tr>`).join('') : '<tr><td colspan="7" class="petit-texte">Aucun mouvement enregistré : le stock n’a jamais bougé.</td></tr>'}</tbody>
               </table></div>`,
             actions: [{ cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() }],
           });

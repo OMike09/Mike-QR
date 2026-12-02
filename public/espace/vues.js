@@ -343,7 +343,63 @@ window.VUES = (() => {
       catch (erreur) { message(erreur.message, 'erreur'); }
     };
 
-    const formulaireProduit = async (produit = null) => {
+    /**
+   * Aperçu du message client pendant la saisie du stock : même règle que le serveur
+   * (stock-niveaux.js), pour que le marchand n'ait pas de surprise après publication.
+   */
+  function brancherApercuStock(dialogue, produit = null) {
+    const zone = dialogue.querySelector('#apercu-stock');
+    const q = dialogue.querySelector('#p-quantite');
+    const seuilF = dialogue.querySelector('#p-seuil-faible');
+    const seuilC = dialogue.querySelector('#p-seuil-critique');
+    const visible = dialogue.querySelector('#p-stock-visible');
+    const msgs = ['#p-msg-faible', '#p-msg-critique', '#p-msg-epuise'].map((sel) => dialogue.querySelector(sel));
+    if (!zone || !q || !seuilF || !seuilC) return;
+    const maj = () => {
+      const quantite = q.value === '' ? null : Number(q.value);
+      if (quantite === null || !Number.isFinite(quantite)) {
+        zone.textContent = 'Indiquez une quantité pour voir ce que lira le client.';
+        zone.classList.add('vide'); return;
+      }
+      zone.classList.remove('vide');
+      if (visible && !visible.checked) {
+        zone.textContent = 'Quantité masquée : le client ne verra aucun chiffre (le stock reste décompté).';
+        return;
+      }
+      const faible = Number(seuilF.value || 0);
+      const critique = Number(seuilC.value || 0);
+      let texte;
+      if (quantite <= 0) texte = msgs[2].value.trim() || 'Produit momentanément indisponible';
+      else if (critique > 0 && quantite <= critique) texte = msgs[1].value.trim() || 'Dernières unités disponibles';
+      else if (faible > 0 && quantite <= faible) texte = msgs[0].value.trim() || (quantite === 1 ? 'Plus qu’1 disponible' : `Plus que ${quantite} disponibles`);
+      else texte = quantite === 1 ? 'Dernier disponible' : `${quantite} disponibles`;
+      zone.textContent = `Le client lira : « ${texte} »`;
+    };
+    const suivi = dialogue.querySelector('#p-suivi');
+    // La case « suivre le stock » doit être COCHÉE pour que le client voie un chiffre : on
+    // l'active par défaut dès qu'une quantité est saisie, sinon le formulaire mentirait.
+    const refletSuivi = () => {
+      const zoneStock = dialogue.querySelector('#zone-stock');
+      if (zoneStock) zoneStock.classList.toggle('suivi-coupe', !suivi.checked);
+      // En édition, une fiche non suivie ne peut pas corriger la quantité en douce.
+      // Si le suivi est coupé, on restaure le stock mémorisé et on désactive le champ.
+      if (produit && q) {
+        q.disabled = !suivi.checked;
+        if (!suivi.checked) q.value = String(Number(produit.stock_quantity || 0));
+      }
+      if (!suivi.checked) {
+        zone.textContent = 'Suivi du stock désactivé : aucune quantité ne sera décomptée ni affichée.';
+        zone.classList.add('vide');
+      } else {
+        maj();
+      }
+    };
+    [q, seuilF, seuilC, visible, ...msgs].forEach((el) => { if (el) el.addEventListener('input', maj); });
+    if (suivi) suivi.addEventListener('change', refletSuivi);
+    refletSuivi();
+  }
+
+  const formulaireProduit = async (produit = null) => {
       const estEdition = Boolean(produit);
       let image;
       const { dialogue } = modale({
@@ -373,13 +429,63 @@ window.VUES = (() => {
             <div class="champ"><label style="display:flex;gap:8px;align-items:center">
               <input type="checkbox" id="p-suivi" ${produit && produit.track_stock ? 'checked' : ''}>
               Suivre le stock</label>
-              <div id="zone-stock-initial" ${produit ? 'hidden' : ''}>
-                <input id="p-quantite" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantité disponible">
-                <span class="aide">Quantité initiale. Ensuite, les mouvements se font dans la rubrique Stocks.</span>
-              </div>
-              ${produit ? '<span class="aide">La quantité se modifie dans la rubrique Stocks (chaque mouvement est enregistré).</span>' : ''}
             </div>
           </div>
+
+          <!-- ============ STOCK : quantités, seuils et messages (lot 2) ============ -->
+          <fieldset id="zone-stock" class="bloc-stock">
+            <legend>Stock et quantité</legend>
+
+            <div class="grille-deux">
+              <div class="champ">
+                <label for="p-quantite">${estEdition ? 'Quantité disponible actuelle' : 'Quantité initiale'}</label>
+                <input id="p-quantite" type="number" min="0" step="1" inputmode="numeric"
+                  value="${estEdition ? Number(produit.stock_quantity || 0) : ''}" placeholder="Ex. 20">
+                <span class="aide" id="aide-quantite">${estEdition
+                  ? 'Corrigez le chiffre SEULEMENT en cas d’inventaire. Un réapprovisionnement normal passe par la rubrique Stocks, qui garde une trace.'
+                  : 'Ce que vous avez en réserve aujourd’hui.'}</span>
+              </div>
+              <div class="champ">
+                <label style="display:flex;gap:8px;align-items:center">
+                  <input type="checkbox" id="p-stock-visible" ${!produit || produit.stock_visible !== false ? 'checked' : ''}>
+                  Afficher la quantité aux clients</label>
+                <span class="aide">Décoché, le client ne voit aucun chiffre… mais le stock est quand même décompté.</span>
+              </div>
+            </div>
+
+            <div class="grille-deux">
+              <div class="champ">
+                <label for="p-seuil-faible">Seuil « stock faible »</label>
+                <input id="p-seuil-faible" type="number" min="0" step="1" inputmode="numeric"
+                  value="${produit ? Number(produit.stock_low_threshold ?? 5) : 5}">
+                <span class="aide">À ce seuil ou en dessous, le client lit « Plus que N disponibles ». 0 = pas d’alerte.</span>
+              </div>
+              <div class="champ">
+                <label for="p-seuil-critique">Seuil « dernières unités »</label>
+                <input id="p-seuil-critique" type="number" min="0" step="1" inputmode="numeric"
+                  value="${produit ? Number(produit.stock_warning_threshold ?? 2) : 2}">
+                <span class="aide">À ce seuil ou en dessous, le client lit « Dernières unités disponibles ».</span>
+              </div>
+            </div>
+
+            <div class="champ">
+              <label for="p-msg-faible">Message « stock faible » (facultatif)</label>
+              <input id="p-msg-faible" type="text" maxlength="160"
+                value="${echapper(produit?.stock_low_message || '')}" placeholder="Laisser vide pour « Plus que 3 disponibles »">
+            </div>
+            <div class="champ">
+              <label for="p-msg-critique">Message « dernières unités » (facultatif)</label>
+              <input id="p-msg-critique" type="text" maxlength="160"
+                value="${echapper(produit?.stock_warning_message || '')}" placeholder="Laisser vide pour « Dernières unités disponibles »">
+            </div>
+            <div class="champ">
+              <label for="p-msg-epuise">Message quand le produit est épuisé (facultatif)</label>
+              <input id="p-msg-epuise" type="text" maxlength="160"
+                value="${echapper(produit?.stock_out_message || '')}" placeholder="Laisser vide pour « Produit momentanément indisponible »">
+            </div>
+
+            <p class="apercu-stock" id="apercu-stock" aria-live="polite"></p>
+          </fieldset>
           <div class="champ"><label style="display:flex;gap:8px;align-items:center">
             <input type="checkbox" id="p-disponible" ${produit ? (produit.is_available ? 'checked' : '') : 'checked'}>
             Disponible à la commande</label>
@@ -394,16 +500,35 @@ window.VUES = (() => {
             if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
             if (!/^\d+$/.test(String(prixBrut))) { erreur.textContent = 'Le prix doit être un nombre entier de francs CFA.'; erreur.hidden = false; return; }
             const suivi = d.querySelector('#p-suivi').checked;
+            const seuilFaible = Number(d.querySelector('#p-seuil-faible').value || 0);
+            const seuilCritique = Number(d.querySelector('#p-seuil-critique').value || 0);
+            if (!Number.isInteger(seuilFaible) || seuilFaible < 0 || !Number.isInteger(seuilCritique) || seuilCritique < 0) {
+              erreur.textContent = 'Les seuils doivent être des nombres entiers positifs (0 pour désactiver).';
+              erreur.hidden = false; return;
+            }
+            if (seuilCritique > seuilFaible) {
+              erreur.textContent = 'Le seuil « dernières unités » ne peut pas dépasser le seuil « stock faible ».';
+              erreur.hidden = false; return;
+            }
             const corps = { name: nom, price: Number(prixBrut), description: d.querySelector('#p-description').value.trim(),
               categoryId: d.querySelector('#p-categorie').value || null, isAvailable: d.querySelector('#p-disponible').checked,
-              serviceMode: d.querySelector('#p-mode').value, trackStock: suivi };
-            if (!estEdition && suivi) {
-              const quantite = Number(d.querySelector('#p-quantite').value || 0);
-              if (!Number.isInteger(quantite) || quantite < 0) {
-                erreur.textContent = 'Indiquez une quantité initiale entière (0 si le produit n’est pas encore en stock).';
-                erreur.hidden = false; return;
-              }
-              corps.stockQuantity = quantite;
+              serviceMode: d.querySelector('#p-mode').value, trackStock: suivi,
+              stockVisible: d.querySelector('#p-stock-visible').checked,
+              seuilFaible, seuilCritique,
+              messageFaible: d.querySelector('#p-msg-faible').value.trim() || null,
+              messageCritique: d.querySelector('#p-msg-critique').value.trim() || null,
+              messageEpuise: d.querySelector('#p-msg-epuise').value.trim() || null };
+            const quantiteChamp = d.querySelector('#p-quantite');
+            const quantite = quantiteChamp.value === '' ? null : Number(quantiteChamp.value);
+            if (quantite !== null && (!Number.isInteger(quantite) || quantite < 0)) {
+              erreur.textContent = 'Indiquez une quantité entière (0 si le produit n’est pas encore en stock).';
+              erreur.hidden = false; return;
+            }
+            if (!estEdition) corps.stockQuantity = quantite || 0; // conserve le stock initial même si le suivi est activé plus tard
+            // En modification, la quantité ne change QUE si le marchand l'a réellement corrigée :
+            // sinon on ne touche pas au stock et aucun mouvement n'est écrit.
+            if (estEdition && quantite !== null && quantite !== Number(produit.stock_quantity || 0)) {
+              corps.correctionQuantite = quantite;
             }
             if (image.fichier) corps.image = image.fichier;
             if (image.retirer) corps.supprimerImage = true;
@@ -417,6 +542,7 @@ window.VUES = (() => {
           } },
         ],
       });
+      brancherApercuStock(dialogue, produit);
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
         urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);

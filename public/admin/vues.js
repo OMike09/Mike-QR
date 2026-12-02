@@ -862,6 +862,7 @@ window.Vues = (() => {
     const onglet = (parametres && parametres[0]) || 'apparence';
     const peutBranding = Admin.etat.isAdmin || peut('settings.branding');
     const peutGeneral = Admin.etat.isAdmin || peut('settings.general');
+    const peutStock = Admin.etat.isAdmin;
 
     const section = {
       apparence: peutBranding ? `
@@ -936,6 +937,46 @@ window.Vues = (() => {
           <div><button type="submit" class="principal">Enregistrer les réglages</button></div>
         </form>` : '<p class="aide">Vous ne disposez pas de la permission « Configurer les paramètres généraux ».</p>',
 
+      stock: peutStock ? `
+        <form class="formulaire" id="formulaire-stock-global">
+          <p class="aide" style="margin:0">Ces valeurs sont utilisées comme réglages initiaux des <strong>nouveaux produits</strong>.
+            Les seuils déjà personnalisés sur les produits existants ne sont pas modifiés.</p>
+          <div class="duo">
+            <label class="champ"><span>Seuil « stock faible »</span>
+              <input name="stock.low_threshold_default" type="number" min="0" max="100000" step="1" required
+                     value="${echapper(valeurs['stock.low_threshold_default'] ?? 5)}">
+              <small>Le message « stock faible » s’applique à partir de cette quantité incluse. 0 désactive ce niveau.</small>
+            </label>
+            <label class="champ"><span>Seuil « dernières unités »</span>
+              <input name="stock.warning_threshold_default" type="number" min="0" max="100000" step="1" required
+                     value="${echapper(valeurs['stock.warning_threshold_default'] ?? 2)}">
+              <small>Ce seuil doit être inférieur ou égal au seuil faible. 0 désactive ce niveau.</small>
+            </label>
+          </div>
+          <label class="interrupteur" style="display:flex;gap:10px;align-items:flex-start">
+            <input name="stock.allow_custom_messages" type="checkbox" ${valeurs['stock.allow_custom_messages'] === true || valeurs['stock.allow_custom_messages'] === 'true' ? 'checked' : ''}>
+            <span><strong>Autoriser les messages personnalisés des marchands</strong>
+              <small>Si désactivé, le client reçoit les messages standard de la plateforme, même si le marchand a écrit un texte.</small>
+            </span>
+          </label>
+          <div class="bloc" style="margin:0;padding:14px;border-color:var(--md-bordure-champ,#7A948A)">
+            <h3 style="margin:0 0 6px">Protection du stock</h3>
+            <p class="aide" style="margin:0">Une commande qui dépasse le stock restant est refusée. Le stock ne peut jamais devenir négatif :
+              cette règle de sécurité reste active et n’est pas désactivable.</p>
+          </div>
+          <label class="interrupteur" style="display:flex;gap:10px;align-items:flex-start">
+            <input name="stock.alert_staff_at_zero" type="checkbox"
+              ${valeurs['stock.alert_staff_at_zero'] === true || valeurs['stock.alert_staff_at_zero'] === 'true' ? 'checked' : ''}>
+            <span><strong>Notifier le personnel lorsqu’un produit suivi passe à zéro</strong>
+              <small>Une alerte persistante est envoyée aux comptes actifs qui peuvent voir les notifications.
+                Elle s’affiche dans leur espace marchand ou personnel et reste visible jusqu’à ce qu’ils la marquent comme vue.
+                Si la personne est connectée, l’espace vérifie les nouvelles alertes toutes les 15 secondes.</small>
+            </span>
+          </label>
+          <p class="message" id="message-stock-global" role="status"></p>
+          <div><button type="submit" class="principal">Enregistrer les réglages de stock</button></div>
+        </form>` : '<p class="aide">Les réglages globaux de stock sont réservés au PDG.</p>',
+
       securite: donnees.securityVisible ? `
         <form class="formulaire" id="formulaire-securite">
           <div class="duo">
@@ -962,9 +1003,10 @@ window.Vues = (() => {
         <div class="onglets">
           ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
+          ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}
           ${donnees.securityVisible ? `<button type="button" data-onglet="securite" class="${onglet === 'securite' ? 'actif' : ''}">Sécurité</button>` : ''}
         </div>
-        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.securite}</div>
+        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.stock || section.securite}</div>
       </div>`;
 
     zone().querySelectorAll('[data-onglet]').forEach((bouton) => {
@@ -1142,6 +1184,36 @@ window.Vues = (() => {
     brancher('formulaire-securite', 'message-securite',
       ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
       'Paramètres de sécurité enregistrés.');
+
+    const formulaireStock = document.getElementById('formulaire-stock-global');
+    formulaireStock?.addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const faible = Number(formulaireStock.elements.namedItem('stock.low_threshold_default').value);
+      const critique = Number(formulaireStock.elements.namedItem('stock.warning_threshold_default').value);
+      const zoneMessage = document.getElementById('message-stock-global');
+      if (!Number.isInteger(faible) || faible < 0 || faible > 100000
+          || !Number.isInteger(critique) || critique < 0 || critique > 100000) {
+        message(zoneMessage, 'Les deux seuils doivent être des entiers entre 0 et 100 000.', 'erreur');
+        return;
+      }
+      if (critique > faible) {
+        message(zoneMessage, 'Le seuil « dernières unités » ne peut pas dépasser le seuil « stock faible ».', 'erreur');
+        return;
+      }
+      const bouton = formulaireStock.querySelector('button[type=submit]');
+      bouton.disabled = true;
+      try {
+        await API.put('/api/admin/settings', {
+          'stock.low_threshold_default': faible,
+          'stock.warning_threshold_default': critique,
+          'stock.allow_custom_messages': formulaireStock.querySelector('input[name="stock.allow_custom_messages"]').checked,
+          'stock.alert_staff_at_zero': formulaireStock.querySelector('input[name="stock.alert_staff_at_zero"]').checked,
+        });
+        message(zoneMessage, 'Réglages globaux de stock enregistrés. Les nouveaux produits utiliseront ces seuils.', 'succes');
+      } catch (erreur) {
+        message(zoneMessage, erreur.message, 'erreur');
+      } finally { bouton.disabled = false; }
+    });
   }
 
   // ================================================================ MON COMPTE

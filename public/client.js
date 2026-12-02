@@ -172,7 +172,12 @@
     } else {
       const vide = document.createElement('div');
       vide.className = 'sans-photo';
-      vide.textContent = '🍽';
+      // SVG en ligne plutôt qu'un emoji : un emoji s'affiche comme une case vide sur certains
+      // téléphones Android anciens, ce qui ressemblait à une image cassée chez un nouveau marchand.
+      vide.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" '
+        + 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">'
+        + '<path d="M4 18h16"/><path d="M6 18a6 6 0 0 1 12 0"/>'
+        + '<path d="M12 5v3"/><path d="M9 6.5c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5"/></svg>';
       photo.appendChild(vide);
     }
 
@@ -199,14 +204,16 @@
     // le chiffre : on ne devine rien, on ne montre jamais un stock masqué.
     const restant = Number.isFinite(Number(produit.restant)) && produit.restant !== null
       ? Number(produit.restant) : null;
+    // Le SERVEUR décide du niveau et du texte (normal / faible / critique / épuisé) : le navigateur
+    // ne recompose aucun message, sinon le même stock s'afficherait différemment selon l'appareil.
     if (produit.stock && produit.stock.mode === 'exact') {
       const stock = document.createElement('div');
-      const valeur = restant !== null ? restant : Number(produit.stock.restant);
-      stock.className = `stock-restant${valeur <= 3 ? ' faible' : ''}`;
-      stock.textContent = valeur > 0
-        ? (valeur === 1 ? 'Dernier disponible' : `Il en reste ${valeur}`)
-        : 'Épuisé';
-      if (!produit.available && valeur === 0) stock.textContent = 'Épuisé';
+      const niveau = produit.stock.niveau || 'normal';
+      stock.className = `stock-restant${niveau === 'normal' ? '' : ` ${niveau}`}`;
+      stock.textContent = produit.stock.message
+        || (restant !== null && restant > 0 ? `Il en reste ${restant}` : 'Épuisé');
+      // L'attribut permet aux contrôles (et aux lecteurs d'écran) de savoir de quel niveau il s'agit.
+      stock.dataset.niveau = niveau;
       infos.appendChild(stock);
     }
 
@@ -708,7 +715,14 @@
     const badge = $('#table');
     if (donnees.table) {
       badge.hidden = false;
-      badge.textContent = donnees.table.label;
+      // Le libellé arrive déjà garanti dans le bon format (« Table 08 »). Le filet de sécurité
+      // ci-dessous évite qu'un ancien serveur renvoie un nom sans numéro.
+      const numero = donnees.table.number;
+      const libelle = donnees.table.label && /[0-9]/.test(donnees.table.label)
+        ? donnees.table.label
+        : `Table ${numero !== undefined && numero !== null ? String(numero).padStart(2, '0') : ''}`.trim();
+      badge.textContent = libelle;
+      badge.setAttribute('aria-label', `Vous commandez pour la ${libelle}`);
     } else {
       badge.hidden = true;
     }

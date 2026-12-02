@@ -287,7 +287,8 @@ window.APP = (() => {
       return;
     }
     const donnees = reponse.data;
-    etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif };
+    etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif,
+      peut: donnees.peut || {} };
     etat.etablissement = donnees.etablissement;
     etat.acces = Boolean(donnees.acces);
     etat.activation = donnees.activation || null;
@@ -329,6 +330,10 @@ window.APP = (() => {
     construireMenu();
     afficherEtablissement();
     menuMobile();
+    if (window.NOTIFICATIONS) NOTIFICATIONS.demarrer({
+      venueId: etat.etablissement && etat.etablissement.id,
+      peutVoir: Boolean(etat.compte?.peut?.notifications),
+    });
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
@@ -391,6 +396,10 @@ window.APP = (() => {
     construireMenu();
     afficherEtablissement();
     menuMobile();
+    if (window.NOTIFICATIONS) NOTIFICATIONS.demarrer({
+      venueId: etat.etablissement && etat.etablissement.id,
+      peutVoir: Boolean(etat.compte?.peut?.notifications),
+    });
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
