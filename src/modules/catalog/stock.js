@@ -18,8 +18,10 @@
 
 const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { createNotificationService } = require('../notifications/service');
 
-function createStockService({ pool, audit }) {
+function createStockService({ pool, audit, notifications = null }) {
+  const notificationService = notifications || createNotificationService({ pool });
   /**
    * Réserve le stock d'une commande. À appeler DANS la transaction de création de la commande.
    * `FOR UPDATE` sur le produit : la ligne est verrouillée jusqu'au COMMIT, ce qui sérialise deux
@@ -35,13 +37,25 @@ function createStockService({ pool, audit }) {
         [ligne.product.id, ligne.quantity, venueId]);
       if (!rows.length) {
         // Soit le stock a fondu entre la lecture et l'écriture, soit le produit n'est plus suivi.
+        // La condition SQL `stock_quantity >= $2` GARANTIT qu'aucun stock négatif ne peut exister,
+        // même avec deux commandes simultanées : c'est la base qui tranche, pas le code.
         throw conflict(`Stock insuffisant pour « ${ligne.product.name} » : il reste moins de ${ligne.quantity} unité(s).`,
           'INSUFFICIENT_STOCK');
       }
+      const apres = Number(rows[0].stock_quantity);
+      const avant = apres + Number(ligne.quantity);
       await client.query(
-        `INSERT INTO stock_movements (venue_id, product_id, order_id, delta, reason, created_by)
-         VALUES ($1,$2,$3,$4,'order',$5)`,
-        [venueId, ligne.product.id, orderId, -ligne.quantity, acteurId]);
+        `INSERT INTO stock_movements (venue_id, product_id, order_id, delta, reason, created_by,
+                                      quantite_avant, quantite_apres, motif)
+         VALUES ($1,$2,$3,$4,'order',$5,$6,$7,$8)`,
+        [venueId, ligne.product.id, orderId, -ligne.quantity, acteurId,
+          avant, apres, `Commande ${orderId ? 'enregistrée' : 'client'}`]);
+      if (avant > 0 && apres === 0) {
+        await notificationService.alerterRupture(client, {
+          venueId, productId: ligne.product.id, productName: ligne.product.name,
+          quantiteAvant: avant, source: 'order', orderId,
+        });
+      }
     }
   }
 
@@ -65,10 +79,16 @@ function createStockService({ pool, audit }) {
       if (deja.length) continue;                           // déjà restitué : on ne double pas
       await client.query(
         `UPDATE products SET stock_quantity = stock_quantity + $2 WHERE id = $1`, [sortie.product_id, quantite]);
+      const { rows: [actuel] } = await client.query(
+        'SELECT stock_quantity FROM products WHERE id = $1', [sortie.product_id]);
+      const apresRestitution = Number(actuel.stock_quantity);
       await client.query(
-        `INSERT INTO stock_movements (venue_id, product_id, order_id, delta, reason, created_by)
-         VALUES ($1,$2,$3,$4,'cancel',$5)`,
-        [venueId, sortie.product_id, orderId, quantite, acteurId]);
+        `INSERT INTO stock_movements (venue_id, product_id, order_id, delta, reason, created_by,
+                                      quantite_avant, quantite_apres, motif)
+         VALUES ($1,$2,$3,$4,'cancel',$5,$6,$7,$8)`,
+        [venueId, sortie.product_id, orderId, quantite, acteurId,
+          apresRestitution - quantite, apresRestitution,
+          `Commande annulée ou refusée${motif ? ` : ${String(motif).slice(0, 120)}` : ''}`]);
     }
     if (sorties.length) {
       await client.query(
@@ -80,16 +100,18 @@ function createStockService({ pool, audit }) {
     return sorties.length;
   }
 
-  /** Réapprovisionnement ou correction. Delta positif = entrée, négatif = sortie motivée. */
-  async function ajuster({ venueId, productId, delta, motif = '', acteur }) {
+  /** Réapprovisionnement ou correction. Delta positif = entrée, négatif = sortie motivée.
+   * Peut recevoir le client d'une transaction existante pour rendre une correction d'inventaire
+   * atomique avec la modification de la fiche produit.
+   */
+  async function ajuster({ venueId, productId, delta, motif = '', acteur, client: clientFourni = null }) {
     const valeur = Number(delta);
     if (!Number.isInteger(valeur) || valeur === 0) throw badRequest('Indiquez une quantité entière non nulle.', 'DELTA_INVALID');
     if (Math.abs(valeur) > 100000) throw badRequest('Quantité hors limites.', 'DELTA_INVALID');
-    const raison = valeur > 0 ? 'restock' : 'adjustment';
     if (valeur < 0 && !String(motif).trim()) {
       throw badRequest('Une sortie manuelle de stock doit être motivée (casse, perte, inventaire).', 'REASON_REQUIRED');
     }
-    return withTransaction(pool, async (client) => {
+    const executer = async (client) => {
       const { rows } = await client.query(
         `SELECT id, name, track_stock, stock_quantity FROM products
           WHERE id = $1 AND venue_id = $2 AND deleted_at IS NULL FOR UPDATE`, [productId, venueId]);
@@ -106,18 +128,32 @@ function createStockService({ pool, audit }) {
       const { rows: apres } = await client.query(
         `UPDATE products SET stock_quantity = stock_quantity + $2 WHERE id = $1 RETURNING stock_quantity`,
         [productId, valeur]);
+      const raison = valeur > 0 ? 'restock' : 'adjustment';
+      const motifFinal = String(motif || (valeur > 0 ? 'Réapprovisionnement' : 'Ajustement')).trim().slice(0, 200);
       await client.query(
-        `INSERT INTO stock_movements (venue_id, product_id, delta, reason, created_by)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [venueId, productId, valeur, raison === 'restock' && valeur < 0 ? 'adjustment' : raison, acteur?.userId || null]);
+        `INSERT INTO stock_movements (venue_id, product_id, delta, reason, created_by,
+                                      quantite_avant, quantite_apres, motif)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [venueId, productId, valeur, raison, acteur?.userId || null,
+          Number(produit.stock_quantity), Number(apres[0].stock_quantity), motifFinal]);
+      const quantiteAvant = Number(produit.stock_quantity);
+      const quantiteApres = Number(apres[0].stock_quantity);
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, actor_label, action, entity_type, entity_id, summary, request_id)
          VALUES ($1,$2,$3,'stock.adjusted','product',$4,$5,'')`,
         [venueId, acteur?.userId || null, acteur?.displayName || '', String(productId),
-          `Stock de « ${produit.name} » : ${produit.stock_quantity} → ${apres[0].stock_quantity} (${valeur > 0 ? '+' : ''}${valeur})`
-          + `${motif ? ` — ${String(motif).slice(0, 120)}` : ''}.`]);
-      return { productId, avant: Number(produit.stock_quantity), apres: Number(apres[0].stock_quantity), delta: valeur };
-    });
+          `Stock de « ${produit.name} » : ${quantiteAvant} → ${quantiteApres} (${valeur > 0 ? '+' : ''}${valeur})`
+          + `${motifFinal ? ` — ${motifFinal.slice(0, 120)}` : ''}.`]);
+      if (quantiteAvant > 0 && quantiteApres === 0) {
+        await notificationService.alerterRupture(client, {
+          venueId, productId, productName: produit.name,
+          quantiteAvant, source: 'adjustment',
+        });
+      }
+      return { productId, avant: quantiteAvant, apres: quantiteApres, delta: valeur };
+    };
+    // Ne jamais ouvrir une deuxième transaction si l'appelant en possède déjà une.
+    return clientFourni ? executer(clientFourni) : withTransaction(pool, executer);
   }
 
   /** Tableau de bord des stocks : restant, vendu, entrées, ruptures, meilleures ventes. */
@@ -156,6 +192,7 @@ function createStockService({ pool, audit }) {
     if (!produit.length) throw notFound('Produit introuvable dans cet établissement.', 'PRODUCT_NOT_FOUND');
     const { rows } = await pool.query(
       `SELECT m.id, m.delta, m.reason, m.created_at, m.order_id,
+              m.quantite_avant, m.quantite_apres, m.motif, m.created_by,
               u.display_name AS auteur, o.reference AS commande
          FROM stock_movements m
          LEFT JOIN users u ON u.id = m.created_by

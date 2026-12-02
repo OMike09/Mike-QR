@@ -87,6 +87,7 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
           ville: etablissement.city, logo: etablissement.logo_url, theme: etablissement.theme,
           slug: etablissement.slug,
         },
+        peut: { notifications: access.can('notifications.view') },
         activation: {
           active,
           etat: code ? code.status : 'aucun',

@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const { conflict, notFound, badRequest, forbidden } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { libelleTable, nomEnregistre } = require('./libelle');
 
 const MAX_TABLES = 200;
 
@@ -100,7 +101,8 @@ function createTableService({ pool }) {
             WHERE venue_id = $1 AND kind = 'table'`, [venueId]);
         numero = libre[0].suivant;
       }
-      const nom = String(input.label || `Table ${numero}`).trim().slice(0, 80) || `Table ${numero}`;
+      // Le nom enregistré PORTE le numéro : sans cela, le client lit « TABLE » sur son téléphone.
+      const nom = String(nomEnregistre(input.label, numero)).slice(0, 80);
       const sieges = input.seats === undefined || input.seats === null || input.seats === ''
         ? null : Number(input.seats);
       if (sieges !== null && (!Number.isInteger(sieges) || sieges < 1 || sieges > 100)) {
@@ -126,6 +128,10 @@ function createTableService({ pool }) {
       if (!existante.length) throw notFound('Table introuvable dans cet établissement.');
       const champs = []; const valeurs = [venueId, tableId]; let i = 3;
       const ajouter = (colonne, valeur) => { champs.push(`${colonne} = $${i}`); valeurs.push(valeur); i += 1; };
+      // Numéro effectif de la table : celui qu'on renomme s'il change, sinon celui déjà en base.
+      // Il sert à composer le nom, pour que le nom porte TOUJOURS le bon numéro.
+      const numeroCourant = donnees.number !== undefined && donnees.number !== null && donnees.number !== ''
+        ? Number(donnees.number) : Number(existante[0].number);
 
       if (donnees.number !== undefined && donnees.number !== null && donnees.number !== '') {
         const numero = Number(donnees.number);
@@ -137,9 +143,22 @@ function createTableService({ pool }) {
         ajouter('number', numero);
       }
       if (donnees.label !== undefined) {
-        const nom = String(donnees.label).trim().slice(0, 80);
+        // Même règle qu'à la création : renommer « Terrasse » la table 3 donne « Terrasse 3 ».
+        const nom = String(nomEnregistre(donnees.label, numeroCourant)).slice(0, 80);
         if (nom.length < 2) throw badRequest('Le nom de la table doit contenir au moins 2 caractères.', 'TABLE_LABEL');
         ajouter('label', nom);
+      }
+      // Changer le numéro d'une table sans changer son nom laisserait « Table 08 » sur la table 12 :
+      // le nom suit toujours le numéro quand il n'a pas été fourni explicitement.
+      if (donnees.number !== undefined && donnees.label === undefined
+          && Number(donnees.number) !== Number(existante[0].number)) {
+        // On repart du nom SANS son ancien numéro (« Table 12 » + 21 → « Table 21 », pas
+        // « Table 12 21 »). Le suffixe numérique final n'est retiré que s'il EST l'ancien numéro.
+        const ancien = String(existante[0].label || '');
+        const sansNumero = ancien
+          .replace(new RegExp(`(^|[^0-9])${Number(existante[0].number)}([^0-9]*)$`), '$1')
+          .trim();
+        ajouter('label', String(nomEnregistre(sansNumero, numeroCourant)).slice(0, 80));
       }
       if (donnees.seats !== undefined) {
         const sieges = donnees.seats === null || donnees.seats === '' ? null : Number(donnees.seats);

@@ -25,6 +25,7 @@
 
 const { badRequest, conflict, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { libelleTable } = require('../tables/libelle');
 
 /** Statuts internes ramenés aux trois étapes visibles par le personnel. */
 const ETAPES = { nouvelle: ['pending'], acceptee: ['confirmed', 'preparing', 'ready'], servie: ['served', 'completed'] };
@@ -152,7 +153,8 @@ function createCircuitService({ pool, stock = null }) {
       `SELECT o.id, o.reference, o.order_number, o.status, o.total_xof, o.created_at,
               o.customer_name, o.customer_phone, o.customer_note, o.served_at, o.accepted_at,
               o.payment_confirmed_at,
-              sp.label AS table_label,
+              COALESCE(o.table_label, sp.label) AS table_label,
+              COALESCE(o.table_number, sp.number) AS table_number,
               ua.display_name AS acceptee_par, us.display_name AS servie_par,
               (SELECT COALESCE(json_agg(json_build_object('nom', oi.product_name, 'quantite', oi.quantity,
                                                           'prix', oi.unit_price_xof) ORDER BY oi.id), '[]'::json)
@@ -164,7 +166,12 @@ function createCircuitService({ pool, stock = null }) {
         WHERE o.venue_id = $1 AND o.status = ANY($2::text[])
         ORDER BY ${etape === 'servie' ? 'o.served_at DESC NULLS LAST' : 'o.created_at ASC'}
         LIMIT $3`, [venueId, ETAPES[etape], Math.min(Number(limite) || 100, 300)]);
-    return rows.map((l) => ({ ...l, etape: etapeDe(l.status) }));
+    return rows.map((l) => ({
+      ...l,
+      // Numéro garanti : « Table 08 », jamais « TABLE » (voir tables/libelle.js).
+      table_label: libelleTable(l.table_label, l.table_number),
+      etape: etapeDe(l.status),
+    }));
   }
 
   /**
@@ -176,7 +183,8 @@ function createCircuitService({ pool, stock = null }) {
     const { rows } = await pool.query(
       `SELECT o.id, o.reference, o.order_number, o.status, o.total_xof, o.created_at, o.served_at,
               o.customer_name, o.customer_phone, o.customer_note,
-              sp.label AS table_label,
+              COALESCE(o.table_label, sp.label) AS table_label,
+              COALESCE(o.table_number, sp.number) AS table_number,
               us.display_name AS servie_par,
               (SELECT COALESCE(json_agg(json_build_object('nom', oi.product_name, 'quantite', oi.quantity,
                                                           'prix', oi.unit_price_xof) ORDER BY oi.id), '[]'::json)
@@ -189,6 +197,7 @@ function createCircuitService({ pool, stock = null }) {
                 (now() AT TIME ZONE 'Africa/Abidjan')::date)
         ORDER BY o.served_at DESC NULLS LAST
         LIMIT $3`, [venueId, jour, Math.min(Number(limite) || 300, 500)]);
+    for (const ligne of rows) ligne.table_label = libelleTable(ligne.table_label, ligne.table_number);
     const total = rows.reduce((somme, l) => somme + Number(l.total_xof || 0), 0);
     return { jour: jour || null, commandes: rows, total };
   }

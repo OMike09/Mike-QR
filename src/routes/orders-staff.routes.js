@@ -356,6 +356,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
         // Phase 6.5 : de quoi n'afficher que les rubriques réellement utilisables.
         stocks: utilisateur.can('stock.view'),
         ajusterStock: utilisateur.can('stock.adjust'),
+        notifications: utilisateur.can('notifications.view'),
         qrPublic: Boolean(etablissement && String(etablissement.owner_id || '') === String(utilisateur.userId)),
         parametres: utilisateur.can('venue.manage_settings') || utilisateur.can('catalog.manage'),
       },

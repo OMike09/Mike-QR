@@ -10,6 +10,7 @@
 
 const { badRequest, conflict, notFound, forbidden } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { libelleTable } = require('../tables/libelle');
 
 const DELIVERY_METHODS = new Set(['cash', 'mobile_money', 'card', 'transfer', 'other']);
 
@@ -19,6 +20,14 @@ function createOrderService({ pool, stock = null }) {
   // recevoir le même numéro, et aucun code ne peut imposer une référence.
   async function create(client, { venueId, items, servicePointId, qrCodeId, customerName, customerPhone, customerNote,
     createdBy, idempotencyKey }) {
+    // Un rejeu doit être reconnu AVANT de relire la disponibilité/quantité : après la vente de la
+    // dernière unité, le stock vaut zéro, mais la même clé doit toujours renvoyer la commande déjà
+    // créée et ne jamais répondre « stock insuffisant » ni tenter une deuxième déduction.
+    if (idempotencyKey) {
+      const existante = await client.query(
+        'SELECT * FROM orders WHERE venue_id = $1 AND idempotency_key = $2 LIMIT 1', [venueId, idempotencyKey]);
+      if (existante.rows.length) return { order: existante.rows[0], duplicated: true, lines: [] };
+    }
     if (!Array.isArray(items) || !items.length) throw badRequest('La commande doit contenir au moins un article.');
     if (items.length > 60) throw badRequest('Trop d’articles dans une même commande (60 maximum).');
 
@@ -59,9 +68,16 @@ function createOrderService({ pool, stock = null }) {
     let order;
     try {
       const { rows } = await client.query(
+        // Le numéro et le libellé de table sont GRAVÉS avec la commande (migration 025) : le
+        // personnel, le gérant et le PDG les lisent depuis la commande elle-même, et un renommage
+        // ultérieur de la table ne réécrit pas l'historique.
         `INSERT INTO orders (venue_id, reference, idempotency_key, service_point_id, qr_code_id,
-                             customer_name, customer_phone, customer_note, subtotal_xof, total_xof, created_by, service_mode)
-         VALUES ($1,'',$2,$3,$4,$5,$6,$7,$8,$8,$9,$10) RETURNING *`,
+                             customer_name, customer_phone, customer_note, subtotal_xof, total_xof, created_by, service_mode,
+                             table_number, table_label)
+         SELECT $1,'',$2,$3,$4,$5,$6,$7,$8,$8,$9,$10, sp.number, sp.label
+           FROM (SELECT 1) AS un
+           LEFT JOIN service_points sp ON sp.id = $3::uuid
+         RETURNING *`,
         [venueId, idempotencyKey, servicePointId || null, qrCodeId || null,
           String(customerName || '').slice(0, 120), String(customerPhone || '').slice(0, 30),
           String(customerNote || '').slice(0, 500), subtotal, createdBy, serviceMode]);
@@ -144,17 +160,22 @@ function createOrderService({ pool, stock = null }) {
   async function listOrders(venueId, { status = null, limit = 100 } = {}) {
     const { rows } = await pool.query(
       `SELECT o.id, o.reference, o.status, o.payment_status, o.subtotal_xof, o.total_xof, o.created_at,
-              o.customer_name, sp.label AS table_label, sp.number AS table_number,
+              o.customer_name,
+              COALESCE(o.table_label, sp.label) AS table_label,
+              COALESCE(o.table_number, sp.number) AS table_number,
               (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id) AS item_count
          FROM orders o LEFT JOIN service_points sp ON sp.id = o.service_point_id
         WHERE o.venue_id = $1 AND ($2::text IS NULL OR o.status = $2)
         ORDER BY o.created_at DESC LIMIT $3`, [venueId, status, Math.min(500, Number(limit))]);
-    return rows;
+    return rows.map((l) => ({ ...l, table_label: libelleTable(l.table_label, l.table_number) }));
   }
 
   async function getOrder(venueId, orderId) {
     const { rows } = await pool.query(
-      `SELECT o.*, sp.label AS table_label FROM orders o LEFT JOIN service_points sp ON sp.id = o.service_point_id
+      `SELECT o.*,
+              COALESCE(o.table_label, sp.label) AS table_label,
+              COALESCE(o.table_number, sp.number) AS table_number
+         FROM orders o LEFT JOIN service_points sp ON sp.id = o.service_point_id
         WHERE o.venue_id = $1 AND o.id = $2`, [venueId, orderId]);
     if (!rows.length) throw notFound('Commande introuvable dans cet établissement.');
     const { rows: items } = await pool.query(
@@ -326,7 +347,9 @@ function createOrderService({ pool, stock = null }) {
     o.id, o.reference, o.order_number, o.status, o.payment_status, o.subtotal_xof, o.total_xof,
     o.customer_name, o.customer_phone, o.customer_note, o.created_at, o.updated_at,
     o.accepted_at, o.refused_at, o.refusal_reason, o.served_at, o.cancelled_at, o.cancel_reason,
-    o.service_point_id, sp.label AS table_label, sp.number AS table_number, o.service_mode,
+    o.service_point_id,
+    COALESCE(o.table_label, sp.label) AS table_label,
+    COALESCE(o.table_number, sp.number) AS table_number, o.service_mode,
     v.slug AS venue_slug, upper(substr(v.slug, 1, 6)) AS venue_code,
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id) AS lignes,
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id
@@ -709,7 +732,7 @@ function createOrderService({ pool, stock = null }) {
   async function annonces(venueId, { since = null, limit = 50 } = {}) {
     const { rows } = await pool.query(
       `SELECT a.order_id, a.created_at, o.reference, o.order_number, o.status, o.total_xof,
-              sp.label AS table_label, o.customer_name
+              COALESCE(o.table_label, sp.label) AS table_label, o.customer_name
          FROM order_announcements a
          JOIN orders o ON o.id = a.order_id
          LEFT JOIN service_points sp ON sp.id = o.service_point_id

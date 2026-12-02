@@ -9,6 +9,21 @@ const { encoder } = require('../modules/qr/encodeur');
 const { versSvg, versPng } = require('../modules/qr/rendu');
 const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
+const { libelleTable } = require('../modules/tables/libelle');
+
+/**
+ * Cette clé d'envoi correspond-elle à une commande DÉJÀ enregistrée pour cet établissement ?
+ * Elle sert à une seule chose : ne pas répondre « téléphone manquant » à un client qui renvoie
+ * son panier alors que sa commande EXISTE (réponse perdue, réseau coupé). Défaut trouvé en
+ * vérifiant le colis sur une base neuve.
+ */
+async function commandeDejaRecue(pool, venueId, idempotencyKey) {
+  try {
+    const { rows } = await pool.query(
+      'SELECT 1 FROM orders WHERE venue_id = $1::uuid AND idempotency_key = $2::text LIMIT 1', [venueId, idempotencyKey]);
+    return rows.length > 0;
+  } catch { return false; }
+}
 
 /**
  * Un numéro de téléphone saisi par un client tolère beaucoup de formes (« 0700000000 »,
@@ -293,9 +308,15 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, circuit = n
     // TÉLÉPHONE OBLIGATOIRE (demande du 1er décembre, point 4).
     // Le personnel doit pouvoir appeler le client : sans numéro, une commande de table est
     // impossible à rattacher en cas de litige. Le réglage peut être désactivé par le PDG.
+    //
+    // ORDRE VOLONTAIRE : le REJEU est vérifié d'abord. Un client qui renvoie son panier parce que
+    // la première réponse s'est perdue ne doit jamais recevoir « téléphone manquant » pour une
+    // commande qui EXISTE déjà. Défaut trouvé en vérifiant le colis sur une base neuve.
     const phoneRequis = await reglagePhoneRequis(context.app.pool, scan.venue_id);
     const telephone = String(context.body?.customerPhone || '').trim();
-    if (phoneRequis && !telephoneValide(telephone)) {
+    const dejaRecue = phoneRequis && !telephoneValide(telephone)
+      ? await commandeDejaRecue(app.pool, scan.venue_id, idempotencyKey) : false;
+    if (phoneRequis && !telephoneValide(telephone) && !dejaRecue) {
       throw badRequest('Un numéro de téléphone valide est obligatoire pour envoyer la commande.',
         'PHONE_REQUIRED');
     }
@@ -335,7 +356,8 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, circuit = n
       id: result.order.id,
       orderNumber: numero, reference: detail.reference, total: Number(detail.total_xof), subtotal: Number(detail.subtotal_xof),
       status: detail.status, paymentStatus: detail.payment_status, createdAt: detail.created_at,
-      table: scan.table_label, duplicated: Boolean(result.duplicated),
+      // Libellé composé : « Table 08 », même si le marchand a nommé sa table « TABLE ».
+      table: libelleTable(scan.table_label, scan.table_number), duplicated: Boolean(result.duplicated),
       // `trackingToken` : à conserver par le client (localStorage) pour retrouver SA commande.
       trackingToken: result.jeton,
       trackingUrl: `/suivi/${result.jeton}`,

@@ -62,6 +62,14 @@ const DEFAUTS = {
   'features.stock_visible': true,
   'features.realtime_orders': true,
   'features.public_ordering': true,
+  // Réglages globaux du stock (026). Les deux seuils servent au formulaire des nouveaux produits.
+  'stock.low_threshold_default': 5,
+  'stock.warning_threshold_default': 2,
+  'stock.allow_custom_messages': true,
+  // Aucun stock négatif n'est toujours une règle fixe. L'alerte persistante au personnel est
+  // activée par défaut et peut être coupée par le PDG.
+  'stock.block_order_at_zero': true,
+  'stock.alert_staff_at_zero': true,
 };
 
 // Les sept teintes que le PDG choisit, et que tous les espaces consomment.
@@ -78,6 +86,9 @@ const FAMILLES = {
   // `features.*` relève du PDG seul (voir `update`) ; `orders.*` peut être délégué.
   orders: ['orders.flow', 'orders.sound_enabled', 'orders.stock_visible_default', 'orders.phone_required',
     'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
+  // Seul le PDG touche aux valeurs qui s'appliquent aux nouveaux produits de toute la plateforme.
+  stock: ['stock.low_threshold_default', 'stock.warning_threshold_default', 'stock.allow_custom_messages',
+    'stock.alert_staff_at_zero'],
 };
 
 function createSettingsService({ pool }) {
@@ -99,6 +110,9 @@ function createSettingsService({ pool }) {
       if (!famille) throw badRequest(`Réglage inconnu : ${cle}.`);
       if (famille[0] === 'security' && !access.isPlatformAdmin) {
         throw forbidden('Les paramètres de sécurité sont réservés à l’administrateur général.', 'ADMIN_ONLY_SETTING');
+      }
+      if (famille[0] === 'stock' && !access.isPlatformAdmin) {
+        throw forbidden('Les réglages globaux de stock sont réservés au PDG.', 'ADMIN_ONLY_STOCK_SETTINGS');
       }
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
       // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
@@ -134,11 +148,30 @@ function createSettingsService({ pool }) {
         const nombre = Number(valeur);
         if (!Number.isInteger(nombre) || nombre < 1 || nombre > 1440) throw badRequest(`Valeur invalide pour ${cle} (entier entre 1 et 1440).`);
       }
+      if (cle === 'stock.low_threshold_default' || cle === 'stock.warning_threshold_default') {
+        const nombre = typeof valeur === 'number' ? valeur
+          : typeof valeur === 'string' && /^\d+$/.test(valeur.trim()) ? Number(valeur) : NaN;
+        if (!Number.isInteger(nombre) || nombre < 0 || nombre > 100000) {
+          throw badRequest(`Valeur invalide pour ${cle} (entier entre 0 et 100 000).`, 'STOCK_THRESHOLDS');
+        }
+        changes[cle] = nombre;
+      }
+      if ((cle === 'stock.allow_custom_messages' || cle === 'stock.alert_staff_at_zero') && typeof valeur !== 'boolean') {
+        throw badRequest(`« ${cle} » attend vrai ou faux.`, 'INVALID_SETTING');
+      }
+    }
+
+    // Cohérence entre les deux valeurs globales. Les seuils existants restent intacts : ce sont
+    // uniquement les nouveaux produits qui recevront les nouveaux nombres après validation.
+    const actuels = (await all()).values;
+    const seuilFaibleStock = Number(changes['stock.low_threshold_default'] ?? actuels['stock.low_threshold_default']);
+    const seuilCritiqueStock = Number(changes['stock.warning_threshold_default'] ?? actuels['stock.warning_threshold_default']);
+    if (seuilCritiqueStock > seuilFaibleStock) {
+      throw badRequest('Le seuil « dernières unités » ne peut pas dépasser le seuil « stock faible ».', 'STOCK_THRESHOLDS');
     }
 
     // Contraste : la charte du PDG s'applique à TOUS les espaces, elle doit rester lisible partout.
     // On vérifie donc l'accent ET le texte posé dessus, sur fond clair comme sur fond sombre.
-    const actuels = (await all()).values;
     const accent = String(changes['brand.accent_color'] || actuels['brand.accent_color']);
     const fond = String(changes['brand.background_color'] || actuels['brand.background_color']);
     if (changes['brand.accent_color'] || changes['brand.background_color']) {

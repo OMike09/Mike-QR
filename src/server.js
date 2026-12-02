@@ -48,6 +48,8 @@ const { registerMerchantRoutes } = require('./routes/merchant.routes');
 const { createActivationService } = require('./modules/activation/service');
 const { registerActivationRoutes } = require('./routes/activation.routes');
 const { registerDemandesRoutes } = require('./routes/demandes.routes');
+const { createNotificationService } = require('./modules/notifications/service');
+const { registerNotificationRoutes } = require('./routes/notifications.routes');
 
 function createApplication({ pool }) {
   const app = new App({
@@ -66,9 +68,10 @@ function createApplication({ pool }) {
   const catalog = createCatalogService({ pool });
   const tables = createTableService({ pool });
   const qr = createQrService({ pool, config });
+  const notifications = createNotificationService({ pool });
   // Phase 6.5 : le stock est un service à part, injecté dans les commandes (sortie à la vente,
-  // restitution à l'annulation). L'ordre de création compte : `stock` d'abord.
-  const stock = createStockService({ pool, audit });
+  // restitution à l'annulation). Les alertes de rupture sont écrites dans la même transaction.
+  const stock = createStockService({ pool, audit, notifications });
   const orders = createOrderService({ pool, stock });
   const circuit = createCircuitService({ pool, stock });
   // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
@@ -88,7 +91,7 @@ function createApplication({ pool }) {
   const qrDirectory = createQrDirectory({ pool });
   const media = createMediaService({ pool });
   const registration = createRegistrationService({ pool, media });
-  const workspace = createMerchantWorkspace({ pool, media });
+  const workspace = createMerchantWorkspace({ pool, media, stock });
   const quotas = creerQuotasService({ pool });
   const staff = createStaffService({ pool, quotas });
   // Activation des marchands par QR : seule porte d'entrée vers les QR de table.
@@ -160,6 +163,7 @@ function createApplication({ pool }) {
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, qr, orders, circuit, audit, config, publicQr, stock, settings });
+  registerNotificationRoutes(app, { venues, notifications });
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
   registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });
   // Point 2 : circuit à trois étapes (Nouvelle → Acceptée → Servie), sans fiche d'encaissement.

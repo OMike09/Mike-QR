@@ -323,13 +323,18 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
       throw forbidden('Permission manquante.', 'MISSING_PERMISSION');
     }
     const { values, meta } = await settings.all();
-    // Un gestionnaire sans droit PDG ne voit pas les paramètres de sécurité.
-    const masques = context.auth.access.isPlatformAdmin ? {} : Object.fromEntries(
-      Object.keys(settings.FAMILLES.security).map((cle) => [cle, null]));
+    const estPdg = context.auth.access.isPlatformAdmin;
+    // Les paramètres sensibles ne sont pas simplement cachés dans l'interface : leur valeur
+    // n'est pas renvoyée non plus à un gestionnaire. Les écritures sont vérifiées séparément
+    // par le service de réglages.
+    const clesReserveesPdg = [...settings.FAMILLES.security, ...(settings.FAMILLES.stock || []),
+      'stock.block_order_at_zero', 'stock.alert_staff_at_zero'];
+    const masquer = Object.fromEntries(clesReserveesPdg.map((cle) => [cle, null]));
+    const metaVisible = estPdg ? meta : meta.map((ligne) => clesReserveesPdg.includes(ligne.key)
+      ? { ...ligne, value: null } : ligne);
     return { data: {
-      values: context.auth.access.isPlatformAdmin ? values : { ...values, ...Object.fromEntries(
-        settings.FAMILLES.security.map((cle) => [cle, null])) },
-      families: settings.FAMILLES, securityVisible: context.auth.access.isPlatformAdmin, meta } };
+      values: estPdg ? values : { ...values, ...masquer },
+      families: settings.FAMILLES, securityVisible: estPdg, meta: metaVisible } };
   });
 
   app.put('/api/admin/settings', async (context) => {

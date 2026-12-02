@@ -9,13 +9,17 @@
 
 const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { seuilValide, texteCourt, reglagesStock, seuilsStockParDefaut } = require('../catalog/service');
 
 const THEMES = ['vert_blanc', 'noir_or', 'blanc_bleu'];
 const TYPES = ['bar', 'maquis', 'restaurant'];
 const MAX_PRODUITS = 500;
 const MAX_CATEGORIES = 60;
 
-function createMerchantWorkspace({ pool, media }) {
+function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
+  // `stock` : service de stock (mouvements tracés). Créé sur place si l'appelant ne le fournit pas,
+  // pour que les corrections d'inventaire de la fiche produit passent TOUJOURS par un mouvement.
+  const stock = stockFourni || require('../catalog/stock').createStockService({ pool, audit: null });
   /** L'établissement du marchand connecté. Aucun paramètre d'URL n'entre ici. */
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
@@ -331,7 +335,10 @@ function createMerchantWorkspace({ pool, media }) {
     const { rows } = await pool.query(
       `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,
               p.category_id, c.name AS category_name, p.created_at, p.updated_at,
-              p.service_mode, p.track_stock, p.stock_quantity, c.service_mode AS category_service_mode,
+              p.service_mode, p.track_stock, p.stock_quantity, p.stock_visible,
+              p.stock_low_threshold, p.stock_warning_threshold,
+              p.stock_low_message, p.stock_warning_message, p.stock_out_message,
+              c.service_mode AS category_service_mode,
               CASE WHEN p.service_mode = '' THEN COALESCE(NULLIF(c.service_mode, ''), 'prepared')
                    ELSE p.service_mode END AS service_mode_effectif
          FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.deleted_at IS NULL
@@ -374,12 +381,16 @@ function createMerchantWorkspace({ pool, media }) {
       throw badRequest('Mode de service invalide : « direct » (boisson) ou « prepared » (à préparer).', 'SERVICE_MODE');
     }
     const suiviStock = Boolean(donnees.trackStock ?? donnees.track_stock);
-    const quantite = Math.max(0, Number(donnees.stockQuantity ?? donnees.stock_quantity ?? 0) || 0);
-    if (!Number.isInteger(quantite)) throw badRequest('Quantité de stock invalide.', 'STOCK_QUANTITY');
+    const brutQuantite = donnees.stockQuantity ?? donnees.stock_quantity ?? 0;
+    const quantite = Number(brutQuantite);
+    if (!Number.isInteger(quantite) || quantite < 0 || quantite > 1000000) {
+      throw badRequest('La quantité initiale doit être un entier entre 0 et 1 000 000.', 'STOCK_QUANTITY');
+    }
+    const reglages = reglagesStock(donnees, await seuilsStockParDefaut(pool));
     return { nom, prix, categorieId, imageUrl,
       description: String(donnees.description || '').trim().slice(0, 600),
       disponible: donnees.isAvailable !== false,
-      mode, suiviStock, quantite };
+      mode, suiviStock, quantite, reglages };
   }
 
   async function creerProduit(access, donnees = {}) {
@@ -393,13 +404,19 @@ function createMerchantWorkspace({ pool, media }) {
     try {
       const { rows } = await pool.query(
         `INSERT INTO products (venue_id, category_id, name, description, price_xof, is_available, image_url, position,
-                               service_mode, track_stock, stock_quantity)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                               service_mode, track_stock, stock_quantity, stock_visible,
+                               stock_low_threshold, stock_warning_threshold,
+                               stock_low_message, stock_warning_message, stock_out_message)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position,
-                   service_mode, track_stock, stock_quantity`,
+                   service_mode, track_stock, stock_quantity, stock_visible,
+                   stock_low_threshold, stock_warning_threshold,
+                   stock_low_message, stock_warning_message, stock_out_message`,
         [venue.id, produit.categorieId, produit.nom, produit.description, produit.prix,
           produit.disponible, produit.imageUrl || '', Number(position[0].suivante),
-          produit.mode, produit.suiviStock, produit.quantite]);
+          produit.mode, produit.suiviStock, produit.quantite,
+          produit.reglages.visible, produit.reglages.seuilFaible, produit.reglages.seuilCritique,
+          produit.reglages.messageFaible, produit.reglages.messageCritique, produit.reglages.messageEpuise]);
       await journaliser(access, venue.id, 'product.created', `Produit « ${produit.nom} » créé.`);
       return rows[0];
     } catch (erreur) {
@@ -463,27 +480,80 @@ function createMerchantWorkspace({ pool, media }) {
     if (donnees.trackStock !== undefined || donnees.track_stock !== undefined) {
       ajouter('track_stock', Boolean(donnees.trackStock ?? donnees.track_stock));
     }
-    // La quantité ne se modifie pas ici : elle passe par la rubrique Stocks, qui écrit un mouvement
-    // traçable (réapprovisionnement ou correction motivée). Sinon l'historique mentirait.
+    if (donnees.stockVisible !== undefined || donnees.stock_visible !== undefined) {
+      ajouter('stock_visible', Boolean(donnees.stockVisible ?? donnees.stock_visible));
+    }
+    for (const [cle, colonne] of [['seuilFaible', 'stock_low_threshold'], ['seuilCritique', 'stock_warning_threshold']]) {
+      const brut = donnees[cle] !== undefined ? donnees[cle] : donnees[colonne];
+      if (brut !== undefined) ajouter(colonne, seuilValide(brut));
+    }
+    for (const [cle, colonne] of [['messageFaible', 'stock_low_message'], ['messageCritique', 'stock_warning_message'],
+      ['messageEpuise', 'stock_out_message']]) {
+      if (donnees[cle] !== undefined) ajouter(colonne, texteCourt(donnees[cle]));
+    }
+    // Une quantité en PATCH sans correction explicite est refusée, jamais appliquée silencieusement.
     if (donnees.stockQuantity !== undefined || donnees.stock_quantity !== undefined) {
-      throw badRequest('La quantité se modifie dans la rubrique Stocks (un mouvement est enregistré).', 'STOCK_VIA_STOCK_MODULE');
+      throw badRequest('La quantité se modifie depuis la rubrique Stocks (réapprovisionnement ou correction motivée).',
+        'STOCK_VIA_STOCK_MODULE');
+    }
+    const corrigeQuantite = donnees.correctionQuantite !== undefined && donnees.correctionQuantite !== null;
+    const visee = corrigeQuantite ? Number(donnees.correctionQuantite) : null;
+    if (corrigeQuantite && (!Number.isInteger(visee) || visee < 0 || visee > 1000000)) {
+      throw badRequest('La quantité corrigée doit être un entier entre 0 et 1 000 000.', 'STOCK_CORRECTION');
     }
     if (donnees.image) {
       const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       ajouter('image_url', image.url);
     } else if (donnees.supprimerImage) ajouter('image_url', '');
-    if (!champs.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_UPDATE');
+    if (!champs.length && !corrigeQuantite) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_UPDATE');
+
     try {
-      const { rows } = await pool.query(
-        `UPDATE products SET ${champs.join(', ')}, updated_at = now()
-          WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL
-          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position,
-                    service_mode, track_stock, stock_quantity`, valeurs);
-      if (!rows.length) throw notFound('Produit introuvable dans cet établissement.');
-      if (donnees.price !== undefined || donnees.name !== undefined) {
-        await journaliser(access, venue.id, 'product.updated', `Produit « ${rows[0].name} » modifié.`);
+      const produit = await withTransaction(pool, async (client) => {
+        // Le verrou évite qu'une vente concurrente fausse le calcul de la correction d'inventaire.
+        const { rows: courant } = await client.query(
+          `SELECT * FROM products WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`,
+          [venue.id, produitId]);
+        if (!courant.length) throw notFound('Produit introuvable dans cet établissement.');
+        const low = donnees.seuilFaible !== undefined || donnees.stock_low_threshold !== undefined
+          ? seuilValide(donnees.seuilFaible ?? donnees.stock_low_threshold)
+          : Number(courant[0].stock_low_threshold);
+        const warning = donnees.seuilCritique !== undefined || donnees.stock_warning_threshold !== undefined
+          ? seuilValide(donnees.seuilCritique ?? donnees.stock_warning_threshold)
+          : Number(courant[0].stock_warning_threshold);
+        if (warning > low) {
+          throw badRequest('Le seuil « dernières unités » ne peut pas dépasser le seuil « stock faible ».', 'STOCK_THRESHOLDS');
+        }
+
+        let resultat = courant[0];
+        if (champs.length) {
+          const { rows } = await client.query(
+            `UPDATE products SET ${champs.join(', ')}, updated_at = now()
+              WHERE venue_id = $1 AND id = $2 AND deleted_at IS NULL RETURNING *`, valeurs);
+          if (!rows.length) throw notFound('Produit introuvable dans cet établissement.');
+          resultat = rows[0];
+        }
+        if (corrigeQuantite) {
+          const suiviEffectif = donnees.trackStock !== undefined || donnees.track_stock !== undefined
+            ? Boolean(donnees.trackStock ?? donnees.track_stock) : Boolean(resultat.track_stock);
+          if (visee !== Number(resultat.stock_quantity)) {
+            if (!suiviEffectif) {
+              throw badRequest('Activez le suivi du stock avant de corriger la quantité.', 'STOCK_NOT_TRACKED');
+            }
+            const ecart = visee - Number(resultat.stock_quantity);
+            await stock.ajuster({
+              client, venueId: venue.id, productId: produitId, delta: ecart,
+              motif: 'Correction depuis la fiche produit',
+              acteur: { userId: access.userId, displayName: access.displayName },
+            });
+            resultat.stock_quantity = visee;
+          }
+        }
+        return resultat;
+      });
+      if (champs.length || corrigeQuantite) {
+        await journaliser(access, venue.id, 'product.updated', `Produit « ${produit.name} » modifié.`);
       }
-      return rows[0];
+      return produit;
     } catch (erreur) {
       if (erreur.code === '23505') throw conflict('Un produit porte déjà ce nom.', 'DUPLICATE_PRODUCT');
       throw erreur;

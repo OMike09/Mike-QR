@@ -17,6 +17,8 @@
 const crypto = require('crypto');
 const { sha256 } = require('../auth/sessions');
 const { notFound, conflict, badRequest, forbidden } = require('../../http/http');
+const { libelleTable } = require('../tables/libelle');
+const { niveauStock } = require('../catalog/stock-niveaux');
 
 const METHODES = {
   cash: 'Espèces au comptoir',
@@ -82,6 +84,8 @@ function createClientService({ pool, orders, qr }) {
       pool.query(
         `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, p.is_available,
                 p.track_stock, p.stock_quantity, p.stock_visible, p.category_id, p.service_mode,
+                p.stock_low_threshold, p.stock_warning_threshold,
+                p.stock_low_message, p.stock_warning_message, p.stock_out_message,
                 c.id AS cat_id, c.name AS category, c.image_url AS category_image, c.position AS cat_position,
                 c.service_mode AS category_service_mode, v.stock_display, v.settings
            FROM products p
@@ -99,9 +103,27 @@ function createClientService({ pool, orders, qr }) {
     //   • `venues.stock_display` = 'disponible' ne montre jamais de chiffre.
     // Le stock continue d'être décompté dans tous les cas : seule sa mise à l'écran change.
     let globalStock = true;
+    // Déclarés AVANT le try : les valeurs par défaut doivent rester visibles après le bloc.
+    // (Défaut réellement introduit puis corrigé : « nombre is not defined » → 500 sur le menu.)
+    const nombre = (valeur, defaut) => {
+      const n = Number(valeur);
+      return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : defaut;
+    };
+    let seuilFaibleDefaut = 5;
+    let seuilCritiqueDefaut = 2;
+    let messagesAutorises = true;
     try {
-      const { rows } = await pool.query("SELECT value FROM platform_settings WHERE key = 'features.stock_visible'");
-      if (rows.length) globalStock = !(rows[0].value === false || rows[0].value === 'false');
+      const { rows } = await pool.query(
+        `SELECT key, value FROM platform_settings
+          WHERE key IN ('features.stock_visible', 'stock.low_threshold_default',
+                        'stock.warning_threshold_default', 'stock.allow_custom_messages')`);
+      const reglagesStock = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      seuilFaibleDefaut = nombre(reglagesStock['stock.low_threshold_default'], 5);
+      seuilCritiqueDefaut = nombre(reglagesStock['stock.warning_threshold_default'], 2);
+      messagesAutorises = String(reglagesStock['stock.allow_custom_messages']) !== 'false';
+      // Lu par clé : l'ordre des lignes renvoyées n'est pas garanti (défaut vu par les tests).
+      const brutGlobal = reglagesStock['features.stock_visible'];
+      if (brutGlobal !== undefined) globalStock = !(brutGlobal === false || brutGlobal === 'false');
     } catch (_) { globalStock = true; }
 
     const categories = [];
@@ -146,14 +168,25 @@ function createClientService({ pool, orders, qr }) {
         //   • `stock_visible = true`     → le client lit la quantité restante.
         // `v.stock_display` reste lu en repli pour les produits créés avant la migration 023 :
         // son réglage d'établissement 'disponible' ne montrait pas le chiffre, on le respecte.
+        // Les QUATRE NIVEAUX (normal / faible / critique / épuisé) sont calculés par le serveur,
+        // à partir des seuils du produit et des messages qu'il a éventuellement écrits.
+        // Si le chiffre est masqué, le niveau reste calculé mais aucun nombre n'est transmis.
         stock: !p.track_stock ? null
           : (visible
-            ? { mode: 'exact', restant: Number(p.stock_quantity) }
+            ? { mode: 'exact', ...niveauStock({
+                stock: p.stock_quantity,
+                seuilFaible: nombre(p.stock_low_threshold, seuilFaibleDefaut),
+                seuilCritique: nombre(p.stock_warning_threshold, seuilCritiqueDefaut),
+                messageFaible: p.stock_low_message,
+                messageCritique: p.stock_warning_message,
+                messageEpuise: p.stock_out_message,
+                messagesAutorises,
+              }) }
             : { mode: 'disponible', disponible: Number(p.stock_quantity) > 0 }),
         // Quantité restante brute : sert au client pour borner son panier SANS attendre un refus.
         // Elle n'est transmise que si l'établissement et le produit acceptent de la montrer :
         // un chiffre masqué ne doit pas fuiter par un autre champ.
-        restant: visible ? Number(p.stock_quantity) : null,
+        restant: visible ? Math.max(0, Number(p.stock_quantity)) : null,
         stockVisible: visible,
         stockSuivi: Boolean(p.track_stock),
         // Parcours de service : `direct` (boisson) ou `prepared` (plat). Le produit prime sur la
@@ -181,10 +214,15 @@ function createClientService({ pool, orders, qr }) {
         charte: { ...charteDuJour, texteSur: texteSur(charteDuJour.accentColor) },
         orderingEnabled: Boolean(scan.ordering_enabled),
         currency: 'FCFA',
-        paymentMethods: Object.entries(METHODES).map(([id, label]) => ({ id, label })),
+        // Point 2 du cahier : plus de liste de moyens de paiement. Le client commande, le serveur
+        // accepte, il paie au comptoir. La colonne client_payment_method reste en base (historique),
+        // elle n'est simplement plus proposée à la commande.
       },
+      // Le libellé est COMPOSÉ, jamais repris tel quel : une table nommée « TABLE » s'affiche
+      // « Table 02 » sur le téléphone du client, et le numéro vient toujours de la base.
       table: scan.service_point_id
-        ? { id: scan.service_point_id, label: scan.table_label, number: scan.table_number, locked: true }
+        ? { id: scan.service_point_id, label: libelleTable(scan.table_label, scan.table_number),
+            number: scan.table_number, locked: true }
         : null,
       // `categories` : la forme groupée utilisée par l'interface (onglets + sections).
       categories,
@@ -240,6 +278,8 @@ function createClientService({ pool, orders, qr }) {
               o.created_at, o.accepted_at, o.served_at, o.refused_at, o.refusal_reason,
               o.cancelled_at, o.cancel_reason, o.updated_at,
               sp.label AS table_label, sp.number AS table_number,
+              COALESCE(o.table_number, sp.number) AS table_effective_number,
+              COALESCE(o.table_label, sp.label) AS table_effective_label,
               v.name AS venue_name, v.slug AS venue_slug, v.logo_url, v.theme
          FROM orders o
          JOIN venues v ON v.id = o.venue_id
@@ -298,8 +338,12 @@ function createClientService({ pool, orders, qr }) {
         name: commande.venue_name, slug: commande.venue_slug,
         logoUrl: commande.logo_url || '', theme: commande.theme || 'vert_blanc',
       },
-      table: commande.table_label
-        ? { label: commande.table_label, number: commande.table_number } : null,
+      // table_number/table_label sont GRAVÉS sur la commande (migration 025) : l'historique reste
+      // juste même si la table est renommée ensuite. Les commandes antérieures retombent sur la
+      // table encore rattachée, d'où le COALESCE côté SQL.
+      table: commande.table_effective_number
+        ? { label: libelleTable(commande.table_effective_label, commande.table_effective_number),
+            number: commande.table_effective_number } : null,
       items: articles.map((a) => ({
         id: a.id, name: a.nom, unitPrice: Number(a.prix_unitaire), quantity: a.quantite, total: Number(a.total),
         note: a.note || '', imageUrl: a.image_url || '', unavailable: a.indisponible,
@@ -421,7 +465,9 @@ function createClientService({ pool, orders, qr }) {
   async function demandesEnAttente(venueId) {
     const { rows } = await pool.query(
       `SELECT r.id, r.order_id, r.reason, r.requested_at, o.reference, o.order_number, o.status,
-              o.total_xof, sp.label AS table_label
+              o.total_xof, sp.label AS table_label, sp.number AS table_number,
+              COALESCE(o.table_number, sp.number) AS table_effective_number,
+              COALESCE(o.table_label, sp.label) AS table_effective_label
          FROM order_cancel_requests r
          JOIN orders o ON o.id = r.order_id
          LEFT JOIN service_points sp ON sp.id = o.service_point_id
@@ -430,7 +476,9 @@ function createClientService({ pool, orders, qr }) {
     return rows.map((r) => ({
       id: r.id, orderId: r.order_id, reason: r.reason, requestedAt: r.requested_at,
       number: r.order_number !== null ? `CMD-${String(r.order_number).padStart(5, '0')}` : r.reference,
-      status: r.status, total: Number(r.total_xof), table: r.table_label,
+      status: r.status, total: Number(r.total_xof),
+      table: libelleTable(r.table_effective_label ?? r.table_label, r.table_effective_number ?? r.table_number),
+      tableNumber: r.table_effective_number ?? r.table_number ?? null,
     }));
   }
 
