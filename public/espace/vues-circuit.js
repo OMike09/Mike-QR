@@ -193,6 +193,8 @@ window.VUES_CIRCUIT = (() => {
       };
 
       let commandes = [];
+      let totalEncaisseDuJour = 0;
+      let nombreRecusDuJour = 0;
 
       const dessiner = () => {
         conteneur.querySelectorAll('.onglet-etape').forEach((bouton) => {
@@ -207,10 +209,11 @@ window.VUES_CIRCUIT = (() => {
           zone.innerHTML = vide({ titre: textes[0], texte: textes[1] });
           return;
         }
-        const total = vue === 'servie' ? commandes.reduce((somme, c) => somme + Number(c.total_xof || 0), 0) : 0;
+        const total = vue === 'servie' ? totalEncaisseDuJour : 0;
+        const nombreServies = vue === 'servie' ? nombreRecusDuJour : commandes.length;
         zone.innerHTML = `${vue === 'servie' ? `<div class="resume-servies">
-            <strong>${commandes.length} commande${commandes.length > 1 ? 's' : ''} servie${commandes.length > 1 ? 's' : ''}</strong>
-            <span>Total encaissé : ${fcfa(total)}</span>
+            <strong>${nombreServies} commande${nombreServies > 1 ? 's' : ''} servie${nombreServies > 1 ? 's' : ''}</strong>
+            <span>Total Encaissé : ${fcfa(total)}</span>
           </div>` : ''}
           <div class="grille-commandes">${commandes.map((c) => carte(c, vue, { peut: droits })).join('')}</div>`;
       };
@@ -219,6 +222,13 @@ window.VUES_CIRCUIT = (() => {
         try {
           const donnees = await CIRCUIT.lire(vue);
           commandes = donnees.commandes || [];
+          if (vue === 'servie') {
+            totalEncaisseDuJour = Number(donnees.total) || 0;
+            nombreRecusDuJour = Number(donnees.reçus ?? commandes.length) || 0;
+          } else {
+            totalEncaisseDuJour = 0;
+            nombreRecusDuJour = 0;
+          }
           dessinerPastilles(donnees.compteurs);
           dessiner();
         } catch (erreur) {

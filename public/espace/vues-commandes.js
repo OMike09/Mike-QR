@@ -63,7 +63,7 @@ window.VUES_COMMANDES = (() => {
       taille: '640px',
       corps: `
         <div class="detail-commande">
-          <div class="ligne-detail"><span>Table</span><strong>${commande.table_number !== null && commande.table_number !== undefined ? `Table ${echapper(commande.table_number)}` : 'Sans table'}</strong></div>
+          <div class="ligne-detail"><span>Table</span><strong>${commande.table_number !== null && commande.table_number !== undefined ? `TABLE ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'}</strong></div>
           <div class="ligne-detail"><span>Reçue</span><strong>${dateHeure(commande.created_at)}</strong></div>
           <div class="ligne-detail"><span>Client</span><strong>${echapper(commande.customer_name || 'Non communiqué')}${commande.customer_phone ? ` · ${echapper(commande.customer_phone)}` : ''}</strong></div>
           <div class="ligne-detail"><span>Statut</span><strong>${echapper(commande.statut_libelle || commande.status)}</strong></div>

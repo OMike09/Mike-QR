@@ -93,7 +93,17 @@ function createCircuitService({ pool, stock = null }) {
         [venueId, orderId]);
       if (!rows.length) throw notFound('Commande introuvable dans cet établissement.');
       const commande = rows[0];
-      if (etapeDe(commande.status) === 'servie') return { order: commande, deja: true };
+      if (etapeDe(commande.status) === 'servie') {
+        // Réparation idempotente d'un éventuel reçu manquant : la contrainte PRIMARY KEY sur
+        // order_id garantit qu'un rejeu ne crédite jamais deux fois la caisse.
+        await client.query(
+          `INSERT INTO cash_receipts (order_id, venue_id, amount_xof, received_by, received_at, source)
+           SELECT id, venue_id, total_xof, COALESCE(payment_confirmed_by, served_by),
+                  COALESCE(served_at, payment_confirmed_at, updated_at), 'served'
+             FROM orders WHERE id=$1 AND venue_id=$2 AND status IN ('served','completed')
+           ON CONFLICT (order_id) DO NOTHING`, [orderId, venueId]);
+        return { order: commande, deja: true };
+      }
       if (etapeDe(commande.status) === 'nouvelle') {
         throw conflict('Acceptez la commande avant de la marquer servie.', 'NOT_ACCEPTED');
       }
@@ -112,13 +122,18 @@ function createCircuitService({ pool, stock = null }) {
                 payment_confirmed_by = COALESCE(payment_confirmed_by, $3::uuid),
                 updated_at = now()
           WHERE venue_id = $1 AND id = $2 RETURNING *`, [venueId, orderId, acteurId]);
+      const recu = await client.query(
+        `INSERT INTO cash_receipts (order_id, venue_id, amount_xof, received_by, received_at, source)
+         VALUES ($1,$2,$3,$4,COALESCE($5::timestamptz, now()),'served')
+         ON CONFLICT (order_id) DO NOTHING`,
+        [orderId, venueId, Number(maj[0].total_xof), acteurId, maj[0].served_at]);
       await journaliserStatut(client, { venueId, orderId, statut: 'served', acteurId, avant: commande.status });
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, action, entity_type, entity_id, summary)
          VALUES ($1,$2,'order.served','order',$3,$4)`,
         [venueId, acteurId, orderId,
           `Commande ${commande.reference} servie : règlement confirmé (${Number(commande.total_xof)} F CFA).`]);
-      return { order: maj[0], deja: false };
+      return { order: maj[0], deja: false, receiptCreated: recu.rowCount > 0 };
     });
   }
 
@@ -180,26 +195,32 @@ function createCircuitService({ pool, stock = null }) {
    * consultation de l'historique, conservé comme avant.
    */
   async function servies({ venueId, jour = null, limite = 300 }) {
-    const { rows } = await pool.query(
-      `SELECT o.id, o.reference, o.order_number, o.status, o.total_xof, o.created_at, o.served_at,
-              o.customer_name, o.customer_phone, o.customer_note,
-              COALESCE(o.table_label, sp.label) AS table_label,
-              COALESCE(o.table_number, sp.number) AS table_number,
-              us.display_name AS servie_par,
-              (SELECT COALESCE(json_agg(json_build_object('nom', oi.product_name, 'quantite', oi.quantity,
-                                                          'prix', oi.unit_price_xof) ORDER BY oi.id), '[]'::json)
-                 FROM order_items oi WHERE oi.order_id = o.id) AS articles
-         FROM orders o
-         LEFT JOIN service_points sp ON sp.id = o.service_point_id
-         LEFT JOIN users us ON us.id = o.served_by
-        WHERE o.venue_id = $1 AND o.status IN ('served','completed')
-          AND (o.served_at AT TIME ZONE 'Africa/Abidjan')::date = COALESCE($2::date,
-                (now() AT TIME ZONE 'Africa/Abidjan')::date)
-        ORDER BY o.served_at DESC NULLS LAST
-        LIMIT $3`, [venueId, jour, Math.min(Number(limite) || 300, 500)]);
+    const filtreJour = `(r.received_at AT TIME ZONE 'Africa/Abidjan')::date = COALESCE($2::date,
+                (now() AT TIME ZONE 'Africa/Abidjan')::date)`;
+    const [{ rows }, { rows: totaux }] = await Promise.all([
+      pool.query(
+        `SELECT o.id, o.reference, o.order_number, o.status, o.total_xof, o.created_at, o.served_at,
+                r.received_at, o.customer_name, o.customer_phone, o.customer_note,
+                COALESCE(o.table_label, sp.label) AS table_label,
+                COALESCE(o.table_number, sp.number) AS table_number,
+                us.display_name AS servie_par,
+                (SELECT COALESCE(json_agg(json_build_object('nom', oi.product_name, 'quantite', oi.quantity,
+                                                            'prix', oi.unit_price_xof) ORDER BY oi.id), '[]'::json)
+                   FROM order_items oi WHERE oi.order_id = o.id) AS articles
+           FROM cash_receipts r JOIN orders o ON o.id=r.order_id
+           LEFT JOIN service_points sp ON sp.id = o.service_point_id
+           LEFT JOIN users us ON us.id = o.served_by
+          WHERE r.venue_id = $1 AND o.status IN ('served','completed') AND ${filtreJour}
+          ORDER BY r.received_at DESC
+          LIMIT $3`, [venueId, jour, Math.min(Number(limite) || 300, 500)]),
+      pool.query(
+        `SELECT COALESCE(sum(r.amount_xof),0)::bigint AS total, count(*)::int AS recus
+           FROM cash_receipts r JOIN orders o ON o.id=r.order_id
+          WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND ${filtreJour}`,
+        [venueId, jour]),
+    ]);
     for (const ligne of rows) ligne.table_label = libelleTable(ligne.table_label, ligne.table_number);
-    const total = rows.reduce((somme, l) => somme + Number(l.total_xof || 0), 0);
-    return { jour: jour || null, commandes: rows, total };
+    return { jour: jour || null, commandes: rows, total: Number(totaux[0].total), reçus: totaux[0].recus };
   }
 
   /** Compteurs des trois vues — la source unique du badge du menu. */

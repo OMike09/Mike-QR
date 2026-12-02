@@ -50,7 +50,7 @@ function createClientService({ pool, orders, qr }) {
       `SELECT key, value FROM platform_settings
         WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color',
                       'brand.surface_color','brand.text_color','brand.heading_color',
-                      'brand.notification_color','brand.charte_version')`);
+                      'brand.notification_color','brand.charte_version','stock.quantity_color')`);
     const valeurs = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
     return {
@@ -62,6 +62,7 @@ function createClientService({ pool, orders, qr }) {
       textColor: hex(valeurs['brand.text_color'], '#f8fafc'),
       headingColor: hex(valeurs['brand.heading_color'], '#ffffff'),
       notificationColor: hex(valeurs['brand.notification_color'], '#22c55e'),
+      quantityColor: hex(valeurs['stock.quantity_color'], '#DC2626'),
       version: Number(valeurs['brand.charte_version'] || 1),
     };
   }
@@ -228,7 +229,9 @@ function createClientService({ pool, orders, qr }) {
       categories,
       // `menu` : la forme à plat, conservée pour les clients de la phase 5 déjà en circulation.
       menu: plat,
-      announcements: annonces.map((a) => ({ title: a.title, body: a.body, imageUrl: a.image_url })),
+      announcements: annonces.map((a) => ({ id: a.id, title: a.title, body: a.body,
+        imageUrl: a.image_url, videoUrl: a.video_url, linkUrl: a.link_url, ctaLabel: a.cta_label,
+        contentFormat: a.content_format || 'text', publishedAt: a.published_at })), 
       serverTime: new Date().toISOString(),
     };
   }

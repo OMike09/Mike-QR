@@ -107,7 +107,7 @@ window.COMMANDES = (() => {
         <div>
           <div class="numero">${echapper(commande.reference_affichee || commande.reference)}</div>
           <div class="sous">${commande.table_number !== null && commande.table_number !== undefined
-    ? `Table ${echapper(commande.table_number)}${commande.table_label && commande.table_label !== `Table ${commande.table_number}` ? ` · ${echapper(commande.table_label)}` : ''}`
+    ? `TABLE ${String(commande.table_number).padStart(2, '0')}${commande.table_label && commande.table_label !== `TABLE ${String(commande.table_number).padStart(2, '0')}` ? ` · ${echapper(commande.table_label)}` : ''}`
     : 'Sans table'} · ${heure(commande.created_at)}</div>
         </div>
         <div class="pastilles">${pastille(commande)}${pastillePaiement(commande)}
@@ -138,7 +138,7 @@ window.COMMANDES = (() => {
       <header class="entete-commande">
         <div>
           <div class="numero">${echapper(commande.reference_affichee || commande.reference)}</div>
-          <div class="sous">${commande.table_number !== null ? `Table ${echapper(commande.table_number)}` : 'Sans table'} · ${dateHeure(commande.served_at || commande.created_at)}</div>
+          <div class="sous">${commande.table_number !== null ? `TABLE ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'} · ${dateHeure(commande.served_at || commande.created_at)}</div>
         </div>
         <div class="pastilles"><span class="statut-commande servie"><span class="point"></span>${echapper(commande.statut_libelle)}</span>
           <span class="statut-paiement paye">Payée</span></div>

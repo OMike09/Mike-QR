@@ -162,6 +162,13 @@ window.APP = (() => {
   }
 
   async function afficherVue() {
+    // Les droits doivent être chargés AVANT de résoudre une route directe (ex. #/commandes).
+    // Sinon le premier rendu ne connaît que les permissions minimales de /api/merchant/state
+    // et retombe silencieusement sur le tableau de bord, même si le rôle peut ouvrir cette vue.
+    try {
+      if (!etat.droitsFrais) await rafraichirDroits();
+      etat.droitsFrais = true;
+    } catch (_) { /* la vue expliquera le refus éventuel */ }
     const cle = (window.location.hash.replace(/^#\/?/, '') || 'tableau-de-bord').split('?')[0];
     if (!RUBRIQUES.length) RUBRIQUES = rubriques();
     const rubrique = RUBRIQUES.find((r) => r.cle === cle) || RUBRIQUES[0];
@@ -174,12 +181,6 @@ window.APP = (() => {
     etat.vueCourante = rubrique.cle;
     // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
-    // Les droits affichés viennent du serveur. On les relit à chaque changement de rubrique
-    // (un droit retiré pendant la session doit disparaître du menu sans reconnexion).
-    try {
-      if (!etat.droitsFrais) await rafraichirDroits();
-      etat.droitsFrais = true;
-    } catch (_) { /* l'erreur réelle sera montrée par la vue elle-même */ }
     conteneur.innerHTML = UI.chargement('Chargement…');
 
     // Chaque affichage porte un numéro. Une vue lente (rafraîchissement d'une liste, réseau)

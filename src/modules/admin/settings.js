@@ -70,6 +70,10 @@ const DEFAUTS = {
   // activée par défaut et peut être coupée par le PDG.
   'stock.block_order_at_zero': true,
   'stock.alert_staff_at_zero': true,
+  // Valeur explicitement demandée : les quantités visibles sont rouges par défaut.
+  'stock.quantity_color': '#DC2626',
+  // Le PDG décide si le compteur de caisse est montré dans l'espace marchand.
+  'dashboard.merchant_cash_visible': true,
 };
 
 // Les sept teintes que le PDG choisit, et que tous les espaces consomment.
@@ -88,7 +92,8 @@ const FAMILLES = {
     'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
   // Seul le PDG touche aux valeurs qui s'appliquent aux nouveaux produits de toute la plateforme.
   stock: ['stock.low_threshold_default', 'stock.warning_threshold_default', 'stock.allow_custom_messages',
-    'stock.alert_staff_at_zero'],
+    'stock.alert_staff_at_zero', 'stock.quantity_color'],
+  dashboard: ['dashboard.merchant_cash_visible'],
 };
 
 function createSettingsService({ pool }) {
@@ -114,6 +119,9 @@ function createSettingsService({ pool }) {
       if (famille[0] === 'stock' && !access.isPlatformAdmin) {
         throw forbidden('Les réglages globaux de stock sont réservés au PDG.', 'ADMIN_ONLY_STOCK_SETTINGS');
       }
+      if (famille[0] === 'dashboard' && !access.isPlatformAdmin) {
+        throw forbidden('La configuration du tableau de bord marchand est réservée au PDG.', 'ADMIN_ONLY_DASHBOARD_SETTING');
+      }
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
       // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
       // même s'il détient settings.branding (qui couvre le nom, le logo et le contact).
@@ -137,8 +145,11 @@ function createSettingsService({ pool }) {
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
-      if (COULEURS.includes(cle)) {
+      if (COULEURS.includes(cle) || cle === 'stock.quantity_color') {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
+      }
+      if (cle === 'dashboard.merchant_cash_visible' && typeof valeur !== 'boolean') {
+        throw badRequest('« dashboard.merchant_cash_visible » attend vrai ou faux.', 'INVALID_SETTING');
       }
       if (cle === 'brand.logo_url' && !/^(https:\/\/|\/)/.test(String(valeur))) {
         throw badRequest('Le logo doit être une URL https ou un chemin local (/icons/…).');
@@ -242,6 +253,8 @@ function createSettingsService({ pool }) {
       surfaceColor: values['brand.surface_color'], textColor: values['brand.text_color'],
       headingColor: values['brand.heading_color'], notificationColor: values['brand.notification_color'],
       charteVersion: Number(values['brand.charte_version'] || 1),
+      stockQuantityColor: HEX.test(String(values['stock.quantity_color'] || ''))
+        ? values['stock.quantity_color'] : '#DC2626',
       contact: { email: values['contact.email'], phone: values['contact.phone'], address: values['contact.address'] },
       priceStyle: values['commerce.price_style'],
     };

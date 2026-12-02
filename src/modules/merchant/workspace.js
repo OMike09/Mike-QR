@@ -103,8 +103,9 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
             WHERE o.venue_id = $1 AND o.closed_at IS NULL) AS tables_occupees,
          (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('pending','confirmed')) AS commandes_nouvelles,
          (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status NOT IN ('completed','cancelled')) AS commandes_en_cours,
-         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status = 'completed' AND payment_status = 'paid') AS commandes_payees,
-         (SELECT COALESCE(sum(total_xof),0)::bigint FROM orders WHERE venue_id = $1 AND payment_status = 'paid' AND status <> 'cancelled') AS encaisse`,
+         (SELECT count(*)::int FROM cash_receipts WHERE venue_id = $1) AS commandes_payees,
+         (SELECT COALESCE(sum(amount_xof),0)::bigint FROM cash_receipts WHERE venue_id = $1) AS encaisse,
+         COALESCE((SELECT value = 'true'::jsonb FROM platform_settings WHERE key = 'dashboard.merchant_cash_visible'), true) AS cash_visible`,
       [venue.id]);
     const compteurs = rows[0];
     // Activité récente de CET établissement uniquement.
@@ -126,6 +127,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       tablesLibres: compteurs.tables_libres, tablesOccupees: compteurs.tables_occupees,
       commandesNouvelles: compteurs.commandes_nouvelles, commandesEnCours: compteurs.commandes_en_cours,
       commandesPayees: compteurs.commandes_payees, encaisse: compteurs.encaisse,
+      cashVisible: compteurs.cash_visible !== false,
       activite, dernieresCommandes: dernieres,
       genereLe: new Date().toISOString(),
     };

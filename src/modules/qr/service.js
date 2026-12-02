@@ -113,12 +113,16 @@ function createQrService({ pool, config }) {
   /** Annonces visibles par les clients d'un établissement (publiées et non expirées). */
   async function announcementsForVenue(venueId) {
     const { rows } = await pool.query(
-      `SELECT a.id, a.title, a.body, a.image_url, a.published_at, a.expires_at
-         FROM announcements a
-        WHERE a.status = 'published' AND (a.expires_at IS NULL OR a.expires_at > now())
-          AND (a.audience = 'merchants'
-               OR EXISTS (SELECT 1 FROM announcement_venues av WHERE av.announcement_id = a.id AND av.venue_id = $1))
-        ORDER BY a.published_at DESC NULLS LAST LIMIT 5`, [venueId]);
+      `SELECT a.id, a.title, a.body, a.image_url, a.video_url, a.link_url, a.cta_label,
+              a.content_format, a.published_at, a.expires_at
+         FROM announcements a LEFT JOIN announcement_campaigns c ON c.id=a.campaign_id
+        WHERE a.status='published' AND a.published_at <= now()
+          AND (a.expires_at IS NULL OR a.expires_at > now())
+          AND (a.campaign_id IS NULL OR c.status='active')
+          AND (a.audience='merchants'
+               OR EXISTS (SELECT 1 FROM announcement_venues av
+                            WHERE av.announcement_id=a.id AND av.venue_id=$1 AND av.removed_at IS NULL))
+        ORDER BY a.published_at DESC NULLS LAST LIMIT 20`, [venueId]);
     return rows;
   }
 

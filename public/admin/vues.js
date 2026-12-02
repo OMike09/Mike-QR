@@ -679,113 +679,234 @@ window.Vues = (() => {
     });
   }
 
-  // ================================================================ ANNONCES
+  // ================================================================ ANNONCES ET CAMPAGNES
+  const ROLES_ANNONCES = [
+    ['merchant', 'Marchands'], ['platform_manager', 'Gestionnaires de plateforme'],
+    ['venue_manager', 'Gérants'], ['waiter', 'Serveurs'], ['waitress', 'Serveuses'],
+  ];
+
+  function dateLocalePourChamp(valeur) {
+    if (!valeur) return '';
+    const d = new Date(valeur);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   async function annonces() {
-    const liste = await API.get('/api/admin/announcements');
-    const etablissements = await API.get('/api/admin/merchants?limit=200');
+    const [liste, campagnes, etablissements] = await Promise.all([
+      API.get('/api/admin/announcements'),
+      API.get('/api/admin/announcement-campaigns'),
+      API.get('/api/admin/announcement-venues'),
+    ]);
+    const annoncesListe = Array.isArray(liste) ? liste : (liste?.data || []);
+    const campagnesListe = Array.isArray(campagnes) ? campagnes : (campagnes?.data || []);
+    const lieux = Array.isArray(etablissements) ? etablissements : (etablissements?.data || []);
 
     zone().innerHTML = `
       <div class="bloc">
         <div class="bloc-entete"><h2>Annonces</h2>
           <div class="a-droite"><button type="button" class="principal" id="nouvelle-annonce">+ Nouvelle annonce</button></div>
         </div>
-        <p class="aide">Une annonce publiée est visible par le public choisi et dans l'espace des comptes concernés. Le suivi indique combien de destinataires l'ont consultée.</p>
+        <p class="aide">Ciblez les comptes par rôle ou établissement. Une annonce programmée ne s’affiche qu’à sa date ; les pauses, expirations et lectures restent traçables.</p>
         ${tableau([
           { titre: 'Titre', cle: 'title', rendu: (l) => `<strong>${echapper(l.title)}</strong><br><span style="color:#94a3b8;font-size:.78rem">${echapper((l.body || '').slice(0, 70))}${(l.body || '').length > 70 ? '…' : ''}</span>` },
-          { titre: 'Public', cle: 'audience', rendu: (l) => echapper({ merchants: 'Tous les marchands', managers: 'Gestionnaires', selected_venues: `Établissements (${l.venue_count})` }[l.audience]) },
-          { titre: 'Statut', cle: 'status', rendu: (l) => (l.expired ? etat('expired', 'Expirée') : etat(l.status)) },
+          { titre: 'Public', cle: 'audience', rendu: (l) => echapper({
+            merchants: 'Tous les marchands', managers: 'Gestionnaires',
+            selected_venues: `Établissements (${l.venue_count})`, roles: `Rôles (${l.role_count})`,
+          }[l.audience] || l.audience) },
+          { titre: 'Campagne', cle: 'campaign_name', rendu: (l) => echapper(l.campaign_name || '—') },
+          { titre: 'Statut', cle: 'status', rendu: (l) => l.expired ? etat('expired', 'Expirée')
+            : l.scheduled ? etat('pending', 'Programmée') : etat(l.status) },
           { titre: 'Publication', cle: 'published_at', rendu: (l) => (l.published_at ? dateHeure(l.published_at) : '—') },
-          { titre: 'Expiration', cle: 'expires_at', rendu: (l) => (l.expires_at ? dateHeure(l.expires_at) : 'sans limite') },
           { titre: 'Lues', cle: 'read_count', classe: 'nombre' },
           { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-annonce="${l.id}">Ouvrir</button>` },
-        ], liste, { messageVide: 'Aucune annonce. Créez la première.' })}
+        ], annoncesListe, { messageVide: 'Aucune annonce. Créez la première.' })}
+      </div>
+      <div class="bloc">
+        <div class="bloc-entete"><h2>Campagnes</h2></div>
+        <form class="formulaire" id="formulaire-campagne" style="margin-bottom:14px">
+          <div class="duo">
+            <label class="champ"><span>Nouvelle campagne</span><input name="name" required minlength="3" maxlength="160" placeholder="Ex. Promotions de décembre"></label>
+            <label class="champ"><span>Description (facultative)</span><input name="description" maxlength="1000" placeholder="Objectif ou période"></label>
+          </div>
+          <div><button class="secondaire petit" type="submit">Créer la campagne</button></div>
+          <p class="message" id="message-campagne" role="status"></p>
+        </form>
+        ${tableau([
+          { titre: 'Campagne', cle: 'name', rendu: (c) => `<strong>${echapper(c.name)}</strong><br><span class="petit-texte">${echapper(c.description || '')}</span>` },
+          { titre: 'Statut', cle: 'status', rendu: (c) => etat(c.status) },
+          { titre: 'Annonces', cle: 'announcement_count', classe: 'nombre' },
+          { titre: 'Lectures', cle: 'read_count', classe: 'nombre' },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (c) => c.status === 'archived' ? ''
+            : `<button type="button" class="petit" data-campagne="${c.id}" data-status="${c.status}">${c.status === 'active' ? 'Mettre en pause' : 'Réactiver'}</button>
+               <button type="button" class="petit" data-campagne-archive="${c.id}">Archiver</button>` },
+        ], campagnesListe, { messageVide: 'Aucune campagne créée.' })}
       </div>
       <div id="panneau-annonce"></div>`;
 
-    document.getElementById('nouvelle-annonce').onclick = () => formulaireAnnonce(null, etablissements?.data || []);
+    document.getElementById('nouvelle-annonce').onclick = () => formulaireAnnonce(null, lieux, campagnesListe);
     zone().querySelectorAll('[data-annonce]').forEach((bouton) => {
-      bouton.addEventListener('click', () => formulaireAnnonce(bouton.dataset.annonce, etablissements?.data || []));
+      bouton.addEventListener('click', () => formulaireAnnonce(bouton.dataset.annonce, lieux, campagnesListe));
     });
+    document.getElementById('formulaire-campagne').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        await API.post('/api/admin/announcement-campaigns', Object.fromEntries(new FormData(form).entries()));
+        await annonces();
+      } catch (error) { message(document.getElementById('message-campagne'), error.message, 'erreur'); }
+      finally { submit.disabled = false; }
+    });
+    zone().querySelectorAll('[data-campagne]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const campagne = campagnesListe.find((c) => c.id === bouton.dataset.campagne);
+      if (!campagne) return;
+      const status = bouton.dataset.status === 'active' ? 'paused' : 'active';
+      await API.patch(`/api/admin/announcement-campaigns/${campagne.id}`, { name: campagne.name, description: campagne.description, status });
+      await annonces();
+    }));
+    zone().querySelectorAll('[data-campagne-archive]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      const accord = await confirmer({ titre: 'Archiver cette campagne ?', texte: 'Les annonces associées ne seront plus diffusées. Rien ne sera supprimé.', libelle: 'Archiver' });
+      if (!accord) return;
+      const campagne = campagnesListe.find((c) => c.id === bouton.dataset.campagneArchive);
+      if (!campagne) return;
+      await API.patch(`/api/admin/announcement-campaigns/${campagne.id}`, { name: campagne.name, description: campagne.description, status: 'archived' });
+      await annonces();
+    }));
   }
 
-  async function formulaireAnnonce(id, etablissements) {
+  async function formulaireAnnonce(id, etablissements, campagnes) {
     const annonce = id ? await API.get(`/api/admin/announcements/${id}`) : null;
     const panneau = document.getElementById('panneau-annonce');
     const choisies = new Set((annonce?.venues || []).map((v) => v.id));
+    const rolesChoisis = new Set((annonce?.roles || []).map((r) => r.code));
+    const option = (value, label, selected) => `<option value="${value}" ${selected ? 'selected' : ''}>${label}</option>`;
     panneau.innerHTML = `<div class="bloc">
       <div class="bloc-entete"><h2>${annonce ? echapper(annonce.title) : 'Nouvelle annonce'}</h2>
-        ${annonce ? `<span class="badge-nombre">${annonce.read_count} / ${annonce.audience_size} destinataire(s) l'ont lue</span>` : ''}
+        ${annonce ? `<span class="badge-nombre">${annonce.read_count} lecture(s) / ${annonce.audience_size} destinataire(s) · ${annonce.guest_read_count} visite(s) menu</span>` : ''}
         <div class="a-droite"><button type="button" class="secondaire petit" id="fermer-annonce">Fermer</button></div></div>
       <form class="formulaire" id="formulaire-annonce">
         <label class="champ"><span>Titre</span><input name="title" required maxlength="120" value="${annonce ? echapper(annonce.title) : ''}"></label>
         <label class="champ"><span>Contenu</span><textarea name="body" rows="5" required>${annonce ? echapper(annonce.body) : ''}</textarea></label>
-        <label class="champ"><span>Image (facultatif)</span><input name="imageUrl" placeholder="https://… ou /icons/…" value="${annonce ? echapper(annonce.image_url) : ''}">
-          <small>Adresse https ou chemin local. Laisser vide pour une annonce sans image.</small></label>
         <div class="duo">
-          <label class="champ"><span>Date de publication</span><input name="publishedAt" type="datetime-local" value="${annonce?.published_at ? new Date(annonce.published_at).toISOString().slice(0, 16) : ''}"></label>
-          <label class="champ"><span>Date d'expiration (facultatif)</span><input name="expiresAt" type="datetime-local" value="${annonce?.expires_at ? new Date(annonce.expires_at).toISOString().slice(0, 16) : ''}"></label>
-        </div>
-        <label class="champ"><span>Public concerné</span>
-          <select name="audience" id="audience">
-            <option value="merchants" ${annonce?.audience === 'merchants' ? 'selected' : ''}>Tous les marchands</option>
-            <option value="managers" ${annonce?.audience === 'managers' ? 'selected' : ''}>Gestionnaires</option>
-            <option value="selected_venues" ${annonce?.audience === 'selected_venues' ? 'selected' : ''}>Certains établissements</option>
+          <label class="champ"><span>Format</span><select name="contentFormat" id="format-annonce">
+            ${option('text', 'Texte', !annonce || annonce.content_format === 'text')}
+            ${option('image', 'Image', annonce?.content_format === 'image')}
+            ${option('video', 'Vidéo (URL directe HTTPS)', annonce?.content_format === 'video')}
+            ${option('link', 'Lien avec bouton', annonce?.content_format === 'link')}
           </select></label>
+          <label class="champ"><span>Campagne (facultatif)</span><select name="campaignId">
+            <option value="">Sans campagne</option>
+            ${campagnes.filter((c) => c.status !== 'archived').map((c) => option(c.id, echapper(c.name), annonce?.campaign_id === c.id)).join('')}
+          </select></label>
+        </div>
+        <label class="champ"><span>Image (facultative sauf format « Image »)</span><input name="imageUrl" id="image-annonce" placeholder="https://… ou /media/…" value="${annonce ? echapper(annonce.image_url || '') : ''}"></label>
+        <label class="champ"><span>URL vidéo HTTPS (format « Vidéo »)</span><input name="videoUrl" id="video-annonce" placeholder="https://…/video.mp4" value="${annonce ? echapper(annonce.video_url || '') : ''}"></label>
+        <div class="duo">
+          <label class="champ"><span>Lien cible (format « Lien »)</span><input name="linkUrl" id="lien-annonce" placeholder="https://… ou /page" value="${annonce ? echapper(annonce.link_url || '') : ''}"></label>
+          <label class="champ"><span>Texte du bouton</span><input name="ctaLabel" maxlength="160" placeholder="En savoir plus" value="${annonce ? echapper(annonce.cta_label || '') : ''}"></label>
+        </div>
+        <div class="duo">
+          <label class="champ"><span>Publier le (date future = programmation)</span><input name="publishedAt" type="datetime-local" value="${dateLocalePourChamp(annonce?.published_at)}"></label>
+          <label class="champ"><span>Expirer le (facultatif)</span><input name="expiresAt" type="datetime-local" value="${dateLocalePourChamp(annonce?.expires_at)}"></label>
+        </div>
+        <label class="champ"><span>Public concerné</span><select name="audience" id="audience">
+          ${option('merchants', 'Tous les marchands', !annonce || annonce.audience === 'merchants')}
+          ${option('managers', 'Gestionnaires de plateforme', annonce?.audience === 'managers')}
+          ${option('selected_venues', 'Établissements sélectionnés', annonce?.audience === 'selected_venues')}
+          ${option('roles', 'Rôles sélectionnés', annonce?.audience === 'roles')}
+        </select></label>
         <div id="choix-etablissements" ${annonce?.audience === 'selected_venues' ? '' : 'hidden'}>
-          <span style="font-size:.82rem;color:var(--texte-doux)">Établissements destinataires</span>
+          <span class="aide">Établissements destinataires</span>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-top:8px">
             ${etablissements.map((v) => `<label style="display:flex;gap:8px;align-items:center;font-size:.88rem">
-              <input type="checkbox" name="venueIds" value="${v.id}" ${choisies.has(v.id) ? 'checked' : ''} style="width:17px;height:17px"> ${echapper(v.name)}</label>`).join('')}
+              <input type="checkbox" name="venueIds" value="${v.id}" ${choisies.has(v.id) ? 'checked' : ''} style="width:17px;height:17px"> ${echapper(v.name)} · ${echapper(v.city || '')}</label>`).join('')}
           </div>
         </div>
-        <label class="champ"><span>Statut</span>
-          <select name="status">
-            <option value="draft" ${annonce?.status === 'draft' ? 'selected' : ''}>Brouillon</option>
-            <option value="published" ${annonce?.status === 'published' ? 'selected' : ''}>Publiée</option>
-            <option value="archived" ${annonce?.status === 'archived' ? 'selected' : ''}>Archivée</option>
-          </select></label>
+        <div id="choix-roles" ${annonce?.audience === 'roles' ? '' : 'hidden'}>
+          <span class="aide">Rôles destinataires</span>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-top:8px">
+            ${ROLES_ANNONCES.map(([code, label]) => `<label style="display:flex;gap:8px;align-items:center;font-size:.88rem">
+              <input type="checkbox" name="roleCodes" value="${code}" ${rolesChoisis.has(code) ? 'checked' : ''} style="width:17px;height:17px"> ${label}</label>`).join('')}
+          </div>
+        </div>
+        <label class="champ"><span>Statut</span><select name="status">
+          ${option('draft', 'Brouillon', !annonce || annonce.status === 'draft')}
+          ${option('published', 'Publiée / programmée', annonce?.status === 'published')}
+          ${option('paused', 'En pause', annonce?.status === 'paused')}
+          ${option('archived', 'Archivée', annonce?.status === 'archived')}
+        </select></label>
+        <div class="bloc" style="margin:8px 0;padding:12px" id="apercu-annonce" aria-live="polite"><strong>Aperçu</strong></div>
         <p class="message" id="message-annonce" role="alert"></p>
         <div class="modale-actions" style="justify-content:flex-start">
           <button type="submit" class="principal">${annonce ? 'Enregistrer' : 'Créer l’annonce'}</button>
+          ${annonce && annonce.status !== 'paused' && annonce.status !== 'archived' ? '<button type="button" class="secondaire" id="pause-annonce">Mettre en pause</button>' : ''}
           ${annonce && annonce.status !== 'archived' ? '<button type="button" class="secondaire" id="archiver-annonce">Archiver</button>' : ''}
         </div>
       </form>
-      ${annonce ? `<h3 style="font-size:.95rem;margin:20px 0 8px">Consultations (${annonce.readers.length})</h3>
+      ${annonce ? `<h3 style="font-size:.95rem;margin:20px 0 8px">Lectures des comptes (${annonce.readers.length} affichées sur ${annonce.read_count})</h3>
         ${tableau([{ titre: 'Destinataire', cle: 'display_name' }, { titre: 'Lu le', cle: 'read_at', rendu: (l) => dateHeure(l.read_at) }],
-          annonce.readers, { messageVide: 'Personne n’a encore consulté cette annonce.' })}` : ''}
+          annonce.readers, { messageVide: 'Aucun compte n’a encore consulté cette annonce.' })}` : ''}
     </div>`;
 
     document.getElementById('fermer-annonce').onclick = () => { panneau.innerHTML = ''; };
-    document.getElementById('audience').onchange = (evenement) => {
-      document.getElementById('choix-etablissements').hidden = evenement.target.value !== 'selected_venues';
+    const audience = document.getElementById('audience');
+    const majCibles = () => {
+      document.getElementById('choix-etablissements').hidden = audience.value !== 'selected_venues';
+      document.getElementById('choix-roles').hidden = audience.value !== 'roles';
     };
+    audience.addEventListener('change', majCibles);
+    const form = document.getElementById('formulaire-annonce');
+    const actualiserApercu = () => {
+      const valeurs = Object.fromEntries(new FormData(form).entries());
+      const preview = document.getElementById('apercu-annonce');
+      preview.replaceChildren();
+      const h = document.createElement('strong'); h.textContent = valeurs.title || 'Aperçu de l’annonce'; preview.appendChild(h);
+      const p = document.createElement('p'); p.textContent = valeurs.body || ''; preview.appendChild(p);
+      if (valeurs.imageUrl) { const img = document.createElement('img'); img.src = valeurs.imageUrl; img.alt = ''; img.style.maxWidth = '100%'; preview.appendChild(img); }
+      if (valeurs.contentFormat === 'video' && valeurs.videoUrl) { const video = document.createElement('video'); video.src = valeurs.videoUrl; video.controls = true; video.preload = 'none'; video.style.maxWidth = '100%'; preview.appendChild(video); }
+      if (valeurs.contentFormat === 'link' && valeurs.linkUrl) { const a = document.createElement('a'); a.href = valeurs.linkUrl; a.textContent = valeurs.ctaLabel || 'En savoir plus'; a.rel = 'noopener noreferrer'; preview.appendChild(a); }
+    };
+    form.addEventListener('input', actualiserApercu);
+    form.addEventListener('change', actualiserApercu);
+    actualiserApercu();
+
+    document.getElementById('pause-annonce')?.addEventListener('click', async () => {
+      const accord = await confirmer({ titre: 'Mettre cette annonce en pause ?', texte: 'Elle sera masquée sans supprimer son contenu ni ses lectures.', libelle: 'Mettre en pause' });
+      if (!accord) return;
+      await API.post(`/api/admin/announcements/${id}/pause`);
+      await annonces();
+    });
     document.getElementById('archiver-annonce')?.addEventListener('click', async () => {
-      const accord = await confirmer({ titre: 'Archiver cette annonce ?', texte: 'Elle ne sera plus affichée aux destinataires. Les consultations déjà enregistrées sont conservées.', libelle: 'Archiver' });
+      const accord = await confirmer({ titre: 'Archiver cette annonce ?', texte: 'Elle ne sera plus affichée. Les consultations déjà enregistrées sont conservées.', libelle: 'Archiver' });
       if (!accord) return;
       await API.post(`/api/admin/announcements/${id}/archive`);
       await annonces();
     });
-    document.getElementById('formulaire-annonce').addEventListener('submit', async (evenement) => {
-      evenement.preventDefault();
-      const formulaire = evenement.currentTarget;
-      const valeurs = Object.fromEntries(new FormData(formulaire).entries());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
       const zoneMessage = document.getElementById('message-annonce');
-      const venueIds = [...formulaire.querySelectorAll('input[name="venueIds"]:checked')].map((c) => c.value);
+      const venueIds = [...form.querySelectorAll('input[name="venueIds"]:checked')].map((c) => c.value);
+      const roleCodes = [...form.querySelectorAll('input[name="roleCodes"]:checked')].map((c) => c.value);
       const corps = {
-        title: valeurs.title, body: valeurs.body, imageUrl: valeurs.imageUrl,
-        audience: valeurs.audience, status: valeurs.status,
-        publishedAt: valeurs.publishedAt ? new Date(valeurs.publishedAt).toISOString() : null,
-        expiresAt: valeurs.expiresAt ? new Date(valeurs.expiresAt).toISOString() : null,
-        venueIds,
+        title: values.title, body: values.body, imageUrl: values.imageUrl, videoUrl: values.videoUrl,
+        linkUrl: values.linkUrl, ctaLabel: values.ctaLabel, contentFormat: values.contentFormat,
+        campaignId: values.campaignId, audience: values.audience, status: values.status,
+        publishedAt: values.publishedAt ? new Date(values.publishedAt).toISOString() : null,
+        expiresAt: values.expiresAt ? new Date(values.expiresAt).toISOString() : null,
+        venueIds, roleCodes,
       };
-      const bouton = formulaire.querySelector('button[type=submit]');
+      const bouton = form.querySelector('button[type=submit]');
       bouton.disabled = true;
       try {
         if (annonce) await API.patch(`/api/admin/announcements/${id}`, corps);
         else await API.post('/api/admin/announcements', corps);
         await annonces();
-      } catch (erreur) {
-        message(zoneMessage, erreur.message, 'erreur');
+      } catch (error) {
+        message(zoneMessage, error.message, 'erreur');
       } finally { bouton.disabled = false; }
     });
   }
@@ -937,10 +1058,28 @@ window.Vues = (() => {
           <div><button type="submit" class="principal">Enregistrer les réglages</button></div>
         </form>` : '<p class="aide">Vous ne disposez pas de la permission « Configurer les paramètres généraux ».</p>',
 
+      dashboard: peutStock ? `
+        <form class="formulaire" id="formulaire-dashboard-global">
+          <p class="aide">Le libellé « Total Encaissé » reprend les reçus créés une seule fois au passage d’une commande à « Servie ».</p>
+          <label class="interrupteur" style="display:flex;gap:10px;align-items:flex-start">
+            <input name="dashboard.merchant_cash_visible" type="checkbox"
+              ${valeurs['dashboard.merchant_cash_visible'] === true || valeurs['dashboard.merchant_cash_visible'] === 'true' ? 'checked' : ''}>
+            <span><strong>Afficher « Total Encaissé » dans le tableau de bord marchand</strong>
+              <small>Ce réglage visuel est réservé au PDG. Les reçus et leur historique restent enregistrés même si la carte est masquée.</small>
+            </span>
+          </label>
+          <p class="message" id="message-dashboard-global" role="status"></p>
+          <div><button type="submit" class="principal">Enregistrer le tableau de bord</button></div>
+        </form>` : '<p class="aide">Cette configuration visuelle est réservée au PDG.</p>',
+
       stock: peutStock ? `
         <form class="formulaire" id="formulaire-stock-global">
           <p class="aide" style="margin:0">Ces valeurs sont utilisées comme réglages initiaux des <strong>nouveaux produits</strong>.
             Les seuils déjà personnalisés sur les produits existants ne sont pas modifiés.</p>
+          <label class="champ"><span>Couleur des quantités restantes visibles (défaut rouge)</span>
+            <input name="stock.quantity_color" type="color" value="${echapper(valeurs['stock.quantity_color'] || '#DC2626')}" aria-label="Couleur des quantités restantes">
+            <small>La quantité ne s’affiche que si le PDG, l’établissement et le produit autorisent explicitement sa visibilité.</small>
+          </label>
           <div class="duo">
             <label class="champ"><span>Seuil « stock faible »</span>
               <input name="stock.low_threshold_default" type="number" min="0" max="100000" step="1" required
@@ -1003,10 +1142,11 @@ window.Vues = (() => {
         <div class="onglets">
           ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
+          ${peutStock ? `<button type="button" data-onglet="dashboard" class="${onglet === 'dashboard' ? 'actif' : ''}">Tableau de bord marchand</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}
           ${donnees.securityVisible ? `<button type="button" data-onglet="securite" class="${onglet === 'securite' ? 'actif' : ''}">Sécurité</button>` : ''}
         </div>
-        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.stock || section.securite}</div>
+        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.dashboard || section.stock || section.securite}</div>
       </div>`;
 
     zone().querySelectorAll('[data-onglet]').forEach((bouton) => {
@@ -1185,6 +1325,20 @@ window.Vues = (() => {
       ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
       'Paramètres de sécurité enregistrés.');
 
+    const formulaireDashboard = document.getElementById('formulaire-dashboard-global');
+    formulaireDashboard?.addEventListener('submit', async (evenement) => {
+      evenement.preventDefault();
+      const bouton = formulaireDashboard.querySelector('button[type=submit]');
+      bouton.disabled = true;
+      try {
+        const visible = formulaireDashboard.querySelector('[name="dashboard.merchant_cash_visible"]').checked;
+        await API.put('/api/admin/settings', { 'dashboard.merchant_cash_visible': visible });
+        message(document.getElementById('message-dashboard-global'), 'Configuration enregistrée. Les reçus ne sont pas supprimés.', 'succes');
+      } catch (erreur) {
+        message(document.getElementById('message-dashboard-global'), erreur.message, 'erreur');
+      } finally { bouton.disabled = false; }
+    });
+
     const formulaireStock = document.getElementById('formulaire-stock-global');
     formulaireStock?.addEventListener('submit', async (evenement) => {
       evenement.preventDefault();
@@ -1208,6 +1362,7 @@ window.Vues = (() => {
           'stock.warning_threshold_default': critique,
           'stock.allow_custom_messages': formulaireStock.querySelector('input[name="stock.allow_custom_messages"]').checked,
           'stock.alert_staff_at_zero': formulaireStock.querySelector('input[name="stock.alert_staff_at_zero"]').checked,
+          'stock.quantity_color': formulaireStock.querySelector('input[name="stock.quantity_color"]').value,
         });
         message(zoneMessage, 'Réglages globaux de stock enregistrés. Les nouveaux produits utiliseront ces seuils.', 'succes');
       } catch (erreur) {
@@ -1344,6 +1499,7 @@ window.Vues = (() => {
     const { demandes: liste, compteurs } = donnees;
     const peutValider = peut('merchants.validate');
     const peutRefuser = peut('merchants.refuse');
+    const peutSuspendre = peut('merchants.suspend');
 
     zone().innerHTML = `
       <div class="bloc">
@@ -1388,6 +1544,7 @@ window.Vues = (() => {
                 ${enAttente && peutValider ? `<button type="button" class="principal petit" data-demande="valider" data-id="${echapper(d.id)}">Valider</button>` : ''}
                 ${enAttente && peutValider ? `<button type="button" class="secondaire petit" data-demande="correction" data-id="${echapper(d.id)}">Demander une correction</button>` : ''}
                 ${enAttente && peutRefuser ? `<button type="button" class="danger petit" data-demande="refuser" data-id="${echapper(d.id)}">Refuser</button>` : ''}
+                ${enAttente && peutSuspendre ? `<button type="button" class="secondaire petit" data-demande="suspendre" data-id="${echapper(d.id)}">Suspendre</button>` : ''}
                 ${!enAttente ? `<a class="bouton petit" href="#/marchands-fiche/${echapper(d.user_id)}">Voir la fiche</a>` : ''}
               </td></tr>`;
           }).join('')}</tbody>
@@ -1400,21 +1557,27 @@ window.Vues = (() => {
         const id = bouton.dataset.id;
         const textes = {
           valider: { titre: 'Valider cette inscription ?', texte: 'Le compte et son établissement seront ouverts immédiatement. Le marchand pourra se connecter avec son mot de passe.',
-            libelle: 'Valider', motif: false, danger: false, url: `/api/admin/inscriptions/${id}/valider` },
+            libelle: 'Valider', motif: false, danger: false, url: `/api/admin/merchants/${id}/validation` },
           refuser: { titre: 'Refuser cette inscription ?', texte: 'Le marchand ne pourra pas se connecter. Le motif est conservé et lui sera communiqué.',
-            libelle: 'Refuser', motif: true, danger: true, url: `/api/admin/inscriptions/${id}/refuser` },
+            libelle: 'Refuser', motif: true, danger: true, url: `/api/admin/merchants/${id}/refus` },
           correction: { titre: 'Demander une correction ?', texte: 'Le dossier reste ouvert : le marchand peut se connecter pour lire le motif et corriger sa demande. Il repassera ensuite en validation.',
-            libelle: 'Demander la correction', motif: true, danger: false, url: `/api/admin/inscriptions/${id}/correction` },
+            libelle: 'Demander la correction', motif: true, danger: false, url: `/api/admin/merchants/${id}/correction` },
+          suspendre: { titre: 'Suspendre cette demande ?', texte: 'Le compte et l’établissement resteront fermés. Les informations seront conservées et le motif sera visible dans le dossier.',
+            libelle: 'Suspendre', motif: true, danger: true, url: `/api/admin/merchants/${id}/status` },
         };
         const configuration = textes[action];
         const accord = await confirmer(configuration);
         if (!accord) return;
         try {
-          await API.post(configuration.url, { motif: accord.motif || '' });
+          const corps = action === 'suspendre'
+            ? { status: 'suspended', reason: accord.motif || '' }
+            : { motif: accord.motif || '' };
+          await API.post(configuration.url, corps);
           // `message` du module admin prend (élément, texte, type) : on affiche dans la zone de contenu.
           const confirmation = { valider: 'Inscription validée : le compte est ouvert.',
             refuser: 'Inscription refusée : le motif est conservé.',
-            correction: 'Correction demandée : le marchand peut corriger son dossier.' }[action];
+            correction: 'Correction demandée : le marchand peut corriger son dossier.',
+            suspendre: 'Demande suspendue : le motif est conservé.' }[action];
           titreBandeau(confirmation);
           await demandes();
         } catch (erreur) {

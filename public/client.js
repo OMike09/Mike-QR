@@ -30,6 +30,8 @@
     recherche: '',
     cleEnvoi: null,         // clé d'idempotence du panier en cours
     envoiEnCours: false,
+    annoncesLues: new Set(),
+    fluxAnnonces: null,
   };
 
   const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
@@ -99,6 +101,11 @@
     racine.style.setProperty('--accent-texte', charte.texteSur || '#111827');
     racine.style.setProperty('--fond', charte.backgroundColor);
     racine.style.setProperty('--prix', charte.priceColor);
+    if (/^#[0-9a-f]{6}$/i.test(charte.quantityColor || '')) {
+      racine.style.setProperty('--stock-quantity', charte.quantityColor);
+    } else {
+      racine.style.setProperty('--stock-quantity', '#DC2626');
+    }
     const sombre = (() => {
       const c = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
       const hex = charte.backgroundColor;
@@ -293,6 +300,72 @@
       }
       zone.appendChild(blocProduit(produit));
     });
+  }
+
+  // ------------------------------------------------------------------ annonces publiques
+  function afficherAnnonces(annonces = []) {
+    const zone = $('#annonces');
+    if (!zone) return;
+    zone.replaceChildren();
+    for (const annonce of annonces) {
+      const article = document.createElement('article');
+      article.className = 'annonce-client';
+      const titre = document.createElement('h2');
+      titre.textContent = annonce.title || 'Information';
+      article.appendChild(titre);
+      if (annonce.body) {
+        const texte = document.createElement('p');
+        texte.textContent = annonce.body;
+        article.appendChild(texte);
+      }
+      if (annonce.imageUrl) {
+        const image = document.createElement('img');
+        image.src = annonce.imageUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        article.appendChild(image);
+      }
+      if (annonce.contentFormat === 'video' && annonce.videoUrl) {
+        const video = document.createElement('video');
+        video.src = annonce.videoUrl;
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = 'none';
+        article.appendChild(video);
+      }
+      if (annonce.contentFormat === 'link' && annonce.linkUrl) {
+        const lien = document.createElement('a');
+        lien.href = annonce.linkUrl;
+        lien.textContent = annonce.ctaLabel || 'En savoir plus';
+        lien.className = 'annonce-lien';
+        lien.rel = 'noopener noreferrer';
+        if (/^https:\/\//i.test(annonce.linkUrl)) lien.target = '_blank';
+        article.appendChild(lien);
+      }
+      zone.appendChild(article);
+      if (annonce.id && !etat.annoncesLues.has(annonce.id)) {
+        etat.annoncesLues.add(annonce.id);
+        api(`/api/public/qr/${encodeURIComponent(code)}/announcements/${encodeURIComponent(annonce.id)}/read`,
+          { method: 'POST', body: {} }).catch(() => {});
+      }
+    }
+  }
+
+  function connecterFluxAnnonces() {
+    if (etat.fluxAnnonces || typeof window.EventSource !== 'function') return;
+    const flux = new EventSource(`/api/public/qr/${encodeURIComponent(code)}/announcements/events`);
+    flux.addEventListener('annonces', (evenement) => {
+      try {
+        const liste = JSON.parse(evenement.data);
+        if (Array.isArray(liste)) {
+          if (etat.donnees) etat.donnees.announcements = liste;
+          afficherAnnonces(liste);
+        }
+      } catch (_) { /* un événement invalide n'empêche pas la reconnexion automatique */ }
+    });
+    // EventSource réessaie automatiquement après une coupure. Le serveur renvoie un instantané
+    // complet sur chaque connexion, donc les annonces publiées hors ligne sont récupérées.
+    etat.fluxAnnonces = flux;
   }
 
   // ------------------------------------------------------------------ panier
@@ -708,6 +781,8 @@
     const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
     etat.donnees = donnees;
     appliquerTheme(donnees);
+    afficherAnnonces(donnees.announcements || []);
+    connecterFluxAnnonces();
     $('#lieu').textContent = donnees.venue.name;
     $('#statut').textContent = donnees.venue.orderingEnabled
       ? 'Commandez directement depuis votre table.'
@@ -715,12 +790,12 @@
     const badge = $('#table');
     if (donnees.table) {
       badge.hidden = false;
-      // Le libellé arrive déjà garanti dans le bon format (« Table 08 »). Le filet de sécurité
+      // Le libellé arrive déjà au format demandé (« TABLE 08 »). Le filet de sécurité
       // ci-dessous évite qu'un ancien serveur renvoie un nom sans numéro.
       const numero = donnees.table.number;
       const libelle = donnees.table.label && /[0-9]/.test(donnees.table.label)
         ? donnees.table.label
-        : `Table ${numero !== undefined && numero !== null ? String(numero).padStart(2, '0') : ''}`.trim();
+        : `TABLE ${numero !== undefined && numero !== null ? String(numero).padStart(2, '0') : ''}`.trim();
       badge.textContent = libelle;
       badge.setAttribute('aria-label', `Vous commandez pour la ${libelle}`);
     } else {

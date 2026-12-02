@@ -159,10 +159,10 @@ function createApplication({ pool }) {
 
   registerPublicRoutes(app, { settings, config, pool, apparence });
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
-  registerDemandesRoutes(app, { merchants, audit });
+  registerDemandesRoutes(app, { merchants, audit, auth, sessions });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, qr, orders, circuit, audit, config, publicQr, stock, settings });
+  registerOperationsRoutes(app, { venues, tables, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
   registerNotificationRoutes(app, { venues, notifications });
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
   registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });

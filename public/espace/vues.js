@@ -37,8 +37,8 @@ window.VUES = (() => {
         ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
         ${indicateur(donnees.tables, 'Tables', `${donnees.tablesLibres} libre(s) · ${donnees.tablesOccupees} occupée(s)`, '#/tables', 'tables')}
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes', 'commandes-nouvelles')}
-        ${indicateur(donnees.commandesPayees, 'Commandes validées et payées', 'Encaissements confirmés', '#/commandes', 'commandes-payees')}
-        ${indicateur(fcfa(donnees.encaisse), 'Encaissé', 'Commandes payées, hors annulées', '#/commandes', 'encaisse')}
+        ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Reçus enregistrés', '#/commandes', 'commandes-payees')}
+        ${donnees.cashVisible !== false ? indicateur(fcfa(donnees.encaisse), 'Total Encaissé', 'Reçus enregistrés au passage « Servie »', '#/commandes', 'encaisse') : ''}
       </div>
       <div class="deux-colonnes">
         <section class="carte">
@@ -657,7 +657,7 @@ window.VUES = (() => {
         <div style="max-width:360px;border:1px solid var(--bord);border-radius:14px;overflow:hidden">
           <div style="padding:16px;background:var(--accent);color:var(--sur-accent)">
             <div style="font-weight:700">${echapper(etat.etablissement?.name || 'Votre établissement')}</div>
-            <div style="font-size:.85rem;opacity:.85">Table 4 · Menu</div>
+            <div style="font-size:.85rem;opacity:.85">TABLE 04 · Menu</div>
           </div>
           <div style="padding:14px;background:var(--carte)">
             <div style="font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texte-doux)">Grillades</div>

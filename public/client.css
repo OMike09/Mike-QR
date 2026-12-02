@@ -58,10 +58,8 @@ body.page-client {
 .logo { width: 54px; height: 54px; border-radius: 14px; object-fit: cover; background: var(--carte-2); border: 1px solid var(--bord); }
 .sous-titre { margin: 4px 0 0; color: var(--discret); font-size: .86rem; }
 .table-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  margin-top: 8px; padding: 5px 14px; border-radius: 999px;
-  background: var(--accent); color: var(--accent-texte); font-weight: 800; font-size: .95rem;
-  letter-spacing: .01em; line-height: 1.3;
+  display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-texte); font-weight: 700; font-size: .9rem;
 }
 
 /* ---- recherche ---- */
@@ -246,9 +244,32 @@ body.page-client {
 input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B42318); }
 
 /* Stock restant : discret, mais lisible — il prévient AVANT l'ajout au panier. */
-.stock-restant { font-size: .82rem; color: var(--texte-doux); margin-top: 2px; }
+.stock-restant { font-size: .82rem; color: var(--stock-quantity, #DC2626); margin-top: 2px; font-weight: 700; }
 .stock-restant.faible { color: #B45309; font-weight: 700; }
 .stock-restant.critique { color: var(--danger, #B42318); font-weight: 800; }
 .stock-restant.epuise { color: var(--texte-doux); font-weight: 700; }
 .produit .pied { flex-wrap: wrap; }
 .produit .compteur button[disabled] { opacity: .45; }
+
+
+/* Annonces publiques — carte compacte, accessible et sans HTML fourni par l'annonceur. */
+#annonces:empty { display: none; }
+.annonce-client {
+  margin: 12px 14px;
+  padding: 14px;
+  border: 1px solid var(--bord);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--rayon, 14px);
+  background: var(--carte);
+  color: var(--texte);
+}
+.annonce-client h2 { margin: 0 0 6px; color: var(--texte); font-size: 1rem; }
+.annonce-client p { margin: 0 0 8px; color: var(--discret); font-size: .9rem; white-space: pre-line; }
+.annonce-client img, .annonce-client video {
+  display: block; width: 100%; max-height: 320px; margin-top: 8px;
+  object-fit: cover; border-radius: 10px;
+}
+.annonce-client .annonce-lien {
+  display: inline-flex; margin-top: 8px; padding: 9px 13px; border-radius: 10px;
+  color: var(--accent-texte); background: var(--accent); font-weight: 700; text-decoration: none;
+}

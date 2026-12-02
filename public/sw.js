@@ -14,8 +14,8 @@
 // VERSION DU CACHE : à incrémenter à chaque livraison de fichiers statiques. Sans cela, un
 // navigateur déjà venu continue de servir les anciens CSS et JS depuis son cache : le correctif
 // est en ligne mais invisible. (Constaté lors de la 6.5 : « je ne vois pas de changement ».)
-// md-v8 ajoute les alertes de rupture et leur module de lecture aux espaces PWA marchand/personnel.
-const VERSION = 'md-v8';
+// md-v9 ajoute le flux temps réel des demandes et son badge à l'interface d'administration.
+const VERSION = 'md-v9';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -31,6 +31,9 @@ const PRECACHE = [
   '/espace/circuit.js', '/espace/vues-circuit.js',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js', '/espace/stocks.js',
+  // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
+  '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
+  '/admin/comptes.js', '/admin/apparence.js', '/admin/app.js', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {

@@ -17,7 +17,7 @@
 
 const { unauthorized, forbidden, badRequest, notFound } = require('../http/http');
 
-function registerDemandesRoutes(app, { merchants, audit }) {
+function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
   const besoin = (context, permission) => {
     if (!context.auth) throw unauthorized();
     if (context.auth.access.mustChangePassword) {
@@ -28,6 +28,87 @@ function registerDemandesRoutes(app, { merchants, audit }) {
     }
     return context.auth.access;
   };
+
+  async function compterEnAttente() {
+    const { rows } = await app.pool.query(
+      `SELECT count(*)::int AS n FROM users u
+        WHERE u.status = 'pending' AND u.deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')`);
+    return Number(rows[0]?.n || 0);
+  }
+
+  /**
+   * Flux SSE protégé pour le badge des nouvelles inscriptions. Le client reçoit immédiatement le
+   * compteur durable, puis les changements sans recharger la page. Le flux relit les permissions
+   * à intervalles courts; révoquer merchants.view ferme aussi une connexion déjà ouverte.
+   */
+  app.get('/api/admin/inscriptions/events', async (context) => {
+    const access = besoin(context, 'merchants.view');
+    if (!auth || !sessions) throw forbidden('Flux de notifications indisponible.', 'EVENTS_UNAVAILABLE');
+
+    const { res } = context;
+    let dernier = await compterEnAttente();
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.write(`event: compteur\ndata: ${JSON.stringify({ pending: dernier })}\n\n`);
+    res.flushHeaders?.();
+
+    let ferme = false;
+    let occupe = false;
+    let battements = 0;
+    let intervalle = null;
+    let rotation = null;
+    const fermer = () => {
+      if (ferme) return;
+      ferme = true;
+      clearInterval(intervalle);
+      clearTimeout(rotation);
+    };
+    res.on('close', fermer);
+
+    intervalle = setInterval(async () => {
+      if (ferme || res.writableEnded || occupe) return;
+      occupe = true;
+      battements += 1;
+      try {
+        // Revalidation toutes les 5 s : un droit retiré ou une session révoquée coupe le flux.
+        if (battements % 5 === 0) {
+          const courant = await auth.authenticate(context.cookies[sessions.COOKIE]);
+          if (!courant || courant.access.userId !== access.userId
+              || courant.access.mustChangePassword || !courant.access.can('merchants.view')) {
+            res.write('event: ferme\ndata: {"raison":"permission"}\n\n');
+            res.end();
+            fermer();
+            return;
+          }
+        }
+        const nombre = await compterEnAttente();
+        if (nombre !== dernier) {
+          dernier = nombre;
+          res.write(`event: compteur\ndata: ${JSON.stringify({ pending: nombre })}\n\n`);
+        } else if (battements % 15 === 0) {
+          res.write(': battement\n\n');
+        }
+      } catch (erreur) {
+        console.error('[inscriptions] flux interrompu :', erreur.message);
+        try { res.end(); } catch (_) { /* connexion déjà fermée */ }
+        fermer();
+      } finally {
+        occupe = false;
+      }
+    }, 1000);
+    intervalle.unref?.();
+    // Rotation périodique : les EventSource se reconnectent automatiquement et reprennent le compte.
+    rotation = setTimeout(() => {
+      try { res.end(); } catch (_) { /* connexion déjà fermée */ }
+      fermer();
+    }, 9 * 60 * 1000);
+    rotation.unref?.();
+    return { streamed: true };
+  });
 
   /**
    * Liste des demandes : les marchands dont le compte n'est pas encore ouvert, plus ceux dont la

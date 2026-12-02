@@ -9,6 +9,7 @@ window.Admin = (() => {
 
   const $ = (selecteur) => document.querySelector(selecteur);
   const zone = () => $('#zone');
+  let fluxDemandes = null;
 
   function appliquerDroits() {
     // Le PDG détient tout par construction : on ne dépend pas de la liste renvoyée.
@@ -196,6 +197,40 @@ window.Admin = (() => {
     $('#burger').setAttribute('aria-expanded', 'false');
   }
 
+  // ---------------------------------------------------------------- demandes d'inscription : badge temps réel (SSE)
+  function afficherCompteurDemandes(nombre) {
+    const lien = $('#nav a[data-vue="demandes"]');
+    const badge = $('#badge-demandes');
+    if (!lien || !badge) return;
+    const valeur = Math.max(0, Math.floor(Number(nombre) || 0));
+    badge.textContent = valeur > 99 ? '99+' : String(valeur);
+    badge.hidden = valeur === 0;
+    const libelle = valeur ? `Demandes d’inscription : ${valeur} en attente` : 'Demandes d’inscription';
+    lien.setAttribute('aria-label', libelle);
+    lien.title = libelle;
+  }
+
+  function demarrerFluxDemandes() {
+    fluxDemandes?.close();
+    fluxDemandes = null;
+    const autorise = etat.isAdmin || etat.permissions.has('merchants.view');
+    if (!autorise || !window.EventSource) {
+      afficherCompteurDemandes(0);
+      return;
+    }
+    const source = new EventSource('/api/admin/inscriptions/events');
+    fluxDemandes = source;
+    source.addEventListener('compteur', (evenement) => {
+      try { afficherCompteurDemandes(JSON.parse(evenement.data).pending); } catch (_) { /* trame invalide ignorée */ }
+    });
+    source.addEventListener('ferme', () => {
+      source.close();
+      if (fluxDemandes === source) fluxDemandes = null;
+      afficherCompteurDemandes(0);
+    });
+    // En cas de coupure, EventSource se reconnecte et reçoit à nouveau le compteur durable.
+  }
+
   // ---------------------------------------------------------------- annonces non lues
   async function rafraichirAnnonces() {
     try {
@@ -259,6 +294,7 @@ window.Admin = (() => {
       appliquerBranding(branding);
     } catch (_) { /* on garde le thème par défaut */ }
 
+    demarrerFluxDemandes();
     rafraichirAnnonces();
     await rendre();
   }

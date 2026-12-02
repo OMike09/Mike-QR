@@ -7,6 +7,7 @@
 // Aucune donnée personnelle : nom de l'établissement, numéro de table, URL publique.
 
 const { encoder } = require('./encodeur');
+const { libelleTable } = require('../tables/libelle');
 
 const A4 = { largeur: 595.28, hauteur: 841.89 }; // points (72 par pouce)
 
@@ -42,10 +43,11 @@ function pageTable(venue, ligne, numero) {
   operateurs.push('BT /F2 20 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 76} Td (${textePdf(venue.name)}) Tj ET`);
   operateurs.push('BT /F1 11 Tf 0.42 0.45 0.52 rg', `${marge} ${A4.hauteur - 116} Td (${textePdf('Menu et commande à table')}) Tj ET`);
 
-  // Numéro de table, très gros : on doit pouvoir le lire à distance.
-  operateurs.push('BT /F2 44 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 190} Td (${textePdf(ligne.label || `Table ${ligne.number}`)}) Tj ET`);
-  const sousTitre = String(ligne.label || '').trim() === `Table ${ligne.number}`
-    ? `Table n° ${ligne.number}` : `Table n° ${ligne.number} — ${ligne.label}`;
+  // Numéro de table, très gros : convention visible « TABLE 01 », « TABLE 02 », etc.
+  const libelle = libelleTable(ligne.label, ligne.number);
+  operateurs.push('BT /F2 44 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 190} Td (${textePdf(libelle)}) Tj ET`);
+  const numeroTable = `TABLE ${String(ligne.number).padStart(2, '0')}`;
+  const sousTitre = libelle === numeroTable ? numeroTable : `${numeroTable} — ${libelle}`;
   operateurs.push('BT /F1 13 Tf 0.42 0.45 0.52 rg',
     `${marge} ${A4.hauteur - 214} Td (${textePdf(sousTitre)}) Tj ET`);
 

@@ -41,6 +41,14 @@ body.admin {
   border: 1px solid transparent;
 }
 .lateral-nav a .ico { width: 20px; text-align: center; opacity: .85; font-size: .95rem; }
+.badge-demandes {
+  display: inline-grid; place-items: center; flex: 0 0 auto;
+  min-width: 20px; height: 20px; padding: 0 6px; margin-left: auto;
+  border-radius: 999px; background: #dc2626; color: #fff;
+  font-size: .72rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--md-vert-foret, #123C32);
+}
+.badge-demandes[hidden] { display: none; }
 .lateral-nav a:hover { background: rgba(148, 163, 184, .1); color: var(--texte); }
 .lateral-nav a.actif { background: var(--accent-doux); color: var(--accent); border-color: rgba(245, 158, 11, .28); font-weight: 600; }
 .lateral-nav a[hidden] { display: none; }

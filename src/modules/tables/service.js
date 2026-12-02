@@ -58,6 +58,7 @@ function createTableService({ pool }) {
         ORDER BY sp.number NULLS LAST, sp.label`, [venueId]);
     return rows.map((ligne) => ({
       ...ligne,
+      label: libelleTable(ligne.label, ligne.number),
       statut: !ligne.is_active ? 'desactivee' : (ligne.occupation_id ? 'occupee' : 'disponible'),
     }));
   }

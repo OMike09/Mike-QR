@@ -19,6 +19,7 @@ window.TABLES = (() => {
   };
 
   const base = (venueId) => `/api/venues/${venueId}`;
+  const nomTable = (table) => table?.label || `TABLE ${table?.number ? String(table.number).padStart(2, '0') : ''}`.trim();
 
   /**
    * Droits effectifs du compte connecté, lus sur le serveur (jamais devinés).
@@ -80,8 +81,8 @@ window.TABLES = (() => {
       <article class="carte-table statut-${statut.classe}" data-table="${echapper(table.id)}">
         <header class="entete-table">
           <div>
-            <div class="numero">${echapper(table.label || `Table ${table.number}`)}</div>
-            <div class="sous-titre">Table n° ${echapper(table.number)}${table.seats ? ` · ${table.seats} places` : ''}${table.zone ? ` · ${echapper(table.zone)}` : ''}</div>
+            <div class="numero">${echapper(nomTable(table))}</div>
+            <div class="sous-titre">TABLE ${echapper(String(table.number).padStart(2, '0'))}${table.seats ? ` · ${table.seats} places` : ''}${table.zone ? ` · ${echapper(table.zone)}` : ''}</div>
           </div>
           <div class="pastille-statut ${statut.classe}" data-statut="${echapper(table.statut)}">
             <span class="point" aria-hidden="true"></span>${echapper(statut.libelle)}
@@ -90,7 +91,7 @@ window.TABLES = (() => {
         ${detailOccupation}
         <div class="ligne-qr">
           ${qrActif && peutQr
-    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(table.label || `la table ${table.number}`)}" width="48" height="48" loading="lazy" data-masquer-si-erreur>`
+    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(nomTable(table))}" width="48" height="48" loading="lazy" data-masquer-si-erreur>`
     // Sans droit sur les QR, on n'affiche AUCUN cadre : un carré hachuré vide laissait croire à une
     // image en panne. Le texte à côté dit déjà qui gère le QR.
     : ''}
@@ -107,7 +108,7 @@ window.TABLES = (() => {
       : ''}
           ${peutQr ? `<button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>` : ''}
           ${peutGerer ? `<details class="menu-plus">
-            <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(table.label || `la table ${table.number}`)}">Plus ▾</summary>
+            <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(nomTable(table))}">Plus ▾</summary>
             <div class="menu-plus-liste">
               <button type="button" data-action="stats">Statistiques de scans</button>
               <button type="button" data-action="modifier">Modifier la table</button>
@@ -223,7 +224,7 @@ window.TABLES = (() => {
 
   async function liberer(table, conteneur) {
     const daccord = await confirmer({
-      titre: `Libérer ${table.label || `la table ${table.number}`} ?`,
+      titre: `Libérer ${nomTable(table)} ?`,
       texte: 'Voulez-vous vraiment libérer cette table ? L’occupation en cours sera clôturée. '
         + 'Les commandes et les paiements de cette table sont conservés : rien n’est supprimé, rien n’est annulé.',
       libelle: 'Oui, libérer la table',
@@ -246,19 +247,19 @@ window.TABLES = (() => {
       if (!continuer) return;
       await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: true });
     }
-    message(`${table.label || `Table ${table.number}`} est de nouveau disponible. L’historique est conservé.`, 'succes');
+    message(`${nomTable(table)} est de nouveau disponible. L’historique est conservé.`, 'succes');
     await recharger(conteneur);
   }
 
   async function occuper(table, conteneur) {
     const daccord = await confirmer({
-      titre: `Marquer ${table.label || `la table ${table.number}`} occupée ?`,
+      titre: `Marquer ${nomTable(table)} occupée ?`,
       texte: 'La table passera en « Occupée » sans commande associée. Le statut se met ensuite à jour automatiquement à chaque commande.',
       libelle: 'Marquer occupée',
     });
     if (!daccord) return;
     await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/occupy`, {});
-    message(`${table.label || `Table ${table.number}`} est maintenant occupée.`, 'succes');
+    message(`${nomTable(table)} est maintenant occupée.`, 'succes');
     await recharger(conteneur);
   }
 
@@ -266,7 +267,7 @@ window.TABLES = (() => {
     const activer = !table.is_active;
     if (!activer) {
       const confirme = await confirmer({
-        titre: `Désactiver ${table.label || `la table ${table.number}`} ?`,
+        titre: `Désactiver ${nomTable(table)} ?`,
         texte: 'Le QR de cette table ne donnera plus accès au menu et aucune commande ne sera acceptée. '
           + 'L’historique reste conservé et vous pourrez la réactiver à tout moment.',
         libelle: 'Désactiver',
@@ -281,7 +282,7 @@ window.TABLES = (() => {
 
   async function archiver(table, conteneur) {
     const motif = await demanderMotif({
-      titre: `Archiver ${table.label || `la table ${table.number}`} ?`,
+      titre: `Archiver ${nomTable(table)} ?`,
       texte: 'La table disparaîtra de la liste et son QR cessera de fonctionner. Aucune commande, '
         + 'aucun paiement et aucun historique n’est supprimé. Une table archivée n’est pas restaurable depuis l’interface.',
       libelleConfirmation: 'Archiver la table',
@@ -308,10 +309,9 @@ window.TABLES = (() => {
       const lisible = n !== null && Number.isInteger(n) && n > 0 ? String(n).padStart(2, '0') : '';
       let texte;
       if (!lisible) texte = 'Saisissez un numéro pour voir le nom affiché au client.';
-      else if (!saisi) texte = `Table ${lisible}`;
-      else if (new RegExp(`(^|[^0-9])${n}([^0-9]|$)`).test(saisi)) texte = saisi;
-      else if (/^table$/i.test(saisi)) texte = `Table ${lisible}`;
-      else texte = `${saisi} ${lisible}`;
+      else if (!saisi || /^table(?:\s+\d+)?$/i.test(saisi)) texte = `TABLE ${lisible}`;
+      else if (new RegExp(`(^|[^0-9])${n}([^0-9]|$)`).test(saisi)) texte = saisi.replace(new RegExp(`(^|[^0-9])${n}([^0-9]|$)`), `$1${lisible}$2`);
+      else texte = `${saisi} ${n}`;
       apercu.textContent = `Le client lira : ${texte}`;
       apercu.classList.toggle('invalide', !lisible);
     };
@@ -332,7 +332,7 @@ window.TABLES = (() => {
         <label for="table-nom">Nom affiché (facultatif)</label>
         <input type="text" id="table-nom" maxlength="80" value="${table ? echapper(table.label) : ''}" placeholder="Terrasse, Salon, Près de la fenêtre…">
         <span class="aide">Le numéro est toujours ajouté automatiquement : « Terrasse » sur la table 8 devient
-          <strong>Terrasse 8</strong>. Laissez vide pour obtenir « Table 08 ». C'est ce que lit le client sur son téléphone.</span>
+          <strong>Terrasse 8</strong>. Laissez vide pour obtenir « TABLE 08 ». C'est ce que lit le client sur son téléphone.</span>
       </div>
       <p class="apercu-nom" id="apercu-nom-table" aria-live="polite"></p>
       <div class="grille-deux">
@@ -418,8 +418,8 @@ window.TABLES = (() => {
              alt="QR code de ${echapper(table.label)}" width="260" height="260">
         <div class="qr-infos">
           <div class="nom-etab">${echapper((window.APP && APP.etat.etablissement && APP.etat.etablissement.name) || 'Votre établissement')}</div>
-          <div class="numero-qr">${echapper(table.label || `Table ${table.number}`)}</div>
-          <div class="petit-texte">Table n° ${echapper(table.number)}</div>
+          <div class="numero-qr">${echapper(nomTable(table))}</div>
+          <div class="petit-texte">TABLE ${echapper(String(table.number).padStart(2, '0'))}</div>
           <div class="champ" style="margin-top:12px">
             <label for="lien-qr">Lien public encodé</label>
             <input type="text" id="lien-qr" readonly value="${echapper(lien)}">
@@ -509,8 +509,8 @@ window.TABLES = (() => {
       </style></head><body>
       <h1>${echapper(nom)}</h1>
       <div class="sous">Menu et commande à table</div>
-      <div class="num">${echapper(table.label || `Table ${table.number}`)}</div>
-      <div class="num-sous">Table n° ${echapper(table.number)}</div>
+      <div class="num">${echapper(nomTable(table))}</div>
+      <div class="num-sous">TABLE ${echapper(String(table.number).padStart(2, '0'))}</div>
       <img src="${source}" alt="QR code">
       <div class="consigne">Scannez pour consulter le menu et commander</div>
       <div class="lien">${echapper(lien)}</div>
