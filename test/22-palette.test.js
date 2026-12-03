@@ -95,3 +95,17 @@ test('22.4 — la palette est chargée par les pages qui en ont besoin', () => {
   }
   assert.ok(pages.length);
 });
+
+test('22.5 — Annuler et Se déconnecter restent visibles sur la modale sombre', () => {
+  const racine = path.join(__dirname, '..', 'public');
+  const html = fs.readFileSync(path.join(racine, 'admin', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(racine, 'admin', 'admin.css'), 'utf8');
+  assert.match(html, /id="annuler-confirmation"/, 'le choix Annuler est présent');
+  assert.match(html, /id="valider-confirmation"/, 'le choix de confirmation est présent');
+  assert.ok(css.includes('flex: 1 1 0; width: auto;'),
+    'les deux actions doivent partager la rangée sans que le bouton principal expulse Annuler');
+  assert.match(css, /\.modale-actions #annuler-confirmation\s*\{[^}]*background:\s*#F8FAFC[^}]*color:\s*#1F2937/s,
+    'Annuler doit avoir un fond clair et un texte sombre, pas disparaître sur le bleu nuit');
+  assert.ok(contraste('#1F2937', '#F8FAFC') >= 4.5, 'le bouton Annuler doit respecter le contraste AA');
+  assert.ok(contraste('#F8FAFC', '#1E293B') >= 4.5, 'le texte de la modale doit rester lisible');
+});

@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { freshDatabase, emptyDatabase } = require('./helpers');
-const { migrate, status } = require('../src/db/migrate');
+const { freshDatabase, emptyDatabase, createUser } = require('./helpers');
+const { migrate, status, listMigrationFiles, MIGRATIONS_DIR } = require('../src/db/migrate');
 
 test('01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet', async () => {
   const pool = await freshDatabase();
@@ -12,7 +12,8 @@ test('01.1 — les migrations s’appliquent dans l’ordre et créent le schém
   const { rows } = await pool.query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1`);
   const tables = rows.map((row) => row.table_name);
-  for (const required of ['users', 'venues', 'venue_members', 'roles', 'permissions', 'products', 'orders', 'payments', 'audit_log', 'sessions']) {
+  for (const required of ['users', 'venues', 'venue_members', 'roles', 'permissions', 'products', 'orders', 'payments',
+    'audit_log', 'sessions', 'purchase_receipts', 'purchase_receipt_items']) {
     assert.ok(tables.includes(required), `table manquante : ${required}`);
   }
   await pool.end();
@@ -55,4 +56,69 @@ test('01.4 — une migration fautive est annulée intégralement (transaction)',
   assert.equal(rows[0].ok, 'ok_table', 'la migration précédente reste appliquée');
   await pool.end();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const pool = await emptyDatabase();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mig-pre030-'));
+  try {
+    for (const file of listMigrationFiles(MIGRATIONS_DIR).filter((item) => item.version < 30)) {
+      fs.copyFileSync(file.fullPath, path.join(dir, file.name));
+    }
+    const before = await migrate(pool, { dir });
+    assert.equal(before.applied.length, 29, 'le schéma de départ correspond à la version 029');
+
+    const ownerId = await createUser(pool, {
+      username: 'owner.upgrade030', displayName: 'Propriétaire migration 030', roles: ['merchant'],
+    });
+    const venue = (await pool.query(
+      `INSERT INTO venues (owner_id,name,slug,venue_type,city,status)
+       VALUES ($1,'Établissement avant 030','avant-030-test','restaurant','Abidjan','active') RETURNING id`, [ownerId])).rows[0];
+    const announcement = (await pool.query(
+      `INSERT INTO announcements (title,body,audience,status,created_by,published_at)
+       VALUES ('Annonce existante','Conserver ce texte','merchants','published',$1,now()) RETURNING id`, [ownerId])).rows[0];
+
+    const upgrade = await migrate(pool);
+    assert.deepEqual(upgrade.applied, ['030_modules_manquants.sql', '031_receptions_approvisionnement.sql', '032_consignment_integrity.sql', '033_consignment_customer_codes.sql']);
+    const preserved = await pool.query(
+      `SELECT v.name,v.max_merchants,a.body,a.audience,a.placement,a.max_impressions
+         FROM venues v CROSS JOIN announcements a WHERE v.id=$1 AND a.id=$2`, [venue.id, announcement.id]);
+    assert.equal(preserved.rows.length, 1);
+    assert.equal(preserved.rows[0].name, 'Établissement avant 030');
+    assert.equal(preserved.rows[0].max_merchants, 1, 'le quota par défaut s’applique aux établissements existants');
+    assert.equal(preserved.rows[0].body, 'Conserver ce texte');
+    assert.equal(preserved.rows[0].audience, 'merchants');
+    assert.equal(preserved.rows[0].placement, 'feed');
+    assert.equal(preserved.rows[0].max_impressions, 3);
+    const permission = await pool.query("SELECT count(*)::int AS n FROM permissions WHERE code='tables.assign'");
+    assert.equal(permission.rows[0].n, 1);
+  } finally {
+    await pool.end();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('01.6 — migrate:status observe les migrations sans modifier le schéma', async () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const pool = await emptyDatabase();
+  await pool.end();
+
+  const commande = spawnSync(process.execPath, [path.join(__dirname, '..', 'src', 'db', 'migrate.js'), 'status'], {
+    encoding: 'utf8', timeout: 30_000, env: process.env,
+  });
+  assert.equal(commande.error, undefined, commande.error?.message);
+  assert.equal(commande.status, 0, commande.stderr);
+  assert.match(commande.stdout, /Statut : 0\/\d+ migration\(s\) appliquée\(s\), 0 dérive\(s\)\./);
+
+  const verification = require('./helpers').createPool();
+  try {
+    const { rows } = await verification.query("SELECT to_regclass('public.schema_migrations') AS table");
+    assert.equal(rows[0].table, null, 'le statut ne crée même pas la table des migrations');
+  } finally {
+    await verification.end();
+  }
 });

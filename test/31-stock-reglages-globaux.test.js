@@ -121,6 +121,8 @@ test('31.2 — seules des valeurs entières valides et des seuils cohérents son
     [{ 'stock.low_threshold_default': true }, 'STOCK_THRESHOLDS'],
     [{ 'stock.allow_custom_messages': 'false' }, 'INVALID_SETTING'],
     [{ 'stock.alert_staff_at_zero': 'false' }, 'INVALID_SETTING'],
+    [{ 'stock.quantity_size': 'giant' }, 'STOCK_PRESENTATION'],
+    [{ 'stock.quantity_style': 'blink' }, 'STOCK_PRESENTATION'],
   ];
   for (const [payload, code] of invalide) {
     const r = await pdg.put('/api/admin/settings', payload);
@@ -141,6 +143,8 @@ test('31.3 — un gestionnaire délégué ne voit pas les valeurs ni ne peut les
   assert.equal(lecture.body.data.values['stock.warning_threshold_default'], null);
   assert.equal(lecture.body.data.values['stock.allow_custom_messages'], null);
   assert.equal(lecture.body.data.values['stock.alert_staff_at_zero'], null);
+  assert.equal(lecture.body.data.values['stock.quantity_size'], null);
+  assert.equal(lecture.body.data.values['stock.quantity_style'], null);
   const metadata = lecture.body.data.meta.filter((r) => r.key.startsWith('stock.'));
   assert.ok(metadata.every((r) => r.value === null), 'les valeurs ne fuient pas via les métadonnées');
 

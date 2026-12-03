@@ -1,4 +1,20 @@
-node_modules
-backups
-*.log
+# Exclusions du colis source et des archives locales
+node_modules/
 .env
+.env.*
+!.env.example
+!.env.production.example
+backups/
+audit/
+captures/
+tools/captures-*/
+resultats.json
+*.dump
+*.partiel
+*.log
+.DS_Store
+__pycache__/
+
+# Fichiers de travail/cache
+*.tmp.mjs
+palette-test.tmp.mjs

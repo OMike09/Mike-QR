@@ -46,8 +46,18 @@ test('08.3 — le service worker ne met JAMAIS en cache les appels API', async (
   const blocApi = source.slice(source.indexOf("startsWith('/api/')"), source.indexOf("request.method !== 'GET'"));
   assert.ok(!/caches\.open|cache\.put|caches\.match/.test(blocApi), 'aucune écriture de cache dans la branche API');
   assert.match(source, /OFFLINE/, 'réponse explicite hors ligne');
-  assert.match(source, /const VERSION = 'md-v9'/, 'le cache change pour livrer les nouveaux écrans');
+  assert.match(source, /const VERSION = 'md-v18'/, 'le cache change pour livrer les correctifs de déconnexion partout');
+  assert.match(source, /'\/espace\/'/, 'l’espace Marchand est précaché');
+  assert.match(source, /'\/equipe\/'/, 'l’espace Équipe est précaché');
+  assert.match(source, /'\/espace\.html'/, 'la page de session est précachée');
+  assert.match(source, /'\/espace\.js'/, 'le script de la page de session est précaché');
+  assert.match(source, /'\/pwa-install\.js'/, 'le script d’installation est précaché');
   assert.match(source, /'\/espace\/notifications\.js'/, 'le module d’alertes est précaché pour le personnel');
+  assert.match(source, /'\/espace\/approvisionnement\.js'/, 'les fournisseurs et la réserve sont précachés');
+  assert.match(source, /'\/espace\/consignation\.js'/, 'la consignation est précachée');
+  assert.match(source, /'\/maintenance-notice\.js'/, 'les avis de maintenance sont précachés');
+  assert.match(source, /'\/admin\/maintenance\.js'/, 'la gestion de maintenance est précachée');
+  assert.match(source, /'\/espace\/annonces\.js'/, 'les annonces Marchand sont précachées');
   assert.match(source, /'\/admin\/app\.js'/, 'la nouvelle interface d’administration est précachée');
 });
 

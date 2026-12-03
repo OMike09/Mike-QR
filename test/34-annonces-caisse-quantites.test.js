@@ -190,18 +190,47 @@ test('34.4 — « Servie » crée un reçu unique; le PDG peut masquer le total 
   assert.equal(tableau.status, 200, JSON.stringify(tableau.body));
   assert.equal(Number(tableau.body.data.encaisse), 7250);
   assert.equal(tableau.body.data.cashVisible, true);
+  assert.equal(tableau.body.data.cashColor, '#DC2626');
+  assert.equal(tableau.body.data.cashSize, 'medium');
+  assert.equal(tableau.body.data.cashStyle, 'bold');
+  const dashboardGerant = await gerant.get('/api/merchant/dashboard');
+  assert.equal(dashboardGerant.status, 200, JSON.stringify(dashboardGerant.body));
+  assert.equal(dashboardGerant.body.data.cashVisible, true, 'le rôle gérant est autorisé par défaut');
+  const dashboardServeur = await serveurCompte.get('/api/merchant/dashboard');
+  assert.equal(dashboardServeur.status, 200, JSON.stringify(dashboardServeur.body));
+  assert.equal(dashboardServeur.body.data.cashVisible, false, 'le rôle serveur est masqué par défaut');
+  assert.equal(dashboardServeur.body.data.encaisse, null, 'le total n’est pas transmis à un rôle non autorisé');
+
+  const invalidRole = await pdg.put('/api/admin/settings', { values: { 'dashboard.merchant_cash_roles': ['merchant','unknown'] } });
+  assert.equal(invalidRole.status, 400);
+  assert.equal(invalidRole.body.code, 'CASH_ROLES');
+  const invalidStyle = await pdg.put('/api/admin/settings', { values: { 'dashboard.merchant_cash_style': 'blink' } });
+  assert.equal(invalidStyle.status, 400);
+  assert.equal(invalidStyle.body.code, 'CASH_PRESENTATION');
 
   const changement = await pdg.put('/api/admin/settings', { values: {
-    'dashboard.merchant_cash_visible': false, 'stock.quantity_color': '#123ABC',
+    'dashboard.merchant_cash_visible': false,
+    'dashboard.merchant_cash_color': '#123ABC', 'dashboard.merchant_cash_size': 'large',
+    'dashboard.merchant_cash_style': 'italic', 'dashboard.merchant_cash_roles': ['merchant'],
+    'stock.quantity_color': '#123ABC',
+    'stock.quantity_size': 'large', 'stock.quantity_style': 'italic',
   } });
   assert.equal(changement.status, 200, JSON.stringify(changement.body));
   tableau = await marchand.get('/api/merchant/dashboard');
   assert.equal(tableau.status, 200);
   assert.equal(tableau.body.data.cashVisible, false);
-  assert.equal(Number(tableau.body.data.encaisse), 7250, 'masquer le total ne supprime pas les reçus');
+  assert.equal(Number(tableau.body.data.encaisse), 7250, 'masquer le total ne supprime pas les reçus pour un rôle autorisé');
+  assert.equal(tableau.body.data.cashColor, '#123ABC');
+  assert.equal(tableau.body.data.cashSize, 'large');
+  assert.equal(tableau.body.data.cashStyle, 'italic');
+  const dashboardGerantApres = await gerant.get('/api/merchant/dashboard');
+  assert.equal(dashboardGerantApres.body.data.cashVisible, false);
+  assert.equal(dashboardGerantApres.body.data.encaisse, null, 'le rôle exclu ne reçoit pas le total dans la réponse API');
   const menu = await fetch(`${base}/api/public/qr/${codeQr}`);
   const menuData = await menu.json();
   assert.equal(menuData.data.venue.charte.quantityColor, '#123ABC');
+  assert.equal(menuData.data.venue.charte.quantitySize, 'large');
+  assert.equal(menuData.data.venue.charte.quantityStyle, 'italic');
 
   const refus = await marchand.put('/api/admin/settings', { values: { 'stock.quantity_color': '#111111' } });
   assert.equal(refus.status, 403, 'un marchand ne peut pas changer le réglage global du PDG');
