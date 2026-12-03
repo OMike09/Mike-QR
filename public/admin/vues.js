@@ -986,6 +986,7 @@ window.Vues = (() => {
     const peutBranding = Admin.etat.isAdmin || peut('settings.branding');
     const peutGeneral = Admin.etat.isAdmin || peut('settings.general');
     const peutStock = Admin.etat.isAdmin;
+    if (onglet === 'client' && peutBranding) return window.VueApparence.vue('client');
 
     const section = {
       apparence: peutBranding ? `
@@ -1184,7 +1185,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete"><h2>Paramètres de la plateforme</h2></div>
         <div class="onglets">
-          ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button>` : ''}
+          ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button><button type="button" data-onglet="client">Interface Client</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="dashboard" class="${onglet === 'dashboard' ? 'actif' : ''}">Tableau de bord marchand</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}

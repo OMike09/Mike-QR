@@ -92,6 +92,13 @@ window.VueApparence = (() => {
   function apercuHtml() {
     const { couleurs, formes } = valeursCourantes();
     const p = paletteDe(couleurs, formes);
+    if (choix === 'client') {
+      const taille = formes.taille_texte === 'grande' ? 20 : 18;
+      return `<article style="max-width:440px;background:${p.carte};color:${p.texte};border:${p.epaisseur} solid ${p.bord};border-radius:${p.rayonCarte};padding:16px;font-family:${p.police};font-size:${taille}px;overflow-wrap:anywhere">
+        <strong style="font-size:1.3em;color:${p.titre}">Menu de Démonstration</strong><p style="margin-bottom:4px"><strong>Poulet Braisé Maison</strong></p>
+        <p style="font-size:.9em;margin-top:0">Accompagnement au choix et sauce maison.</p><p style="color:${p.prix};font-weight:700">2 500 FCFA</p>
+        <span style="display:inline-block;padding:8px 12px;border-radius:${p.rayon};background:${p.accent};color:${p.surAccent}">Ajouter au panier</span></article>`;
+    }
     const carteFond = `${p.carte}; border:${p.epaisseur} solid ${p.bord}; border-radius:${p.rayonCarte}; box-shadow:${p.ombre}`;
     const bouton = `background:${p.accent}; color:${p.surAccent}; border-radius:${p.rayon}; padding:6px 12px; font-weight:650; font-size:12px; display:inline-block`;
     const secondaire = `background:transparent; color:${p.texte}; border:1px solid ${p.bord}; border-radius:${p.rayon}; padding:6px 12px; font-size:12px; display:inline-block`;
@@ -397,8 +404,8 @@ window.VueApparence = (() => {
     rendre();
   }
 
-  async function vue() {
-    choix = 'global';
+  async function vue(interfaceInitiale) {
+    choix = interfaceInitiale === 'client' ? 'client' : 'global';
     brouillon = { couleurs: {}, formes: {} };
     modifie = false;
     document.getElementById('zone').innerHTML = `

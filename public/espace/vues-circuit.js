@@ -17,7 +17,7 @@ window.VUES_CIRCUIT = (() => {
   const ETAPES = [
     { cle: 'nouvelle', titre: 'Nouvelles', sousTitre: 'À accepter', couleur: 'nouvelle' },
     { cle: 'acceptee', titre: 'Acceptées', sousTitre: 'En cours de service', couleur: 'acceptee' },
-    { cle: 'servie', titre: 'Servies', sousTitre: 'Aujourd’hui · total du jour', couleur: 'servie' },
+    { cle: 'servie', titre: 'Servi(es)', sousTitre: 'Aujourd’hui · total du jour', couleur: 'servie' },
   ];
 
   const heure = (valeur) => {
@@ -69,7 +69,7 @@ window.VUES_CIRCUIT = (() => {
       if (peut.annuler) gestes.push(`<button class="bouton discret" type="button" data-geste="annuler" data-id="${id}">Annuler</button>`);
     }
     if (vue === 'acceptee' && peut.servir) {
-      gestes.push(`<button class="bouton" type="button" data-geste="servir" data-id="${id}">Servie</button>`);
+      gestes.push(`<button class="bouton" type="button" data-geste="servir" data-id="${id}">Servir</button>`);
     }
     if (vue === 'acceptee' && peut.annuler) {
       gestes.push(`<button class="bouton discret" type="button" data-geste="annuler" data-id="${id}">Annuler</button>`);
@@ -159,7 +159,7 @@ window.VUES_CIRCUIT = (() => {
           <div>
             <div class="fil">${echapper((etat.etablissement && etat.etablissement.name) || '')}</div>
             <h1>Commandes</h1>
-            <p class="petit-texte">Le client scanne, choisit, envoie. Vous acceptez, puis vous marquez <strong>Servie</strong>.
+            <p class="petit-texte">Le client scanne, choisit, envoie. Vous acceptez, puis sélectionnez <strong>Servir</strong>.
             Aucun montant à ressaisir : tout vient du panier. Mise à jour automatique.</p>
           </div>
           <div class="actions-entete">

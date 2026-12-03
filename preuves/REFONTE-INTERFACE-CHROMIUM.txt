@@ -1,0 +1,3 @@
+320px : 18 et 20 px, carte sans débordement horizontal.
+390px : 18 et 20 px, carte sans débordement horizontal.
+1280px : 18 et 20 px, carte sans débordement horizontal.

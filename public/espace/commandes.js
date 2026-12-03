@@ -13,7 +13,7 @@ window.COMMANDES = (() => {
     ready: 'prete', served: 'servie', completed: 'terminee', refused: 'refusee', cancelled: 'annulee',
   };
   const LIBELLES_PAIEMENT = {
-    unpaid: 'En attente', partial: 'Partiellement payée', paid: 'Payée', refunded: 'Remboursée',
+    unpaid: 'Non encaissée', partial: 'Partiellement payée', paid: 'Payé(es)', refunded: 'Remboursée',
   };
   const LIBELLES_MOYEN = {
     cash: 'Espèces', mobile_money: 'Paiement mobile', card: 'Carte', transfer: 'Virement', other: 'Autre',
@@ -141,7 +141,7 @@ window.COMMANDES = (() => {
           <div class="sous">${commande.table_number !== null ? `TABLE ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'} · ${dateHeure(commande.served_at || commande.created_at)}</div>
         </div>
         <div class="pastilles"><span class="statut-commande servie"><span class="point"></span>${echapper(commande.statut_libelle)}</span>
-          <span class="statut-paiement paye">Payée</span></div>
+          <span class="statut-paiement paye">Payé(es)</span></div>
       </header>
       <div class="client-ligne"><strong>${echapper(commande.customer_name || 'Client non communiqué')}</strong></div>
       <ul class="articles-commande">${articles(commande)}</ul>

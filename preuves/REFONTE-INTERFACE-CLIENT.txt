@@ -1,0 +1,132 @@
+TAP version 13
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 1 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 357.305435
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 2 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.759922
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 3 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.5235
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 4 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 19.426165
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 5 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 10.132478
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 6 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 4.815141
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 7 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 11.441269
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 8 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 4.026896
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 9 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 2.160883
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 10 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 2.458746
+  ...
+# [http] POST /api/auth/login → 200 (339 ms) 9fe176baeae2e45b
+# [http] PUT /api/admin/apparence/marchand → 200 (21 ms) fcbe2f6acd3781de
+# [http] GET /api/public/settings → 200 (6 ms) 569da9cb00a95e25
+# Subtest: 25.1 — une surcharge ne touche QUE l’interface visée
+ok 11 - 25.1 — une surcharge ne touche QUE l’interface visée
+  ---
+  duration_ms: 1066.023159
+  ...
+# [http] GET /api/admin/apparence → 200 (7 ms) 7a9a79c858071950
+# [http] GET /api/admin/apparence → 200 (7 ms) 1b6f820d5028b97f
+# [http] GET /api/admin/apparence → 200 (8 ms) 66f6e354717f9808
+# Subtest: 25.2 — consulter l’apparence n’écrit rien (l’aperçu ne peut pas appliquer)
+ok 12 - 25.2 — consulter l’apparence n’écrit rien (l’aperçu ne peut pas appliquer)
+  ---
+  duration_ms: 39.989953
+  ...
+# [http] GET /api/admin/apparence → 200 (6 ms) 58cba6099a17cc3a
+# [http] GET /api/admin/apparence → 200 (6 ms) 6fa1ee80ce3e1656
+# Subtest: 25.3 — une couleur illisible est refusée AVANT d’être enregistrée
+ok 13 - 25.3 — une couleur illisible est refusée AVANT d’être enregistrée
+  ---
+  duration_ms: 23.320483
+  ...
+# Subtest: 25.4 — une valeur de forme inconnue est refusée
+ok 14 - 25.4 — une valeur de forme inconnue est refusée
+  ---
+  duration_ms: 16.597657
+  ...
+# [http] PUT /api/admin/apparence/global → 200 (13 ms) df53561c470b0ac5
+# [http] GET /api/public/settings → 200 (2 ms) 477ffdb475833683
+# Subtest: 25.5 — « toute l’application » écrit partout et efface les surcharges
+ok 15 - 25.5 — « toute l’application » écrit partout et efface les surcharges
+  ---
+  duration_ms: 18.418048
+  ...
+# [http] PUT /api/admin/apparence/equipe → 200 (7 ms) a295e22d3337c6b3
+# [http] GET /api/public/settings → 200 (1 ms) 718dfd091af76968
+# [http] DELETE /api/admin/apparence/equipe → 200 (5 ms) d3319f19db9c8e59
+# [http] GET /api/public/settings → 200 (2 ms) 40e8a516a3fd8a9c
+# Subtest: 25.6 — « rétablir » ramène une interface à la charte commune
+ok 16 - 25.6 — « rétablir » ramène une interface à la charte commune
+  ---
+  duration_ms: 21.860303
+  ...
+# [http] POST /api/auth/login → 200 (324 ms) c79274c992dcaedd
+# [http] GET /api/public/settings → 200 (1 ms) ea9981a7617b2506
+# Subtest: 25.7 — un marchand ne peut pas écraser les couleurs du PDG
+ok 17 - 25.7 — un marchand ne peut pas écraser les couleurs du PDG
+  ---
+  duration_ms: 665.168156
+  ...
+# [http] PUT /api/admin/apparence/administration → 200 (8 ms) d323ae6da2314f63
+# [http] GET /api/public/settings → 200 (1 ms) ce552e8ec850c8fe
+# [http] GET /api/public/settings → 200 (2 ms) 180f391948a30c71
+# Subtest: 25.8 — les formes choisies parviennent aux écrans
+ok 18 - 25.8 — les formes choisies parviennent aux écrans
+  ---
+  duration_ms: 14.58048
+  ...
+# [http] POST /api/auth/login → 200 (311 ms) bfb29cb27b0aede6
+# Subtest: 25.9 — un gestionnaire sans droit de personnalisation est refusé
+ok 19 - 25.9 — un gestionnaire sans droit de personnalisation est refusé
+  ---
+  duration_ms: 629.226581
+  ...
+# [http] PUT /api/admin/apparence/global → 200 (10 ms) 8141f63a006cdbe7
+# [http] GET /api/public/settings → 200 (1 ms) 14200625c7e42cb5
+# Subtest: 25.10 — l’apparence est réversible : retour à la charte commune, rien de perdu
+ok 20 - 25.10 — l’apparence est réversible : retour à la charte commune, rien de perdu
+  ---
+  duration_ms: 14.778716
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3206.494089

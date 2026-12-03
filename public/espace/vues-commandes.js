@@ -496,8 +496,8 @@ window.VUES_COMMANDES = (() => {
               <option value="refused">Refusée</option><option value="cancelled">Annulée</option></select></div>
           <div class="champ"><label for="h-paiement">Paiement</label>
             <select id="h-paiement"><option value="">Tous</option>
-              <option value="unpaid">En attente</option><option value="partial">Partiel</option>
-              <option value="paid">Payée</option><option value="refunded">Remboursée</option></select></div>
+              <option value="unpaid">Non encaissée</option><option value="partial">Partiel</option>
+              <option value="paid">Payé(es)</option><option value="refunded">Remboursée</option></select></div>
           <div class="champ"><label for="h-date">Date</label><input type="date" id="h-date"></div>
           <div class="champ"><label for="h-table">Table</label><input type="text" id="h-table" placeholder="Numéro ou nom" style="max-width:130px"></div>
           <button class="bouton" type="submit">Filtrer</button>
