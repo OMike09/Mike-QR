@@ -1,4 +1,4 @@
-/* Planification ciblée de maintenance. Les fenêtres produisent des avis, jamais un verrouillage. */
+/* Planification ciblée de maintenance. Avis et interruptions temporaires. */
 window.MaintenanceAdmin = (() => {
   'use strict';
   const { echapper, dateHeure, tableau, confirmer } = UI;
@@ -93,10 +93,20 @@ window.MaintenanceAdmin = (() => {
       <div class="bloc-entete"><h2>${item ? 'Modifier la fenêtre planifiée' : 'Planifier une maintenance'}</h2>
         ${item ? '<div class="a-droite"><button type="button" class="secondaire" id="annuler-edition">Annuler la modification</button></div>' : ''}
       </div>
-      <p class="aide">Option prudente : cette programmation affiche un avis aux personnes ciblées. Elle ne coupe ni les connexions ni les commandes et encaissements.</p>
+      <p class="aide">En mode bloquant, les comptes ciblés perdent temporairement l’accès aux opérations. Les gestionnaires de maintenance gardent un accès de secours.</p>
       <form class="formulaire" id="form-maintenance">
+        <label><input type="checkbox" name="blocking" ${item?.blocking ? 'checked' : ''}> Maintenance bloquante</label>
         <label class="champ"><span>Titre *</span><input name="title" required minlength="3" maxlength="160" value="${echapper(item?.title || '')}" placeholder="Ex. Mise à jour de la plateforme"></label>
         <label class="champ"><span>Message affiché aux personnes concernées *</span><textarea name="message" required minlength="5" maxlength="2000" rows="3" placeholder="Expliquez ce qui change et la durée prévue.">${echapper(item?.message || '')}</textarea></label>
+        <h3>3. Message de maintenance</h3>
+        <div class="duo">
+          <label class="champ"><span>Icône</span><select name="panelIcon">${[['🚧','Travaux'],['🛠️','Intervention'],['ℹ️','Information']].map(([icon, label]) => `<option value="${icon}" ${item?.panel?.icon === icon ? 'selected' : ''}>${icon} ${label}</option>`).join('')}</select></label>
+          <label class="champ"><span>Couleur</span><input type="color" name="panelColor" value="${echapper(item?.panel?.color || '#0c7668')}"></label>
+        </div>
+        <label class="champ"><span>Précision</span><input name="panelNote" maxlength="300" value="${echapper(item?.panel?.note || '')}"></label>
+        <label class="champ"><span>Logo (chemin d’une image du site)</span><input name="panelLogo" placeholder="/logo.png" value="${echapper(item?.panel?.logo?.startsWith('/') ? item.panel.logo : '')}"></label>
+        <label class="champ"><span>Téléverser un logo (100 ko max.)</span><input type="file" name="panelFile" accept="image/png,image/jpeg,image/webp"></label>
+        <button type="button" class="secondaire" id="apercu-maintenance">Aperçu</button>
         <div class="duo">
           <label class="champ"><span>Début *</span><input name="startsAt" type="datetime-local" required value="${dateChamp(item?.starts_at || debutDefaut)}"></label>
           <label class="champ"><span>Fin prévue *</span><input name="endsAt" type="datetime-local" required value="${dateChamp(item?.ends_at || finDefaut)}"></label>
@@ -126,7 +136,7 @@ window.MaintenanceAdmin = (() => {
       } },
       { titre: 'Actions', cle: 'id', classe: 'actions', rendu: (item) => `<div class="actions-maintenance">
         <button type="button" class="petit" data-ouvrir-maintenance="${echapper(item.id)}">Détails</button>
-        ${item.effective_status === 'scheduled' ? `<button type="button" class="petit" data-editer-maintenance="${echapper(item.id)}">Modifier</button>` : ''}
+        ${['scheduled','active'].includes(item.effective_status) ? `<button type="button" class="petit" data-editer-maintenance="${echapper(item.id)}">Modifier</button>` : ''}
         ${['scheduled','active'].includes(item.effective_status) ? `<button type="button" class="petit danger" data-annuler-maintenance="${echapper(item.id)}">Annuler</button>` : ''}
         ${item.effective_status === 'active' ? `<button type="button" class="petit" data-terminer-maintenance="${echapper(item.id)}">Terminer</button>` : ''}
       </div>` },
@@ -154,12 +164,13 @@ window.MaintenanceAdmin = (() => {
           <td>${echapper(exemption.reason || '—')}</td><td>${dateHeure(exemption.createdAt)}</td><td class="actions"><button type="button" class="petit danger" data-retirer-exemption="${echapper(exemption.userId)}">Retirer</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="aide">Aucune exemption nominative.</p>'}
       ${!['completed','cancelled'].includes(detail.status) ? `<form class="formulaire maintenance-exemption" id="form-exemption">
-        <h3>Ajouter une exemption</h3>
-        <label class="champ"><span>Compte autorisé à recevoir les avis *</span><select name="userId" required>
-          <option value="">Choisir un compte actif…</option>${options.users.map((user) => `<option value="${echapper(user.id)}">${echapper(user.display_name)}${user.username ? ` · ${echapper(user.username)}` : ''}${user.email ? ` · ${echapper(user.email)}` : ''}</option>`).join('')}
-        </select></label>
-        <label class="champ"><span>Motif (facultatif)</span><input name="reason" maxlength="500"></label>
-        <button type="submit" class="secondaire">Ajouter l’exemption</button>
+        <h3>2. Gestion des comptes</h3>
+        <p class="aide">Ces actions modifient uniquement les exemptions temporaires. Elles ne changent pas les sanctions du compte.</p>
+        <div class="duo"><label class="champ"><span>Rechercher</span><input type="search" name="q" placeholder="Nom ou identifiant"></label>
+        <label class="champ"><span>Rôle</span><select name="role"><option value="">Tous les rôles</option>${options.roles.map(r => `<option value="${echapper(r.code)}">${echapper(r.label)}</option>`).join('')}</select></label></div>
+        <div class="actions-maintenance"><button type="button" data-select-all>Sélectionner tous</button><button type="button" data-clear-all>Désélectionner tous</button></div>
+        <div style="max-height:320px;overflow:auto">${options.users.map(u => `<label data-account data-roles="${echapper((u.roles || []).join(' '))}" style="display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #ddd"><input type="checkbox" value="${echapper(u.id)}"><span>${echapper(u.display_name)} · ${echapper(u.username || u.email || '')}</span></label>`).join('')}</div>
+        <div class="actions-maintenance"><button type="submit" value="allow" class="principal">Autoriser sélectionnés</button><button type="submit" value="block" class="danger">Bloquer sélectionnés</button></div>
       </form>` : ''}
     </section>`;
   }
@@ -186,16 +197,38 @@ window.MaintenanceAdmin = (() => {
     const messageFlash = flash; flash = null;
     conteneur.innerHTML = `
       <div class="bloc">
-        <div class="bloc-entete"><h2>Maintenance planifiée</h2></div>
-        <p class="aide">Les avis sont ciblés par établissement, rôle ou fonction, avec exemptions nominatives et historique d’audit. Ils n’interrompent pas le service.</p>
+        <div class="bloc-entete"><h2>1. État de la plateforme</h2></div>
+        <p class="aide">Les fenêtres peuvent afficher un avis ou bloquer les comptes ciblés, avec exemptions nominatives et historique d’audit.</p>
         ${messageFlash ? `<div class="message visible ${messageFlash.type}" role="status">${echapper(messageFlash.text)}</div>` : ''}
+        <p role="status"><strong>${liste.some(w=>w.blocking && w.effective_status==='active')?'🔴 Maintenance bloquante activée':'🟢 Aucun blocage actif'}</strong></p>
         ${lignesMaintenance(liste)}
       </div>
       ${formulaire(itemEdition)}
       ${detailHtml(detail)}`;
     conteneur.removeAttribute('aria-busy');
 
+    let logo = itemEdition?.panel?.logo?.startsWith('data:') ? itemEdition.panel.logo : '';
+    const file = conteneur.querySelector('[name=panelFile]');
+    file.onchange = () => {
+      const selected = file.files[0]; if (!selected) return;
+      if (selected.size > 100000) { file.value=''; alert('Le logo doit faire 100 ko maximum.'); return; }
+      const reader = new FileReader(); reader.onload = () => { logo=reader.result; }; reader.readAsDataURL(selected);
+    };
     branchesCibles(conteneur);
+    conteneur.querySelector('#apercu-maintenance')?.addEventListener('click', (event) => {
+      const f = event.currentTarget.form.elements;
+      const d = document.createElement('dialog');
+      const h = document.createElement('h2');
+      h.textContent = `${f.panelIcon.value} ${f.title.value || 'Maintenance'}`;
+      d.style.borderTop = `6px solid ${f.panelColor.value}`;
+      const p = document.createElement('p'); p.textContent = f.message.value;
+      const note = document.createElement('p'); note.textContent = f.panelNote.value;
+      const close = document.createElement('button'); close.textContent = 'Fermer';
+      close.onclick = () => d.close(); d.onclose = () => d.remove();
+      const src=logo || f.panelLogo.value;
+      if (/^data:image\/(?:png|jpeg|webp);base64,|^\/(?!\/)[\w./-]+$/.test(src)) { const img=document.createElement('img'); img.src=src; img.alt=''; img.width=90; d.append(img); }
+      d.append(h, p, note, close); document.body.append(d); d.showModal();
+    });
     conteneur.querySelector('#annuler-edition')?.addEventListener('click', async () => { edition = null; await vue(); });
     conteneur.querySelector('#form-maintenance')?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -207,14 +240,15 @@ window.MaintenanceAdmin = (() => {
           value: ligne.querySelector('[data-cible-valeur]').value,
         }));
         const body = {
-          title: form.elements.title.value.trim(), message: form.elements.message.value.trim(),
+          panel: { icon: form.elements.panelIcon.value, color: form.elements.panelColor.value, note: form.elements.panelNote.value, logo: form.elements.panelLogo.value || logo },
+          blocking: form.elements.blocking.checked, title: form.elements.title.value.trim(), message: form.elements.message.value.trim(),
           startsAt: dateIso(form.elements.startsAt.value, 'début'), endsAt: dateIso(form.elements.endsAt.value, 'fin'), targets,
         };
         const saved = edition
           ? await API.patch(`/api/admin/maintenance/${encodeURIComponent(edition)}`, body)
           : await API.post('/api/admin/maintenance', body);
         selection = saved.id; edition = null;
-        flash = { type: 'succes', text: 'Fenêtre de maintenance enregistrée. Les avis ne bloqueront aucune fonction.' };
+        flash = { type: 'succes', text: 'Fenêtre de maintenance enregistrée.' };
         await vue();
       } catch (error) {
         flash = { type: 'erreur', text: error.message };
@@ -231,7 +265,7 @@ window.MaintenanceAdmin = (() => {
       conteneur.querySelector('#form-maintenance')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
     conteneur.querySelectorAll('[data-annuler-maintenance]').forEach((button) => button.addEventListener('click', async () => {
-      const oui = await confirmer({ titre: 'Annuler cette maintenance ?', texte: 'L’avis ne sera plus diffusé. Cette action sera inscrite dans le journal d’audit.', libelle: 'Annuler la fenêtre' });
+      const oui = await confirmer({ titre: 'Annuler cette maintenance ?', texte: 'L’avis et le blocage seront désactivés. Cette action sera inscrite dans le journal d’audit.', libelle: 'Annuler la fenêtre' });
       if (!oui) return;
       try {
         await API.post(`/api/admin/maintenance/${encodeURIComponent(button.dataset.annulerMaintenance)}/cancel`, {});
@@ -239,7 +273,7 @@ window.MaintenanceAdmin = (() => {
       } catch (error) { flash = { type: 'erreur', text: error.message }; await vue(); }
     }));
     conteneur.querySelectorAll('[data-terminer-maintenance]').forEach((button) => button.addEventListener('click', async () => {
-      const oui = await confirmer({ titre: 'Terminer cette maintenance ?', texte: 'L’avis cessera immédiatement d’être diffusé.', libelle: 'Terminer', danger: false });
+      const oui = await confirmer({ titre: 'Terminer cette maintenance ?', texte: 'L’avis et le blocage prendront fin immédiatement.', libelle: 'Terminer', danger: false });
       if (!oui) return;
       try {
         await API.post(`/api/admin/maintenance/${encodeURIComponent(button.dataset.terminerMaintenance)}/complete`, {});
@@ -247,16 +281,37 @@ window.MaintenanceAdmin = (() => {
       } catch (error) { flash = { type: 'erreur', text: error.message }; await vue(); }
     }));
     conteneur.querySelector('#fermer-detail-maintenance')?.addEventListener('click', async () => { selection = null; await vue(); });
-    conteneur.querySelector('#form-exemption')?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget; const button = form.querySelector('button[type="submit"]'); button.disabled = true;
-      try {
-        await API.post(`/api/admin/maintenance/${encodeURIComponent(selection)}/exemptions`, {
-          userId: form.elements.userId.value, reason: form.elements.reason.value.trim(),
-        });
-        flash = { type: 'succes', text: 'Exemption ajoutée.' }; await vue();
-      } catch (error) { flash = { type: 'erreur', text: error.message }; button.disabled = false; await vue(); }
-    });
+    const group = conteneur.querySelector('#form-exemption');
+    if (group) {
+      const rows = [...group.querySelectorAll('[data-account]')];
+      const filter = () => rows.forEach(r => {
+        r.hidden = !r.textContent.toLowerCase().includes(group.elements.q.value.toLowerCase().trim()) ||
+          (!!group.elements.role.value && !r.dataset.roles.split(' ').includes(group.elements.role.value));
+        r.style.display = r.hidden ? 'none' : 'flex';
+        if (r.hidden) r.querySelector('input').checked = false;
+      });
+      group.addEventListener('input', filter);
+      group.querySelector('[data-select-all]').onclick = () => rows.filter(r=>!r.hidden).forEach(r=>r.querySelector('input').checked=true);
+      group.querySelector('[data-clear-all]').onclick = () => rows.forEach(r=>r.querySelector('input').checked=false);
+      group.addEventListener('submit', async event => {
+        event.preventDefault(); const ids=rows.map(r=>r.querySelector('input')).filter(i=>i.checked).map(i=>i.value);
+        if (!ids.length) return;
+        const allow=event.submitter.value==='allow';
+        if (!await confirmer({titre:allow?'Autoriser les comptes ?':'Retirer les exemptions ?',texte:`${ids.length} compte(s) sélectionné(s).`,libelle:'Confirmer'})) return;
+        group.querySelectorAll('button').forEach(b=>b.disabled=true);
+        const base=`/api/admin/maintenance/${encodeURIComponent(selection)}/exemptions`;
+        let changed=0;
+        try {
+          for(const userId of ids) {
+            if(allow) await API.post(base,{userId});
+            else if(detail.exemptions.some(e=>e.userId===userId)) await API.del(`${base}/${encodeURIComponent(userId)}`);
+            changed++;
+          }
+          flash={type:'succes',text:`${changed} compte(s) traité(s).`};
+        } catch(error) { flash={type:'erreur',text:`${changed}/${ids.length} traités. ${error.message}`}; }
+        await vue();
+      });
+    }
     conteneur.querySelectorAll('[data-retirer-exemption]').forEach((button) => button.addEventListener('click', async () => {
       try {
         await API.del(`/api/admin/maintenance/${encodeURIComponent(selection)}/exemptions/${encodeURIComponent(button.dataset.retirerExemption)}`);

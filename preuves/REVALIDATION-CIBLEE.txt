@@ -1,0 +1,162 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 302.900029
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 299.248427
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 96.183291
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 12.335171
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 531.776003
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 175.973519
+  ...
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 7 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 231.114628
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 8 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.55637
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 9 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.446745
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 10 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 21.162406
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 11 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 9.303028
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 12 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 3.350563
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 13 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 14.592412
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 14 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 3.176926
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 15 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 2.919784
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 16 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 3.29406
+  ...
+# [http] POST /api/auth/login → 200 (335 ms) 3186636ca1af6a9b
+# [http] POST /api/auth/login → 200 (341 ms) 41731b4f17cb5e9f
+# [http] POST /api/auth/login → 200 (331 ms) 74bd9a2313fd765b
+# [http] GET /api/admin/maintenance → 200 (5 ms) 743ec3b6bb722b0a
+# [http] GET /api/admin/maintenance/options → 200 (11 ms) bb67ea12e959a3cf
+# Subtest: 40.1 — administration protégée, options réelles et routes statiques non confondues avec un ID
+ok 17 - 40.1 — administration protégée, options réelles et routes statiques non confondues avec un ID
+  ---
+  duration_ms: 2337.250716
+  ...
+# [http] POST /api/admin/maintenance → 201 (14 ms) 492befaca779f79a
+# [http] GET /api/maintenance/current → 200 (5 ms) fadbaeaab00d6a0e
+# [http] GET /api/maintenance/current → 200 (5 ms) 0e9393f47294c97c
+# [http] GET /api/auth/me → 200 (6 ms) a85b810e37387065
+# [http] POST /api/admin/maintenance/f205a0a7-e939-4a3b-8fdd-16fe9863b302/exemptions → 200 (9 ms) 714e243ee92d3af2
+# [http] GET /api/maintenance/current → 200 (4 ms) 33d93f07c5e7bcba
+# [http] DELETE /api/admin/maintenance/f205a0a7-e939-4a3b-8fdd-16fe9863b302/exemptions/47095b3a-fc39-440a-8ca3-708040272c2b → 200 (7 ms) 6ee085b6ecc3a0d8
+# [http] GET /api/maintenance/current → 200 (5 ms) a450ec9763ceed30
+# [http] POST /api/admin/maintenance/f205a0a7-e939-4a3b-8fdd-16fe9863b302/complete → 200 (7 ms) 3faaacc470285972
+# [http] GET /api/maintenance/current → 200 (4 ms) d3198ce5f369ba47
+# Subtest: 40.2 — une fenêtre active publie un avis ciblé, sans bloquer les autres comptes
+ok 18 - 40.2 — une fenêtre active publie un avis ciblé, sans bloquer les autres comptes
+  ---
+  duration_ms: 83.875281
+  ...
+# [http] POST /api/admin/maintenance → 201 (6 ms) 84c21cccb0fa813d
+# [http] GET /api/admin/maintenance/15100a41-f3ec-4e16-948a-ee488172247e → 200 (4 ms) 5d0c713fe7e9a750
+# [http] PATCH /api/admin/maintenance/15100a41-f3ec-4e16-948a-ee488172247e → 200 (10 ms) 2135fc7e4e2c805c
+# [http] GET /api/maintenance/current → 200 (5 ms) 5d46fc297c3e4739
+# [http] POST /api/admin/maintenance/15100a41-f3ec-4e16-948a-ee488172247e/cancel → 200 (15 ms) 88c36ae2f4ab9dbd
+# Subtest: 40.3 — les fenêtres futures se modifient, les cibles établissement/fonction et les dates sont validées
+ok 19 - 40.3 — les fenêtres futures se modifient, les cibles établissement/fonction et les dates sont validées
+  ---
+  duration_ms: 64.527907
+  ...
+# [http] POST /api/admin/maintenance → 201 (6 ms) da946a9aed26b958
+# Subtest: 40.4 — le ciblage par établissement et la trace d’audit sont appliqués côté service et base
+ok 20 - 40.4 — le ciblage par établissement et la trace d’audit sont appliqués côté service et base
+  ---
+  duration_ms: 11.669858
+  ...
+# [http] POST /api/admin/maintenance → 201 (6 ms) ea6c4a904912cefe
+# [http] GET /api/maintenance/current → 200 (3 ms) d71af582092cb6f3
+# [http] GET /api/maintenance/current → 200 (4 ms) ab9c4900dd51a113
+# Subtest: 40.5 — une cible fonctionnelle n’est annoncée qu’à la fonction demandée
+ok 21 - 40.5 — une cible fonctionnelle n’est annoncée qu’à la fonction demandée
+  ---
+  duration_ms: 19.406152
+  ...
+# [http] POST /api/admin/maintenance → 201 (6 ms) 6d4b49a8b436e834
+# [http] GET /api/maintenance/current → 200 (3 ms) 076dc1a5b5a4c418
+# [erreur] GET /api/admin/maintenance  MAINTENANCE_ACTIVE Information de maintenance pour les utilisateurs.      at /home/user/mikedigital/src/server.js:178:19
+# [http] GET /api/admin/maintenance → 200 (4 ms) c192a52d1dd575eb
+# [http] POST /api/admin/maintenance/76d458f3-df01-4ffd-8b17-6e29bc19f82f/complete → 200 (6 ms) 3362b87739223579
+# Subtest: 40.6 — le blocage refuse les API et la fermeture restaure une session existante
+ok 22 - 40.6 — le blocage refuse les API et la fermeture restaure une session existante
+  ---
+  duration_ms: 38.534818
+  ...
+# [http] PUT /api/admin/ticker → 200 (4 ms) b6fe354ae5ebc7cc
+# [http] GET /api/public/ticker → 200 (1 ms) a4d3f2578af2e2d9
+# [http] PUT /api/admin/ticker → 200 (4 ms) 5210e87ad7342ae7
+# [http] GET /api/public/ticker → 200 (1 ms) 64c1746b8a35085d
+# [http] PUT /api/admin/ticker → 200 (3 ms) ca46da2cdd189e79
+# [http] GET /api/public/ticker → 200 (1 ms) 392dd99c8e4c3380
+# [http] PUT /api/admin/ticker → 200 (4 ms) 63b1708cf22189dd
+# [http] GET /api/admin/ticker → 200 (3 ms) dd632cab16ccbdda
+# Subtest: 40.7 — bande publique : brouillon privé, planification, publication, suspension, restauration
+ok 23 - 40.7 — bande publique : brouillon privé, planification, publication, suspension, restauration
+  ---
+  duration_ms: 33.786432
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4650.91946

@@ -704,6 +704,7 @@ window.Vues = (() => {
     const lieux = Array.isArray(etablissements) ? etablissements : (etablissements?.data || []);
 
     zone().innerHTML = `
+      <section class="bloc" id="gestion-ticker"></section>
       <div class="bloc">
         <div class="bloc-entete"><h2>Annonces</h2>
           <div class="a-droite"><button type="button" class="principal" id="nouvelle-annonce">+ Nouvelle annonce</button></div>
@@ -745,6 +746,7 @@ window.Vues = (() => {
       </div>
       <div id="panneau-annonce"></div>`;
 
+    window.TickerAdmin?.mount(document.getElementById('gestion-ticker'));
     document.getElementById('nouvelle-annonce').onclick = () => formulaireAnnonce(null, lieux, campagnesListe);
     zone().querySelectorAll('[data-annonce]').forEach((bouton) => {
       bouton.addEventListener('click', () => formulaireAnnonce(bouton.dataset.annonce, lieux, campagnesListe));

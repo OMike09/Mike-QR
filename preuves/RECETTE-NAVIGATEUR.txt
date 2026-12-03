@@ -1,0 +1,49 @@
+[http] POST /api/auth/login → 200 (320 ms) b6c59f003a1b6258
+[http] POST /api/auth/login → 200 (309 ms) 1f21d449714e3372
+[http] GET /api/public/settings → 200 (36 ms) d50402be565e72a5
+[http] GET /api/public/settings → 200 (41 ms) a6ff413974157cf8
+[http] GET /api/auth/me → 200 (5 ms) 1c90f40ab9394028
+[http] GET /api/public/settings → 200 (5 ms) 84a31c1fffdbd2b5
+[http] GET /api/maintenance/current → 200 (15 ms) efbedd7a6b5ea687
+[http] GET /api/admin/announcements → 200 (19 ms) 2fbc1cb3ef86d07d
+[http] GET /api/manager/me → 200 (27 ms) 6185132200a149a5
+[http] GET /api/admin/announcement-venues → 200 (31 ms) f4ae8ceb74ced784
+[http] GET /api/admin/announcement-campaigns → 200 (33 ms) de50c0b53d55e058
+[http] GET /api/admin/ticker → 200 (4 ms) bee6fadfd11508f9
+[http] PUT /api/admin/ticker → 200 (7 ms) 00ce4df20ef869ea
+[http] GET /api/admin/ticker → 200 (4 ms) 1b8dcb364c026c81
+[http] GET /api/public/ticker → 200 (4 ms) a0d9d934fdbb109c
+[http] GET /api/public/settings → 200 (7 ms) 3c71c85109583b56
+[http] GET /api/health → 200 (11 ms) fc32804d4d509d79
+[http] GET /api/public/settings → 200 (11 ms) 405585e2c4f5eadc
+[http] PUT /api/admin/ticker → 200 (10 ms) 13e5f7a4f592f3d3
+[http] GET /api/admin/ticker → 200 (14 ms) ccdfd4eec2d12fbe
+[http] GET /api/public/settings → 200 (5 ms) 52d670f04c84885b
+[http] GET /api/public/ticker → 200 (2 ms) 13ad53a1f111130f
+[http] GET /api/health → 200 (6 ms) f3f77cf80e18d06d
+[http] GET /api/public/settings → 200 (7 ms) c7d77140420298bf
+[http] GET /api/public/settings → 200 (17 ms) bd9c0a4b72f19e2e
+[http] GET /api/merchant/state → 200 (19 ms) e1809b86035072c7
+[http] GET /api/merchant/me → 200 (9 ms) 26d8ee74baf1d380
+[http] POST /api/admin/maintenance → 201 (13 ms) 92a0ea5dd4a1e19f
+[erreur] GET /api/public/settings  MAINTENANCE_ACTIVE Travaux en cours      at /home/user/mikedigital/src/server.js:178:19
+[http] GET /api/maintenance/current → 200 (5 ms) 63f7a146b45cac9a
+[erreur] GET /api/admin/maintenance  MAINTENANCE_ACTIVE Travaux en cours      at /home/user/mikedigital/src/server.js:178:19
+[http] GET /api/maintenance/current → 200 (10 ms) fc79f8bcaf867a46
+[http] GET /api/admin/maintenance → 200 (9 ms) 8d39da8f24923d7a
+[http] GET /api/admin/maintenance/options → 200 (10 ms) e3590e3696cbd412
+[http] GET /api/admin/maintenance/options → 200 (6 ms) 5a8af15975577c39
+[http] GET /api/admin/maintenance → 200 (9 ms) 442dee862dc71fbe
+[http] GET /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79 → 200 (4 ms) a8e35246ee1fa62d
+[http] POST /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79/exemptions → 200 (9 ms) 7c53bac11ce0ed56
+[http] GET /api/admin/maintenance → 200 (5 ms) 4e86e0f8efec9564
+[http] GET /api/admin/maintenance/options → 200 (8 ms) 2f826091ec528d1b
+[http] GET /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79 → 200 (4 ms) 6c5b22530453126c
+[http] DELETE /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79/exemptions/682d1162-5162-4c25-aa5a-bcc2a40d9ac4 → 200 (12 ms) 300bbd85666a6324
+[erreur] GET /api/admin/maintenance  MAINTENANCE_ACTIVE Travaux en cours      at /home/user/mikedigital/src/server.js:178:19
+[http] GET /api/admin/maintenance → 200 (12 ms) d33bda5321ca317e
+[http] GET /api/admin/maintenance/options → 200 (14 ms) 3f8d224cd0163d51
+[http] POST /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79/complete → 200 (13 ms) 3ced291b825334c4
+[http] GET /api/admin/maintenance/4c0ef0d4-7a51-42d6-bd23-7974bd3cfb79 → 200 (6 ms) d7ccffd33312980f
+[http] GET /api/maintenance/current → 200 (7 ms) ede12d1c1b03420a
+Chromium bureau / mobile émulé : publication administrateur, affichage public, suspension, blocage serveur, exemptions groupées, panneau et reprise vérifiés avec API réelle.

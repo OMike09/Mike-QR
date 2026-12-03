@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v18';
+const VERSION = 'md-v20';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -40,7 +40,7 @@ const PRECACHE = [
   '/espace/consignation.js', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
-  '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
+  '/ticker.js', '/admin/ticker.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {
