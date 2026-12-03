@@ -186,3 +186,34 @@ test.after(async () => {
   try { await server?.close(); } catch (_) { /* déjà fermé */ }
   try { await pool?.end(); } catch (_) { /* déjà fermé */ }
 });
+
+test('40.6 — le blocage refuse les API et la fermeture restaure une session existante', async () => {
+  const window = await creerMaintenance({ title: 'Blocage de test', ...plage(-1),
+    blocking: true, targets: [{ type: 'all' }] });
+  const notice = await manager.get('/api/maintenance/current');
+  assert.equal(notice.body.data.blocking, true);
+  const refused = await manager.get('/api/admin/maintenance');
+  assert.equal(refused.status, 503);
+  assert.equal(refused.body.code, 'MAINTENANCE_ACTIVE');
+  assert.equal((await admin.get('/api/admin/maintenance')).status, 200);
+  assert.equal((await admin.post(`/api/admin/maintenance/${window.id}/complete`, {})).status, 200);
+  assert.equal((await manager.get('/api/admin/maintenance')).status, 403);
+});
+
+test('40.7 — bande publique : brouillon privé, planification, publication, suspension, restauration', async () => {
+  const pub = client(base);
+  assert.equal((await pub.get('/api/admin/ticker')).status, 401);
+  const config = { enabled: true, messages: [{ message: 'Visible', priority: 3 }, { message: 'Futur', start: '2099-01-01' }] };
+  async function change(action, index) {
+    const r = await fetch(`${base}/api/admin/ticker`, {method:'PUT', headers:{'Content-Type':'application/json',Cookie:admin.cookie}, body:JSON.stringify({ action,index,config })});
+    assert.equal(r.status,200,await r.text());
+  }
+  await change('save');
+  assert.equal((await pub.get('/api/public/ticker')).body.data,null);
+  await change('publish');
+  assert.deepEqual((await pub.get('/api/public/ticker')).body.data.messages.map(m=>m.message),['Visible']);
+  await change('pause');
+  assert.equal((await pub.get('/api/public/ticker')).body.data,null);
+  await change('restore',0);
+  assert.equal((await admin.get('/api/admin/ticker')).body.data.draft.messages.length,2);
+});

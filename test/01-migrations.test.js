@@ -82,7 +82,7 @@ test('01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer 
        VALUES ('Annonce existante','Conserver ce texte','merchants','published',$1,now()) RETURNING id`, [ownerId])).rows[0];
 
     const upgrade = await migrate(pool);
-    assert.deepEqual(upgrade.applied, ['030_modules_manquants.sql', '031_receptions_approvisionnement.sql', '032_consignment_integrity.sql', '033_consignment_customer_codes.sql']);
+    assert.deepEqual(upgrade.applied, ['030_modules_manquants.sql', '031_receptions_approvisionnement.sql', '032_consignment_integrity.sql', '033_consignment_customer_codes.sql', '034_maintenance_blocking.sql', '035_maintenance_panel.sql', '036_ticker.sql']);
     const preserved = await pool.query(
       `SELECT v.name,v.max_merchants,a.body,a.audience,a.placement,a.max_impressions
          FROM venues v CROSS JOIN announcements a WHERE v.id=$1 AND a.id=$2`, [venue.id, announcement.id]);
