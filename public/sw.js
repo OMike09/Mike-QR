@@ -14,26 +14,33 @@
 // VERSION DU CACHE : à incrémenter à chaque livraison de fichiers statiques. Sans cela, un
 // navigateur déjà venu continue de servir les anciens CSS et JS depuis son cache : le correctif
 // est en ligne mais invisible. (Constaté lors de la 6.5 : « je ne vois pas de changement ».)
-// md-v9 ajoute le flux temps réel des demandes et son badge à l'interface d'administration.
-const VERSION = 'md-v9';
+// md-v9 ajoutait le flux temps réel des demandes; md-v10 ajoute les annonces Marchand;
+// md-v11 ajoute l'assistance d'installation PWA; md-v12 actualise l’administration des quotas,
+// l’attribution des tables et le style global des quantités du menu QR; md-v13 applique les
+// réglages de caisse; md-v14 ajoute achats/réserve; md-v15 ajoute l'écran de consignation;
+// md-v16 ajoute les codes client et la maintenance ciblée;
+// md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
+// md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
+const VERSION = 'md-v18';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
-  '/', '/styles.css', '/app.js', '/offline.html', '/manifest.webmanifest',
+  '/', '/styles.css', '/app.js', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
   '/icons/icone-192.png', '/icons/icone-512.png', '/icons/icone.svg', '/icons/apple-touch-icon.png',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
-  '/equipe/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
+  '/equipe/', '/espace/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
   '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
   '/espace/equipe.js', '/espace/app.js',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
   '/espace/circuit.js', '/espace/vues-circuit.js',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
-  '/qr-code.js', '/espace/qr.js', '/espace/stocks.js',
+  '/qr-code.js', '/espace/qr.js', '/espace/stocks.js', '/espace/approvisionnement.js',
+  '/espace/consignation.js', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
-  '/admin/comptes.js', '/admin/apparence.js', '/admin/app.js', '/familles.js', '/palette.css',
+  '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {

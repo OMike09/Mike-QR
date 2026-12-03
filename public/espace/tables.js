@@ -10,7 +10,7 @@ window.TABLES = (() => {
   'use strict';
 
   const { echapper, fcfa, dateHeure, message, chargement, vide, modale, demanderMotif, copier } = UI;
-  let etatLocal = { venueId: null, tables: [], stats: null };
+  let etatLocal = { venueId: null, tables: [], stats: null, mesTables: false };
 
   const STATUT_TABLE = {
     disponible: { libelle: 'Disponible', classe: 'disponible', couleur: '#12805c' },
@@ -34,9 +34,9 @@ window.TABLES = (() => {
   }
 
   // ---------------------------------------------------------------- lecture
-  async function charger(venueId) {
+  async function charger(venueId, mine = etatLocal.mesTables) {
     etatLocal.venueId = venueId;
-    const tables = await API.get(`${base(venueId)}/tables`);
+    const tables = await API.get(`${base(venueId)}/tables${mine ? '?mine=1' : ''}`);
     etatLocal.tables = tables;
     return tables;
   }
@@ -63,6 +63,9 @@ window.TABLES = (() => {
     const qrActif = Boolean(table.public_code && table.qr_active);
     const peutGerer = Boolean(permis.gererTables);
     const peutQr = Boolean(permis.qr);
+    const attribution = table.assigned_user_name
+      ? `<p class="attribution-table"><strong>Serveur :</strong> ${echapper(table.assigned_user_name)}${table.assigned_role ? ` · ${table.assigned_role === 'waitress' ? 'Serveuse' : 'Serveur'}` : ''}</p>`
+      : '<p class="attribution-table attribution-table--vide">Aucun serveur attribué</p>';
     const detailOccupation = table.statut === 'occupee'
       ? `<dl class="detail-table">
            <div><dt>Client</dt><dd>${table.customer_name ? echapper(table.customer_name) : 'Non communiqué'}</dd></div>
@@ -88,6 +91,7 @@ window.TABLES = (() => {
             <span class="point" aria-hidden="true"></span>${echapper(statut.libelle)}
           </div>
         </header>
+        ${attribution}
         ${detailOccupation}
         <div class="ligne-qr">
           ${qrActif && peutQr
@@ -107,13 +111,15 @@ window.TABLES = (() => {
       ? `<button class="bouton secondaire petit" type="button" data-action="occuper">Marquer occupée</button>`
       : ''}
           ${peutQr ? `<button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>` : ''}
-          ${peutGerer ? `<details class="menu-plus">
+          ${(permis.attribuerTables || permis.stats || peutGerer) ? `<details class="menu-plus">
             <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(nomTable(table))}">Plus ▾</summary>
             <div class="menu-plus-liste">
-              <button type="button" data-action="stats">Statistiques de scans</button>
-              <button type="button" data-action="modifier">Modifier la table</button>
+              ${permis.attribuerTables ? `<button type="button" data-action="assigner">${table.assigned_user_id ? 'Changer le serveur' : 'Attribuer un serveur'}</button>
+              <button type="button" data-action="historique-attributions">Historique des affectations</button>` : ''}
+              ${permis.stats ? '<button type="button" data-action="stats">Statistiques de scans</button>' : ''}
+              ${peutGerer ? `<button type="button" data-action="modifier">Modifier la table</button>
               <button type="button" data-action="basculer">${table.is_active ? 'Désactiver' : 'Réactiver'}</button>
-              <button type="button" data-action="archiver" class="danger-texte">Archiver</button>
+              <button type="button" data-action="archiver" class="danger-texte">Archiver</button>` : ''}
             </div>
           </details>` : ''}
         </div>
@@ -137,6 +143,7 @@ window.TABLES = (() => {
 
   function barreOutils(tables, venueId, permis = {}) {
     const actions = [];
+    actions.push(`<button class="bouton discret" type="button" id="filtrer-mes-tables">${etatLocal.mesTables ? 'Afficher toutes les tables' : 'Afficher mes tables'}</button>`);
     if (permis.gererTables) actions.push('<button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>');
     if (permis.qr) {
       actions.push(`<a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
@@ -158,9 +165,13 @@ window.TABLES = (() => {
     if (!zone) return;
     zone.innerHTML = tables.length
       ? tables.map((table) => carteTable(table, venueId, permis)).join('')
-      : vide({ titre: 'Aucune table pour le moment',
-        texte: 'Créez votre première table : un QR code lui sera associé pour que vos clients accèdent au menu.',
-        action: '<button class="bouton" type="button" id="ajouter-table-vide">+ Ajouter une table</button>' });
+      : vide({
+        titre: etatLocal.mesTables ? 'Aucune table ne vous est attribuée' : 'Aucune table pour le moment',
+        texte: etatLocal.mesTables
+          ? 'Demandez au responsable de l’établissement de vous attribuer une table.'
+          : 'Créez votre première table : un QR code lui sera associé pour que vos clients accèdent au menu.',
+        action: permis.gererTables ? '<button class="bouton" type="button" id="ajouter-table-vide">+ Ajouter une table</button>' : '',
+      });
     const resumeZone = conteneur.querySelector('#resume-tables');
     if (resumeZone) resumeZone.innerHTML = resume(tables);
     // Vignette de QR indisponible : on la masque sans attribut inline (la CSP l'interdit et le
@@ -186,6 +197,8 @@ window.TABLES = (() => {
         if (nom === 'occuper') return occuper(table, conteneur);
         if (nom === 'qr') return ouvrirQr(table, conteneur);
         if (nom === 'stats') return ouvrirStatsTable(table);
+        if (nom === 'assigner') return assigner(table, conteneur);
+        if (nom === 'historique-attributions') return historiqueAttributions(table);
         if (nom === 'modifier') return modifier(table, conteneur);
         if (nom === 'basculer') return basculer(table, conteneur);
         if (nom === 'archiver') return archiver(table, conteneur);
@@ -204,6 +217,52 @@ window.TABLES = (() => {
         });
       });
     });
+  }
+
+  async function assigner(table, conteneur) {
+    const { serveurs = [] } = await API.get(`${base(etatLocal.venueId)}/table-assignments/options`);
+    if (!serveurs.length) {
+      message('Aucun serveur actif n’est disponible dans cet établissement. Ajoutez ou réactivez un serveur avant l’attribution.', 'info');
+      return;
+    }
+    const options = serveurs.map((s) => `<option value="${echapper(s.id)}" ${String(s.id) === String(table.assigned_user_id) ? 'selected' : ''}>${echapper(s.display_name)}${s.employee_code ? ` · ${echapper(s.employee_code)}` : ''}</option>`).join('');
+    const actions = [
+      { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+      ...(table.assigned_user_id ? [{ cle: 'retirer', libelle: 'Retirer l’attribution', classe: 'danger', auClic: async ({ fermer }) => {
+        try {
+          await API.del(`${base(etatLocal.venueId)}/tables/${table.id}/assignment`, { note: 'Retirée depuis Mes tables' });
+          fermer(); message(`Attribution retirée de ${nomTable(table)}.`, 'succes'); await recharger(conteneur);
+        } catch (erreur) { message(erreur.message, 'erreur'); }
+      } }] : []),
+      { cle: 'enregistrer', libelle: 'Enregistrer l’attribution', auClic: async ({ dialogue, fermer }) => {
+        const userId = dialogue.querySelector('#serveur-attribue').value;
+        if (!userId) { dialogue.querySelector('#erreur-attribution').textContent = 'Choisissez un serveur.'; return; }
+        try {
+          await API.put(`${base(etatLocal.venueId)}/tables/${table.id}/assignment`, {
+            userId, note: dialogue.querySelector('#note-attribution').value,
+          });
+          fermer(); message(`${nomTable(table)} attribuée à ${dialogue.querySelector('#serveur-attribue').selectedOptions[0].textContent}.`, 'succes');
+          await recharger(conteneur);
+        } catch (erreur) { dialogue.querySelector('#erreur-attribution').textContent = erreur.message; }
+      } },
+    ];
+    modale({
+      titre: `Attribuer ${nomTable(table)}`,
+      corps: `<p>Une table ne peut avoir qu’un serveur responsable actif à la fois. Les attributions précédentes restent dans l’historique.</p>
+        <div class="champ"><label for="serveur-attribue">Serveur / serveuse</label><select id="serveur-attribue" required>${options}</select></div>
+        <div class="champ"><label for="note-attribution">Note (facultative)</label><input id="note-attribution" maxlength="300" type="text" placeholder="Ex. : terrasse ou service du soir"></div>
+        <p id="erreur-attribution" class="erreur-champ" role="alert"></p>`,
+      actions,
+    });
+  }
+
+  async function historiqueAttributions(table) {
+    const lignes = await API.get(`${base(etatLocal.venueId)}/tables/${table.id}/assignment-history`);
+    const corps = lignes.length ? `<div class="tableau-defilant"><table class="tableau"><thead><tr><th>Serveur</th><th>Attribuée</th><th>Clôturée</th><th>Note</th></tr></thead><tbody>
+      ${lignes.map((l) => `<tr><td>${echapper(l.display_name)}${l.role_code ? ` · ${l.role_code === 'waitress' ? 'Serveuse' : 'Serveur'}` : ''}</td><td>${dateHeure(l.started_at)}</td><td>${l.ended_at ? dateHeure(l.ended_at) : 'En cours'}</td><td>${echapper(l.note || '—')}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="petit-texte">Aucune attribution enregistrée.</p>';
+    modale({ titre: `Historique — ${nomTable(table)}`, corps,
+      actions: [{ cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() }] });
   }
 
   /** Confirmation simple, sans confirm() natif : le texte est explicite et le bouton nommé. */
@@ -557,7 +616,11 @@ window.TABLES = (() => {
       return;
     }
     conteneur.innerHTML = chargement('Chargement de vos tables…');
-    const [tables, permis] = await Promise.all([charger(etablissement.id), droits()]);
+    const permis = await droits();
+    if (etatLocal.venueId !== etablissement.id) {
+      etatLocal.mesTables = (window.APP?.etat?.compte?.espace === 'personnel');
+    }
+    const tables = await charger(etablissement.id, etatLocal.mesTables);
     const peutGerer = Boolean(permis.gererTables);
     conteneur.innerHTML = `
       <div class="entete-page">
@@ -577,6 +640,15 @@ window.TABLES = (() => {
         ${permis.qr ? ` · <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>` : ''}
       </p>`;
     afficherListe(conteneur, tables, permis);
+    conteneur.querySelector('#filtrer-mes-tables')?.addEventListener('click', async () => {
+      etatLocal.mesTables = !etatLocal.mesTables;
+      try {
+        const liste = await charger(etablissement.id, etatLocal.mesTables);
+        afficherListe(conteneur, liste, permis);
+        const bouton = conteneur.querySelector('#filtrer-mes-tables');
+        if (bouton) bouton.textContent = etatLocal.mesTables ? 'Afficher toutes les tables' : 'Afficher mes tables';
+      } catch (erreur) { message(erreur.message, 'erreur'); }
+    });
     conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelectorAll('[data-sans-qr]').forEach((lien) => {

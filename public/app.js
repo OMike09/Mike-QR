@@ -110,21 +110,7 @@
     }
   });
 
-  // ---------------------------------------------------------------- installation (PWA)
-  let inviteInstallation = null;
-  window.addEventListener('beforeinstallprompt', (evenement) => {
-    evenement.preventDefault();
-    inviteInstallation = evenement;
-    $('#installer').hidden = false;
-  });
-  $('#installer').addEventListener('click', async () => {
-    if (!inviteInstallation) return;
-    inviteInstallation.prompt();
-    await inviteInstallation.userChoice;
-    inviteInstallation = null;
-    $('#installer').hidden = true;
-  });
-  window.addEventListener('appinstalled', () => { $('#installer').hidden = true; });
+  // L’installation est gérée par /pwa-install.js, partagé par la connexion et les espaces de travail.
 
   // Charte du PDG : appliquée dès l'ouverture, puis suivie (un changement se voit sans recharger).
   if (window.CHARTE) {

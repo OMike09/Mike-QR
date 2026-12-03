@@ -1065,21 +1065,63 @@ window.Vues = (() => {
             <input name="dashboard.merchant_cash_visible" type="checkbox"
               ${valeurs['dashboard.merchant_cash_visible'] === true || valeurs['dashboard.merchant_cash_visible'] === 'true' ? 'checked' : ''}>
             <span><strong>Afficher « Total Encaissé » dans le tableau de bord marchand</strong>
-              <small>Ce réglage visuel est réservé au PDG. Les reçus et leur historique restent enregistrés même si la carte est masquée.</small>
+              <small>La carte reste masquée quand ce réglage est coupé. Les reçus et leur historique restent enregistrés.</small>
             </span>
           </label>
+          <div class="duo">
+            <label class="champ"><span>Couleur du total encaissé</span>
+              <input name="dashboard.merchant_cash_color" type="color" value="${echapper(valeurs['dashboard.merchant_cash_color'] || '#DC2626')}"></label>
+            <label class="champ"><span>Taille du montant</span>
+              <select name="dashboard.merchant_cash_size">
+                <option value="small" ${valeurs['dashboard.merchant_cash_size'] === 'small' ? 'selected' : ''}>Petite</option>
+                <option value="medium" ${valeurs['dashboard.merchant_cash_size'] === 'medium' ? 'selected' : ''}>Moyenne</option>
+                <option value="large" ${valeurs['dashboard.merchant_cash_size'] === 'large' ? 'selected' : ''}>Grande</option>
+              </select></label>
+            <label class="champ"><span>Style du montant</span>
+              <select name="dashboard.merchant_cash_style">
+                <option value="normal" ${valeurs['dashboard.merchant_cash_style'] === 'normal' ? 'selected' : ''}>Normal</option>
+                <option value="bold" ${valeurs['dashboard.merchant_cash_style'] === 'bold' ? 'selected' : ''}>Gras</option>
+                <option value="italic" ${valeurs['dashboard.merchant_cash_style'] === 'italic' ? 'selected' : ''}>Italique</option>
+              </select></label>
+          </div>
+          <fieldset class="champ" style="border:1px solid var(--md-bordure-champ,#7A948A);border-radius:10px;padding:12px">
+            <legend>Rôles autorisés à voir le montant</legend>
+            ${[
+              ['merchant','Marchand'],['venue_manager','Gérant'],['waiter','Serveur'],['waitress','Serveuse'],
+            ].map(([code,libelle]) => `<label style="display:inline-flex;align-items:center;gap:7px;margin:5px 14px 5px 0">
+              <input type="checkbox" name="dashboard.merchant_cash_roles" value="${code}"
+                ${Array.isArray(valeurs['dashboard.merchant_cash_roles']) && valeurs['dashboard.merchant_cash_roles'].includes(code) ? 'checked' : ''}>
+              <span>${libelle}</span></label>`).join('')}
+            <small>Les rôles non cochés ne reçoivent pas le montant dans la réponse de l’API.</small>
+          </fieldset>
           <p class="message" id="message-dashboard-global" role="status"></p>
           <div><button type="submit" class="principal">Enregistrer le tableau de bord</button></div>
         </form>` : '<p class="aide">Cette configuration visuelle est réservée au PDG.</p>',
 
       stock: peutStock ? `
         <form class="formulaire" id="formulaire-stock-global">
-          <p class="aide" style="margin:0">Ces valeurs sont utilisées comme réglages initiaux des <strong>nouveaux produits</strong>.
-            Les seuils déjà personnalisés sur les produits existants ne sont pas modifiés.</p>
+          <p class="aide" style="margin:0">Les seuils sont utilisés comme réglages initiaux des <strong>nouveaux produits</strong>.
+            Les seuils déjà personnalisés ne sont pas modifiés; couleur, taille et style s’appliquent à l’affichage public des quantités.</p>
           <label class="champ"><span>Couleur des quantités restantes visibles (défaut rouge)</span>
             <input name="stock.quantity_color" type="color" value="${echapper(valeurs['stock.quantity_color'] || '#DC2626')}" aria-label="Couleur des quantités restantes">
             <small>La quantité ne s’affiche que si le PDG, l’établissement et le produit autorisent explicitement sa visibilité.</small>
           </label>
+          <div class="duo">
+            <label class="champ"><span>Taille du compteur de quantité</span>
+              <select name="stock.quantity_size">
+                <option value="small" ${valeurs['stock.quantity_size'] === 'small' ? 'selected' : ''}>Petite</option>
+                <option value="medium" ${valeurs['stock.quantity_size'] === 'medium' ? 'selected' : ''}>Moyenne</option>
+                <option value="large" ${valeurs['stock.quantity_size'] === 'large' ? 'selected' : ''}>Grande</option>
+              </select>
+            </label>
+            <label class="champ"><span>Style du compteur de quantité</span>
+              <select name="stock.quantity_style">
+                <option value="normal" ${valeurs['stock.quantity_style'] === 'normal' ? 'selected' : ''}>Normal</option>
+                <option value="bold" ${valeurs['stock.quantity_style'] === 'bold' ? 'selected' : ''}>Gras</option>
+                <option value="italic" ${valeurs['stock.quantity_style'] === 'italic' ? 'selected' : ''}>Italique</option>
+              </select>
+            </label>
+          </div>
           <div class="duo">
             <label class="champ"><span>Seuil « stock faible »</span>
               <input name="stock.low_threshold_default" type="number" min="0" max="100000" step="1" required
@@ -1332,8 +1374,15 @@ window.Vues = (() => {
       bouton.disabled = true;
       try {
         const visible = formulaireDashboard.querySelector('[name="dashboard.merchant_cash_visible"]').checked;
-        await API.put('/api/admin/settings', { 'dashboard.merchant_cash_visible': visible });
-        message(document.getElementById('message-dashboard-global'), 'Configuration enregistrée. Les reçus ne sont pas supprimés.', 'succes');
+        const roles = [...formulaireDashboard.querySelectorAll('[name="dashboard.merchant_cash_roles"]:checked')].map((champ) => champ.value);
+        await API.put('/api/admin/settings', {
+          'dashboard.merchant_cash_visible': visible,
+          'dashboard.merchant_cash_color': formulaireDashboard.querySelector('[name="dashboard.merchant_cash_color"]').value,
+          'dashboard.merchant_cash_size': formulaireDashboard.querySelector('[name="dashboard.merchant_cash_size"]').value,
+          'dashboard.merchant_cash_style': formulaireDashboard.querySelector('[name="dashboard.merchant_cash_style"]').value,
+          'dashboard.merchant_cash_roles': roles,
+        });
+        message(document.getElementById('message-dashboard-global'), 'Réglages de la caisse enregistrés. Les reçus ne sont pas supprimés.', 'succes');
       } catch (erreur) {
         message(document.getElementById('message-dashboard-global'), erreur.message, 'erreur');
       } finally { bouton.disabled = false; }
@@ -1363,6 +1412,8 @@ window.Vues = (() => {
           'stock.allow_custom_messages': formulaireStock.querySelector('input[name="stock.allow_custom_messages"]').checked,
           'stock.alert_staff_at_zero': formulaireStock.querySelector('input[name="stock.alert_staff_at_zero"]').checked,
           'stock.quantity_color': formulaireStock.querySelector('input[name="stock.quantity_color"]').value,
+          'stock.quantity_size': formulaireStock.querySelector('select[name="stock.quantity_size"]').value,
+          'stock.quantity_style': formulaireStock.querySelector('select[name="stock.quantity_style"]').value,
         });
         message(zoneMessage, 'Réglages globaux de stock enregistrés. Les nouveaux produits utiliseront ces seuils.', 'succes');
       } catch (erreur) {

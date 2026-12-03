@@ -62,12 +62,13 @@ window.UI = (() => {
   }
 
   /** Modale construite sur <dialog> : fermeture au clavier (Échap) et focus rendu à l'appelant. */
-  function modale({ titre, corps, actions = [], taille = null, largeurMax = null, auFermer = null }) {
+  function modale({ titre, corps, actions = [], taille = null, largeurMax = null, classe = '', auFermer = null }) {
     // Une seule fenêtre à la fois : une nouvelle modale ferme la précédente, sinon deux fenêtres
     // se superposeraient (deux boutons identiques, clics ambigus).
     document.querySelectorAll('dialog[data-modale]').forEach((ancienne) => ancienne.close());
     const dialogue = document.createElement('dialog');
     dialogue.dataset.modale = 'oui';
+    if (classe) dialogue.classList.add(classe);
     if (taille) dialogue.style.width = taille;
     if (largeurMax) dialogue.style.maxWidth = largeurMax;
     dialogue.setAttribute('aria-label', titre);
@@ -94,6 +95,28 @@ window.UI = (() => {
     const premier = dialogue.querySelector('input, textarea, select, button.bouton');
     if (premier) premier.focus();
     return { dialogue, fermer };
+  }
+
+  /** Confirmation de déconnexion commune aux espaces Marchand et Équipe. */
+  function confirmer({ titre, texte, libelle = 'Confirmer', danger = false }) {
+    return new Promise((resoudre) => {
+      let decision = null;
+      modale({
+        titre,
+        classe: 'modale-confirmation',
+        corps: `<p>${echapper(texte)}</p>`,
+        actions: [
+          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => {
+            decision = false; fermer();
+          } },
+          { cle: 'confirmer', libelle, classe: danger ? 'danger' : '', auClic: ({ fermer }) => {
+            decision = true; fermer();
+          } },
+        ],
+        // Escape, la croix ou un clic sur Annuler : ne jamais déconnecter implicitement.
+        auFermer: () => resoudre(decision === true),
+      });
+    });
   }
 
   /** Demande un motif (refus, archivage) : jamais de confirm() natif, toujours explicite. */
@@ -167,7 +190,7 @@ window.UI = (() => {
   }
 
   return {
-    echapper, fcfa, dateHeure, dateCourte, message, viderMessages, chargement, vide, modale,
+    echapper, fcfa, dateHeure, dateCourte, message, viderMessages, chargement, vide, modale, confirmer,
     demanderMotif, selecteurImage, copier, STATUTS, TYPES_ETABLISSEMENT,
   };
 })();

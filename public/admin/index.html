@@ -37,6 +37,7 @@
     <a href="#/comptes" data-vue="comptes" data-perm="accounts.view" data-famille="comptes"><span class="ico">🗂</span> Tous les comptes</a>
     <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view" data-famille="plateforme"><span class="ico">▤</span> QR publics</a>
     <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas" data-famille="plateforme"><span class="ico">👥</span> Quotas de personnel</a>
+    <a href="#/maintenance" data-vue="maintenance" data-perm="maintenance.manage" data-famille="plateforme"><span class="ico">🛠</span> Maintenance</a>
     <a href="#/qr" data-vue="qr" data-perm="qr.view_all" data-famille="plateforme"><span class="ico">▣</span> QR codes &amp; scans</a>
     <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage" data-famille="communication"><span class="ico">📣</span> Annonces</a>
     <a href="#/historique" data-vue="historique" data-perm="audit.view" data-famille="activites"><span class="ico">🕘</span> Historique</a>
@@ -59,6 +60,7 @@
 
 <!-- ---------------------------------------------------------------- contenu -->
 <main class="contenu" id="contenu">
+  <div id="pwa-tools" class="zone-installation" aria-live="polite"></div>
   <header class="barre-haut">
     <button type="button" class="menu-burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="lateral">☰</button>
     <h1 id="titre-vue">Tableau de bord</h1>
@@ -70,6 +72,7 @@
     </div>
   </header>
 
+  <div id="maintenance-notice" class="maintenance-notice" role="status" aria-live="polite" hidden></div>
   <div class="zone" id="zone" aria-live="polite">
     <p class="chargement">Chargement…</p>
   </div>
@@ -97,9 +100,12 @@
 <script src="/admin/api.js" defer></script>
 <script src="/admin/ui.js" defer></script>
 <script src="/espace/mdp-impose.js" defer></script>
+<script src="/pwa-install.js" defer></script>
 <script src="/admin/vues.js" defer></script>
 <script src="/admin/comptes.js" defer></script>
 <script src="/admin/apparence.js" defer></script>
+<script src="/admin/maintenance.js" defer></script>
+<script src="/maintenance-notice.js" defer></script>
 <script src="/admin/app.js" defer></script>
 </body>
 </html>

@@ -212,16 +212,18 @@ dialog.modale {
   max-height: min(84vh, 720px);
   overflow: hidden;                    /* le défilement est DANS le corps, jamais l'arrière-plan */
   border: 1px solid var(--bord); border-radius: 16px; padding: 0;
-  background: linear-gradient(180deg, #1e293b, #16213c); color: var(--texte);
+  /* La modale reste bleu nuit quelle que soit la palette choisie pour l'application : son texte
+     et ses actions utilisent donc des couleurs à contraste garanti, au lieu de `--texte` sombre. */
+  background: linear-gradient(180deg, #1e293b, #16213c); color: #F8FAFC;
   box-shadow: 0 24px 60px rgba(18, 60, 50, .28);
 }
 dialog.modale::backdrop { background: rgba(18, 60, 50, .45); }
 dialog.modale[open] { display: flex; flex-direction: column; }
 .modale-corps { display: flex; flex-direction: column; gap: 12px; padding: 20px; overflow-y: auto; margin: 0; }
-.modale-corps h2 { margin: 0; font-size: 1.05rem; }
-.modale-corps p { margin: 0; color: var(--texte-doux); font-size: .9rem; line-height: 1.55; }
+.modale-corps h2 { margin: 0; color: #F8FAFC; font-size: 1.05rem; }
+.modale-corps p { margin: 0; color: #E2E8F0; font-size: .9rem; line-height: 1.55; }
 .modale-large { max-width: 700px; width: calc(100% - 32px); }
-.modale-actions { display: flex; gap: 10px; justify-content: flex-end; padding-top: 6px; }
+.modale-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: stretch; padding-top: 6px; }
 /* Actions d'une FICHE (hors modale) : elles restent à leur taille naturelle, alignées à gauche.
    Sans cette règle, le style des boutons de modale les étirait sur toute la largeur. */
 .actions-fiche { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; padding-top: 14px; }
@@ -232,7 +234,20 @@ dialog.modale[open] { display: flex; flex-direction: column; }
   .actions-fiche { flex-direction: column; }
   .actions-fiche button { width: 100%; }
 }
-.modale-actions button { flex: 0 0 auto; min-width: 120px; }
+.modale-actions button {
+  /* La règle globale `button.principal { width: 100% }` faisait pousser Annuler hors de la boîte.
+     Dans la modale, les deux boutons partagent donc la même largeur disponible. */
+  flex: 1 1 0; width: auto; min-width: 132px; min-height: 48px; font-weight: 700;
+}
+/* « Annuler » était transparent avec un texte sombre posé sur la modale bleu nuit : il semblait
+   disparaître sur les captures et selon la charte active. Un fond clair fixe rend les deux choix
+   immédiatement repérables; le bouton de confirmation conserve l'accent de l'application. */
+.modale-actions #annuler-confirmation {
+  background: #F8FAFC; color: #1F2937; border: 1px solid #CBD5E1;
+}
+.modale-actions #annuler-confirmation:hover { background: #E2E8F0; border-color: #94A3B8; }
+.modale-actions #valider-confirmation { font-weight: 750; }
+.modale-actions button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
 body.modale-ouverte { overflow: hidden; }
 
 .message { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: .86rem; display: none; }
@@ -284,7 +299,7 @@ body.modale-ouverte { overflow: hidden; }
   .duo { grid-template-columns: 1fr; }
   table.tableau { min-width: 620px; }
   .modale-actions { flex-direction: column-reverse; }
-  .modale-actions button { width: 100%; }
+  .modale-actions button { flex: 0 0 auto; width: 100%; min-width: 0; }
 }
 @media (max-width: 420px) {
   .grille-indicateurs { grid-template-columns: 1fr; }
@@ -351,3 +366,22 @@ body.modale-ouverte { overflow: hidden; }
   /* Sur téléphone, le menu est un tiroir : les familles restent visibles pour situer la rubrique. */
   .famille-titre { padding-top: 8px; }
 }
+
+/* Planification de maintenance, lisible sans déborder sur téléphone. */
+#maintenance-cibles { display: grid; gap: 8px; }
+.maintenance-cible {
+  display: grid; grid-template-columns: minmax(160px, 1fr) minmax(220px, 1.6fr) auto;
+  gap: 10px; align-items: end; padding: 10px; border: 1px solid var(--bord); border-radius: 10px;
+}
+.maintenance-cible .champ { min-width: 0; }
+.actions-maintenance { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.aide-maintenance { color: var(--texte-doux); font-size: .78rem; }
+.maintenance-exemption { margin-top: 18px; max-width: 720px; }
+@media (max-width: 680px) {
+  .maintenance-cible { grid-template-columns: minmax(0, 1fr); }
+  .actions-maintenance { justify-content: flex-start; }
+  .actions-maintenance button { flex: 1 1 auto; }
+}
+
+/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
+button, .bouton, nav a { text-transform: capitalize; }

@@ -122,6 +122,7 @@ window.Admin = (() => {
     'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
     'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
     'quotas': { titre: 'Quotas de personnel', rendu: () => Comptes.quotas() },
+    'maintenance': { titre: 'Maintenance', rendu: () => MaintenanceAdmin.vue() },
   };
 
   function lireRoute() {
@@ -148,6 +149,7 @@ window.Admin = (() => {
     if (detient('merchants.view')) return '#/marchands';
     if (detient('qr.view_all')) return '#/qr';
     if (detient('announcements.manage')) return '#/annonces';
+    if (detient('maintenance.manage')) return '#/maintenance';
     if (detient('audit.view')) return '#/historique';
     return '#/mon-compte';
   }
@@ -294,6 +296,7 @@ window.Admin = (() => {
       appliquerBranding(branding);
     } catch (_) { /* on garde le thème par défaut */ }
 
+    window.MAINTENANCE_NOTICE?.demarrer();
     demarrerFluxDemandes();
     rafraichirAnnonces();
     await rendre();

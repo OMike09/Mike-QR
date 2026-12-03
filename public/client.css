@@ -244,10 +244,11 @@ body.page-client {
 input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B42318); }
 
 /* Stock restant : discret, mais lisible — il prévient AVANT l'ajout au panier. */
-.stock-restant { font-size: .82rem; color: var(--stock-quantity, #DC2626); margin-top: 2px; font-weight: 700; }
-.stock-restant.faible { color: #B45309; font-weight: 700; }
-.stock-restant.critique { color: var(--danger, #B42318); font-weight: 800; }
-.stock-restant.epuise { color: var(--texte-doux); font-weight: 700; }
+.stock-restant { font-size: var(--stock-quantity-size, .82rem); color: var(--stock-quantity, #DC2626); margin-top: 2px;
+  font-weight: var(--stock-quantity-weight, 700); font-style: var(--stock-quantity-style, normal); }
+.stock-restant.faible { color: #B45309; }
+.stock-restant.critique { color: var(--danger, #B42318); }
+.stock-restant.epuise { color: var(--texte-doux); }
 .produit .pied { flex-wrap: wrap; }
 .produit .compteur button[disabled] { opacity: .45; }
 
@@ -273,3 +274,6 @@ input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B
   display: inline-flex; margin-top: 8px; padding: 9px 13px; border-radius: 10px;
   color: var(--accent-texte); background: var(--accent); font-weight: 700; text-decoration: none;
 }
+
+/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
+button, .bouton, nav a { text-transform: capitalize; }

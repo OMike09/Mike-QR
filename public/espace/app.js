@@ -7,7 +7,7 @@
 window.APP = (() => {
   'use strict';
 
-  const { echapper, message, viderMessages } = UI;
+  const { echapper, message, viderMessages, confirmer } = UI;
 
   const etat = {
     compte: null,
@@ -16,6 +16,27 @@ window.APP = (() => {
     filtresProduits: { categorie: '', recherche: '', statut: 'tous' },
     vueCourante: '',
   };
+
+  async function demanderDeconnexion(bouton) {
+    const accord = await confirmer({
+      titre: 'Se déconnecter ?',
+      texte: 'Votre session sera fermée sur cet appareil.',
+      libelle: 'Se déconnecter',
+    });
+    if (!accord) return;
+    if (bouton) bouton.disabled = true;
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
+    catch (_) { /* l'interface ferme quand même la session locale */ }
+    window.location.assign('/?deconnexion=1');
+  }
+
+  // Délégation : les boutons des écrans d'état sont créés après le chargement.
+  document.addEventListener('click', (evenement) => {
+    const cible = evenement.target instanceof Element ? evenement.target.closest('[data-deconnexion]') : null;
+    if (!cible) return;
+    evenement.preventDefault();
+    demanderDeconnexion(cible);
+  });
 
   // L'espace est fixé par la page qui nous sert : /espace/ (marchand) ou /equipe/ (personnel).
   // Les deux partagent les mêmes scripts et les mêmes routes ; seules les rubriques diffèrent.
@@ -49,6 +70,12 @@ window.APP = (() => {
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
       { cle: 'stocks', titre: 'Stocks et ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.stocks },
+      { cle: 'approvisionnement', titre: 'Fournisseurs et réserve', vue: () => APPROVISIONNEMENT.vue,
+        espaces: ['marchand', 'personnel'], si: () => peut.approvisionnement },
+      { cle: 'consignations', titre: 'Consignations', vue: () => CONSIGNATION.vue,
+        espaces: ['marchand', 'personnel'], si: () => peut.consignations },
+      { cle: 'annonces', titre: 'Annonces et messages', vue: () => ANNONCES_MARCHAND.vue,
+        espaces: ['marchand', 'personnel'] },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
         espaces: ['marchand', 'personnel'], si: () => peut.parametres || peut.commandes },
@@ -89,7 +116,7 @@ window.APP = (() => {
     const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
     const familles = famillesDuProfil(visibles);
     const ligne = (rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span></a>`;
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
     // n'importe quelle rubrique. Un menu reconstruit ne peut donc pas perdre le compteur ni en
     // afficher un périmé.
@@ -106,15 +133,9 @@ window.APP = (() => {
     }
     menu.innerHTML = htmlMenu
       + '<div class="separateur"></div>'
-      + `<button class="bouton discret" type="button" id="deconnexion" style="justify-content:flex-start;width:100%">
+      + `<button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
           <span>Se déconnecter</span></button>`;
-    menu.querySelector('#deconnexion').addEventListener('click', async () => {
-      const bouton = menu.querySelector('#deconnexion');
-      bouton.disabled = true;
-      try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) { /* cookie effacé côté serveur de toute façon */ }
-      window.location.assign('/?deconnexion=1');
-    });
   }
 
   /** Relit les droits effectifs (ils peuvent changer pendant la session, côté serveur). */
@@ -259,7 +280,7 @@ window.APP = (() => {
         <div class="separation"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="bouton" type="button" id="revérifier">Vérifier à nouveau</button>
-          <a class="bouton secondaire" href="/?deconnexion=1">Se déconnecter</a>
+          <button class="bouton secondaire" type="button" data-deconnexion>Se déconnecter</button>
         </div>
         <p class="petit-texte" style="margin-top:14px">Vous pouvez aussi consulter l’état de votre demande sans vous connecter : <a href="/inscription/#etat">suivre ma demande</a>.</p>
       </div>`;
@@ -328,6 +349,7 @@ window.APP = (() => {
 
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
+    window.MAINTENANCE_NOTICE?.demarrer();
     construireMenu();
     afficherEtablissement();
     menuMobile();
@@ -335,6 +357,7 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
+    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
@@ -385,12 +408,13 @@ window.APP = (() => {
       demarrage.innerHTML = `<div class="carte-publique"><h1>Aucun établissement</h1>
         <div class="message avertissement">Votre compte n’est rattaché à aucun établissement.
         Demandez à votre responsable de vous ajouter à son équipe.</div>
-        <a class="bouton secondaire" href="/?deconnexion=1">Se déconnecter</a></div>`;
+        <button class="bouton secondaire" type="button" data-deconnexion>Se déconnecter</button></div>`;
       return;
     }
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
     demarrage.hidden = true;
     document.getElementById('coquille').hidden = false;
+    window.MAINTENANCE_NOTICE?.demarrer();
     // Les droits effectifs d'abord, le menu ensuite : on n'affiche jamais une rubrique
     // que le serveur refuserait d'ouvrir.
     try { await rafraichirDroits(); } catch (_) { /* le menu restera minimal, sans erreur */ }
@@ -401,6 +425,7 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
+    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis

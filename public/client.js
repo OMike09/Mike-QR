@@ -106,6 +106,12 @@
     } else {
       racine.style.setProperty('--stock-quantity', '#DC2626');
     }
+    const tailles = { small: '0.72rem', medium: '0.82rem', large: '0.98rem' };
+    const styles = { normal: ['400', 'normal'], bold: ['700', 'normal'], italic: ['400', 'italic'] };
+    const [poids, style] = styles[charte.quantityStyle] || styles.bold;
+    racine.style.setProperty('--stock-quantity-size', tailles[charte.quantitySize] || tailles.medium);
+    racine.style.setProperty('--stock-quantity-weight', poids);
+    racine.style.setProperty('--stock-quantity-style', style);
     const sombre = (() => {
       const c = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
       const hex = charte.backgroundColor;

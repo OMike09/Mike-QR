@@ -57,6 +57,16 @@ window.VUES = (() => {
     : '<p class="petit-texte">Aucune activité enregistrée.</p>'}
         </section>
       </div>`;
+    const encaisse = conteneur.querySelector('[data-indicateur="encaisse"]');
+    if (encaisse) {
+      if (/^#[0-9a-f]{6}$/i.test(donnees.cashColor || '')) encaisse.style.setProperty('--cash-color', donnees.cashColor);
+      const taillesCaisse = { small: '1.45rem', medium: '1.9rem', large: '2.35rem' };
+      const stylesCaisse = { normal: ['400','normal'], bold: ['700','normal'], italic: ['400','italic'] };
+      const [poids, style] = stylesCaisse[donnees.cashStyle] || stylesCaisse.bold;
+      encaisse.style.setProperty('--cash-size', taillesCaisse[donnees.cashSize] || taillesCaisse.medium);
+      encaisse.style.setProperty('--cash-weight', poids);
+      encaisse.style.setProperty('--cash-style', style);
+    }
   }
 
   // ---------------------------------------------------------------- mon établissement

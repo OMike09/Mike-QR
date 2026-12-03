@@ -14,7 +14,7 @@ window.FAMILLES = {
   administration: [
     { cle: 'vue-generale', titre: 'Vue générale', vues: ['tableau-de-bord'] },
     { cle: 'comptes', titre: 'Comptes et utilisateurs', vues: ['marchands', 'demandes', 'gestionnaires', 'comptes', 'compte-fiche'] },
-    { cle: 'plateforme', titre: 'Gestion de la plateforme', vues: ['qr-publics', 'qr', 'quotas'] },
+    { cle: 'plateforme', titre: 'Gestion de la plateforme', vues: ['qr-publics', 'qr', 'quotas', 'maintenance'] },
     { cle: 'activites', titre: 'Activités et commandes', vues: ['historique'] },
     { cle: 'communication', titre: 'Communication', vues: ['annonces'] },
     { cle: 'apparence', titre: 'Apparence', vues: ['apparence'] },
@@ -23,20 +23,21 @@ window.FAMILLES = {
 
   /* ------------------------------------------------------------------ Marchand */
   marchand: [
-    // « Commandes » d'abord : c'est le geste le plus fréquent d'un service. Les rubriques de
-    // réglage viennent après, on ne les cherche pas pendant le coup de feu.
-    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats'] },
+    // Le tableau de bord précède bien Commandes, conformément au parcours demandé.
     { cle: 'pilotage', titre: 'Pilotage', vues: ['tableau-de-bord'] },
+    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats', 'consignations'] },
     { cle: 'carte', titre: 'Carte et menu', vues: ['etablissement', 'categories', 'produits'] },
-    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks'] },
+    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'approvisionnement'] },
+    { cle: 'communication', titre: 'Communication', vues: ['annonces'] },
     { cle: 'acces', titre: 'Accès et équipe', vues: ['equipe', 'qr-public'] },
     { cle: 'reglages', titre: 'Réglages', vues: ['parametres', 'compte'] },
   ],
 
   /* ------------------------------------------------------------------ Gérant / Serveur (espace équipe) */
   equipe: [
-    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats'] },
-    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks'] },
+    { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats', 'consignations'] },
+    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'approvisionnement'] },
+    { cle: 'communication', titre: 'Communication', vues: ['annonces'] },
     { cle: 'equipe', titre: 'Équipe', vues: ['equipe'] },
     // Le titre de famille ne répète jamais le libellé d'une rubrique (« Mon compte » / « Mon compte »).
     { cle: 'reglages', titre: 'Réglages du compte', vues: ['compte', 'qr-public', 'parametres'] },

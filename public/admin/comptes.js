@@ -312,73 +312,106 @@ window.Comptes = (() => {
     }));
   }
 
-  /** Quotas de personnel : deux limites distinctes, réglées ici et contrôlées par le serveur. */
+  /** Quotas séparés : les comptes Marchand sont indépendants des gérants et des serveurs. */
   async function quotas() {
     const conteneur = zone();
     conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement…</p></div>';
-    let etablissements;
+    let etablissements = []; let marchands = [];
     try {
-      // La liste des marchands renvoie une ligne par COMPTE, avec ses établissements et ses villes :
-      // le sélecteur doit proposer chaque établissement, pas chaque compte.
-      const donnees = await API.get('/api/admin/merchants?limit=200').catch(() => null);
-      // La réponse porte la liste complète des établissements dans `filters.venues` (nom + id) :
-      // aucun besoin de reconstituer quoi que ce soit à partir des comptes.
-      const liste = (donnees && donnees.filters && donnees.filters.venues) || [];
-      etablissements = liste.map((v) => ({ id: v.id, name: v.name }));
-    } catch (_) { etablissements = []; }
+      const [donnees, listeMarchands] = await Promise.all([
+        API.get('/api/admin/merchants?limit=200'),
+        API.get('/api/admin/merchants?status=active&limit=200'),
+      ]);
+      etablissements = (donnees.filters?.venues || []).map((v) => ({ id: v.id, name: v.name }));
+      marchands = (listeMarchands.data || []).filter((m) => ['active','activated'].includes(m.status));
+    } catch (erreur) {
+      conteneur.innerHTML = `<div class="bloc"><p class="message visible erreur">${echapper(erreur.message)}</p></div>`;
+      return;
+    }
     conteneur.innerHTML = `
       <div class="bloc">
-        <h2>Quotas de personnel</h2>
-        <p class="aide">Deux limites distinctes par établissement : gérants d’un côté, serveurs et serveuses de l’autre.
-          Laissez vide pour « aucune limite ». Le serveur refuse toute création au-delà.</p>
+        <h2>Quotas par établissement</h2>
+        <p class="aide">Comptes Marchand, gérants et serveurs ont des plafonds indépendants. Un compte suspendu occupe toujours une place;
+          un compte retiré ou archivé n’en occupe plus. La règle est vérifiée côté serveur sous verrou, y compris en cas de créations simultanées.
+          Laissez vide pour « aucune limite ».</p>
         <label class="champ"><span>Établissement</span>
-          <select id="quota-venue">
-            <option value="">Choisir un établissement…</option>
+          <select id="quota-venue"><option value="">Choisir un établissement…</option>
             ${etablissements.map((v) => `<option value="${v.id}">${echapper(v.name)}</option>`).join('')}
           </select></label>
         <div id="quota-detail"></div>
       </div>`;
-    conteneur.querySelector('#quota-venue').addEventListener('change', async (evenement) => {
-      const id = evenement.target.value;
-      const detail = conteneur.querySelector('#quota-detail');
-      if (!id) { detail.innerHTML = ''; return; }
+    const selectVenue = conteneur.querySelector('#quota-venue');
+    selectVenue.addEventListener('change', async () => {
+      const id = selectVenue.value; const detail = conteneur.querySelector('#quota-detail');
+      if (!id) { detail.replaceChildren(); return; }
       detail.innerHTML = '<p class="vide">Chargement…</p>';
       try {
-        const donnees = await API.get(`/api/admin/venues/${id}/quotas`);
+        const [q, comptes] = await Promise.all([
+          API.get(`/api/admin/venues/${id}/quotas`),
+          API.get(`/api/admin/venues/${id}/merchant-accounts`),
+        ]);
+        const dejaLies = new Set(comptes.map((c) => c.id));
+        const candidats = marchands.filter((m) => !dejaLies.has(m.id));
         detail.innerHTML = `
           <div class="grille-deux" style="margin-top:12px">
+            <label class="champ"><span>Comptes Marchand autorisés (propriétaire inclus)</span>
+              <input id="quota-merchants" type="number" min="0" max="500" step="1" value="${q.merchants.maximum === null ? '' : q.merchants.maximum}" placeholder="aucune limite">
+              <small>${echapper(q.merchants.texte)}${q.merchants.restants === null ? '' : ` · ${q.merchants.restants} place(s) libre(s)`}</small></label>
             <label class="champ"><span>Gérants autorisés</span>
-              <input id="quota-managers" type="number" min="0" max="500" step="1"
-                     value="${donnees.managers.maximum === null ? '' : donnees.managers.maximum}"
-                     placeholder="aucune limite">
-              <small>${echapper(donnees.managers.texte)}${donnees.managers.restants === null ? '' : ` · ${donnees.managers.restants} place(s) libre(s)`}</small></label>
+              <input id="quota-managers" type="number" min="0" max="500" step="1" value="${q.managers.maximum === null ? '' : q.managers.maximum}" placeholder="aucune limite">
+              <small>${echapper(q.managers.texte)}${q.managers.restants === null ? '' : ` · ${q.managers.restants} place(s) libre(s)`}</small></label>
             <label class="champ"><span>Serveurs autorisés</span>
-              <input id="quota-servers" type="number" min="0" max="500" step="1"
-                     value="${donnees.servers.maximum === null ? '' : donnees.servers.maximum}"
-                     placeholder="aucune limite">
-              <small>${echapper(donnees.servers.texte)}${donnees.servers.restants === null ? '' : ` · ${donnees.servers.restants} place(s) libre(s)`}</small></label>
+              <input id="quota-servers" type="number" min="0" max="500" step="1" value="${q.servers.maximum === null ? '' : q.servers.maximum}" placeholder="aucune limite">
+              <small>${echapper(q.servers.texte)}${q.servers.restants === null ? '' : ` · ${q.servers.restants} place(s) libre(s)`}</small></label>
           </div>
           <div id="message-quota" class="message" role="status"></div>
-          <button type="button" class="principal" id="enregistrer-quota">Enregistrer les limites</button>`;
+          <button type="button" class="principal" id="enregistrer-quota">Enregistrer les limites</button>
+          <div class="separation"></div>
+          <h3>Comptes Marchand rattachés</h3>
+          <p class="aide">Le propriétaire est compté automatiquement. Suspendre un lien ne supprime ni le compte ni son historique; retirer libère une place sans effacer les données.</p>
+          <div class="barre-filtres"><select id="quota-marchand-a-ajouter" aria-label="Choisir un compte Marchand">
+            <option value="">Choisir un compte Marchand actif…</option>
+            ${candidats.map((m) => `<option value="${m.id}">${echapper(m.display_name)} — ${echapper(m.username || m.email || m.id)}</option>`).join('')}
+          </select><button type="button" class="secondaire" id="ajouter-marchand" ${candidats.length ? '' : 'disabled'}>Rattacher</button></div>
+          <div id="liste-comptes-marchand">${comptes.length ? `<div class="tableau-defilant"><table class="tableau"><thead><tr><th>Compte</th><th>État du lien</th><th>État du compte</th><th>Action</th></tr></thead><tbody>
+            ${comptes.map((c) => `<tr><td>${echapper(c.display_name)}${c.is_owner ? ' (propriétaire)' : ''}<br><span class="aide">${echapper(c.username || c.email || '')}</span></td>
+              <td>${echapper(c.account_status)}</td><td>${echapper(c.user_status)}</td><td>${c.is_owner ? '—' : `<button type="button" class="petit" data-statut-marchand="${c.id}" data-statut="${c.account_status === 'suspended' ? 'active' : 'suspended'}">${c.account_status === 'suspended' ? 'Réactiver' : 'Suspendre'}</button> <button type="button" class="petit danger" data-statut-marchand="${c.id}" data-statut="removed">Retirer</button>`}</td></tr>`).join('')}
+            </tbody></table></div>` : '<p class="aide">Aucun compte associé.</p>'}</div>`;
         detail.querySelector('#enregistrer-quota').addEventListener('click', async () => {
-          const lire = (valeur) => (valeur.trim() === '' ? null : Number(valeur));
-          const maxManagers = lire(detail.querySelector('#quota-managers').value);
-          const maxServers = lire(detail.querySelector('#quota-servers').value);
+          const lire = (champ) => champ.value.trim() === '' ? null : Number(champ.value);
+          const maxMerchants = lire(detail.querySelector('#quota-merchants'));
+          const maxManagers = lire(detail.querySelector('#quota-managers'));
+          const maxServers = lire(detail.querySelector('#quota-servers'));
           const zoneMessage = detail.querySelector('#message-quota');
-          for (const valeur of [maxManagers, maxServers]) {
-            if (valeur !== null && (!Number.isInteger(valeur) || valeur < 0)) {
-              message(zoneMessage, 'Indiquez un entier positif, ou laissez vide pour aucune limite.', 'erreur');
-              return;
-            }
+          if ([maxMerchants,maxManagers,maxServers].some((v) => v !== null && (!Number.isInteger(v) || v < 0 || v > 500))) {
+            message(zoneMessage, 'Indiquez un entier entre 0 et 500, ou laissez vide pour aucune limite.', 'erreur'); return;
           }
           try {
-            const r = await API.put(`/api/admin/venues/${id}/quotas`, { maxManagers, maxServers });
-            message(zoneMessage, `Limites enregistrées : ${r.managers.texte}, ${r.servers.texte}.`, 'succes');
+            const r = await API.put(`/api/admin/venues/${id}/quotas`, { maxMerchants,maxManagers,maxServers });
+            for (const [identifiant, quota] of [['#quota-merchants',r.merchants],['#quota-managers',r.managers],['#quota-servers',r.servers]]) {
+              const champ = detail.querySelector(identifiant);
+              champ.value = quota.maximum === null ? '' : quota.maximum;
+              const resumeQuota = champ.parentElement.querySelector('small');
+              if (resumeQuota) resumeQuota.textContent = `${quota.texte}${quota.restants === null ? '' : ` · ${quota.restants} place(s) libre(s)`}`;
+            }
+            message(zoneMessage, `Limites enregistrées : ${r.merchants.texte}, ${r.managers.texte}, ${r.servers.texte}.`, 'succes');
           } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
         });
-      } catch (erreur) {
-        detail.innerHTML = `<p class="message visible erreur">${echapper(erreur.message)}</p>`;
-      }
+        detail.querySelector('#ajouter-marchand').addEventListener('click', async () => {
+          const userId = detail.querySelector('#quota-marchand-a-ajouter').value;
+          if (!userId) return;
+          try { await API.post(`/api/admin/venues/${id}/merchant-accounts`, { userId }); selectVenue.dispatchEvent(new Event('change')); }
+          catch (erreur) { message(detail.querySelector('#message-quota'), erreur.message, 'erreur'); }
+        });
+        detail.querySelectorAll('[data-statut-marchand]').forEach((bouton) => bouton.addEventListener('click', async () => {
+          const statut = bouton.dataset.statut;
+          if (statut === 'removed' && !await confirmer({ titre: 'Retirer ce compte Marchand ?',
+            texte: 'Le lien avec cet établissement sera clôturé et une place sera libérée. Le compte et ses données ne seront pas supprimés.',
+            libelle: 'Retirer le lien', danger: true })) return;
+          try { await API.post(`/api/admin/venues/${id}/merchant-accounts/${bouton.dataset.statutMarchand}/status`, { status: statut }); selectVenue.dispatchEvent(new Event('change')); }
+          catch (erreur) { message(detail.querySelector('#message-quota'), erreur.message, 'erreur'); }
+        }));
+      } catch (erreur) { detail.innerHTML = `<p class="message visible erreur">${echapper(erreur.message)}</p>`; }
     });
   }
 

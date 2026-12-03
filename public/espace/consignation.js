@@ -1,0 +1,255 @@
+/* Gestion des dépôts consignés et des restitutions, avec historique immuable côté API. */
+window.CONSIGNATION = (() => {
+  'use strict';
+  const { echapper, fcfa, dateHeure, vide, message, modale } = UI;
+  const chemin = (venueId, suite = '') => `/api/venues/${encodeURIComponent(venueId)}/consignments/${suite}`;
+  const uid = () => globalThis.crypto?.randomUUID?.()
+    || `consign-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+
+  async function vue(conteneur, etat) {
+    const venueId = etat.etablissement?.id;
+    const peut = etat.compte?.peut || {};
+    const creer = Boolean(peut.creerConsignation);
+    const gerer = Boolean(peut.gererConsignation);
+    const recherche = String(conteneur.dataset.rechercheConsignation || '').trim().slice(0, 120);
+    const paramsRecherche = new URLSearchParams({ q: recherche });
+    if (!venueId) throw new Error('Aucun établissement actif n’est rattaché à ce compte.');
+    conteneur.innerHTML = '<div class="chargement" role="status">Chargement des consignations…</div>';
+    const queryTypes = gerer ? 'types?archives=1' : 'types';
+    const [types, soldes, transactions] = await Promise.all([
+      API.get(chemin(venueId, queryTypes)),
+      API.get(chemin(venueId, `balances?${paramsRecherche.toString()}&limit=300`)),
+      API.get(chemin(venueId, `transactions?${paramsRecherche.toString()}&limit=100`)),
+    ]);
+    const actifs = types.filter((type) => type.is_active);
+    const unitesOuvertes = soldes.reduce((sum, lot) => sum + Number(lot.quantity_outstanding || 0), 0);
+    const valeurOuverte = soldes.reduce((sum, lot) => sum + Number(lot.outstanding_xof || 0), 0);
+
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><div class="fil">Service · Articles consignés</div>
+        <h1>Consignations</h1>
+        <p class="petit-texte">Suivez les dépôts de bouteilles ou contenants et leurs restitutions. La valeur est inscrite au journal; le versement ou remboursement en caisse reste une opération distincte.</p>
+      </div></div>
+      <div class="grille-cartes">
+        <div class="carte stat"><div class="valeur">${soldes.length}</div><div class="libelle">Dépôts encore ouverts</div></div>
+        <div class="carte stat"><div class="valeur">${unitesOuvertes}</div><div class="libelle">Unités à restituer</div></div>
+        <div class="carte stat"><div class="valeur">${fcfa(valeurOuverte)}</div><div class="libelle">Valeur des unités ouvertes</div></div>
+      </div>
+
+      ${gerer ? `<section class="carte" aria-labelledby="titre-types-consigne">
+        <h2 id="titre-types-consigne" style="margin-top:0">Types de consigne</h2>
+        <p class="petit-texte">Le montant appliqué à un nouveau dépôt est conservé dans son historique; modifier le tarif ne change pas les dépôts déjà enregistrés.</p>
+        <form id="form-type-consigne" class="formulaire">
+          <div class="grille-deux">
+            <label class="champ"><span>Nom *</span><input name="name" required minlength="2" maxlength="160" placeholder="Ex. bouteille de bière"></label>
+            <label class="champ"><span>Unité *</span><input name="unitLabel" required maxlength="40" value="bouteille" placeholder="bouteille, caisse…"></label>
+            <label class="champ"><span>Valeur de consigne (FCFA) *</span><input name="depositXof" type="number" min="0" max="1000000000" step="1" value="0" required></label>
+          </div>
+          <button class="bouton" type="submit">Ajouter le type</button>
+        </form>
+        <div style="overflow-x:auto;margin-top:14px"><table class="tableau"><thead><tr><th>Type</th><th>Unité</th><th style="text-align:right">Valeur actuelle</th><th>Dépôts historiques</th><th>État</th><th></th></tr></thead>
+          <tbody>${types.length ? types.map((type) => `<tr>
+            <td><strong>${echapper(type.name)}</strong></td><td>${echapper(type.unit_label)}</td>
+            <td style="text-align:right">${fcfa(type.deposit_xof)}</td><td>${Number(type.deposits_count) || 0}</td>
+            <td><span class="etiquette ${type.is_active ? 'actif' : 'inactif'}">${type.is_active ? 'Actif' : 'Archivé'}</span></td>
+            <td class="actions-consigne">${type.is_active
+              ? `<button class="bouton secondaire petit" type="button" data-modifier-type="${echapper(type.id)}">Modifier</button>
+                 <button class="bouton discret petit" type="button" data-archiver-type="${echapper(type.id)}">Archiver</button>`
+              : `<button class="bouton secondaire petit" type="button" data-reactiver-type="${echapper(type.id)}">Réactiver</button>`}</td>
+          </tr>`).join('') : '<tr><td colspan="6" class="petit-texte">Aucun type de consigne enregistré.</td></tr>'}</tbody>
+        </table></div>
+      </section>` : ''}
+
+      ${creer ? `<section class="carte" aria-labelledby="titre-depot-consigne">
+        <h2 id="titre-depot-consigne" style="margin-top:0">Enregistrer un dépôt</h2>
+        ${!actifs.length ? '<div class="message avertissement">Aucun type actif. Demandez à un responsable de configurer les types et leurs valeurs.</div>' : ''}
+        <form id="form-depot-consigne" class="formulaire">
+          <div class="grille-deux">
+            <label class="champ"><span>Article consigné *</span><select name="typeId" required ${!actifs.length ? 'disabled' : ''}>
+              ${actifs.map((type) => `<option value="${echapper(type.id)}">${echapper(type.name)} · ${fcfa(type.deposit_xof)} / ${echapper(type.unit_label)}</option>`).join('')}
+            </select></label>
+            <label class="champ"><span>Quantité déposée *</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
+            <label class="champ"><span>Nom du client *</span><input name="partyName" required minlength="2" maxlength="120" autocomplete="name"></label>
+            <label class="champ"><span>Téléphone du client</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
+          </div>
+          <label class="champ"><span>Note (facultatif)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+          <button class="bouton" type="submit" ${!actifs.length ? 'disabled' : ''}>Enregistrer le dépôt</button>
+        </form>
+      </section>` : ''}
+
+      <section class="carte" aria-labelledby="titre-soldes-consigne">
+        <h2 id="titre-soldes-consigne" style="margin-top:0">Soldes à restituer</h2>
+        <p class="petit-texte">Une restitution est rattachée au dépôt d’origine; elle ne peut pas dépasser la quantité encore due. Le client peut présenter son code de dépôt pour faciliter la recherche.</p>
+        <form id="filtre-consignation" class="filtres-consignation" role="search">
+          <label class="champ"><span>Rechercher client ou code</span><input name="q" maxlength="120" value="${echapper(recherche)}" placeholder="Nom, téléphone ou code client"></label>
+          <button class="bouton secondaire" type="submit">Rechercher</button>
+          ${recherche ? '<button class="bouton discret" type="button" id="effacer-filtre-consignation">Effacer</button>' : ''}
+        </form>
+        <div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Client / code</th><th>Article</th><th>Dépôt</th><th style="text-align:right">Déposé</th><th style="text-align:right">Restitué</th><th style="text-align:right">Solde</th><th style="text-align:right">Valeur ouverte</th><th></th></tr></thead>
+          <tbody>${soldes.length ? soldes.map((lot) => `<tr>
+            <td><strong>${echapper(lot.party_name)}</strong><div class="code-client-consigne">Code client : <strong>${echapper(lot.public_code)}</strong></div>${lot.party_phone ? `<div class="petit-texte">${echapper(lot.party_phone)}</div>` : ''}</td>
+            <td>${echapper(lot.type_name)}<div class="petit-texte">${echapper(lot.unit_label)}</div></td>
+            <td>${echapper(dateHeure(lot.deposited_at))}</td>
+            <td style="text-align:right">${Number(lot.quantity_deposited)}</td>
+            <td style="text-align:right">${Number(lot.quantity_returned)}</td>
+            <td style="text-align:right"><strong>${Number(lot.quantity_outstanding)}</strong></td>
+            <td style="text-align:right">${fcfa(lot.outstanding_xof)}</td>
+            <td style="text-align:right">${creer ? `<button class="bouton secondaire petit" type="button" data-restituer="${echapper(lot.deposit_id)}" data-solde="${Number(lot.quantity_outstanding)}">Restituer</button>` : ''}</td>
+          </tr>`).join('') : '<tr><td colspan="8" class="petit-texte">Aucun dépôt en attente de restitution.</td></tr>'}</tbody>
+        </table></div>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-historique-consigne">
+        <h2 id="titre-historique-consigne" style="margin-top:0">Historique des dépôts et restitutions</h2>
+        ${transactions.length ? `<div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Date</th><th>Opération</th><th>Code client</th><th>Client</th><th>Article</th><th style="text-align:right">Quantité</th><th style="text-align:right">Valeur</th><th>Note</th><th>Auteur</th></tr></thead>
+          <tbody>${transactions.map((x) => `<tr>
+            <td>${echapper(dateHeure(x.created_at))}</td>
+            <td><span class="etiquette ${x.direction === 'deposit' ? 'info' : 'succes'}">${x.direction === 'deposit' ? 'Dépôt' : 'Restitution'}</span></td>
+            <td><strong>${echapper(x.public_code || x.source_deposit_code || '—')}</strong></td>
+            <td>${echapper(x.party_name)}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
+            <td>${echapper(x.type_name)}</td><td style="text-align:right">${Number(x.quantity)} ${echapper(x.unit_label)}</td>
+            <td style="text-align:right">${fcfa(x.total_xof)}</td><td>${echapper(x.note || '—')}</td><td>${echapper(x.actor_name || '—')}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : vide({ titre: 'Aucune opération enregistrée', texte: 'Les dépôts et restitutions apparaîtront ici avec leur date, leur auteur et leur valeur.' })}
+      </section>`;
+
+    conteneur.querySelector('#filtre-consignation')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      conteneur.dataset.rechercheConsignation = String(new FormData(event.currentTarget).get('q') || '').trim().slice(0, 120);
+      await vue(conteneur, etat);
+    });
+    conteneur.querySelector('#effacer-filtre-consignation')?.addEventListener('click', async () => {
+      conteneur.dataset.rechercheConsignation = '';
+      await vue(conteneur, etat);
+    });
+    if (gerer) brancherTypes(conteneur, venueId, etat, types);
+    if (creer) {
+      brancherDepot(conteneur, venueId, etat);
+      brancherRestitutions(conteneur, venueId, etat, soldes);
+    }
+  }
+
+  function brancherTypes(conteneur, venueId, etat, types) {
+    const form = conteneur.querySelector('#form-type-consigne');
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const bouton = form.querySelector('button[type="submit"]'); bouton.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        data.depositXof = Number(data.depositXof);
+        await API.post(chemin(venueId, 'types'), data);
+        message('Type de consigne enregistré.', 'succes');
+        await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); }
+      finally { bouton.disabled = false; }
+    });
+    conteneur.querySelectorAll('[data-modifier-type]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const type = types.find((x) => x.id === bouton.dataset.modifierType);
+      if (!type) return;
+      const id = encodeURIComponent(type.id);
+      const corps = `<div class="formulaire">
+        <label class="champ"><span>Nom *</span><input id="type-nom" required maxlength="160" value="${echapper(type.name)}"></label>
+        <label class="champ"><span>Unité *</span><input id="type-unite" required maxlength="40" value="${echapper(type.unit_label)}"></label>
+        <label class="champ"><span>Valeur de consigne (FCFA) *</span><input id="type-valeur" type="number" min="0" max="1000000000" step="1" required value="${Number(type.deposit_xof)}"></label>
+        <p class="message erreur" id="erreur-type" hidden></p>
+      </div>`;
+      modale({ titre: `Modifier « ${type.name} »`, corps, actions: [
+        { cle: 'retour', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'enregistrer', libelle: 'Enregistrer', auClic: async ({ dialogue, fermer }) => {
+          const name = dialogue.querySelector('#type-nom').value.trim();
+          const unitLabel = dialogue.querySelector('#type-unite').value.trim();
+          const depositXof = Number(dialogue.querySelector('#type-valeur').value);
+          const erreur = dialogue.querySelector('#erreur-type');
+          if (name.length < 2 || !unitLabel || !Number.isSafeInteger(depositXof) || depositXof < 0 || depositXof > 1000000000) {
+            erreur.textContent = 'Vérifiez le nom, l’unité et le montant entier (0 à 1 000 000 000 FCFA).'; erreur.hidden = false; return;
+          }
+          const boutonAction = dialogue.querySelector('[data-action="enregistrer"]'); boutonAction.disabled = true;
+          try {
+            await API.patch(chemin(venueId, `types/${id}`), { name, unitLabel, depositXof });
+            fermer(); message('Type de consigne modifié. Les dépôts antérieurs gardent leur montant.', 'succes');
+            await vue(conteneur, etat);
+          } catch (e) { erreur.textContent = e.message; erreur.hidden = false; boutonAction.disabled = false; }
+        } },
+      ] });
+    }));
+    conteneur.querySelectorAll('[data-archiver-type]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const type = types.find((x) => x.id === bouton.dataset.archiverType);
+      modale({ titre: 'Archiver le type de consigne',
+        corps: `<p>« ${echapper(type?.name || 'Ce type')} » ne sera plus proposé pour les nouveaux dépôts. Les dépôts et restitutions historiques restent conservés.</p>`,
+        actions: [
+          { cle: 'garder', libelle: 'Garder actif', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+          { cle: 'archiver', libelle: 'Archiver', classe: 'danger', auClic: async ({ fermer }) => {
+            try {
+              await API.post(chemin(venueId, `types/${encodeURIComponent(bouton.dataset.archiverType)}/archive`), {});
+              fermer(); message('Type archivé; son historique est conservé.', 'succes'); await vue(conteneur, etat);
+            } catch (erreur) { message(erreur.message, 'erreur'); }
+          } },
+        ],
+      });
+    }));
+    conteneur.querySelectorAll('[data-reactiver-type]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      bouton.disabled = true;
+      try {
+        await API.patch(chemin(venueId, `types/${encodeURIComponent(bouton.dataset.reactiverType)}`), { isActive: true });
+        message('Type réactivé.', 'succes'); await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
+    }));
+  }
+
+  function brancherDepot(conteneur, venueId, etat) {
+    const form = conteneur.querySelector('#form-depot-consigne');
+    if (!form) return;
+    let idempotencyKey = uid();
+    form.addEventListener('input', () => { idempotencyKey = uid(); });
+    form.addEventListener('change', () => { idempotencyKey = uid(); });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const bouton = form.querySelector('button[type="submit"]'); bouton.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        data.quantity = Number(data.quantity);
+        data.idempotencyKey = idempotencyKey;
+        const resultat = await API.post(chemin(venueId, 'deposits'), data);
+        const code = resultat?.transaction?.public_code || 'non disponible';
+        message(resultat?.duplicate ? `Dépôt déjà enregistré. Code client : ${code}`
+          : `Dépôt consigné enregistré. Code client à remettre au client : ${code}`, 'succes');
+        await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
+    });
+  }
+
+  function brancherRestitutions(conteneur, venueId, etat, soldes) {
+    conteneur.querySelectorAll('[data-restituer]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const lot = soldes.find((x) => x.deposit_id === bouton.dataset.restituer);
+      if (!lot) return;
+      const max = Number(lot.quantity_outstanding);
+      const corps = `<p>Client : <strong>${echapper(lot.party_name)}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
+        <p>Code client : <strong>${echapper(lot.public_code)}</strong></p>
+        <p>${echapper(lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
+        <label class="champ"><span>Quantité restituée *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>
+        <label class="champ"><span>Note (facultatif)</span><textarea id="note-restitution" maxlength="1000" rows="2"></textarea></label>
+        <p class="petit-texte">La valeur est inscrite comme restitution de consigne; tout remboursement ou crédit doit être traité séparément selon votre procédure de caisse.</p>
+        <p class="message erreur" id="erreur-restitution" hidden></p>`;
+      modale({ titre: `Restituer — ${lot.type_name}`, corps, actions: [
+        { cle: 'retour', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'confirmer', libelle: 'Enregistrer la restitution', auClic: async ({ dialogue, fermer }) => {
+          const quantity = Number(dialogue.querySelector('#quantite-restitution').value);
+          const note = dialogue.querySelector('#note-restitution').value.trim();
+          const erreur = dialogue.querySelector('#erreur-restitution');
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) {
+            erreur.textContent = `Entrez un entier de 1 à ${max}.`; erreur.hidden = false; return;
+          }
+          const action = dialogue.querySelector('[data-action="confirmer"]'); action.disabled = true;
+          try {
+            await API.post(chemin(venueId, `deposits/${encodeURIComponent(lot.deposit_id)}/returns`), {
+              quantity, note, idempotencyKey: uid(),
+            });
+            fermer(); message(`${quantity} ${lot.unit_label} restituée(s).`, 'succes'); await vue(conteneur, etat);
+          } catch (e) { erreur.textContent = e.message; erreur.hidden = false; action.disabled = false; }
+        } },
+      ] });
+    }));
+  }
+
+  return { vue };
+})();
