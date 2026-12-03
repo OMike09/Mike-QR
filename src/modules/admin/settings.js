@@ -72,8 +72,14 @@ const DEFAUTS = {
   'stock.alert_staff_at_zero': true,
   // Valeur explicitement demandée : les quantités visibles sont rouges par défaut.
   'stock.quantity_color': '#DC2626',
-  // Le PDG décide si le compteur de caisse est montré dans l'espace marchand.
+  'stock.quantity_size': 'medium',
+  'stock.quantity_style': 'bold',
+  // Le PDG décide si et comment le total de caisse est affiché, et quels rôles le voient.
   'dashboard.merchant_cash_visible': true,
+  'dashboard.merchant_cash_color': '#DC2626',
+  'dashboard.merchant_cash_size': 'medium',
+  'dashboard.merchant_cash_style': 'bold',
+  'dashboard.merchant_cash_roles': ['merchant','venue_manager'],
 };
 
 // Les sept teintes que le PDG choisit, et que tous les espaces consomment.
@@ -92,8 +98,9 @@ const FAMILLES = {
     'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
   // Seul le PDG touche aux valeurs qui s'appliquent aux nouveaux produits de toute la plateforme.
   stock: ['stock.low_threshold_default', 'stock.warning_threshold_default', 'stock.allow_custom_messages',
-    'stock.alert_staff_at_zero', 'stock.quantity_color'],
-  dashboard: ['dashboard.merchant_cash_visible'],
+    'stock.alert_staff_at_zero', 'stock.quantity_color', 'stock.quantity_size', 'stock.quantity_style'],
+  dashboard: ['dashboard.merchant_cash_visible', 'dashboard.merchant_cash_color', 'dashboard.merchant_cash_size',
+    'dashboard.merchant_cash_style', 'dashboard.merchant_cash_roles'],
 };
 
 function createSettingsService({ pool }) {
@@ -145,11 +152,31 @@ function createSettingsService({ pool }) {
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
-      if (COULEURS.includes(cle) || cle === 'stock.quantity_color') {
+      if (COULEURS.includes(cle) || cle === 'stock.quantity_color' || cle === 'dashboard.merchant_cash_color') {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
+      }
+      if (cle === 'stock.quantity_size' && !['small','medium','large'].includes(valeur)) {
+        throw badRequest('La taille des quantités doit être small, medium ou large.', 'STOCK_PRESENTATION');
+      }
+      if (cle === 'stock.quantity_style' && !['normal','bold','italic'].includes(valeur)) {
+        throw badRequest('Le style des quantités doit être normal, bold ou italic.', 'STOCK_PRESENTATION');
       }
       if (cle === 'dashboard.merchant_cash_visible' && typeof valeur !== 'boolean') {
         throw badRequest('« dashboard.merchant_cash_visible » attend vrai ou faux.', 'INVALID_SETTING');
+      }
+      if (cle === 'dashboard.merchant_cash_size' && !['small','medium','large'].includes(valeur)) {
+        throw badRequest('La taille du total encaissé doit être small, medium ou large.', 'CASH_PRESENTATION');
+      }
+      if (cle === 'dashboard.merchant_cash_style' && !['normal','bold','italic'].includes(valeur)) {
+        throw badRequest('Le style du total encaissé doit être normal, bold ou italic.', 'CASH_PRESENTATION');
+      }
+      if (cle === 'dashboard.merchant_cash_roles') {
+        const rolesValides = ['merchant','venue_manager','waiter','waitress'];
+        if (!Array.isArray(valeur) || valeur.length > rolesValides.length
+            || valeur.some((role) => typeof role !== 'string' || !rolesValides.includes(role))) {
+          throw badRequest('Rôles invalides pour l’affichage du total encaissé.', 'CASH_ROLES');
+        }
+        changes[cle] = [...new Set(valeur)];
       }
       if (cle === 'brand.logo_url' && !/^(https:\/\/|\/)/.test(String(valeur))) {
         throw badRequest('Le logo doit être une URL https ou un chemin local (/icons/…).');
@@ -255,6 +282,10 @@ function createSettingsService({ pool }) {
       charteVersion: Number(values['brand.charte_version'] || 1),
       stockQuantityColor: HEX.test(String(values['stock.quantity_color'] || ''))
         ? values['stock.quantity_color'] : '#DC2626',
+      stockQuantitySize: ['small','medium','large'].includes(values['stock.quantity_size'])
+        ? values['stock.quantity_size'] : 'medium',
+      stockQuantityStyle: ['normal','bold','italic'].includes(values['stock.quantity_style'])
+        ? values['stock.quantity_style'] : 'bold',
       contact: { email: values['contact.email'], phone: values['contact.phone'], address: values['contact.address'] },
       priceStyle: values['commerce.price_style'],
     };

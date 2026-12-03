@@ -54,7 +54,7 @@ async function reglagePhoneRequis(pool, venueId = null) {
   } catch { return true; }
 }
 
-function registerOperationsRoutes(app, { venues, tables, qr, orders, circuit = null, audit, config,
+function registerOperationsRoutes(app, { venues, tables, tableAssignments = null, qr, orders, circuit = null, audit, config,
   publicQr = null, stock = null, settings = null, announcements = null }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
   const need = (context, permission) => {
@@ -94,8 +94,30 @@ function registerOperationsRoutes(app, { venues, tables, qr, orders, circuit = n
   app.get('/api/venues/:venueId/tables', async (context) => {
     const venue = await venueFor(context, 'tables.view');
     await exigerActivation(venue, context);
-    return { data: await tables.list(venue.id) };
+    const userId = context.query.get('mine') === '1' ? context.auth.access.userId : null;
+    return { data: await tables.list(venue.id, { userId }) };
   });
+
+  if (tableAssignments) {
+    app.get('/api/venues/:venueId/table-assignments/options', async (context) => {
+      const venue = await venueFor(context, 'tables.assign');
+      return { data: { serveurs: await tableAssignments.serveurs(venue.id) } };
+    });
+    app.get('/api/venues/:venueId/tables/:tableId/assignment-history', async (context) => {
+      const venue = await venueFor(context, 'tables.assign');
+      return { data: await tableAssignments.historique(venue.id, context.params.tableId) };
+    });
+    app.put('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
+      const venue = await venueFor(context, 'tables.assign');
+      return { data: await tableAssignments.assigner(venue.id, context.params.tableId, context.body?.userId,
+        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '' }) };
+    });
+    app.delete('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
+      const venue = await venueFor(context, 'tables.assign');
+      return { data: await tableAssignments.retirer(venue.id, context.params.tableId,
+        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '' }) };
+    });
+  }
 
   app.post('/api/venues/:venueId/tables/:tableId/occupy', async (context) => {
     const venue = await venueFor(context, 'tables.occupy');

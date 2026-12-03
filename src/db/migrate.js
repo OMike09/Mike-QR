@@ -98,11 +98,25 @@ async function status(pool, dir = MIGRATIONS_DIR) {
 if (require.main === module) {
   const { createPool } = require('./pool');
   const pool = createPool();
-  migrate(pool)
-    .then((result) => {
-      console.log(`Migrations : ${result.applied.length} appliquée(s), ${result.skipped.length} déjà en place (${result.total} au total).`);
-      for (const name of result.applied) console.log(`  + ${name}`);
+  const action = process.argv[2] || 'migrate';
+  const travail = action === 'status'
+    ? status(pool).then((rows) => {
+      const appliquees = rows.filter((row) => row.applied).length;
+      const derivees = rows.filter((row) => row.drift);
+      for (const row of rows) {
+        const etat = row.drift ? 'DÉRIVE D’EMPREINTE' : row.applied ? 'appliquée' : 'à appliquer';
+        console.log(`${String(row.version).padStart(3, '0')} ${row.name} — ${etat}`);
+      }
+      console.log(`Statut : ${appliquees}/${rows.length} migration(s) appliquée(s), ${derivees.length} dérive(s).`);
+      if (derivees.length) process.exitCode = 1;
     })
+    : action === 'migrate' || action === 'apply'
+      ? migrate(pool).then((result) => {
+        console.log(`Migrations : ${result.applied.length} appliquée(s), ${result.skipped.length} déjà en place (${result.total} au total).`);
+        for (const name of result.applied) console.log(`  + ${name}`);
+      })
+      : Promise.reject(new Error('Usage : node src/db/migrate.js [status|migrate]'));
+  travail
     .catch((error) => { console.error(error.message); process.exitCode = 1; })
     .finally(() => pool.end());
 }

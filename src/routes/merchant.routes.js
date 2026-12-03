@@ -10,7 +10,7 @@
 const { badRequest, forbidden, unauthorized, notFound } = require('../http/http');
 const { MAX_BYTES } = require('../modules/media/service');
 
-function registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config }) {
+function registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, announcements = null, auth = null }) {
   const imageSortie = (res, image) => {
     res.statusCode = 200;
     res.setHeader('Content-Type', image.mime);
@@ -57,6 +57,79 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
     if (!context.auth) throw unauthorized();
     return context.auth.access;
   };
+
+  // Annonces PDG destinées aux marchands et aux membres de leur établissement.
+  // La lecture est idempotente côté service; les droits de ciblage sont revérifiés par forUser/markRead.
+  if (announcements) {
+    app.get('/api/merchant/announcements', async (context) => {
+      const access = besoin(context);
+      return { data: await announcements.forUser(access.userId) };
+    });
+
+    app.post('/api/merchant/announcements/:id/read', async (context) => {
+      const access = besoin(context);
+      return { data: await announcements.markRead(context.params.id, access.userId) };
+    });
+
+    // Flux temps réel à instantané complet : une annonce créée pendant une coupure est récupérée
+    // à la reconnexion. Les sessions sont revalidées pendant le flux et la connexion tourne
+    // périodiquement pour éviter les SSE laissés ouverts indéfiniment.
+    app.get('/api/merchant/announcements/events', async (context) => {
+      const access = besoin(context);
+      if (!auth || !sessions) throw forbidden('Flux des annonces indisponible.', 'EVENTS_UNAVAILABLE');
+      const token = context.cookies[sessions.COOKIE];
+      const { res } = context;
+      let dernier = JSON.stringify(await announcements.forUser(access.userId));
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+      res.write(`event: annonces\ndata: ${dernier}\n\n`);
+
+      let ferme = false;
+      let occupe = false;
+      let intervalle = null;
+      let rotation = null;
+      const fermer = () => {
+        if (ferme) return;
+        ferme = true;
+        clearInterval(intervalle);
+        clearTimeout(rotation);
+      };
+      res.on('close', fermer);
+      intervalle = setInterval(async () => {
+        if (ferme || res.writableEnded || occupe) return;
+        occupe = true;
+        try {
+          const courant = await auth.authenticate(token);
+          if (!courant || courant.access.userId !== access.userId || courant.access.mustChangePassword) {
+            res.write('event: ferme\ndata: {"raison":"session"}\n\n');
+            res.end();
+            fermer();
+            return;
+          }
+          const instantane = JSON.stringify(await announcements.forUser(access.userId));
+          if (instantane !== dernier) {
+            dernier = instantane;
+            res.write(`event: annonces\ndata: ${instantane}\n\n`);
+          } else res.write(': battement\n\n');
+        } catch (erreur) {
+          console.error('[annonces-marchand] flux interrompu :', erreur.message);
+          try { res.end(); } catch (_) { /* connexion déjà fermée */ }
+          fermer();
+        } finally { occupe = false; }
+      }, 5000);
+      intervalle.unref?.();
+      rotation = setTimeout(() => {
+        try { res.end(); } catch (_) { /* connexion déjà fermée */ }
+        fermer();
+      }, 9 * 60 * 1000);
+      rotation.unref?.();
+      return { streamed: true };
+    });
+  }
 
   // État du compte : accessible même en attente ou suspendu (c'est ce qui affiche le motif).
   app.get('/api/merchant/state', async (context) => {

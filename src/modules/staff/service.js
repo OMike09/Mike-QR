@@ -41,6 +41,8 @@ const ACCORDABLES_EQUIPE = [
   'orders.view', 'orders.create', 'orders.update_status', 'orders.cancel', 'orders.accept', 'orders.refuse',
   'payments.view', 'payments.record',
   'notifications.view',
+  'tables.assign', 'stock.purchase', 'stock.transfer',
+  'consignment.view', 'consignment.create',
 ];
 
 const ROLES_LABEL = { venue_manager: 'Gérant général', waiter: 'Serveur', waitress: 'Serveuse' };
@@ -295,6 +297,9 @@ function createStaffService({ pool, quotas = null }) {
         await client.query(
           `UPDATE sessions SET revoked_at = now(), revoked_reason = 'staff_suspended'
             WHERE user_id = $1 AND revoked_at IS NULL`, [membre.user_id]);
+        await client.query(
+          `UPDATE table_assignments SET ended_at=now(), note=CASE WHEN note='' THEN 'Attribution clôturée : compte suspendu ou retiré.' ELSE note END
+            WHERE venue_id=$1 AND user_id=$2 AND ended_at IS NULL`, [venueId, membre.user_id]);
       }
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, actor_label, action, entity_type, entity_id, target_user_id, summary)

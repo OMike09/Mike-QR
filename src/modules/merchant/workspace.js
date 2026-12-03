@@ -27,10 +27,13 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
               v.created_at, v.updated_at,
+              EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
               u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
          FROM venues v JOIN users u ON u.id = v.owner_id
         WHERE v.deleted_at IS NULL
-          AND (v.owner_id = $1 OR ($2::boolean AND true))
+          AND (v.owner_id = $1 OR ($2::boolean AND true)
+               OR EXISTS (SELECT 1 FROM venue_merchant_accounts vma
+                           WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active'))
         ORDER BY (v.owner_id = $1) DESC, v.created_at
         LIMIT 1`, [access.userId, access.isPlatformAdmin]);
     // Un membre du personnel (venue_members) voit aussi l'établissement, sans en être propriétaire.
@@ -63,6 +66,12 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     const venue = await etablissementDe(access);
     const estProprietaire = String(venue.owner_id || '') === String(access.userId || '')
       || venue.owner_id === access.userId;
+    if (venue.is_merchant_member) {
+      if (!['active','activated'].includes(access.status) || venue.status !== 'active') {
+        throw forbidden('Votre compte et l’établissement doivent être actifs.', 'VENUE_NOT_ACTIVE');
+      }
+      return venue;
+    }
     if (!estProprietaire) {
       // Personnel invité : la validation du compte et de l'établissement suffit.
       if (access.status !== 'active' || venue.status !== 'active') {
@@ -105,9 +114,19 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
          (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status NOT IN ('completed','cancelled')) AS commandes_en_cours,
          (SELECT count(*)::int FROM cash_receipts WHERE venue_id = $1) AS commandes_payees,
          (SELECT COALESCE(sum(amount_xof),0)::bigint FROM cash_receipts WHERE venue_id = $1) AS encaisse,
-         COALESCE((SELECT value = 'true'::jsonb FROM platform_settings WHERE key = 'dashboard.merchant_cash_visible'), true) AS cash_visible`,
+         COALESCE((SELECT value = 'true'::jsonb FROM platform_settings WHERE key = 'dashboard.merchant_cash_visible'), true) AS cash_visible,
+         COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_color'), '"#DC2626"'::jsonb) AS cash_color,
+         COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_size'), '"medium"'::jsonb) AS cash_size,
+         COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_style'), '"bold"'::jsonb) AS cash_style,
+         COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_roles'), '["merchant","venue_manager"]'::jsonb) AS cash_roles`,
       [venue.id]);
     const compteurs = rows[0];
+    const rolesAutorises = Array.isArray(compteurs.cash_roles)
+      ? compteurs.cash_roles : ['merchant','venue_manager'];
+    const cashAuthorized = rolesAutorises.some((role) => (access.roles || []).includes(role));
+    const cashColor = /^#[0-9a-fA-F]{6}$/.test(String(compteurs.cash_color || '')) ? compteurs.cash_color : '#DC2626';
+    const cashSize = ['small','medium','large'].includes(compteurs.cash_size) ? compteurs.cash_size : 'medium';
+    const cashStyle = ['normal','bold','italic'].includes(compteurs.cash_style) ? compteurs.cash_style : 'bold';
     // Activité récente de CET établissement uniquement.
     const { rows: activite } = await pool.query(
       `SELECT occurred_at, action, summary, actor_label FROM audit_log
@@ -126,8 +145,9 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       categories: compteurs.categories, tables: compteurs.tables,
       tablesLibres: compteurs.tables_libres, tablesOccupees: compteurs.tables_occupees,
       commandesNouvelles: compteurs.commandes_nouvelles, commandesEnCours: compteurs.commandes_en_cours,
-      commandesPayees: compteurs.commandes_payees, encaisse: compteurs.encaisse,
-      cashVisible: compteurs.cash_visible !== false,
+      commandesPayees: compteurs.commandes_payees, encaisse: cashAuthorized ? compteurs.encaisse : null,
+      cashVisible: compteurs.cash_visible !== false && cashAuthorized,
+      cashColor, cashSize, cashStyle,
       activite, dernieresCommandes: dernieres,
       genereLe: new Date().toISOString(),
     };

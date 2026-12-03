@@ -259,22 +259,41 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
 
   // -------- quotas de personnel (PDG ou gestionnaire disposant de staff.quotas)
   app.get('/api/admin/venues/:venueId/quotas', async (context) => {
-    if (!context.auth?.access?.can('staff.quotas')) {
-      throw forbidden('Permission manquante : staff.quotas.', 'MISSING_PERMISSION');
-    }
+    besoin(context, 'staff.quotas');
     if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
     return { data: await quotas.etat(context.params.venueId) };
   });
 
   app.put('/api/admin/venues/:venueId/quotas', async (context) => {
-    if (!context.auth?.access?.can('staff.quotas')) {
-      throw forbidden('Permission manquante : staff.quotas.', 'MISSING_PERMISSION');
-    }
+    besoin(context, 'staff.quotas');
     const corps = context.body || {};
     return { data: await quotas.definir(context.params.venueId, {
       maxManagers: corps.maxManagers === undefined ? undefined : corps.maxManagers,
       maxServers: corps.maxServers === undefined ? undefined : corps.maxServers,
-    }, { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName }, audit }) };
+      maxMerchants: corps.maxMerchants === undefined ? undefined : corps.maxMerchants,
+    }, { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName,
+      roles: context.auth.access.roles } }) };
+  });
+
+  app.get('/api/admin/venues/:venueId/merchant-accounts', async (context) => {
+    besoin(context, 'staff.quotas');
+    if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    await quotas.etat(context.params.venueId);
+    return { data: await quotas.listerMarchands(context.params.venueId) };
+  });
+
+  app.post('/api/admin/venues/:venueId/merchant-accounts', async (context) => {
+    besoin(context, 'staff.quotas');
+    if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    return { data: await quotas.attacherMarchand(context.params.venueId, context.body?.userId,
+      { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName } }), status: 201 };
+  });
+
+  app.post('/api/admin/venues/:venueId/merchant-accounts/:userId/status', async (context) => {
+    besoin(context, 'staff.quotas');
+    if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    return { data: await quotas.statutMarchand(context.params.venueId, context.params.userId, context.body?.status,
+      { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName } }) };
   });
 
   app.get('/api/venues/:venueId/staff/options', async (context) => {
@@ -347,6 +366,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
         annuler: utilisateur.can('orders.cancel'),
         tables: utilisateur.can('tables.view'),
         liberer: utilisateur.can('tables.release'),
+        attribuerTables: utilisateur.can('tables.assign'),
         gererTables: utilisateur.can('tables.manage'),
         qr: utilisateur.can('venue.manage_qr'),
         stats: utilisateur.can('venue.view_stats'),
@@ -356,6 +376,12 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
         // Phase 6.5 : de quoi n'afficher que les rubriques réellement utilisables.
         stocks: utilisateur.can('stock.view'),
         ajusterStock: utilisateur.can('stock.adjust'),
+        approvisionnement: utilisateur.can('stock.purchase') || utilisateur.can('stock.transfer'),
+        acheterStock: utilisateur.can('stock.purchase'),
+        transfererReserve: utilisateur.can('stock.transfer'),
+        consignations: utilisateur.can('consignment.view'),
+        creerConsignation: utilisateur.can('consignment.create'),
+        gererConsignation: utilisateur.can('consignment.manage'),
         notifications: utilisateur.can('notifications.view'),
         qrPublic: Boolean(etablissement && String(etablissement.owner_id || '') === String(utilisateur.userId)),
         parametres: utilisateur.can('venue.manage_settings') || utilisateur.can('catalog.manage'),

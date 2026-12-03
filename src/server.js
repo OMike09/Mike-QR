@@ -18,6 +18,7 @@ const { registerPublicRoutes } = require('./routes/public.routes');
 const { registerVenueRoutes } = require('./routes/venues.routes');
 const { createCatalogService } = require('./modules/catalog/service');
 const { createTableService } = require('./modules/tables/service');
+const { createTableAssignmentService } = require('./modules/tables/assignments');
 const { createQrService } = require('./modules/qr/service');
 const { createOrderService } = require('./modules/orders/service');
 // Circuit simplifié (point 2) : Nouvelle → Acceptée → Servie, sans fiche d'encaissement.
@@ -34,11 +35,17 @@ const { createManagerService } = require('./modules/admin/managers');
 const { createAccountsService } = require('./modules/admin/accounts');
 const { createPublicQrService } = require('./modules/qr/public');
 const { createStockService } = require('./modules/catalog/stock');
+const { createProcurementService } = require('./modules/catalog/procurement');
+const { registerProcurementRoutes } = require('./routes/procurement.routes');
+const { createConsignmentService } = require('./modules/catalog/consignment');
+const { registerConsignmentRoutes } = require('./routes/consignment.routes');
 const { creerQuotasService } = require('./modules/staff/quotas');
 const { createAnnouncementService } = require('./modules/admin/announcements');
 const { createSettingsService } = require('./modules/admin/settings');
 const { createApparenceService } = require('./modules/admin/apparence');
 const { createActivityService } = require('./modules/admin/activity');
+const { createMaintenanceService } = require('./modules/admin/maintenance');
+const { registerMaintenanceRoutes } = require('./routes/maintenance.routes');
 const { createStatsService } = require('./modules/admin/stats');
 const { createQrDirectory } = require('./modules/admin/qr-directory');
 const { createMediaService } = require('./modules/media/service');
@@ -67,11 +74,14 @@ function createApplication({ pool }) {
   const audit = createAuditService({ pool, sessions });
   const catalog = createCatalogService({ pool });
   const tables = createTableService({ pool });
+  const tableAssignments = createTableAssignmentService({ pool });
   const qr = createQrService({ pool, config });
   const notifications = createNotificationService({ pool });
   // Phase 6.5 : le stock est un service à part, injecté dans les commandes (sortie à la vente,
   // restitution à l'annulation). Les alertes de rupture sont écrites dans la même transaction.
   const stock = createStockService({ pool, audit, notifications });
+  const procurement = createProcurementService({ pool });
+  const consignment = createConsignmentService({ pool });
   const orders = createOrderService({ pool, stock });
   const circuit = createCircuitService({ pool, stock });
   // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
@@ -87,6 +97,7 @@ function createApplication({ pool }) {
   // Point 3 : personnalisation par interface (couleurs + formes), appliquée seulement sur validation.
   const apparence = createApparenceService({ pool, settings });
   const activity = createActivityService({ pool });
+  const maintenance = createMaintenanceService({ pool });
   const stats = createStatsService({ pool });
   const qrDirectory = createQrDirectory({ pool });
   const media = createMediaService({ pool });
@@ -162,8 +173,11 @@ function createApplication({ pool }) {
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
   registerAuthRoutes(app, { auth, sessions, audit, config });
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
+  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
+  registerProcurementRoutes(app, { venues, procurement });
+  registerConsignmentRoutes(app, { venues, consignment });
   registerNotificationRoutes(app, { venues, notifications });
+  registerMaintenanceRoutes(app, { maintenance });
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
   registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });
   // Point 2 : circuit à trois étapes (Nouvelle → Acceptée → Servie), sans fiche d'encaissement.
@@ -171,7 +185,8 @@ function createApplication({ pool }) {
   // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
   registerServiceSettingsRoutes(app, { venues, settings });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
-  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock });
+  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock,
+    announcements, auth });
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
   registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config, apparence,

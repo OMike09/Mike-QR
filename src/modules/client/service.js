@@ -50,7 +50,8 @@ function createClientService({ pool, orders, qr }) {
       `SELECT key, value FROM platform_settings
         WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color',
                       'brand.surface_color','brand.text_color','brand.heading_color',
-                      'brand.notification_color','brand.charte_version','stock.quantity_color')`);
+                      'brand.notification_color','brand.charte_version','stock.quantity_color',
+                      'stock.quantity_size','stock.quantity_style')`);
     const valeurs = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
     return {
@@ -63,6 +64,8 @@ function createClientService({ pool, orders, qr }) {
       headingColor: hex(valeurs['brand.heading_color'], '#ffffff'),
       notificationColor: hex(valeurs['brand.notification_color'], '#22c55e'),
       quantityColor: hex(valeurs['stock.quantity_color'], '#DC2626'),
+      quantitySize: ['small','medium','large'].includes(valeurs['stock.quantity_size']) ? valeurs['stock.quantity_size'] : 'medium',
+      quantityStyle: ['normal','bold','italic'].includes(valeurs['stock.quantity_style']) ? valeurs['stock.quantity_style'] : 'bold',
       version: Number(valeurs['brand.charte_version'] || 1),
     };
   }

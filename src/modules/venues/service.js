@@ -23,14 +23,16 @@ function createVenueService({ pool }) {
               -- compte est validé. On garde la colonne pour ne pas modifier les appelants.
               (u.status IN ('active', 'activated')) AS owner_activated,
               (v.owner_id = $2) AS is_owner,
-              vm.role_code AS member_role, vm.employee_code, vm.permissions AS member_permissions
+              vm.role_code AS member_role, vm.employee_code, vm.permissions AS member_permissions,
+              EXISTS (SELECT 1 FROM venue_merchant_accounts vma
+                       WHERE vma.venue_id=v.id AND vma.user_id=$2 AND vma.status='active') AS is_merchant_member
          FROM venues v
          JOIN users u ON u.id = v.owner_id
          LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $2 AND vm.status = 'active'
         WHERE v.id = $1 AND v.deleted_at IS NULL`, [venueId, access.userId]);
     if (!rows.length) return null;
     const venue = rows[0];
-    const allowed = access.isPlatformAdmin || venue.is_owner || Boolean(venue.member_role);
+    const allowed = access.isPlatformAdmin || venue.is_owner || Boolean(venue.member_role) || venue.is_merchant_member;
     if (!allowed) return null;
     // RÈGLE FONDAMENTALE : un compte non validé par l'administration n'a accès à rien — pas même
     // à ses propres tables. Le personnel invité, lui, passe (c'est le marchand qui l'a fait entrer).
@@ -43,11 +45,15 @@ function createVenueService({ pool }) {
   async function listVenues(access) {
     const { rows } = await pool.query(
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,
-              (v.owner_id = $1) AS is_owner, vm.role_code AS member_role
+              (v.owner_id = $1) AS is_owner, vm.role_code AS member_role,
+              EXISTS (SELECT 1 FROM venue_merchant_accounts vma
+                       WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member
          FROM venues v
          LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $1 AND vm.status = 'active'
         WHERE v.deleted_at IS NULL
-          AND ($2::boolean OR v.owner_id = $1 OR vm.role_code IS NOT NULL)
+          AND ($2::boolean OR v.owner_id = $1 OR vm.role_code IS NOT NULL
+               OR EXISTS (SELECT 1 FROM venue_merchant_accounts vma
+                           WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active'))
         ORDER BY v.created_at DESC`, [access.userId, access.isPlatformAdmin]);
     return rows;
   }
