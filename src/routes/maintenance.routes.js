@@ -34,8 +34,8 @@ function registerMaintenanceRoutes(app, { maintenance }) {
       functions,
     });
     return { data: notice ? {
-      id: notice.id, title: notice.title, message: notice.message,
-      starts_at: notice.starts_at, ends_at: notice.ends_at,
+      id: notice.id, title: notice.title, message: notice.message, panel: notice.panel,
+      blocking: notice.blocking && !access.can('maintenance.manage'), starts_at: notice.starts_at, ends_at: notice.ends_at,
     } : null };
   });
 

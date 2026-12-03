@@ -4,6 +4,7 @@
 const { badRequest, conflict, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
 
+const { smallImage } = require('../media/small-image');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FUNCTIONS = Object.freeze({
   'api.write': 'Toutes les écritures API', orders: 'Commandes', payments: 'Paiements',
@@ -14,6 +15,12 @@ const TARGETS = new Set(['all', 'venue', 'role', 'function']);
 
 function createMaintenanceService({ pool }) {
   const texte = (value, max) => String(value ?? '').trim().slice(0, max);
+  const panneau = (value = {}) => {
+    const { icon, color, note, logo } = value || {};
+    return { icon: ['🚧', '🛠️', 'ℹ️'].includes(icon) ? icon : '🚧',
+      color: /^#[a-f0-9]{6}$/i.test(color || '') ? color : '#0c7668', note: texte(note, 300),
+      logo: /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp)$/i.test(logo || '') ? logo : smallImage(logo) };
+  };
   const idValide = (value) => UUID.test(String(value || ''));
   const dateValide = (value, name) => {
     const parsed = new Date(value);
@@ -60,7 +67,7 @@ function createMaintenanceService({ pool }) {
   }
 
   const SELECT_DETAIL = `
-    SELECT w.id,w.title,w.message,w.status,w.starts_at,w.ends_at,w.created_by,w.created_at,w.updated_at,
+    SELECT w.id,w.title,w.message,w.panel,w.blocking,w.status,w.starts_at,w.ends_at,w.created_by,w.created_at,w.updated_at,
            CASE WHEN w.status='cancelled' THEN 'cancelled'
                 WHEN w.status='completed' THEN 'completed'
                 WHEN w.starts_at>now() THEN 'scheduled'
@@ -106,7 +113,7 @@ function createMaintenanceService({ pool }) {
     const [venues, roles, users] = await Promise.all([
       pool.query(`SELECT id,name,slug FROM venues WHERE deleted_at IS NULL ORDER BY name LIMIT 1000`),
       pool.query(`SELECT code,label FROM roles ORDER BY label`),
-      pool.query(`SELECT id,display_name,username,email FROM users
+      pool.query(`SELECT id,display_name,username,email, ARRAY(SELECT role_code::text FROM user_roles WHERE user_id=users.id) AS roles FROM users
         WHERE deleted_at IS NULL AND status IN ('active','activated') ORDER BY display_name LIMIT 1000`),
     ]);
     return { venues: venues.rows, roles: roles.rows, users: users.rows, functions: Object.entries(FUNCTIONS).map(([code,label]) => ({ code,label })) };
@@ -122,10 +129,11 @@ function createMaintenanceService({ pool }) {
     if (new Date(endsAt) <= new Date(startsAt)) throw badRequest('La fin doit être postérieure au début.', 'MAINTENANCE_RANGE');
     return withTransaction(pool, async (db) => {
       const targets = await normaliserCibles(input.targets, db);
+      if (input.blocking === true && targets.some(t => t.type === 'function')) throw badRequest('Choisissez un rôle, un établissement ou tout le monde pour un blocage.', 'MAINTENANCE_BLOCKING_TARGET');
       const { rows } = await db.query(
-        `INSERT INTO maintenance_windows (title,message,status,starts_at,ends_at,created_by)
-         VALUES ($1,$2,'scheduled',$3::timestamptz,$4::timestamptz,$5) RETURNING id`,
-        [title, message, startsAt, endsAt, actor?.userId || null]);
+        `INSERT INTO maintenance_windows (title,message,status,starts_at,ends_at,created_by,blocking,panel)
+         VALUES ($1,$2,'scheduled',$3::timestamptz,$4::timestamptz,$5,$6,$7) RETURNING id`,
+        [title, message, startsAt, endsAt, actor?.userId || null, input.blocking === true, panneau(input.panel)]);
       const id = rows[0].id;
       for (const target of targets) {
         await db.query(
@@ -133,7 +141,7 @@ function createMaintenanceService({ pool }) {
           [id, target.type, target.value]);
       }
       await journaliser(db, { actor, action: 'maintenance.scheduled', entityId: id,
-        summary: `Maintenance « ${title} » planifiée.`, after: { title, startsAt, endsAt, targets }, requestId });
+        summary: `Maintenance « ${title} » planifiée.`, after: { title, startsAt, endsAt, targets, blocking: input.blocking === true }, requestId });
       return lire(id, db);
     });
   }
@@ -142,10 +150,10 @@ function createMaintenanceService({ pool }) {
     if (!idValide(windowId)) throw badRequest('Identifiant de maintenance invalide.', 'MAINTENANCE_ID');
     return withTransaction(pool, async (db) => {
       const before = (await db.query(
-        `SELECT id,title,message,status,starts_at,ends_at FROM maintenance_windows WHERE id=$1 FOR UPDATE`, [windowId])).rows[0];
+        `SELECT id,title,message,panel,blocking,status,starts_at,ends_at FROM maintenance_windows WHERE id=$1 FOR UPDATE`, [windowId])).rows[0];
       if (!before) throw notFound('Fenêtre de maintenance introuvable.', 'MAINTENANCE_NOT_FOUND');
-      if (before.status !== 'scheduled' || new Date(before.starts_at) <= new Date()) {
-        throw conflict('Seule une fenêtre planifiée, non commencée, peut être modifiée.', 'MAINTENANCE_NOT_EDITABLE');
+      if (before.status !== 'scheduled' || new Date(before.ends_at) <= new Date()) {
+        throw conflict('Seule une fenêtre planifiée ou active peut être modifiée.', 'MAINTENANCE_NOT_EDITABLE');
       }
       const title = input.title === undefined ? before.title : texte(input.title, 160);
       const message = input.message === undefined ? before.message : texte(input.message, 2000);
@@ -157,9 +165,12 @@ function createMaintenanceService({ pool }) {
       if (new Date(endsAt) <= new Date(startsAt)) throw badRequest('La fin doit être postérieure au début.', 'MAINTENANCE_RANGE');
       let targets = null;
       if (input.targets !== undefined) targets = await normaliserCibles(input.targets, db);
+      if ((input.blocking ?? before.blocking) && (targets || (await lire(windowId, db)).targets).some(t => t.type === 'function')) {
+        throw badRequest('Choisissez un rôle, un établissement ou tout le monde pour un blocage.', 'MAINTENANCE_BLOCKING_TARGET');
+      }
       await db.query(
-        `UPDATE maintenance_windows SET title=$2,message=$3,starts_at=$4::timestamptz,ends_at=$5::timestamptz,updated_at=now()
-          WHERE id=$1`, [windowId, title, message, startsAt, endsAt]);
+        `UPDATE maintenance_windows SET title=$2,message=$3,starts_at=$4::timestamptz,ends_at=$5::timestamptz,blocking=$6,panel=$7,updated_at=now()
+          WHERE id=$1`, [windowId, title, message, startsAt, endsAt, input.blocking === undefined ? before.blocking : input.blocking === true, input.panel === undefined ? before.panel : panneau(input.panel)]);
       if (targets) {
         await db.query('DELETE FROM maintenance_targets WHERE window_id=$1', [windowId]);
         for (const target of targets) await db.query(
@@ -228,21 +239,22 @@ function createMaintenanceService({ pool }) {
     });
   }
 
-  async function pourRequete({ userId = null, roles = [], venueId = null, functions = [] } = {}) {
+  async function pourRequete({ userId = null, roles = [], venueId = null, functions = [], blockingOnly = false } = {}) {
     const venue = venueId && idValide(venueId) ? venueId : null;
     const user = userId && idValide(userId) ? userId : null;
     const roleList = Array.isArray(roles) ? roles.map(String) : [];
     const functionList = Array.isArray(functions) ? functions.filter((f) => Object.hasOwn(FUNCTIONS,f)) : [];
     const { rows } = await pool.query(
-      `SELECT w.id,w.title,w.message,w.starts_at,w.ends_at,t.target_type,t.target_value
+      `SELECT w.id,w.title,w.message,w.panel,w.blocking,w.starts_at,w.ends_at,t.target_type,t.target_value
          FROM maintenance_windows w JOIN maintenance_targets t ON t.window_id=w.id
         WHERE w.status IN ('scheduled','active') AND w.starts_at<=now() AND w.ends_at>now()
+          AND (NOT $5::boolean OR w.blocking)
           AND (t.target_type='all'
             OR (t.target_type='venue' AND $3::text IS NOT NULL AND t.target_value=$3)
             OR (t.target_type='role' AND t.target_value=ANY($2::text[]))
             OR (t.target_type='function' AND t.target_value=ANY($4::text[])))
           AND NOT EXISTS (SELECT 1 FROM maintenance_exemptions e WHERE e.window_id=w.id AND e.user_id=$1::uuid)
-        ORDER BY w.starts_at,w.created_at LIMIT 1`, [user, roleList, venue, functionList]);
+        ORDER BY w.blocking DESC,w.starts_at,w.created_at LIMIT 1`, [user, roleList, venue, functionList, blockingOnly]);
     return rows[0] || null;
   }
 

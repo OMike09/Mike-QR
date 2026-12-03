@@ -168,6 +168,19 @@ function createApplication({ pool }) {
     }
   });
 
+  app.use(async (context) => {
+    const access = context.auth?.access;
+    if (!access || access.can('maintenance.manage') || !context.path.startsWith('/api/')) return;
+    if (['/api/maintenance/current', '/api/public/ticker', '/api/auth/me', '/api/auth/session', '/api/auth/logout', '/api/health'].includes(context.path)) return;
+    const notice = await maintenance.pourRequete({ userId: access.userId, roles: access.roles,
+      venueId: context.auth.session?.venue_id, blockingOnly: true });
+    if (!notice) return;
+    const error = new HttpError(503, notice.message, 'MAINTENANCE_ACTIVE');
+    error.expose = true;
+    throw error;
+  });
+
+  require('./routes/ticker.routes').registerTicker(app, pool);
   registerPublicRoutes(app, { settings, config, pool, apparence });
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
