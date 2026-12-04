@@ -683,3 +683,7 @@ nav.menu a .puce-nombre {
   dialog.recu-consignation::backdrop { display: none; }
   dialog.recu-consignation .pied, dialog.recu-consignation button, dialog.recu-consignation a, dialog.recu-consignation .petit-texte { display: none !important; }
 }
+
+.consignation-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+.consignation-actions .bouton { white-space:normal; }
+@media (max-width:520px) { .consignation-actions .bouton { flex:1 1 42%; } }

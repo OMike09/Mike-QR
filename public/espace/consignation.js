@@ -51,18 +51,15 @@ window.CONSIGNATION = (() => {
       API.get(chemin(venueId, `transactions?${paramsRecherche.toString()}&limit=100`)),
     ]);
     const actifs = types.filter((type) => type.is_active);
-    const unitesOuvertes = soldes.reduce((sum, lot) => sum + (lot.cash_xof ? 0 : Number(lot.quantity_outstanding || 0)), 0);
-    const valeurOuverte = soldes.reduce((sum, lot) => sum + Number(lot.outstanding_xof || 0), 0);
-
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Service · Articles consignés</div>
-        <h1>Consignations</h1>
-        <p class="petit-texte">Suivez les dépôts de bouteilles ou contenants et leurs restitutions. La valeur est inscrite au journal; le versement ou remboursement en caisse reste une opération distincte.</p>
+      <div class="entete-page"><div><h1>Consignation</h1>
+        <p class="petit-texte">Gardez les articles ou l’argent d’un client et restituez-les sur présentation de son code.</p>
       </div></div>
-      <div class="grille-cartes">
-        <div class="carte stat"><div class="valeur">${soldes.length}</div><div class="libelle">Dépôts encore ouverts</div></div>
-        <div class="carte stat"><div class="valeur">${unitesOuvertes}</div><div class="libelle">Unités à restituer</div></div>
-        <div class="carte stat"><div class="valeur">${fcfa(valeurOuverte)}</div><div class="libelle">Valeur des unités ouvertes</div></div>
+      <div class="consignation-actions" role="group" aria-label="Actions de Consignation">
+        ${creer ? '<button type="button" class="bouton" data-consigne="depot">Consigner</button>' : ''}
+        <button type="button" class="bouton" data-consigne="retrait">${creer?'Retirer une Consignation':'Consulter les Soldes'}</button>
+        <button type="button" class="bouton" data-consigne="historique">Historique</button>
+        ${gerer ? '<button type="button" class="bouton" data-consigne="types">Types de Consigne</button>' : ''}
       </div>
 
       ${gerer ? `<section class="carte" aria-labelledby="titre-types-consigne">
@@ -101,9 +98,9 @@ window.CONSIGNATION = (() => {
             </select></label>
             <label class="champ" data-product><span>Quantité déposée *</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
             <label class="champ"><span>Nom du client *</span><input name="partyName" required minlength="2" maxlength="120" autocomplete="name"></label>
-            <label class="champ"><span>Téléphone du client</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
+            <label class="champ"><span>Numéro WhatsApp du Client</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
           </div>
-          <label class="champ"><span>Note (facultatif)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+          <label class="champ"><span>Description ou Observation (facultative)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
           <button class="bouton" type="submit">Enregistrer le dépôt</button>
         </form>
       </section>` : ''}
@@ -112,7 +109,7 @@ window.CONSIGNATION = (() => {
         <h2 id="titre-soldes-consigne" style="margin-top:0">Soldes à restituer</h2>
         <p class="petit-texte">Une restitution est rattachée au dépôt d’origine; elle ne peut pas dépasser la quantité encore due. Le client peut présenter son code de dépôt pour faciliter la recherche.</p>
         <form id="filtre-consignation" class="filtres-consignation" role="search">
-          <label class="champ"><span>Rechercher client ou code</span><input name="q" maxlength="120" value="${echapper(recherche)}" autocomplete="off" placeholder="Nom, téléphone ou code"></label>
+          <label class="champ"><span>Code de Retrait ou Référence du Dépôt</span><input name="q" maxlength="120" value="${echapper(recherche)}" autocomplete="off" placeholder="Nom, téléphone ou code"></label>
           <button class="bouton secondaire" type="submit">Rechercher</button>
           ${recherche ? '<button class="bouton discret" type="button" id="effacer-filtre-consignation">Effacer</button>' : ''}
         </form>
@@ -143,6 +140,21 @@ window.CONSIGNATION = (() => {
           </tr>`).join('')}</tbody>
         </table></div>` : vide({ titre: 'Aucune opération enregistrée', texte: 'Les dépôts et restitutions apparaîtront ici avec leur date, leur auteur et leur valeur.' })}
       </section>`;
+
+    const panneaux={depot:'titre-depot-consigne',retrait:'titre-soldes-consigne',historique:'titre-historique-consigne',types:'titre-types-consigne'};
+    const boutons=Array.from(conteneur.querySelectorAll('[data-consigne]'));
+    function ouvrir(nom){
+      conteneur.dataset.panneauConsignation=nom;
+      for(const bouton of boutons){
+        const actif=bouton.dataset.consigne===nom;
+        bouton.setAttribute('aria-pressed',String(actif));
+        bouton.classList.toggle('secondaire',!actif);
+        const section=conteneur.querySelector(`#${panneaux[bouton.dataset.consigne]}`)?.closest('section');
+        if(section)section.hidden=!actif;
+      }
+    }
+    for(const bouton of boutons)bouton.onclick=()=>{ouvrir(bouton.dataset.consigne);if(bouton.dataset.consigne==='retrait')conteneur.querySelector('[name="q"]')?.focus();};
+    ouvrir(boutons.some(b=>b.dataset.consigne===conteneur.dataset.panneauConsignation)?conteneur.dataset.panneauConsignation:creer?'depot':'retrait');
 
     conteneur.querySelector('#filtre-consignation')?.addEventListener('submit', async (event) => {
       event.preventDefault();
