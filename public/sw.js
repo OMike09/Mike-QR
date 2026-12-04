@@ -21,17 +21,17 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v57';
+const VERSION = 'md-v61';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
   '/', '/styles.css', '/app.js', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
-  '/icons/icone-192.png', '/icons/icone-512.png', '/icons/icone.svg', '/icons/apple-touch-icon.png',
+  '/icons/qria-192.png', '/icons/qria-512.png', '/icons/qria-maskable-512.png', '/icons/qria-touch-180.png', '/icons/qria-favicon-32.png',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/equipe/', '/espace/', '/espace/espace.css?v=52', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
   '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js?v=55', '/espace/commandes.js', '/espace/vues-commandes.js',
-  '/espace/equipe.js', '/espace/app.js?v=55',
+  '/espace/equipe.js', '/espace/app.js?v=61',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
   '/espace/circuit.js', '/espace/vues-circuit.js?v=55',
@@ -40,7 +40,7 @@ const PRECACHE = [
   '/espace/consignation.js?v=52', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
-  '/messages.js?v=57', '/espace/order-push.js?v=55', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
+  '/navigation-retour.js?v=60', '/messages.js?v=59', '/espace/order-push.js?v=55', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js?v=60', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {
@@ -124,7 +124,7 @@ self.addEventListener('push', event => {
     if(!data.count){for(const n of await self.registration.getNotifications({tag}))n.close();return;}
     const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(data.newOrder&&!clients.some(c=>c.visibilityState==='visible'&&/\/(espace|equipe)\//.test(new URL(c.url).pathname))){
-      await self.registration.showNotification('Nouvelles Commandes',{body:`${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/icone-192.png',data:{orderPush:true}});
+      await self.registration.showNotification('Nouvelles Commandes',{body:`${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png',data:{orderPush:true}});
     }
   })());
 });

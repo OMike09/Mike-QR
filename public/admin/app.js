@@ -170,9 +170,11 @@ window.Admin = (() => {
     $('#titre-vue').textContent = route.titre;
     surligner(nom);
     fermerMenu();
+    window.NavigationRetour?.mount(zone());
     zone().innerHTML = '<p class="chargement">Chargement…</p>';
     try {
       await route.rendu(parametres);
+      window.NavigationRetour?.rendered();
     } catch (erreur) {
       if (erreur?.code === 'PASSWORD_CHANGE_REQUIRED') {
         // Le serveur vient de refuser la requête : on affiche l'écran de changement, sans insister.
@@ -309,6 +311,7 @@ window.Admin = (() => {
   document.addEventListener('DOMContentLoaded', () => {
     $('#burger').addEventListener('click', ouvrirMenu);
     $('#voile').addEventListener('click', fermerMenu);
+    $('#nav').addEventListener('click', e => {if(e.target.closest('a[data-vue]')) fermerMenu();});
     document.addEventListener('keydown', (evenement) => { if (evenement.key === 'Escape') fermerMenu(); });
     $('#deconnexion').addEventListener('click', async () => {
       const accord = await UI.confirmer({ titre: 'Se déconnecter ?', texte: 'Votre session sera fermée sur cet appareil.',

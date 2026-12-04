@@ -77,7 +77,7 @@ window.APP = (() => {
         espaces: ['marchand', 'personnel'], si: () => peut.approvisionnement },
       { cle: 'consignations', titre: 'Consignations', vue: () => CONSIGNATION.vue,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
-      { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe },
+      { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe || peut.commandes },
       { cle: 'annonces', titre: 'Annonces', vue: () => ANNONCES_MARCHAND.vue,
         espaces: ['marchand', 'personnel'] },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
@@ -183,7 +183,11 @@ window.APP = (() => {
       bouton.setAttribute('aria-expanded', String(ouvert));
     });
     voile.addEventListener('click', fermer);
-    document.querySelectorAll('#menu a').forEach((lien) => lien.addEventListener('click', fermer));
+    document.getElementById('menu').addEventListener('click', e => {
+      if (e.target.closest('a[data-cle]')) fermer();
+    });
+    document.addEventListener('keydown', e => {if(e.key==='Escape') fermer();});
+    window.addEventListener('hashchange', fermer);
   }
 
   async function afficherVue() {
@@ -198,6 +202,7 @@ window.APP = (() => {
     if (!RUBRIQUES.length) RUBRIQUES = rubriques();
     const rubrique = RUBRIQUES.find((r) => r.cle === cle) || RUBRIQUES[0];
     const conteneur = document.getElementById('vue');
+    window.NavigationRetour?.mount(conteneur);
     viderMessages();
     // Une boîte de dialogue ouverte appartient à la rubrique quittée : on la referme, sinon
     // elle recouvrirait la nouvelle page et bloquerait les clics.
@@ -223,6 +228,7 @@ window.APP = (() => {
       await rubrique.vue()(cible, etat);
       if (monRendu !== etat.rendu) return;
       conteneur.replaceChildren(cible);
+      window.NavigationRetour?.rendered();
       // La rubrique ouverte peut avoir changé le contenu du menu (compteurs, droits) : on le
       // reconstruit et on remet la marque « page courante », sinon deux entrées semblent actives.
       construireMenu();
