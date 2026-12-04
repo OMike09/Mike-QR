@@ -70,6 +70,20 @@ test('37.4 — deux attributions concurrentes laissent une seule affectation act
   assert.ok([serveurA.userId,serveurB.userId].includes(actifs.rows[0].user_id));
 });
 
+test('une table partagée apparaît une seule fois et dans Mes Tables des deux serveurs',async()=>{
+  const route=`/api/venues/${venueId}/tables`;
+  assert.equal((await marchand.put(`${route}/${tableId}/assignment`,{userId:serveurA.userId})).status,200);
+  assert.equal((await marchand.put(`${route}/${tableId}/assignment`,{userId:serveurB.userId,shared:true})).status,200);
+  const active=await pool.query('SELECT user_id FROM table_assignments WHERE service_point_id=$1 AND ended_at IS NULL',[tableId]);
+  assert.equal(active.rows.length,2);
+  const {createTableService}=require('../src/modules/tables/service');
+  const svc=createTableService({pool});
+  assert.equal((await svc.list(venueId)).filter(t=>t.id===tableId).length,1);
+  for(const user of [serveurA,serveurB])assert.ok((await svc.list(venueId,{userId:user.userId})).some(t=>t.id===tableId));
+  assert.equal((await marchand.put(`${route}/${tableId}/assignment`,{userId:serveurA.userId})).status,200);
+  assert.equal((await svc.list(venueId,{userId:serveurB.userId})).some(t=>t.id===tableId),false);
+});
+
 test('37.5 — suspendre un serveur clôt automatiquement son affectation active',async()=>{
   const actifs=await pool.query(`SELECT user_id FROM table_assignments WHERE venue_id=$1 AND service_point_id=$2 AND ended_at IS NULL`,[venueId,tableId]);
   assert.equal(actifs.rows.length,1);
@@ -94,3 +108,4 @@ test('37.6 — archiver une table clôture son affectation sans supprimer l’hi
   const ligne=await pool.query(`SELECT ended_at FROM table_assignments WHERE venue_id=$1 AND service_point_id=$2`,[venueId,autreTable]);
   assert.ok(ligne.rows[0].ended_at);
 });
+

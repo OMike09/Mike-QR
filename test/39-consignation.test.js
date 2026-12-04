@@ -337,3 +337,92 @@ test.after(async () => {
   try { await server?.close(); } catch (_) { /* déjà fermé */ }
   try { await pool?.end(); } catch (_) { /* déjà fermé */ }
 });
+
+test('le code protégé est remplacé après retrait partiel et inutilisable après le solde', async () => {
+  const path=`/api/venues/${venueA}/consignments/deposits`;
+  const d=await marchandA.post(path,{typeId:typeA.id,quantity:4,partyName:'Client code protégé',secureWithdrawal:true,idempotencyKey:'secure-deposit-rotation'});
+  assert.equal(d.status,201,JSON.stringify(d.body));
+  const {transaction,withdrawalCode}=d.body.data;
+  assert.match(withdrawalCode,/^[A-F0-9]{32}$/);
+  const lookup=`/api/venues/${venueA}/consignments/lookup`;
+  assert.equal((await marchandA.post(lookup,{code:withdrawalCode})).body.data.reference,transaction.public_code);
+  assert.notEqual((await pool.query('SELECT code_hash FROM consignment_withdrawal_credentials WHERE deposit_id=$1',[transaction.id])).rows[0].code_hash,withdrawalCode);
+  const retour=(code,key,quantity)=>marchandA.post(`${path}/${transaction.id}/returns`,{quantity,idempotencyKey:key,withdrawalCode:code});
+  await pool.query(`INSERT INTO platform_settings(key,value) VALUES ('consignment.allow_partial','false'),('consignment.expiry_days','7') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`);
+  try {
+    assert.equal((await retour(withdrawalCode,'partial-disabled',1)).body.code,'CONSIGNMENT_PARTIAL_DISABLED');
+    await pool.query(`UPDATE platform_settings SET value='true' WHERE key='consignment.allow_partial'`);
+  const partial=await retour(withdrawalCode,'secure-partial-rotation',1);
+  assert.equal(partial.status,201,JSON.stringify(partial.body));
+  assert.equal((await pool.query('SELECT ceil(extract(epoch FROM expires_at-now())/86400)::int AS days FROM consignment_withdrawal_credentials WHERE deposit_id=$1',[transaction.id])).rows[0].days,7);
+  const next=partial.body.data.withdrawalCode;
+  assert.match(next,/^[A-F0-9]{32}$/); assert.notEqual(next,withdrawalCode);
+  assert.equal((await retour(withdrawalCode,'secure-rejected-old-code',1)).body.code,'CONSIGNMENT_INVALID_WITHDRAWAL_CODE');
+  assert.equal((await retour(next,'secure-final-rotation',3)).status,201);
+  assert.equal((await marchandA.post(lookup,{code:next})).status,404);
+  assert.equal((await retour(next,'secure-rejected-used-code',1)).body.code,'CONSIGNMENT_INVALID_WITHDRAWAL_CODE');
+  } finally { await pool.query(`DELETE FROM platform_settings WHERE key IN ('consignment.allow_partial','consignment.expiry_days')`); }
+});
+
+test('après cinq erreurs de code, le verrou persiste et expire', async () => {
+  await pool.query('DELETE FROM consignment_withdrawal_attempts');
+  const path=`/api/venues/${venueA}/consignments/deposits`;
+  const d=await marchandA.post(path,{typeId:typeA.id,quantity:1,partyName:'Client verrou',secureWithdrawal:true,idempotencyKey:'secure-lock-deposit'});
+  assert.equal(d.status,201,JSON.stringify(d.body));
+  const {transaction,withdrawalCode}=d.body.data;
+  const retour=(code,key)=>marchandA.post(`${path}/${transaction.id}/returns`,{quantity:1,idempotencyKey:key,withdrawalCode:code});
+  for(let i=0;i<5;i++) assert.equal((await retour('0'.repeat(32),`secure-wrong-code-${i}`)).status,409);
+  const locked=await retour(withdrawalCode,'secure-valid-but-locked');
+  assert.equal(locked.status,429);assert.equal(locked.body.code,'CONSIGNMENT_WITHDRAWAL_LOCKED');
+  await pool.query("UPDATE consignment_withdrawal_attempts SET reset_at=now()-interval '1 second'");
+  assert.equal((await retour(withdrawalCode,'secure-valid-after-lock')).status,201);
+});
+
+test('dépôt de 25 000 FCFA, retrait partiel et rotation du code sans mêler les types articles', async () => {
+  const root=`/api/venues/${venueA}/consignments`;
+  const data={kind:'cash',currency:'XOF',amount:25000,partyName:'Client Argent',idempotencyKey:'cash-deposit-25000'};
+  assert.equal((await marchandA.post(`${root}/deposits`,{...data,currency:'EUR'})).status,400);
+  const d=await marchandA.post(`${root}/deposits`,data);
+  assert.equal(d.status,201,JSON.stringify(d.body));
+  const {transaction,withdrawalCode}=d.body.data;
+  assert.equal(Number(transaction.total_xof),25000);
+  assert.equal((await marchandA.post(`${root}/deposits`,data)).status,200);
+  const r=await marchandA.post(`${root}/deposits/${transaction.id}/returns`,{withdrawalCode,quantity:12000,idempotencyKey:'cash-return-12000'});
+  assert.equal(r.status,201,JSON.stringify(r.body));
+  assert.notEqual(r.body.data.withdrawalCode,withdrawalCode);
+  const b=await marchandA.get(`${root}/balances?q=Client%20Argent`);
+  assert.equal(Number(b.body.data[0].outstanding_xof),13000);
+  assert.equal(b.body.data[0].cash_xof,true);
+  assert.ok(!(await marchandA.get(`${root}/types?archives=1`)).body.data.some(x=>x.id===transaction.type_id));
+});
+
+test('le PDG consulte les soldes inter-établissements sans exposer de secret',async()=>{
+  await createUser(pool,{username:'pdg.consign',displayName:'PDG Consignation',admin:true});
+  const pdg=await connexion('pdg.consign');
+  assert.equal((await marchandA.get('/api/admin/consignments')).status,403);
+  const r=await pdg.get('/api/admin/consignments?q=Consignation%20A');
+  assert.equal(r.status,200,JSON.stringify(r.body));
+  assert.ok(r.body.data.some(x=>x.type_name==='Argent consigné'));
+  assert.ok(r.body.data.every(x=>x.venue_name==='Établissement Consignation A'&&!('code_hash' in x)));
+});
+
+test('un renouvellement motivé invalide le code précédent sans mouvement de solde',async()=>{
+ const path=`/api/venues/${venueA}/consignments/deposits`;
+ await pool.query('DELETE FROM consignment_withdrawal_attempts');
+ const d=(await marchandA.post(path,{typeId:typeA.id,quantity:2,partyName:'Code oublié',idempotencyKey:'renew-code-test',secureWithdrawal:true})).body.data;
+ const r=await marchandA.post(`${path}/${d.transaction.id}/renew-code`,{motif:'Client a perdu son reçu'});
+ assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.data.remaining,2);assert.notEqual(r.body.data.withdrawalCode,d.withdrawalCode);
+ assert.equal((await marchandA.post(`${path}/${d.transaction.id}/returns`,{quantity:2,idempotencyKey:'renew-old-rejected',withdrawalCode:d.withdrawalCode})).status,409);
+ assert.equal((await marchandA.post(`${path}/${d.transaction.id}/returns`,{quantity:2,idempotencyKey:'renew-new-accepted',withdrawalCode:r.body.data.withdrawalCode})).status,201);
+});
+
+test('annulation motivée : dépôt conservé, code invalidé et sortie des soldes',async()=>{
+ const root=`/api/venues/${venueA}/consignments`;
+ const d=(await marchandA.post(`${root}/deposits`,{typeId:typeA.id,quantity:2,partyName:'Dépôt erroné',idempotencyKey:'cancel-deposit-test',secureWithdrawal:true})).body.data;
+ const p=`${root}/deposits/${d.transaction.id}`;
+ assert.equal((await marchandA.post(`${p}/cancel`,{motif:'Saisie erronée'})).status,400);
+ assert.equal((await marchandA.post(`${p}/cancel`,{motif:'Saisie erronée',noCustody:true})).status,200);
+ assert.equal((await marchandA.post(`${p}/returns`,{quantity:2,withdrawalCode:d.withdrawalCode,idempotencyKey:'cancelled-return-test'})).status,409);
+ assert.equal((await marchandA.get(`${root}/balances`)).body.data.some(x=>x.deposit_id===d.transaction.id),false);
+ assert.equal((await pool.query('SELECT 1 FROM consignment_transactions WHERE id=$1',[d.transaction.id])).rowCount,1);
+});

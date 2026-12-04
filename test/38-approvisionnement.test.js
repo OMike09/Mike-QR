@@ -284,3 +284,115 @@ test.after(async () => {
   try { await serveur?.close(); } catch (_) { /* fermé */ }
   try { await pool?.end(); } catch (_) { /* fermé */ }
 });
+
+test('dépenses : cloisonnement, rejeu sans doublon et rapport de période', async () => {
+  const url=`/api/venues/${venueA}/expenses`;
+  const data={category:'Transport',description:'Transport local',beneficiary:'Transporteur',documentReference:'Reçu T-014',amount:1250,date:'2026-01-17',key:require('node:crypto').randomUUID()};
+  const first=await marchandA.post(url,data);
+  assert.equal(first.status,201,JSON.stringify(first.body));
+  assert.equal((await marchandA.post(url,data)).body.data.id,first.body.data.id);
+  assert.equal((await marchandA.post(url,{...data,amount:999})).status,409);
+  assert.equal((await marchandB.get(url)).status,404);
+  const report=await marchandA.get(`${url}?from=2026-01-01&to=2026-01-31&category=Transport`);
+  assert.equal(report.body.data.rows.length,1);
+  assert.equal(report.body.data.rows[0].document_reference,'Reçu T-014');
+  assert.equal((await marchandA.post(url,{...data,documentReference:'Autre reçu'})).status,409);
+  assert.deepEqual(report.body.data.totals,[{category:'Transport',total_xof:'1250',count:1}]);
+});
+
+test('les réceptions partielles alimentent le rapport sans double saisie', async () => {
+  const url=`/api/venues/${venueA}/expenses`;
+  const rep=await marchandA.get(`${url}?from=2000-01-01&to=2099-12-31&category=${encodeURIComponent('Achats de stock')}`);
+  assert.equal(rep.status,200,JSON.stringify(rep.body));
+  const expected=await pool.query(`SELECT r.id, sum(i.quantity::numeric*i.unit_cost_xof)::text AS amount FROM purchase_receipts r JOIN purchase_receipt_items i ON i.receipt_id=r.id WHERE r.venue_id=$1 GROUP BY r.id HAVING sum(i.quantity::numeric*i.unit_cost_xof)>0`,[venueA]);
+  assert.ok(expected.rows.length>=2);
+  assert.deepEqual(new Map(rep.body.data.rows.map(r=>[r.id,r.amount_xof])),new Map(expected.rows.map(r=>[r.id,r.amount])));
+  assert.ok(rep.body.data.rows.every(r=>r.source==='receipt' && r.purchase_order_id));
+});
+
+test('le portail fournisseur ne voit que les réceptions de sa fiche liée', async () => {
+  const {createUser,TEST_PASSWORD}=require('./helpers');
+  await createUser(pool,{username:'pdg.supplier38',displayName:'PDG fournisseur',admin:true});
+  const pdg=await connexion('pdg.supplier38');
+  const path='/api/admin/supplier-accounts';
+  assert.equal((await marchandA.get(path)).status,403);
+  const created=await pdg.post(path,{company:'Entreprise 38',contact:'Contact test',username:'supplier.38',password:TEST_PASSWORD});
+  assert.equal(created.status,201,JSON.stringify(created.body));
+  const account=created.body.data.id;
+  await pool.query('UPDATE users SET must_change_password=false WHERE id=$1',[account]);
+  const supplier=client(base);
+  const login=await supplier.post('/api/auth/login',{identifier:'supplier.38',password:TEST_PASSWORD});
+  assert.equal(login.body.data.redirectTo,'/fournisseur/');
+  assert.equal((await supplier.get('/api/supplier/dashboard')).body.data.deliveries.length,0);
+  assert.equal((await pdg.put(`${path}/${account}/links/${fournisseurA.id}`,{})).status,200);
+  const d=await supplier.get('/api/supplier/dashboard');
+  assert.equal(d.status,200,JSON.stringify(d.body));assert.ok(d.body.data.deliveries.length>0);
+  const profile={company:'Entreprise corrigée',contact:'Nouveau Responsable',categories:'Boissons'};
+  assert.equal((await marchandA.put(`${path}/${account}/profile`,profile)).status,403);
+  assert.equal((await pdg.put(`${path}/${account}/profile`,profile)).status,200);
+  assert.equal((await supplier.get('/api/supplier/dashboard')).body.data.profile.company,profile.company);
+  const temp='AccesProvisoire!4823';
+  assert.equal((await pdg.post(`${path}/${account}/reset-access`,{password:temp})).status,200);
+  assert.equal((await supplier.get('/api/supplier/dashboard')).status,401);
+  const relog=await supplier.post('/api/auth/login',{identifier:'supplier.38',password:temp});
+  assert.equal(relog.status,200,JSON.stringify(relog.body));
+  assert.equal((await pool.query('SELECT must_change_password FROM users WHERE id=$1',[account])).rows[0].must_change_password,true);
+  await pool.query('UPDATE users SET must_change_password=false WHERE id=$1',[account]);
+  await pdg.post(`${path}/${account}/reset-access`,{password:TEST_PASSWORD});
+  await pool.query('UPDATE users SET must_change_password=false WHERE id=$1',[account]);
+  assert.equal((await supplier.post('/api/auth/login',{identifier:'supplier.38',password:TEST_PASSWORD})).status,200);
+  assert.equal((await supplier.get(`/api/venues/${venueA}/reserve`)).status,404);
+  assert.deepEqual(d.body.data.sharedReserve,[]);
+  const consent=`/api/venues/${venueA}/suppliers/${fournisseurA.id}/share-reserve`;
+  assert.equal((await supplier.patch(consent,{enabled:true})).status,404);
+  assert.equal((await marchandA.patch(consent,{enabled:true})).status,200);
+  const shared=(await supplier.get('/api/supplier/dashboard')).body.data.sharedReserve;
+  assert.ok(shared.some(r=>r.product_id===produitA.id));assert.ok(shared.every(r=>r.venue_id===venueA));
+  assert.equal((await marchandA.patch(consent,{enabled:false})).status,200);
+  assert.deepEqual((await supplier.get('/api/supplier/dashboard')).body.data.sharedReserve,[]);
+  const owner=(await pool.query('SELECT owner_id FROM venues WHERE id=$1',[venueA])).rows[0].owner_id;
+  const msg=await supplier.post('/api/messages',{venueId:venueA,recipientId:owner,key:require('node:crypto').randomUUID(),body:'Livraison confirmée'});
+  assert.equal(msg.status,200,JSON.stringify(msg.body));
+  assert.ok((await marchandA.get('/api/messages?box=inbox')).body.data.some(m=>m.id===msg.body.data.id));
+  const forbidden=await supplier.post('/api/messages',{venueId:venueA,recipientId:login.body.data.user.id,key:require('node:crypto').randomUUID(),body:'Auto-message'});
+  assert.equal(forbidden.status,400);
+  assert.equal((await marchandB.get('/api/messages')).body.data.some(m=>m.id===msg.body.data.id),false);
+  assert.equal((await pdg.get(`${path}/options`)).body.data.find(x=>x.id===fournisseurA.id).linked_user_id,account);
+  assert.equal((await pdg.patch(`${path}/${account}`,{status:'suspended'})).status,200);
+  assert.equal((await supplier.get('/api/supplier/dashboard')).status,401);
+  assert.equal((await pdg.patch(`${path}/${account}`,{status:'active'})).status,200);
+
+});
+
+test('offre : publication, proposition, sélection atomique, réserve à la réception seulement', async () => {
+  const supplier=await connexion('supplier.38');
+  const path=`/api/venues/${venueA}/supplier-offers`,date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+  const created=await marchandA.post(path,{productId:produitA.id,quantity:25,price:300,place:'Abidjan',deadline:date,deliveryOn:date});
+  assert.equal(created.status,201,JSON.stringify(created.body));const id=created.body.data.id;
+  assert.equal((await supplier.get('/api/supplier/offers')).body.data.some(x=>x.id===id),false);
+  assert.equal((await marchandA.patch(`${path}/${id}`,{status:'published'})).status,200);
+  assert.equal((await marchandB.get(path)).status,404);
+  assert.ok((await supplier.get('/api/supplier/offers')).body.data.some(x=>x.id===id));
+  const proposal=await supplier.post(`/api/supplier/offers/${id}/reply`,{quantity:20,price:280,deliveryOn:date});
+  assert.equal(proposal.status,200,JSON.stringify(proposal.body));
+  const stock=async()=>Number((await marchandA.get(`/api/venues/${venueA}/reserve`)).body.data.find(x=>x.product_id===produitA.id).reserve_quantity);
+  const before=await stock();
+  const picks=await Promise.all([1,2].map(()=>marchandA.post(`${path}/${id}/select`,{replyId:proposal.body.data.id})));
+  assert.deepEqual(picks.map(x=>x.status).sort(),[200,409],JSON.stringify(picks));assert.equal(await stock(),before);
+  const order=picks.find(x=>x.status===200).body.data.purchaseOrderId;
+  const receipt=await marchandA.post(`/api/venues/${venueA}/purchase-orders/${order}/recevoir`,{idempotencyKey:'supplier-offer-receipt',items:[{productId:produitA.id,quantity:20}]});
+  assert.equal(receipt.status,200,JSON.stringify(receipt.body));assert.equal(await stock(),before+20);
+  assert.equal((await marchandA.get(path)).body.data.find(x=>x.id===id).effective_status,'delivered');
+});
+
+test('inventaire de réserve : écrit une correction motivée sans toucher au stock de vente',async()=>{
+ const p=`/api/venues/${venueA}/reserve/${produitA.id}/inventory`;
+ const before=(await pool.query('SELECT quantity FROM reserve_stock WHERE venue_id=$1 AND product_id=$2',[venueA,produitA.id])).rows[0].quantity;
+ const sales=(await pool.query('SELECT stock_quantity FROM products WHERE id=$1',[produitA.id])).rows[0].stock_quantity;
+ const data={counted:before+1,expected:before,motif:'Écart de comptage constaté'};
+ assert.equal((await marchandB.post(p,data)).status,404);
+ const r=await marchandA.post(p,data);assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal((await marchandA.post(p,data)).status,409);
+ assert.equal((await pool.query('SELECT stock_quantity FROM products WHERE id=$1',[produitA.id])).rows[0].stock_quantity,sales);
+ assert.equal((await pool.query(`SELECT delta FROM reserve_movements WHERE product_id=$1 AND reason='adjustment' ORDER BY created_at DESC LIMIT 1`,[produitA.id])).rows[0].delta,1);
+});

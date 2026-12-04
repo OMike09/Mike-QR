@@ -126,7 +126,7 @@ test('15.2 — une commande passée depuis un QR arrive au marchand, avec un num
   const r = await commanderParQr(qrA1, [{ productId: produitA.id, quantity: 2 }, { productId: produitA2.id, quantity: 3 }],
     { customerName: 'Fatou K.', customerPhone: '0709112233', customerNote: 'Sans piment, merci.' });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.match(r.body.data.reference, /^CMD-\d{5}$/, 'numéro lisible attribué par la base');
+  assert.match(r.body.data.reference, /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{8}$/, 'numéro lisible attribué par la base');
 
   // La commande apparaît immédiatement côté marchand, à l'état « Nouvelle ».
   const nouvelles = await marchandA.get(`/api/venues/${venueA}/orders/nouvelles`);
@@ -140,25 +140,15 @@ test('15.2 — une commande passée depuis un QR arrive au marchand, avec un num
   assert.equal(nouvelles.body.data.compteurs.nouvelles, 1, 'le badge compte les commandes non traitées');
 });
 
-test('15.3 — les numéros sont uniques et propres à chaque établissement', async () => {
-  const { rows: a } = await pool.query('SELECT order_number, reference FROM orders WHERE venue_id = $1 ORDER BY order_number', [venueA]);
-  const { rows: b0 } = await pool.query('SELECT count(*)::int AS n FROM orders WHERE venue_id = $1', [venueB]);
-  assert.equal(b0[0].n, 0);
-  assert.ok(a.every((ligne) => ligne.order_number !== null));
-  const numeros = a.map((ligne) => Number(ligne.order_number));
-  assert.equal(new Set(numeros).size, numeros.length, 'aucun doublon de numéro dans A');
-  assert.equal(numeros[0], 1, 'première commande de A = CMD-00001');
+test('15.3 — les références alphanumériques sont uniques entre établissements et immuables', async () => {
+  const {rows:a}=await pool.query('SELECT id,reference FROM orders WHERE venue_id=$1',[venueA]);
+  const b=await commanderParQr(qrB1,[{productId:produitB.id,quantity:1}]);
+  assert.equal(b.status,201);
+  const all=[...a.map(x=>x.reference),b.body.data.reference];
+  for(const code of all) assert.match(code,/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{8}$/);
+  assert.equal(new Set(all).size,all.length);
+  await assert.rejects(pool.query("UPDATE orders SET reference='AAAAAAAA' WHERE id=$1",[a[0].id]),/immuable/);
 
-  // B a aussi le droit d'avoir son CMD-00001 : la numérotation est propre à l'établissement.
-  const chezB = await commanderParQr(qrB1, [{ productId: produitB.id, quantity: 1 }]);
-  assert.equal(chezB.status, 201);
-  assert.equal(chezB.body.data.reference, 'CMD-00001', 'B commence à CMD-00001 comme A');
-  // La référence affichée lève toute ambiguïté entre les deux établissements.
-  const listeA = await marchandA.get(`/api/venues/${venueA}/orders/nouvelles`);
-  const listeB = await marchandB.get(`/api/venues/${venueB}/orders/nouvelles`);
-  assert.ok(listeA.body.data.commandes[0].reference_affichee.includes('MAQUIS'),
-    `référence affichée avec l’établissement : ${listeA.body.data.commandes[0].reference_affichee}`);
-  assert.ok(listeB.body.data.commandes[0].reference_affichee.includes('RESTO'));
 });
 
 test('15.4 — une commande de démonstration enregistre tout : articles, quantités, prix, totaux, notes', async () => {
@@ -430,8 +420,8 @@ test('15.17 — recherche dans l’historique par numéro, nom, table, statut et
   assert.equal(parNumero.body.data.commandes.length, 1);
   assert.equal(parNumero.body.data.commandes[0].reference, reference);
 
-  const parChiffres = await marchandA.get(`/api/venues/${venueA}/orders/historique?q=${Number(reference.split('-')[1])}`);
-  assert.ok(parChiffres.body.data.commandes.some((c) => c.reference === reference), 'recherche par numéro seul');
+  const parChiffres = await marchandA.get(`/api/venues/${venueA}/orders/historique?q=${reference.toLowerCase()}`);
+  assert.ok(parChiffres.body.data.commandes.some((c) => c.reference === reference), 'recherche par code en minuscules');
 
   const parNom = await marchandA.get(`/api/venues/${venueA}/orders/historique?q=Traor%C3%A9`);
   assert.ok(parNom.body.data.commandes.length >= 1);
