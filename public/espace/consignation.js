@@ -1,433 +1,341 @@
-/* ============================================================================================
-   CONSIGNATIONS PAR CODE UNIQUE (Point 3 — Reconstruction Complète)
-   --------------------------------------------------------------------------------------------
-   Deux modes sécurisés :
-     1. Consignation de Produits / Boissons (nom client, WhatsApp, produit, quantité, unité, note) ;
-     2. Consignation d'Argent (nom client, WhatsApp, montant, devise, note).
-   Fonctionnalités :
-     • Code de retrait unique haché côté serveur (affiché une seule fois à la création ou au renouvellement) ;
-     • Copie en un clic, QR Code local, lien officiel WhatsApp prérempli, partage système, impression de reçu ;
-     • Section « Retirer une Consignation » : vérification du code → retrait total (invalidation définitive)
-       ou retrait partiel (si autorisé par le PDG, émettant immédiatement un nouveau code unique).
-   ============================================================================================ */
-
+/* Gestion des dépôts consignés et des restitutions, avec historique immuable côté API. */
 window.CONSIGNATION = (() => {
   'use strict';
+  const { echapper, fcfa, dateHeure, vide, message, modale } = UI;
+  const chemin = (venueId, suite = '') => `/api/venues/${encodeURIComponent(venueId)}/consignments/${suite}`;
+  const uid = () => globalThis.crypto?.randomUUID?.()
+    || `consign-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
 
-  const { echapper, fcfa, dateHeure, message, chargement, vide, modale, demanderMotif } = UI;
-
-  const STATUTS = {
-    active: { libelle: 'Active', classe: 'actif' },
-    partial: { libelle: 'Retrait Partiel', classe: 'attente' },
-    redeemed: { libelle: 'Retirée / Clôturée', classe: '' },
-    expired: { libelle: 'Expirée', classe: 'inactif' },
-    cancelled: { libelle: 'Annulée', classe: 'inactif' },
-  };
-
-  function afficherModaleCodeUnique({ titre = 'Code Unique de Consignation', consignment, withdrawalCode, whatsappUrl, shareText, nomEtab }) {
-    const resume = consignment.kind === 'money'
-      ? `${Number(consignment.remaining_amount).toLocaleString('fr-FR')} ${consignment.currency || 'XOF'}`
-      : `${consignment.remaining_quantity} ${consignment.unit_label || 'bouteille(s)'} — ${consignment.product_type || ''}`;
-
-    const { dialogue } = modale({
-      titre,
-      taille: '540px',
-      corps: `
-        <div class="message avertissement" style="margin-bottom:12px">
-          <strong>Important :</strong> remettez ce code unique au client maintenant. Pour sa sécurité, le code n’est stocké que sous forme chiffrée et ne pourra plus être relu en clair.
-        </div>
-        <div style="text-align:center;padding:16px;border:2px dashed var(--accent);border-radius:14px;background:var(--carte-2);margin-bottom:14px">
-          <div class="petit-texte">Référence dossier : <strong>${echapper(consignment.consignment_ref)}</strong></div>
-          <div class="mono" id="code-unique-valeur" style="font-size:1.75rem;font-weight:800;letter-spacing:.08em;color:var(--accent);margin:8px 0">${echapper(withdrawalCode)}</div>
-          <div style="font-weight:600">${echapper(consignment.customer_name)} · ${echapper(resume)}</div>
-          <div id="qr-consignation" style="margin:12px auto 4px;display:inline-block;padding:10px;background:#fff;border-radius:10px"></div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <button class="bouton" type="button" id="copier-code-csg">📋 Copier le Code</button>
-          ${whatsappUrl ? `<a class="bouton secondaire" href="${echapper(whatsappUrl)}" target="_blank" rel="noopener">💬 Ouvrir WhatsApp (Prérempli)</a>` : ''}
-          <button class="bouton secondaire" type="button" id="partager-code-csg">📤 Partager</button>
-          <button class="bouton discret" type="button" id="imprimer-recu-csg">🖨 Imprimer le Reçu</button>
-        </div>`,
-      actions: [{ cle: 'fermer', libelle: 'J’ai transmis le code au client', classe: 'secondaire', auClic: ({ fermer }) => fermer() }],
-    });
-
-    // Génération locale du QR Code si l'encodeur embarqué est présent
-    try {
-      const conteneurQr = dialogue.querySelector('#qr-consignation');
-      if (conteneurQr && window.QRCode && typeof window.QRCode.svg === 'function') {
-        conteneurQr.innerHTML = window.QRCode.svg(withdrawalCode, { module: 4, marge: 2 });
-      } else if (conteneurQr) {
-        conteneurQr.hidden = true;
-      }
-    } catch (_) {
-      const c = dialogue.querySelector('#qr-consignation');
-      if (c) c.hidden = true;
-    }
-
-    dialogue.querySelector('#copier-code-csg')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(withdrawalCode);
-        message('Code unique copié dans le presse-papiers.', 'succes');
-      } catch (_) {
-        message(`Code : ${withdrawalCode}`, 'info');
-      }
-    });
-
-    dialogue.querySelector('#partager-code-csg')?.addEventListener('click', async () => {
-      const texte = shareText || `${nomEtab || 'MikeDigital'} — Consignation ${consignment.consignment_ref}\nSolde : ${resume}\nCode de retrait : ${withdrawalCode}`;
-      if (navigator.share) {
-        try { await navigator.share({ title: `Consignation ${consignment.consignment_ref}`, text: texte }); return; } catch (_) {}
-      }
-      try {
-        await navigator.clipboard.writeText(texte);
-        message('Récapitulatif complet copié pour envoi au client.', 'succes');
-      } catch (_) {}
-    });
-
-    dialogue.querySelector('#imprimer-recu-csg')?.addEventListener('click', () => {
-      const w = window.open('', '_blank', 'width=420,height=600');
-      if (!w) return;
-      w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ${echapper(consignment.consignment_ref)}</title>
-        <style>body{font-family:system-ui,sans-serif;padding:20px;max-width:360px;margin:auto}h1{font-size:18px;margin:0 0 4px}.code{font-family:monospace;font-size:24px;font-weight:800;padding:12px;border:2px dashed #111;text-align:center;margin:14px 0}</style></head>
-        <body><h1>${echapper(nomEtab || 'Établissement')}</h1><div>Reçu de Consignation · ${echapper(consignment.consignment_ref)}</div><hr>
-        <p><strong>Client :</strong> ${echapper(consignment.customer_name)}<br>
-        <strong>WhatsApp :</strong> ${echapper(consignment.customer_whatsapp || '—')}<br>
-        <strong>Objet consigné :</strong> ${echapper(resume)}<br>
-        <strong>Date :</strong> ${dateHeure(consignment.created_at || new Date().toISOString())}</p>
-        <div class="code">${echapper(withdrawalCode)}</div>
-        <p style="font-size:12px">Présentez ce code unique lors du retrait. Ne le communiquez à personne d’autre.</p>
-        <script>window.print();<\/script></body></html>`);
-      w.document.close();
-    });
+  function montrerCode(etat, code, transaction, { telephone = '', article = '', quantite = '', reste = false, expiresAt = null } = {}) {
+    const etablissement = etat.etablissement?.name || 'Mike Digital';
+    const texte = [etablissement, reste ? 'Nouveau code pour le solde restant' : 'Reçu de consignation',
+      `${quantite} ${article}`.trim(), `Code de retrait : ${code}`, dateHeure(transaction.created_at),
+      expiresAt ? `Valable jusqu’au ${dateHeure(expiresAt)}` : '',
+      'Présentez ce code au personnel. Il est utilisable une seule fois.'].filter(Boolean).join('\n');
+    // Un numéro international est utilisé tel quel. Sans indicatif, WhatsApp ouvre son sélecteur.
+    const brut = String(telephone).trim();
+    const numero = brut.startsWith('+') ? brut.replace(/\D/g,'') : '';
+    const lien = `https://wa.me/${numero}?text=${encodeURIComponent(texte)}`;
+    modale({ titre: 'Code de Retrait', classe: 'recu-consignation',
+      corps: `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">${echapper(texte)}</pre>
+        <p><a class="bouton secondaire" href="${echapper(lien)}" target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a></p>
+        <p class="petit-texte">WhatsApp ouvre un message prérempli ; aucun message n’est envoyé automatiquement.</p>
+        <p data-feedback role="status"></p>`,
+      actions: [
+        { cle:'copier', libelle:'Copier le code', auClic:async ({dialogue})=>{
+          const feedback=dialogue.querySelector('[data-feedback]');
+          try { await navigator.clipboard.writeText(code); feedback.textContent='Code copié.'; }
+          catch (_) { feedback.textContent='Copie automatique indisponible : sélectionnez le code affiché.'; }
+        } },
+        ...(navigator.share ? [{cle:'partager',libelle:'Partager le Reçu',classe:'secondaire',auClic:async ({dialogue})=>{
+          try { await navigator.share({title:'Reçu de consignation',text:texte}); } catch(e){if(e.name!=='AbortError')dialogue.querySelector('[data-feedback]').textContent='Partage indisponible.';}
+        }}] : []),
+        { cle:'imprimer', libelle:'Imprimer', classe:'secondaire', auClic:()=>window.print() },
+        { cle:'fermer', libelle:'Fermer', classe:'secondaire', auClic:({fermer})=>fermer() },
+      ] });
   }
 
   async function vue(conteneur, etat) {
     const venueId = etat.etablissement?.id;
-    if (!venueId) {
-      conteneur.innerHTML = '<div class="message avertissement">Aucun établissement rattaché.</div>';
-      return;
+    const peut = etat.compte?.peut || {};
+    const creer = Boolean(peut.creerConsignation);
+    const gerer = Boolean(peut.gererConsignation);
+    const recherche = String(conteneur.dataset.rechercheConsignation || '').trim().slice(0, 120);
+    const paramsRecherche = new URLSearchParams({ q: recherche });
+    if (!venueId) throw new Error('Aucun établissement actif n’est rattaché à ce compte.');
+    conteneur.innerHTML = '<div class="chargement" role="status">Chargement des consignations…</div>';
+    const queryTypes = gerer ? 'types?archives=1' : 'types';
+    const [types, soldes, transactions] = await Promise.all([
+      API.get(chemin(venueId, queryTypes)),
+      API.get(chemin(venueId, `balances?${paramsRecherche.toString()}&limit=300`)),
+      API.get(chemin(venueId, `transactions?${paramsRecherche.toString()}&limit=100`)),
+    ]);
+    const actifs = types.filter((type) => type.is_active);
+    conteneur.innerHTML = `
+      <div class="entete-page"><div><h1>Consignation</h1>
+        <p class="petit-texte">Gardez les articles ou l’argent d’un client et restituez-les sur présentation de son code.</p>
+      </div></div>
+      <div class="consignation-actions" role="group" aria-label="Actions de Consignation">
+        ${creer ? '<button type="button" class="bouton" data-consigne="depot">Consigner</button>' : ''}
+        <button type="button" class="bouton" data-consigne="retrait">${creer?'Retirer une Consignation':'Consulter les Soldes'}</button>
+        <button type="button" class="bouton" data-consigne="historique">Historique</button>
+        ${gerer ? '<button type="button" class="bouton" data-consigne="types">Types de Consigne</button>' : ''}
+      </div>
+
+      ${gerer ? `<section class="carte" aria-labelledby="titre-types-consigne">
+        <h2 id="titre-types-consigne" style="margin-top:0">Types de consigne</h2>
+        <p class="petit-texte">Le montant appliqué à un nouveau dépôt est conservé dans son historique; modifier le tarif ne change pas les dépôts déjà enregistrés.</p>
+        <form id="form-type-consigne" class="formulaire">
+          <div class="grille-deux">
+            <label class="champ"><span>Nom *</span><input name="name" required minlength="2" maxlength="160" placeholder="Ex. bouteille de bière"></label>
+            <label class="champ"><span>Unité *</span><input name="unitLabel" required maxlength="40" value="bouteille" placeholder="bouteille, caisse…"></label>
+            <label class="champ"><span>Valeur de consigne (FCFA) *</span><input name="depositXof" type="number" min="0" max="1000000000" step="1" value="0" required></label>
+          </div>
+          <button class="bouton" type="submit">Ajouter le type</button>
+        </form>
+        <div style="overflow-x:auto;margin-top:14px"><table class="tableau"><thead><tr><th>Type</th><th>Unité</th><th style="text-align:right">Valeur actuelle</th><th>Dépôts historiques</th><th>État</th><th></th></tr></thead>
+          <tbody>${types.length ? types.map((type) => `<tr>
+            <td><strong>${echapper(type.name)}</strong></td><td>${echapper(type.unit_label)}</td>
+            <td style="text-align:right">${fcfa(type.deposit_xof)}</td><td>${Number(type.deposits_count) || 0}</td>
+            <td><span class="etiquette ${type.is_active ? 'actif' : 'inactif'}">${type.is_active ? 'Actif' : 'Archivé'}</span></td>
+            <td class="actions-consigne">${type.is_active
+              ? `<button class="bouton secondaire petit" type="button" data-modifier-type="${echapper(type.id)}">Modifier</button>
+                 <button class="bouton discret petit" type="button" data-archiver-type="${echapper(type.id)}">Archiver</button>`
+              : `<button class="bouton secondaire petit" type="button" data-reactiver-type="${echapper(type.id)}">Réactiver</button>`}</td>
+          </tr>`).join('') : '<tr><td colspan="6" class="petit-texte">Aucun type de consigne enregistré.</td></tr>'}</tbody>
+        </table></div>
+      </section>` : ''}
+
+      ${creer ? `<section class="carte" aria-labelledby="titre-depot-consigne">
+        <h2 id="titre-depot-consigne" style="margin-top:0">Enregistrer un dépôt</h2>
+        ${!actifs.length ? '<div class="message avertissement">Aucun type actif. Demandez à un responsable de configurer les types et leurs valeurs.</div>' : ''}
+        <form id="form-depot-consigne" class="formulaire">
+          <div class="grille-deux">
+            <label class="champ"><span>Nature du dépôt</span><select name="kind">${actifs.length?'<option value="product">Articles</option>':''}<option value="cash">Argent (FCFA)</option></select></label>
+            <label class="champ" data-cash hidden><span>Montant en FCFA *</span><input name="amount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required disabled></label>
+            <label class="champ" data-product><span>Article consigné *</span><select name="typeId" required ${!actifs.length ? 'disabled' : ''}>
+              ${actifs.map((type) => `<option value="${echapper(type.id)}">${echapper(type.name)} · ${fcfa(type.deposit_xof)} / ${echapper(type.unit_label)}</option>`).join('')}
+            </select></label>
+            <label class="champ" data-product><span>Quantité déposée *</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
+            <label class="champ"><span>Nom du client *</span><input name="partyName" required minlength="2" maxlength="120" autocomplete="name"></label>
+            <label class="champ"><span>Numéro WhatsApp du Client</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
+          </div>
+          <label class="champ"><span>Description ou Observation (facultative)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+          <button class="bouton" type="submit">Enregistrer le dépôt</button>
+        </form>
+      </section>` : ''}
+
+      <section class="carte" aria-labelledby="titre-soldes-consigne">
+        <h2 id="titre-soldes-consigne" style="margin-top:0">Soldes à restituer</h2>
+        <p class="petit-texte">Une restitution est rattachée au dépôt d’origine; elle ne peut pas dépasser la quantité encore due. Le client peut présenter son code de dépôt pour faciliter la recherche.</p>
+        <form id="filtre-consignation" class="filtres-consignation" role="search">
+          <label class="champ"><span>Code de Retrait ou Référence du Dépôt</span><input name="q" maxlength="120" value="${echapper(recherche)}" autocomplete="off" placeholder="Nom, téléphone ou code"></label>
+          <button class="bouton secondaire" type="submit">Rechercher</button>
+          ${recherche ? '<button class="bouton discret" type="button" id="effacer-filtre-consignation">Effacer</button>' : ''}
+        </form>
+        <div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Client / code</th><th>Article</th><th>Dépôt</th><th style="text-align:right">Déposé</th><th style="text-align:right">Restitué</th><th style="text-align:right">Solde</th><th style="text-align:right">Valeur ouverte</th><th></th></tr></thead>
+          <tbody>${soldes.length ? soldes.map((lot) => `<tr>
+            <td><strong>${echapper(lot.party_name)}</strong><div class="code-client-consigne">Code client : <strong>${echapper(lot.public_code)}</strong></div>${lot.party_phone ? `<div class="petit-texte">${echapper(lot.party_phone)}</div>` : ''}</td>
+            <td>${echapper(lot.type_name)}<div class="petit-texte">${echapper(lot.unit_label)}</div></td>
+            <td>${echapper(dateHeure(lot.deposited_at))}</td>
+            <td style="text-align:right">${Number(lot.quantity_deposited)}</td>
+            <td style="text-align:right">${Number(lot.quantity_returned)}</td>
+            <td style="text-align:right"><strong>${Number(lot.quantity_outstanding)}</strong></td>
+            <td style="text-align:right">${fcfa(lot.outstanding_xof)}</td>
+            <td style="text-align:right">${creer ? `<button class="bouton secondaire petit" type="button" data-restituer="${echapper(lot.deposit_id)}" data-solde="${Number(lot.quantity_outstanding)}">Restituer</button>` : ''} ${gerer ? `<button class="bouton discret petit" type="button" data-renew="${echapper(lot.deposit_id)}">Renouveler le Code</button> <button type="button" class="bouton discret petit" data-cancel="${echapper(lot.deposit_id)}">Annuler le Dépôt</button>`:''}</td>
+          </tr>`).join('') : '<tr><td colspan="8" class="petit-texte">Aucun dépôt en attente de restitution.</td></tr>'}</tbody>
+        </table></div>
+      </section>
+
+      <section class="carte" aria-labelledby="titre-historique-consigne">
+        <h2 id="titre-historique-consigne" style="margin-top:0">Historique des dépôts et restitutions</h2>
+        ${transactions.length ? `<div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Date</th><th>Opération</th><th>Code client</th><th>Client</th><th>Article</th><th style="text-align:right">Quantité</th><th style="text-align:right">Valeur</th><th>Note</th><th>Auteur</th></tr></thead>
+          <tbody>${transactions.map((x) => `<tr>
+            <td>${echapper(dateHeure(x.created_at))}</td>
+            <td><span class="etiquette ${x.direction === 'deposit' ? 'info' : 'succes'}">${x.direction === 'deposit' ? 'Dépôt' : 'Restitution'}</span></td>
+            <td><strong>${echapper(x.public_code || x.source_deposit_code || '—')}</strong></td>
+            <td>${echapper(x.party_name)}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
+            <td>${echapper(x.type_name)}</td><td style="text-align:right">${Number(x.quantity)} ${echapper(x.unit_label)}</td>
+            <td style="text-align:right">${fcfa(x.total_xof)}</td><td>${echapper(x.note || '—')}</td><td>${echapper(x.actor_name || '—')}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : vide({ titre: 'Aucune opération enregistrée', texte: 'Les dépôts et restitutions apparaîtront ici avec leur date, leur auteur et leur valeur.' })}
+      </section>`;
+
+    const panneaux={depot:'titre-depot-consigne',retrait:'titre-soldes-consigne',historique:'titre-historique-consigne',types:'titre-types-consigne'};
+    const boutons=Array.from(conteneur.querySelectorAll('[data-consigne]'));
+    function ouvrir(nom){
+      conteneur.dataset.panneauConsignation=nom;
+      for(const bouton of boutons){
+        const actif=bouton.dataset.consigne===nom;
+        bouton.setAttribute('aria-pressed',String(actif));
+        bouton.classList.toggle('secondaire',!actif);
+        const section=conteneur.querySelector(`#${panneaux[bouton.dataset.consigne]}`)?.closest('section');
+        if(section)section.hidden=!actif;
+      }
     }
+    for(const bouton of boutons)bouton.onclick=()=>{ouvrir(bouton.dataset.consigne);if(bouton.dataset.consigne==='retrait')conteneur.querySelector('[name="q"]')?.focus();};
+    ouvrir(boutons.some(b=>b.dataset.consigne===conteneur.dataset.panneauConsignation)?conteneur.dataset.panneauConsignation:creer?'depot':'retrait');
 
-    let onglet = 'actives';
-    let donnees = null;
-
-    const charger = async () => {
-      conteneur.innerHTML = chargement('Chargement des consignations…');
+    conteneur.querySelector('#filtre-consignation')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form=event.currentTarget;
+      let q=String(new FormData(form).get('q') || '').trim().slice(0, 120);
       try {
-        donnees = await API.get(`/api/venues/${venueId}/consignments`);
-        dessiner();
-      } catch (err) {
-        conteneur.innerHTML = `<div class="message erreur">${echapper(err.message)}</div>`;
-      }
-    };
-
-    const dessiner = () => {
-      const kpi = donnees.kpis || {};
-      const liste = donnees.consignments || [];
-      const retraits = donnees.withdrawals || [];
-      const retraitPartielAutorise = Boolean(donnees.allowPartialWithdrawal);
-
-      conteneur.innerHTML = `
-        <div class="entete-page">
-          <div>
-            <div class="fil">${echapper(etat.etablissement?.name || '')}</div>
-            <h1>Consignations par Code Unique</h1>
-            <p class="petit-texte">Enregistrez des boissons/produits ou un dépôt d’argent avec remise immédiate d’un code unique sécurisé.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="bouton" type="button" id="btn-nouvelle-csg">+ Nouvelle Consignation</button>
-            <button class="bouton secondaire" type="button" id="btn-retirer-csg">🔑 Retirer une Consignation</button>
-          </div>
-        </div>
-
-        <div class="indicatifs">
-          <div class="indicatif"><div class="valeur">${kpi.open_count || 0}</div><div class="libelle">Dossiers Actifs</div></div>
-          <div class="indicatif"><div class="valeur">${kpi.remaining_units || 0}</div><div class="libelle">Unités Consignées Restantes</div></div>
-          <div class="indicatif"><div class="valeur">${fcfa(kpi.remaining_xof || 0)}</div><div class="libelle">Montants Consignés (FCFA)</div></div>
-          <div class="indicatif"><div class="valeur">${kpi.redeemed_count || 0}</div><div class="libelle">Consignations Retirées</div></div>
-        </div>
-
-        <div class="carte" style="margin-bottom:14px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="bouton ${onglet === 'actives' ? 'secondaire' : 'discret'} petit" type="button" data-onglet="actives">Dossiers en Cours &amp; Historique</button>
-            <button class="bouton ${onglet === 'retraits' ? 'secondaire' : 'discret'} petit" type="button" data-onglet="retraits">Journal des Retraits (${retraits.length})</button>
-          </div>
-        </div>
-
-        <div class="carte" id="zone-csg">
-          ${onglet === 'actives' ? renduListe(liste) : renduRetraits(retraits)}
-        </div>`;
-
-      conteneur.querySelectorAll('[data-onglet]').forEach((b) => {
-        b.addEventListener('click', () => { onglet = b.dataset.onglet; dessiner(); });
-      });
-
-      conteneur.querySelector('#btn-nouvelle-csg').addEventListener('click', () => ouvrirCreation());
-      conteneur.querySelector('#btn-retirer-csg').addEventListener('click', () => ouvrirRetrait(retraitPartielAutorise));
-
-      conteneur.querySelectorAll('[data-annuler-csg]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const motif = await demanderMotif({
-            titre: 'Annuler cette Consignation ?',
-            texte: 'Le code de retrait sera définitivement invalidé et le motif restera inscrit au journal d’audit.',
-            libelleConfirmation: 'Confirmer l’Annulation',
-          });
-          if (!motif) return;
-          try {
-            await API.post(`/api/venues/${venueId}/consignments/${btn.dataset.annulerCsg}/cancel`, { reason: motif });
-            message('Consignation annulée et tracée.', 'succes');
-            await charger();
-          } catch (err) {
-            message(err.message, 'erreur');
-          }
-        });
-      });
-    };
-
-    const renduListe = (liste) => {
-      if (!liste.length) {
-        return vide({
-          titre: 'Aucune Consignation Enregistrée',
-          texte: 'Cliquez sur « + Nouvelle Consignation » pour consigner des boissons ou un montant pour un client.',
-        });
-      }
-      return `<div class="tableau-defilant"><table class="tableau">
-        <thead><tr><th>Réf.</th><th>Type</th><th>Client &amp; WhatsApp</th><th>Initial</th><th>Solde Restant</th><th>Statut</th><th>Créée par</th><th></th></tr></thead>
-        <tbody>${liste.map((c) => {
-          const st = STATUTS[c.status] || { libelle: c.status, classe: '' };
-          const estArgent = c.kind === 'money';
-          const initial = estArgent
-            ? `${Number(c.initial_amount).toLocaleString('fr-FR')} ${echapper(c.currency || 'XOF')}`
-            : `${c.initial_quantity} ${echapper(c.unit_label || 'unité(s)')} · ${echapper(c.product_type || '')}`;
-          const restant = estArgent
-            ? `${Number(c.remaining_amount).toLocaleString('fr-FR')} ${echapper(c.currency || 'XOF')}`
-            : `${c.remaining_quantity} ${echapper(c.unit_label || 'unité(s)')}`;
-          return `<tr>
-            <td class="mono"><strong>${echapper(c.consignment_ref)}</strong><br><span class="petit-texte">${dateHeure(c.created_at)}</span></td>
-            <td>${estArgent ? '💵 Argent' : '🍾 Produits'}</td>
-            <td><strong>${echapper(c.customer_name)}</strong><br><span class="petit-texte">${echapper(c.customer_whatsapp || '—')}</span></td>
-            <td>${initial}${c.note ? `<br><span class="petit-texte">« ${echapper(c.note)} »</span>` : ''}</td>
-            <td><strong>${restant}</strong></td>
-            <td><span class="etiquette ${st.classe}">${echapper(st.libelle)}</span></td>
-            <td class="petit-texte">${echapper(c.created_by_name || '—')}</td>
-            <td>${['active', 'partial'].includes(c.status) && etat.compte?.peut?.equipe
-              ? `<button class="bouton discret petit" type="button" data-annuler-csg="${echapper(c.id)}">Annuler</button>` : ''}</td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div>`;
-    };
-
-    const renduRetraits = (retraits) => {
-      if (!retraits.length) {
-        return vide({ titre: 'Aucun Retrait Effectué', texte: 'Les retraits validés par code unique apparaissent ici avec le nom de l’agent et l’horodatage.' });
-      }
-      return `<div class="tableau-defilant"><table class="tableau">
-        <thead><tr><th>Date</th><th>Dossier</th><th>Client</th><th>Retiré</th><th>Reste Après</th><th>Validé par</th></tr></thead>
-        <tbody>${retraits.map((w) => {
-          const estArgent = w.kind === 'money';
-          return `<tr>
-            <td>${dateHeure(w.created_at)}</td>
-            <td class="mono">${echapper(w.consignment_ref)}</td>
-            <td>${echapper(w.customer_name)}</td>
-            <td><strong>${estArgent ? `${Number(w.withdrawn_amount).toLocaleString('fr-FR')} ${echapper(w.currency || 'XOF')}` : `${w.withdrawn_quantity} ${echapper(w.unit_label || '')}`}</strong></td>
-            <td>${estArgent ? `${Number(w.remaining_amount_after).toLocaleString('fr-FR')} ${echapper(w.currency || 'XOF')}` : `${w.remaining_quantity_after} ${echapper(w.unit_label || '')}`}</td>
-            <td>${echapper(w.processed_by_name || '—')}</td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div>`;
-    };
-
-    const ouvrirCreation = () => {
-      const { dialogue } = modale({
-        titre: 'Enregistrer une Nouvelle Consignation',
-        taille: '580px',
-        corps: `
-          <div class="champ">
-            <label for="csg-kind">Catégorie de Consignation</label>
-            <select id="csg-kind">
-              <option value="products">🍾 Consignation de Produits / Boissons</option>
-              <option value="money">💵 Consignation d’Argent</option>
-            </select>
-          </div>
-          <div class="grille-deux">
-            <div class="champ"><label for="csg-nom">Nom du Client *</label><input type="text" id="csg-nom" required maxlength="120" placeholder="Ex. Kouassi Marc"></div>
-            <div class="champ"><label for="csg-wa">Numéro WhatsApp du Client</label><input type="tel" id="csg-wa" maxlength="30" placeholder="Ex. +225 07 00 00 00 00"></div>
-          </div>
-          <div id="bloc-csg-produits">
-            <div class="grille-deux">
-              <div class="champ"><label for="csg-prod">Type de Boisson / Produit *</label><input type="text" id="csg-prod" maxlength="120" placeholder="Ex. Casier Beaufort, Whisky Chivas…"></div>
-              <div class="champ"><label for="csg-qte">Quantité Consignée *</label><input type="number" id="csg-qte" min="1" step="1" value="1"></div>
-            </div>
-            <div class="grille-deux">
-              <div class="champ"><label for="csg-unite">Unité</label><input type="text" id="csg-unite" value="bouteille(s)" maxlength="40"></div>
-              <div class="champ"><label for="csg-desc">Description précise</label><input type="text" id="csg-desc" maxlength="200" placeholder="Bouteille entamée aux 2/3, casier complet…"></div>
-            </div>
-          </div>
-          <div id="bloc-csg-argent" hidden>
-            <div class="grille-deux">
-              <div class="champ"><label for="csg-montant">Montant Consigné *</label><input type="number" id="csg-montant" min="100" step="50" placeholder="10000"></div>
-              <div class="champ"><label for="csg-devise">Devise</label>
-                <select id="csg-devise"><option value="XOF">FCFA (XOF)</option><option value="EUR">Euro (EUR)</option><option value="USD">Dollar (USD)</option></select></div>
-            </div>
-          </div>
-          <div class="grille-deux">
-            <div class="champ"><label for="csg-exp">Date d’Expiration (facultative)</label><input type="date" id="csg-exp"></div>
-            <div class="champ"><label for="csg-note">Observation / Note</label><input type="text" id="csg-note" maxlength="300" placeholder="Table, repère…"></div>
-          </div>
-          <div class="message erreur" id="csg-err" hidden></div>`,
-        actions: [
-          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
-          {
-            cle: 'creer',
-            libelle: 'Générer le Code Unique',
-            auClic: async ({ dialogue: d, fermer }) => {
-              const err = d.querySelector('#csg-err');
-              err.hidden = true;
-              const kind = d.querySelector('#csg-kind').value;
-              const corps = {
-                kind,
-                customerName: d.querySelector('#csg-nom').value.trim(),
-                customerWhatsapp: d.querySelector('#csg-wa').value.trim(),
-                expiresAt: d.querySelector('#csg-exp').value || null,
-                note: d.querySelector('#csg-note').value.trim(),
-              };
-              if (kind === 'products') {
-                corps.productType = d.querySelector('#csg-prod').value.trim();
-                corps.quantity = Number(d.querySelector('#csg-qte').value);
-                corps.unitLabel = d.querySelector('#csg-unite').value.trim() || 'bouteille(s)';
-                corps.description = d.querySelector('#csg-desc').value.trim();
-              } else {
-                corps.amount = Number(d.querySelector('#csg-montant').value);
-                corps.currency = d.querySelector('#csg-devise').value;
-              }
-              try {
-                const res = await API.post(`/api/venues/${venueId}/consignments`, corps);
-                fermer();
-                await charger();
-                afficherModaleCodeUnique({
-                  consignment: res.consignment,
-                  withdrawalCode: res.withdrawalCode,
-                  whatsappUrl: res.whatsappUrl,
-                  shareText: res.shareText,
-                  nomEtab: etat.etablissement?.name,
-                });
-              } catch (e) {
-                err.textContent = e.message; err.hidden = false;
-              }
-            },
-          },
-        ],
-      });
-
-      const selKind = dialogue.querySelector('#csg-kind');
-      selKind.addEventListener('change', () => {
-        const argent = selKind.value === 'money';
-        dialogue.querySelector('#bloc-csg-produits').hidden = argent;
-        dialogue.querySelector('#bloc-csg-argent').hidden = !argent;
-      });
-    };
-
-    const ouvrirRetrait = (retraitPartielAutorise) => {
-      let verifie = null;
-      const { dialogue } = modale({
-        titre: 'Retirer une Consignation par Code Unique',
-        taille: '560px',
-        corps: `
-          <div class="champ">
-            <label for="ret-code">Saisir ou Coller le Code Unique du Client</label>
-            <div style="display:flex;gap:8px">
-              <input type="text" id="ret-code" class="mono" placeholder="CSG-XXXX-XXXX" style="flex:1;text-transform:uppercase;font-size:1.1rem">
-              <button class="bouton secondaire" type="button" id="btn-verifier-code">Vérifier</button>
-            </div>
-          </div>
-          <div id="ret-resultat"></div>
-          <div class="message erreur" id="ret-err" hidden></div>`,
-        actions: [
-          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
-          {
-            cle: 'confirmer',
-            libelle: 'Confirmer le Retrait',
-            auClic: async ({ dialogue: d, fermer }) => {
-              const err = d.querySelector('#ret-err');
-              err.hidden = true;
-              const code = d.querySelector('#ret-code').value.trim();
-              if (!verifie || !code) {
-                err.textContent = 'Vérifiez d’abord le code unique avant de confirmer le retrait.';
-                err.hidden = false;
-                return;
-              }
-              const corps = { code };
-              const qteChamp = d.querySelector('#ret-qte-partielle');
-              const mntChamp = d.querySelector('#ret-mnt-partiel');
-              if (qteChamp) corps.withdrawQuantity = Number(qteChamp.value);
-              if (mntChamp) corps.withdrawAmount = Number(mntChamp.value);
-              const noteChamp = d.querySelector('#ret-note');
-              if (noteChamp) corps.note = noteChamp.value.trim();
-
-              try {
-                const res = await API.post(`/api/venues/${venueId}/consignments/redeem`, corps);
-                fermer();
-                await charger();
-                if (res.isPartial && res.newWithdrawalCode) {
-                  message('Retrait partiel validé. Un NOUVEAU code unique a été émis pour le solde restant.', 'succes');
-                  afficherModaleCodeUnique({
-                    titre: 'Nouveau Code Unique (Solde Restant)',
-                    consignment: res.consignment,
-                    withdrawalCode: res.newWithdrawalCode,
-                    whatsappUrl: res.whatsappUrl,
-                    shareText: res.shareText,
-                    nomEtab: etat.etablissement?.name,
-                  });
-                } else {
-                  message('Retrait total confirmé ! Le code unique est désormais définitivement invalidé.', 'succes');
-                }
-              } catch (e) {
-                err.textContent = e.message; err.hidden = false;
-              }
-            },
-          },
-        ],
-      });
-
-      dialogue.querySelector('#btn-verifier-code').addEventListener('click', async () => {
-        const err = dialogue.querySelector('#ret-err');
-        const zoneRes = dialogue.querySelector('#ret-resultat');
-        err.hidden = true;
-        zoneRes.innerHTML = '';
-        const code = dialogue.querySelector('#ret-code').value.trim();
-        if (!code) { err.textContent = 'Saisissez un code de retrait.'; err.hidden = false; return; }
-        try {
-          const d = await API.post(`/api/venues/${venueId}/consignments/verify-code`, { code });
-          verifie = d.consignment;
-          const estArgent = verifie.kind === 'money';
-          zoneRes.innerHTML = `
-            <div style="padding:12px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-doux);margin-top:10px">
-              <div><strong>✅ Code Valide — ${echapper(verifie.consignment_ref)}</strong></div>
-              <div style="margin-top:4px">Client : <strong>${echapper(verifie.customer_name)}</strong> (${echapper(verifie.customer_whatsapp || 'sans WhatsApp')})</div>
-              <div>Solde disponible : <strong>${estArgent
-                ? `${Number(verifie.remaining_amount).toLocaleString('fr-FR')} ${echapper(verifie.currency || 'XOF')}`
-                : `${verifie.remaining_quantity} ${echapper(verifie.unit_label || 'unité(s)')} — ${echapper(verifie.product_type || '')}`}</strong></div>
-              ${retraitPartielAutorise ? `
-                <div class="champ" style="margin-top:10px">
-                  <label>${estArgent ? 'Montant à retirer maintenant' : 'Quantité à retirer maintenant'}</label>
-                  ${estArgent
-                    ? `<input type="number" id="ret-mnt-partiel" min="1" max="${verifie.remaining_amount}" value="${verifie.remaining_amount}">`
-                    : `<input type="number" id="ret-qte-partielle" min="1" max="${verifie.remaining_quantity}" step="1" value="${verifie.remaining_quantity}">`}
-                  <span class="aide">Si inférieur au total, l’ancien code sera invalidé et un nouveau code sera généré pour le reste.</span>
-                </div>` : '<p class="petit-texte" style="margin:8px 0 0">Retrait intégral en une fois (politique de la plateforme).</p>'}
-              <div class="champ" style="margin-top:8px">
-                <label for="ret-note">Note de remise (facultative)</label>
-                <input type="text" id="ret-note" maxlength="200" placeholder="Ex. Remis en main propre à Table 3">
-              </div>
-            </div>`;
-        } catch (e) {
-          verifie = null;
-          err.textContent = e.message; err.hidden = false;
+        if (/^[A-F0-9]{32}$/i.test(q)) {
+          form.elements.namedItem('q').value='';
+          q=(await API.post(chemin(venueId,'lookup'),{code:q})).reference;
         }
-      });
-    };
+        conteneur.dataset.rechercheConsignation=q;
+        await vue(conteneur, etat);
+      } catch(e){message(e.message,'erreur');}
+    });
+    conteneur.querySelector('#effacer-filtre-consignation')?.addEventListener('click', async () => {
+      conteneur.dataset.rechercheConsignation = '';
+      await vue(conteneur, etat);
+    });
+    conteneur.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{
+      modale({titre:'Annuler un Dépôt Erroné',corps:'<p>L’historique sera conservé et le code invalidé. Cette action ne restitue ni argent ni produit.</p><label class="champ">Motif<textarea maxlength="500" data-motif></textarea></label><label><input type="checkbox" data-confirm> Aucun bien ni argent n’est détenu pour ce dépôt.</label><p role="alert" data-error></p>',actions:[
+        {cle:'confirmer',libelle:'Annuler le Dépôt',auClic:async ({dialogue,fermer})=>{
+          const button=dialogue.querySelector('[data-action="confirmer"]');button.disabled=true;
+          try{await API.post(chemin(venueId,`deposits/${b.dataset.cancel}/cancel`),{motif:dialogue.querySelector('[data-motif]').value,noCustody:dialogue.querySelector('[data-confirm]').checked});fermer();await vue(conteneur,etat);}
+          catch(e){dialogue.querySelector('[data-error]').textContent=e.message;button.disabled=false;}
+        }}]});
+    });
+    conteneur.querySelectorAll('[data-renew]').forEach(b=>b.onclick=()=>{
+      modale({titre:'Renouveler le Code de Retrait',corps:'<p>L’ancien code ne fonctionnera plus. Le solde reste inchangé.</p><label class="champ">Motif<textarea maxlength="500" data-motif></textarea></label><p role="alert" data-error></p>',actions:[
+        {cle:'confirmer',libelle:'Renouveler',auClic:async ({dialogue,fermer})=>{
+          const button=dialogue.querySelector('[data-action="confirmer"]');button.disabled=true;
+          try{const result=await API.post(chemin(venueId,`deposits/${b.dataset.renew}/renew-code`),{motif:dialogue.querySelector('[data-motif]').value});fermer();
+            montrerCode(etat,result.withdrawalCode,result.transaction,{telephone:result.transaction.party_phone,article:result.transaction.type_name,quantite:result.remaining,reste:true,expiresAt:result.withdrawalExpiresAt});
+          }catch(e){dialogue.querySelector('[data-error]').textContent=e.message;button.disabled=false;}
+        }}]});
+    });
+    if (gerer) brancherTypes(conteneur, venueId, etat, types);
+    if (creer) {
+      brancherDepot(conteneur, venueId, etat);
+      brancherRestitutions(conteneur, venueId, etat, soldes);
+    }
+  }
 
-    await charger();
+  function brancherTypes(conteneur, venueId, etat, types) {
+    const form = conteneur.querySelector('#form-type-consigne');
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const bouton = form.querySelector('button[type="submit"]'); bouton.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        data.depositXof = Number(data.depositXof);
+        await API.post(chemin(venueId, 'types'), data);
+        message('Type de consigne enregistré.', 'succes');
+        await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); }
+      finally { bouton.disabled = false; }
+    });
+    conteneur.querySelectorAll('[data-modifier-type]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const type = types.find((x) => x.id === bouton.dataset.modifierType);
+      if (!type) return;
+      const id = encodeURIComponent(type.id);
+      const corps = `<div class="formulaire">
+        <label class="champ"><span>Nom *</span><input id="type-nom" required maxlength="160" value="${echapper(type.name)}"></label>
+        <label class="champ"><span>Unité *</span><input id="type-unite" required maxlength="40" value="${echapper(type.unit_label)}"></label>
+        <label class="champ"><span>Valeur de consigne (FCFA) *</span><input id="type-valeur" type="number" min="0" max="1000000000" step="1" required value="${Number(type.deposit_xof)}"></label>
+        <p class="message erreur" id="erreur-type" hidden></p>
+      </div>`;
+      modale({ titre: `Modifier « ${type.name} »`, corps, actions: [
+        { cle: 'retour', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'enregistrer', libelle: 'Enregistrer', auClic: async ({ dialogue, fermer }) => {
+          const name = dialogue.querySelector('#type-nom').value.trim();
+          const unitLabel = dialogue.querySelector('#type-unite').value.trim();
+          const depositXof = Number(dialogue.querySelector('#type-valeur').value);
+          const erreur = dialogue.querySelector('#erreur-type');
+          if (name.length < 2 || !unitLabel || !Number.isSafeInteger(depositXof) || depositXof < 0 || depositXof > 1000000000) {
+            erreur.textContent = 'Vérifiez le nom, l’unité et le montant entier (0 à 1 000 000 000 FCFA).'; erreur.hidden = false; return;
+          }
+          const boutonAction = dialogue.querySelector('[data-action="enregistrer"]'); boutonAction.disabled = true;
+          try {
+            await API.patch(chemin(venueId, `types/${id}`), { name, unitLabel, depositXof });
+            fermer(); message('Type de consigne modifié. Les dépôts antérieurs gardent leur montant.', 'succes');
+            await vue(conteneur, etat);
+          } catch (e) { erreur.textContent = e.message; erreur.hidden = false; boutonAction.disabled = false; }
+        } },
+      ] });
+    }));
+    conteneur.querySelectorAll('[data-archiver-type]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const type = types.find((x) => x.id === bouton.dataset.archiverType);
+      modale({ titre: 'Archiver le type de consigne',
+        corps: `<p>« ${echapper(type?.name || 'Ce type')} » ne sera plus proposé pour les nouveaux dépôts. Les dépôts et restitutions historiques restent conservés.</p>`,
+        actions: [
+          { cle: 'garder', libelle: 'Garder actif', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+          { cle: 'archiver', libelle: 'Archiver', classe: 'danger', auClic: async ({ fermer }) => {
+            try {
+              await API.post(chemin(venueId, `types/${encodeURIComponent(bouton.dataset.archiverType)}/archive`), {});
+              fermer(); message('Type archivé; son historique est conservé.', 'succes'); await vue(conteneur, etat);
+            } catch (erreur) { message(erreur.message, 'erreur'); }
+          } },
+        ],
+      });
+    }));
+    conteneur.querySelectorAll('[data-reactiver-type]').forEach((bouton) => bouton.addEventListener('click', async () => {
+      bouton.disabled = true;
+      try {
+        await API.patch(chemin(venueId, `types/${encodeURIComponent(bouton.dataset.reactiverType)}`), { isActive: true });
+        message('Type réactivé.', 'succes'); await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
+    }));
+  }
+
+  function brancherDepot(conteneur, venueId, etat) {
+    const form = conteneur.querySelector('#form-depot-consigne');
+    if (!form) return;
+    const kind=form.elements.namedItem('kind');
+    function actualiserNature(){
+      for(const nature of ['product','cash'])for(const label of form.querySelectorAll(`[data-${nature}]`)){
+        label.hidden=kind.value!==nature;
+        if(label.hidden)label.style.display='none';else label.style.removeProperty('display');
+        label.querySelector('input,select').disabled=label.hidden;
+      }
+    }
+    kind.addEventListener('change',actualiserNature);actualiserNature();
+    let idempotencyKey = uid();
+    form.addEventListener('input', () => { idempotencyKey = uid(); });
+    form.addEventListener('change', () => { idempotencyKey = uid(); });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const bouton = form.querySelector('button[type="submit"]'); bouton.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        if(data.kind==='cash'){data.amount=Number(data.amount);data.currency='XOF';}else data.quantity=Number(data.quantity);
+        data.idempotencyKey = idempotencyKey;
+        data.secureWithdrawal = true;
+        const resultat = await API.post(chemin(venueId, 'deposits'), data);
+        message(resultat?.duplicate ? 'Dépôt déjà enregistré. Le code n’est pas réaffiché.' : 'Dépôt consigné enregistré.', 'succes');
+        if (resultat.withdrawalCode) montrerCode(etat, resultat.withdrawalCode, resultat.transaction,
+          {telephone:data.partyPhone, article:resultat.transaction.type_name, quantite:data.amount ?? data.quantity, expiresAt:resultat.withdrawalExpiresAt});
+        await vue(conteneur, etat);
+      } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
+    });
+  }
+
+  function brancherRestitutions(conteneur, venueId, etat, soldes) {
+    conteneur.querySelectorAll('[data-restituer]').forEach((bouton) => bouton.addEventListener('click', () => {
+      const lot = soldes.find((x) => x.deposit_id === bouton.dataset.restituer);
+      if (!lot) return;
+      const max = Number(lot.quantity_outstanding);
+      const corps = `<p>Client : <strong>${echapper(lot.party_name)}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
+        <p>Code client : <strong>${echapper(lot.public_code)}</strong></p>
+        <p>${echapper(lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
+        <label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>
+        <label class="champ"><span>Code de retrait (nouveaux dépôts)</span><input id="code-restitution" maxlength="32" autocomplete="off"></label>
+        <label class="champ"><span>Note (facultatif)</span><textarea id="note-restitution" maxlength="1000" rows="2"></textarea></label>
+        <p class="petit-texte">La valeur est inscrite comme restitution de consigne; tout remboursement ou crédit doit être traité séparément selon votre procédure de caisse.</p>
+        <p class="message erreur" id="erreur-restitution" hidden></p>`;
+      let retryKey = uid(); let dernierEnvoi = null;
+      modale({ titre: `Restituer — ${lot.type_name}`, corps, actions: [
+        { cle: 'retour', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+        { cle: 'confirmer', libelle: 'Enregistrer la restitution', auClic: async ({ dialogue, fermer }) => {
+          const quantity = Number(dialogue.querySelector('#quantite-restitution').value);
+          const note = dialogue.querySelector('#note-restitution').value.trim();
+          const erreur = dialogue.querySelector('#erreur-restitution');
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) {
+            erreur.textContent = `Entrez un entier de 1 à ${max}.`; erreur.hidden = false; return;
+          }
+          const action = dialogue.querySelector('[data-action="confirmer"]'); action.disabled = true;
+          try {
+            const withdrawalCode = dialogue.querySelector('#code-restitution').value;
+            const signature = JSON.stringify([quantity,note,withdrawalCode]);
+            if (dernierEnvoi && dernierEnvoi !== signature) retryKey = uid();
+            dernierEnvoi = signature;
+            const resultat = await API.post(chemin(venueId, `deposits/${encodeURIComponent(lot.deposit_id)}/returns`), {
+              quantity, note, idempotencyKey: retryKey, withdrawalCode,
+            });
+            fermer(); message(`${quantity} ${lot.unit_label} restituée(s).`, 'succes');
+            if (resultat.withdrawalCode) montrerCode(etat, resultat.withdrawalCode, resultat.transaction,
+              {telephone:lot.party_phone, article:lot.unit_label, quantite:max-quantity, reste:true, expiresAt:resultat.withdrawalExpiresAt});
+            await vue(conteneur, etat);
+          } catch (e) { erreur.textContent = e.message; erreur.hidden = false; action.disabled = false; }
+        } },
+      ] });
+    }));
   }
 
   return { vue };

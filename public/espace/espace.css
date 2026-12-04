@@ -673,7 +673,17 @@ nav.menu a .puce-nombre {
 .annonce-marchand__pied { color: var(--texte-doux); font-size: .82rem; }
 .annonce-marchand__actions { justify-content: flex-end; }
 
-/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
-button, .bouton, nav a { text-transform: capitalize; }
+/* La casse française est définie dans les libellés, sans transformation automatique. */
 .attribution-table { margin: 8px 0; color: var(--texte); font-size: .88rem; }
 .attribution-table--vide { color: var(--texte-doux); }
+
+@media print {
+  body:has(dialog.recu-consignation[open]) > :not(dialog.recu-consignation[open]) { display: none !important; }
+  dialog.recu-consignation[open] { position: static !important; width: 100% !important; max-width: none !important; max-height: none !important; margin: 0; color: #000; background: #fff; border: 0; }
+  dialog.recu-consignation::backdrop { display: none; }
+  dialog.recu-consignation .pied, dialog.recu-consignation button, dialog.recu-consignation a, dialog.recu-consignation .petit-texte { display: none !important; }
+}
+
+.consignation-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+.consignation-actions .bouton { white-space:normal; }
+@media (max-width:520px) { .consignation-actions .bouton { flex:1 1 42%; } }

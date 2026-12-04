@@ -38,7 +38,7 @@ window.APPROVISIONNEMENT = (() => {
     </div>`;
 
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Stocks · Approvisionnement</div><h1>Fournisseurs et réserve</h1>
+      <div class="entete-page"><div><div class="fil">Stocks · Approvisionnement</div><h1>Mon Fournisseur</h1>
         <p class="petit-texte">Les achats reçus entrent d’abord en réserve. Seul un transfert explicite les rend vendables; chaque étape conserve son historique.</p></div></div>
       <div class="grille-cartes">
         <div class="carte stat"><div class="valeur">${produits.length}</div><div class="libelle">Produits suivis</div></div>
@@ -46,6 +46,12 @@ window.APPROVISIONNEMENT = (() => {
         <div class="carte stat"><div class="valeur">${bons.filter((b) => ['ordered','partial'].includes(b.status)).length}</div><div class="libelle">Bons à recevoir</div></div>
       </div>
 
+      ${achat && produits.length ? `<section class="carte"><h2>Inventaire de la Réserve</h2><form class="formulaire" data-reserve-count>
+        <label class="champ">Produit <select name="productId" required>${optionsProduits}</select></label>
+        <label class="champ">Quantité Physique Constatée <input name="counted" type="number" min="0" step="1" required></label>
+        <label class="champ">Motif de la Correction <textarea name="motif" minlength="5" maxlength="200" required></textarea></label>
+        <button class="bouton" type="submit">Enregistrer le Comptage</button>
+      </form></section>` : ''}
       ${achat ? `<section class="carte" aria-labelledby="titre-fournisseurs">
         <h2 id="titre-fournisseurs" style="margin-top:0">Fournisseurs</h2>
         <form id="form-fournisseur" class="formulaire">
@@ -63,7 +69,7 @@ window.APPROVISIONNEMENT = (() => {
             <td><strong>${echapper(f.name)}</strong>${f.notes ? `<div class="petit-texte">${echapper(f.notes)}</div>` : ''}</td>
             <td>${echapper(f.contact || '—')}</td><td>${echapper(f.phone || '—')}<br><span class="petit-texte">${echapper(f.email || '')}</span></td>
             <td>${Number(f.purchase_orders_count) || 0}</td><td><span class="etiquette ${f.status === 'active' ? 'actif' : 'inactif'}">${f.status === 'active' ? 'Actif' : 'Archivé'}</span></td>
-            <td>${f.status === 'active' ? `<button class="bouton discret petit" type="button" data-archiver-fournisseur="${echapper(f.id)}">Archiver</button>` : ''}</td>
+            <td>${f.status === 'active' ? `<button class="bouton discret petit" type="button" data-archiver-fournisseur="${echapper(f.id)}">Archiver</button>${f.share_reserve==null?'':` <button type="button" class="bouton secondaire petit" data-share-supplier="${echapper(f.id)}" data-enabled="${!f.share_reserve}">${f.share_reserve?'Arrêter le partage':'Partager la réserve'}</button>`}` : ''}</td>
           </tr>`).join('') : '<tr><td colspan="6" class="petit-texte">Aucun fournisseur enregistré.</td></tr>'}</tbody>
         </table></div>
       </section>
@@ -133,10 +139,23 @@ window.APPROVISIONNEMENT = (() => {
 
     if (achat) brancherFournisseurs(conteneur, venueId, etat);
     if (achat) brancherBons(conteneur, venueId, etat, produits, ligneBon, bons);
+    if (achat && window.SupplierOffers) {
+      const offres=document.createElement('section');offres.className='carte';conteneur.prepend(offres);
+      SupplierOffers.mount(offres,venueId);
+    }
     brancherTransferts(conteneur, venueId, etat, produits, transfert);
   }
 
   function brancherFournisseurs(conteneur, venueId, etat) {
+    const inventaire=conteneur.querySelector('[data-reserve-count]');
+    inventaire?.addEventListener('submit',async e=>{
+      e.preventDefault();const {productId,counted,motif}=Object.fromEntries(new FormData(inventaire));
+      const produit=produits.find(p=>p.product_id===productId);if(!produit)return;
+      const bouton=e.submitter;bouton.disabled=true;
+      try{const r=await API.post(chemin(venueId,`reserve/${encodeURIComponent(productId)}/inventory`),{expected:Number(produit.reserve_quantity),counted:Number(counted),motif});
+        message(r.changed?'Réserve corrigée, stock de vente inchangé.':'Le comptage confirme le solde de la réserve.','succes');await vue(conteneur,etat);
+      }catch(err){message(err.message,'erreur');}finally{bouton.disabled=false;}
+    });
     const form = conteneur.querySelector('#form-fournisseur');
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -149,6 +168,12 @@ window.APPROVISIONNEMENT = (() => {
       } catch (erreur) { message(erreur.message, 'erreur'); }
       finally { bouton.disabled = false; }
     });
+    conteneur.querySelectorAll('[data-share-supplier]').forEach(button=>button.addEventListener('click',async()=>{
+      const enabled=button.dataset.enabled==='true';
+      if(!await UI.confirmer({titre:enabled?'Partager la réserve ?':'Arrêter le partage ?',texte:'Seuls les niveaux de réserve des produits déjà livrés par ce fournisseur sont concernés.',libelle:enabled?'Partager':'Arrêter'}))return;
+      button.disabled=true;
+      try{await API.patch(chemin(venueId,`suppliers/${encodeURIComponent(button.dataset.shareSupplier)}/share-reserve`),{enabled});await vue(conteneur,etat);}catch(e){message(e.message,'erreur');button.disabled=false;}
+    }));
     conteneur.querySelectorAll('[data-archiver-fournisseur]').forEach((bouton) => bouton.addEventListener('click', () => {
       modale({ titre: 'Archiver le fournisseur', corps: '<p>Le fournisseur ne sera plus proposé pour de nouveaux bons. Les bons et réceptions existants seront conservés.</p>',
         actions: [
@@ -249,7 +274,7 @@ window.APPROVISIONNEMENT = (() => {
     });
   }
 
-  function brancherTransferts(conteneur, venueId, etat, produits, autorise) {
+  function brancherTransferts(conteneur, venueId, etat, produits, autorise, rafraichir = () => vue(conteneur, etat)) {
     if (!autorise) return;
     conteneur.querySelectorAll('[data-transferer]').forEach((bouton) => bouton.addEventListener('click', () => {
       const produit = produits.find((p) => p.product_id === bouton.dataset.transferer);
@@ -257,7 +282,7 @@ window.APPROVISIONNEMENT = (() => {
       modale({ titre: `Transférer — ${produit.name}`,
         corps: `<p>Stock vendable : <strong>${Number(produit.sales_quantity)}</strong> · réserve : <strong>${Number(produit.reserve_quantity)}</strong></p>
           <label class="champ"><span>Quantité à rendre disponible à la vente</span>
-            <input id="quantite-transfert" type="number" min="1" max="${Number(produit.reserve_quantity)}" step="1" inputmode="numeric" value="${Number(produit.reserve_quantity)}"></label>
+            <input id="quantite-transfert" type="number" min="1" max="${Number(produit.reserve_quantity)}" step="1" inputmode="numeric" value="1" required></label>
           <p class="message erreur" id="erreur-transfert" hidden></p>`,
         actions: [
           { cle: 'retour', libelle: 'Retour', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
@@ -270,7 +295,7 @@ window.APPROVISIONNEMENT = (() => {
             const boutonAction = dialogue.querySelector('[data-action="confirmer"]'); boutonAction.disabled = true;
             try {
               await API.post(chemin(venueId, `reserve/${encodeURIComponent(produit.product_id)}/transferts`), { quantity });
-              fermer(); message(`${quantity} unité(s) transférée(s) vers le stock vendable.`, 'succes'); await vue(conteneur, etat);
+              fermer(); message(`${quantity} unité(s) transférée(s) vers le stock vendable.`, 'succes'); await rafraichir();
             } catch (e) { erreur.textContent = e.message; erreur.hidden = false; boutonAction.disabled = false; }
           } },
         ],
@@ -278,7 +303,34 @@ window.APPROVISIONNEMENT = (() => {
     }));
   }
 
+  async function depenses(host, etat) {
+    const endpoint=chemin(etat.etablissement.id,'expenses');
+    host.innerHTML=`<section class="carte"><h1>Dépenses</h1><p class="petit-texte">Les achats de stock figurent automatiquement dans le rapport après réception, à leur coût enregistré. Saisissez ici uniquement les autres dépenses.</p>
+      <form data-new class="formulaire">
+      <label class="champ">Catégorie<input name="category" list="categories-depenses" required maxlength="80"></label>
+      <datalist id="categories-depenses"><option value="Transport"><option value="Fournitures"><option value="Emballages"><option value="Autre"></datalist>
+      <label class="champ">Motif<input name="description" required maxlength="500"></label>
+      <label class="champ">Bénéficiaire<input name="beneficiary" maxlength="120"></label>
+      <label class="champ">Référence du Justificatif (facultative)<input name="documentReference" maxlength="200" placeholder="Ex. reçu R-104"></label>
+      <label class="champ">Photo du Justificatif (facultative)<input data-document type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label class="champ">Montant (FCFA)<input name="amount" type="number" required min="1" max="1000000000" step="1"></label>
+      <label class="champ">Date<input name="date" type="date" required></label>
+      <button class="bouton" type="submit">Enregistrer la dépense</button></form><p role="status" data-status></p></section>
+      <section class="carte"><h2>Rapport par Période</h2><form data-filters class="filtres"><label>Du <input type="date" name="from"></label><label>Au <input type="date" name="to"></label><label>Catégorie <input name="category" maxlength="80"></label><button class="bouton secondaire">Filtrer</button></form><div data-result></div></section>`;
+    const add=host.querySelector('[data-new]'),filter=host.querySelector('[data-filters]'),status=host.querySelector('[data-status]'),result=host.querySelector('[data-result]');
+    const today=new Date().toISOString().slice(0,10); add.elements.date.value=today;
+    filter.elements.from.value=`${today.slice(0,7)}-01`;filter.elements.to.value=today;
+    let key=null,seq=0;
+    async function load(){const id=++seq;try{const {rows,totals}=await API.get(`${endpoint}?${new URLSearchParams(new FormData(filter))}`);if(id!==seq||!result.isConnected)return;
+      result.innerHTML=`<h3>Totaux par Catégorie</h3>${totals.length?`<ul>${totals.map(t=>`<li>${echapper(t.category)} : ${fcfa(t.total_xof)} (${t.count})</li>`).join('')}</ul>`:'<p>Aucune dépense pour cette période.</p>'}
+      <h3>Dernières Dépenses</h3><ul>${rows.map(r=>`<li>${echapper(r.incurred_on)} · ${echapper(r.category)} · ${echapper(r.description)}${r.beneficiary?` · ${echapper(r.beneficiary)}`:''} · ${fcfa(r.amount_xof)} · ${echapper(r.actor_name)}${r.document_reference?` · Justificatif : ${echapper(r.document_reference)}`:''}${r.has_document?` · <a href="${endpoint}/${encodeURIComponent(r.id)}/document" target="_blank" rel="noopener">Voir le Justificatif</a>`:''}</li>`).join('')}</ul>`;
+    }catch(e){status.textContent=e.message;}}
+    filter.onsubmit=e=>{e.preventDefault();load();};add.oninput=()=>{key=null;};
+    add.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{key ||= crypto.randomUUID();const photo=add.querySelector('[data-document]').files[0];const data=Object.fromEntries(new FormData(add));if(photo)data.documentImage=await API.compresser(photo,{maxCote:800,qualite:.68});await API.post(endpoint,{...data,key});add.reset();add.elements.date.value=today;key=null;status.textContent='Dépense enregistrée.';await load();}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
+    await load();
+  }
+
   // Les bons courants servent au formulaire de réception; l'API relit et verrouille leurs lignes
   // avant chaque mouvement, donc les données de la vue ne sont jamais une source d'autorité.
-  return { vue };
+  return { vue, brancherTransferts, depenses };
 })();

@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v20';
+const VERSION = 'md-v51';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -40,7 +40,7 @@ const PRECACHE = [
   '/espace/consignation.js', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
-  '/ticker.js', '/admin/ticker.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
+  '/messages.js', '/espace/order-push.js', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {
@@ -112,4 +112,29 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
   if (event.data?.type === 'VERSION') event.source?.postMessage({ type: 'VERSION', version: VERSION });
+});
+
+self.addEventListener('push', event => {
+  let data;
+  try { data=event.data?.json(); } catch (_) { return; }
+  if(!Number.isInteger(data?.count)||data.count<0)return;
+  event.waitUntil((async()=>{
+    try{if(data.count)await self.navigator.setAppBadge?.(data.count);else await self.navigator.clearAppBadge?.();}catch(_){}
+    const tag='mikedigital-order-push';
+    if(!data.count){for(const n of await self.registration.getNotifications({tag}))n.close();return;}
+    const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    if(data.newOrder&&!clients.some(c=>c.visibilityState==='visible'&&/\/(espace|equipe)\//.test(new URL(c.url).pathname))){
+      await self.registration.showNotification('Nouvelles Commandes',{body:`${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/icone-192.png',data:{orderPush:true}});
+    }
+  })());
+});
+self.addEventListener('notificationclick',event=>{
+  if(!event.notification.data?.orderPush)return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const work=clients.find(c=>/\/(espace|equipe)\//.test(new URL(c.url).pathname));
+    if(work){const u=new URL(work.url);u.hash='/commandes';const next=await work.navigate(u.href);if(next)await next.focus();}
+    else await self.clients.openWindow('/');
+  })());
 });
