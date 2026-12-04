@@ -1,16 +1,5 @@
-# Secrets et dépendances : jamais versionnés.
 node_modules/
+data/
 .env
-.env.*
-!.env.example
-backups/
-*.dump
-*.partiel
+*.log
 .DS_Store
-__pycache__/
-
-# Fichiers de travail locaux : ne doivent JAMAIS partir sur GitHub (Render les déploierait).
-tools/captures-*/
-docs/PREUVES-TESTS.txt
-*.tmp.mjs
-palette-test.tmp.mjs

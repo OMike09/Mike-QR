@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="vert_blanc" data-interface="fournisseur">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Espace Fournisseur — MikeDigital</title>
+  <link rel="icon" href="/icons/icone-192.png" sizes="192x192">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/espace/espace.css">
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/fournisseur/fournisseur.css">
+  <script src="/charte.js"></script>
+</head>
+<body>
+  <a href="#contenu" class="evitement">Aller au contenu</a>
+
+  <div id="demarrage" class="page-publique" style="justify-content:center">
+    <div class="chargement" role="status" aria-live="polite">Ouverture de votre Espace Fournisseur…</div>
+  </div>
+
+  <div class="coquille" id="coquille" data-espace="fournisseur" hidden>
+    <div class="voile" id="voile" hidden></div>
+    <aside class="barre" id="barre" aria-label="Navigation de l’Espace Fournisseur">
+      <div class="marque">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 7h13v10H3z"/><path d="M16 10h4l2 3v4h-6z"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="18.5" cy="17.5" r="2"/>
+        </svg>
+        MikeDigital
+      </div>
+      <div class="etab-carte" id="etab-carte"></div>
+      <nav class="menu" id="menu"></nav>
+      <div class="petit-texte" id="pied-barre" style="padding:0 6px"></div>
+    </aside>
+
+    <div style="min-width:0">
+      <div class="barre-mobile" id="barre-mobile">
+        <button class="bouton discret" type="button" id="ouvrir-menu" aria-expanded="false" aria-controls="barre" aria-label="Ouvrir le menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <span class="nom-etab" id="nom-etab-mobile">Espace Fournisseur</span>
+      </div>
+      <main class="contenu" id="contenu" tabindex="-1">
+        <div id="pwa-tools" class="zone-installation" aria-live="polite"></div>
+        <div id="messages" aria-live="polite"></div>
+        <div id="vue"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/intitules.js"></script>
+  <script src="/push-badge.js"></script>
+  <script src="/espace/api.js"></script>
+  <script src="/espace/ui.js"></script>
+  <script src="/espace/messages.js"></script>
+  <script src="/espace/mdp-impose.js"></script>
+  <script src="/pwa-install.js" defer></script>
+  <script src="/fournisseur/app.js"></script>
+</body>
+</html>

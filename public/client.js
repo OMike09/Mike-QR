@@ -97,6 +97,8 @@
     document.body.dataset.charteForcee = 'oui';
     if (!charte) return;
     const racine = document.documentElement;
+    const tailleClientPx = Math.max(16, Math.min(28, Number(charte.fontSizePx) || 20));
+    racine.style.setProperty('--taille-interface-client', `${tailleClientPx}px`);
     racine.style.setProperty('--accent', charte.accentColor);
     racine.style.setProperty('--accent-texte', charte.texteSur || '#111827');
     racine.style.setProperty('--fond', charte.backgroundColor);

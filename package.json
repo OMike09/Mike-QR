@@ -1,32 +1,23 @@
 {
   "name": "mikedigital-qr",
-  "version": "0.7.0",
-  "private": true,
-  "description": "Plateforme QR multifonction multi-établissements — fondations (phase 1)",
-  "type": "commonjs",
+  "version": "0.8.0",
+  "description": "MikeDigital — Plateforme commerciale multi-établissements (Commandes QR, Messagerie temps réel, Consignations sécurisées, Stocks & Dépenses, Fournisseurs et Notifications PWA)",
+  "main": "src/server.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=18.0.0"
   },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "NODE_ENV=development node src/server.js",
-    "migrate": "node src/db/migrate.js",
-    "migrate:status": "node src/db/migrate.js status",
-    "seed:demo": "node tools/seed-demo.js",
-    "seed:phase3": "node tools/seed-phase3.js",
-    "recette:phase3": "node tools/recette-phase3.js",
-    "backup": "node tools/backup.js",
-    "test": "node --test --test-concurrency=1 test/01-migrations.test.js test/02-auth.test.js test/03-permissions.test.js test/04-isolation.test.js test/05-commandes.test.js test/06-securite.test.js test/07-sauvegarde.test.js test/08-pwa.test.js test/09-configuration.test.js test/10-admin-commercants.test.js test/11-admin-gestionnaires.test.js test/12-admin-qr-annonces.test.js test/13-espace-marchand.test.js test/14-tables-qr.test.js test/15-commandes-personnel.test.js test/16-espace-client.test.js test/17-architecture-activation.test.js test/18-sante-et-base-en-retard.test.js test/19-phase65.test.js test/20-qr-code.test.js test/21-reinit-mdp.test.js test/22-palette.test.js test/23-retrait-qr-activation.test.js test/24-demandes-inscription.test.js test/25-apparence.test.js test/26-contraste-texte-secondaire.test.js test/27-circuit-commandes.test.js test/28-reglages-service.test.js test/29-tables-numerotees.test.js test/30-stock-niveaux.test.js test/31-stock-reglages-globaux.test.js test/32-stock-alertes-personnel.test.js test/33-demandes-inscription-temps-reel.test.js test/34-annonces-caisse-quantites.test.js test/35-annonces-marchand.test.js test/36-quotas-marchands.test.js test/37-attribution-tables.test.js test/38-approvisionnement.test.js test/39-consignation.test.js test/40-maintenance.test.js test/41-deconnexion-ui.test.js",
-    "test:preuves": "node --test --test-concurrency=1 test/*.test.js > preuves/PREUVES-TESTS.txt 2>&1",
-    "seed:pret": "node tools/seed-pret-a-livrer.js"
+    "migrate": "node src/db/run-migrations.js",
+    "test": "node tests/audit-complet-38.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
     "bcryptjs": "^2.4.3",
-    "pg": "^8.13.1"
-  },
-  "devDependencies": {
-    "playwright": "^1.65.1",
-    "jsqr": "^1.4.0",
-    "pngjs": "^7.0.0"
+    "express": "^4.21.2",
+    "pdfkit": "^0.15.2",
+    "pg": "^8.13.3",
+    "qrcode": "^1.5.4",
+    "web-push": "^3.6.7"
   }
 }

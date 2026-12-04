@@ -20,7 +20,7 @@ window.CHARTE = (() => {
   // aux autres. Par défaut : « global ».
   let interfaceCourante = 'global';
   function declarerInterface(cle) {
-    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe'];
+    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe', 'fournisseur'];
     interfaceCourante = valides.includes(cle) ? cle : 'global';
     return interfaceCourante;
   }
@@ -31,7 +31,7 @@ window.CHARTE = (() => {
   function interfaceDeclaree() {
     const brut = (typeof document !== 'undefined' && document.documentElement?.dataset?.interface)
       || (typeof window !== 'undefined' && window.INTERFACE_APPARENCE) || 'global';
-    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe'];
+    const valides = ['global', 'connexion', 'client', 'inscription', 'administration', 'marchand', 'equipe', 'fournisseur'];
     return valides.includes(brut) ? brut : 'global';
   }
 
@@ -187,7 +187,7 @@ window.CHARTE = (() => {
     const formes = { ...formesGlobales, ...formesInterface };
     const FORMES_VALIDES = {
       police: ['systeme', 'serif', 'arrondie'],
-      taille_texte: ['normale', 'grande'],
+      taille_texte: ['normale', 'grande', 'tres_grande'],
       boutons: ['arrondis', 'carres'],
       cartes: ['ombrées', 'plates', 'bordées'],
       bordures: ['fine', 'marquee', 'aucune'],
@@ -211,8 +211,11 @@ window.CHARTE = (() => {
     };
     r.style.setProperty('--forme-police', PILES[formes.police] || PILES.systeme);
     r.style.setProperty('--forme-taille', formes.taille_texte === 'grande' ? '17px' : '16px');
-    if (interfaceCourante === 'client') r.style.setProperty('--taille-interface-client', formes.taille_texte === 'grande' ? '20px' : '18px');
-    else r.style.removeProperty('--taille-interface-client');
+    if (interfaceCourante === 'client') {
+      const pxClient = Number(formes.font_size_px || charte?.clientFontSizePx)
+        || (formes.taille_texte === 'tres_grande' ? 23 : (formes.taille_texte === 'normale' ? 18 : 20));
+      r.style.setProperty('--taille-interface-client', `${Math.max(16, Math.min(28, pxClient))}px`);
+    } else r.style.removeProperty('--taille-interface-client');
     r.style.colorScheme = p.sombre ? 'dark' : 'light';
     // La barre du système (PWA, téléphone) suit la charte.
     let meta = document.querySelector('meta[name="theme-color"]');

@@ -74,11 +74,11 @@ window.VUES_COMMANDES = (() => {
           <h3>Articles</h3>
           <ul class="articles-commande">${COMMANDES.articles(commande)}</ul>
           <div class="ligne-detail total"><span>Total</span><strong>${fcfa(commande.total_xof)}</strong></div>
-          ${paiements.length ? `<h3>Paiements</h3>
+          ${paiements.length ? `<h3>Paiement Enregistré</h3>
             <ul class="liste-paiements">${paiements.map((p) => `<li>
-              <span>${fcfa(p.amount_xof)} · ${echapper(COMMANDES.LIBELLES_MOYEN[p.method] || p.method)}</span>
-              <span class="petit-texte">${p.status === 'confirmed' ? `Confirmé le ${dateHeure(p.confirmed_at)}${p.confirme_par ? ` par ${echapper(p.confirme_par)}` : ''}` : 'En attente de confirmation'}</span>
-            </li>`).join('')}</ul>` : '<p class="petit-texte">Aucun paiement enregistré.</p>'}
+              <span>${fcfa(p.amount_xof)} · <strong>Payé(es)</strong> (${echapper(COMMANDES.LIBELLES_MOYEN[p.method] || p.method)})</span>
+              <span class="petit-texte">Encaissé automatiquement le ${dateHeure(p.confirmed_at || p.created_at)}${p.confirme_par ? ` par ${echapper(p.confirme_par)}` : ''}</span>
+            </li>`).join('')}</ul>` : '<p class="petit-texte">Non encaissée (commande non encore servie ou annulée — exclue du Total Encaissé).</p>'}
           ${etapes.length ? `<h3>Étapes du traitement</h3>
             <ul class="journal-commande">${etapes.map((ligne) => `<li>
               <span>${dateHeure(ligne.created_at)}</span>
@@ -496,8 +496,7 @@ window.VUES_COMMANDES = (() => {
               <option value="refused">Refusée</option><option value="cancelled">Annulée</option></select></div>
           <div class="champ"><label for="h-paiement">Paiement</label>
             <select id="h-paiement"><option value="">Tous</option>
-              <option value="unpaid">Non encaissée</option><option value="partial">Partiel</option>
-              <option value="paid">Payé(es)</option><option value="refunded">Remboursée</option></select></div>
+              <option value="paid">Payé(es)</option><option value="unpaid">Non encaissée (non servie / annulée)</option><option value="refunded">Remboursée</option></select></div>
           <div class="champ"><label for="h-date">Date</label><input type="date" id="h-date"></div>
           <div class="champ"><label for="h-table">Table</label><input type="text" id="h-table" placeholder="Numéro ou nom" style="max-width:130px"></div>
           <button class="bouton" type="submit">Filtrer</button>

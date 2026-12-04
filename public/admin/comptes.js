@@ -14,9 +14,10 @@ window.Comptes = (() => {
   const LIBELLES_ROLE = {
     platform_manager: 'Gestionnaire',
     merchant: 'Marchand',
-    venue_manager: 'Gérant',
-    waiter: 'Serveur / serveuse',
-    platform_admin: 'Administrateur général',
+    supplier: 'Fournisseur',
+    venue_manager: 'Gérant Général',
+    waiter: 'Serveur / Serveuse',
+    platform_admin: 'Administrateur Général',
   };
   const LIBELLES_STATUT = {
     active: 'Actif', activated: 'Activé', pending: 'En attente', suspended: 'Suspendu',

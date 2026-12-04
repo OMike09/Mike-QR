@@ -1191,8 +1191,46 @@ window.Vues = (() => {
           ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}
           ${donnees.securityVisible ? `<button type="button" data-onglet="securite" class="${onglet === 'securite' ? 'actif' : ''}">Sécurité</button>` : ''}
         </div>
-        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.dashboard || section.stock || section.securite}</div>
+        <div id="panneau-parametres">${section[onglet] || section.apparence || section.client || section.general || section.dashboard || section.stock || section.securite}</div>
       </div>`;
+
+    const formClient = document.getElementById('formulaire-interface-client');
+    if (formClient) {
+      const rng = document.getElementById('range-px-client');
+      const num = document.getElementById('num-px-client');
+      const lbl = document.getElementById('lbl-px-client');
+      const pv = document.getElementById('apercu-police-client');
+      const syncPx = (val) => {
+        const px = Math.max(16, Math.min(28, Math.round(Number(val) || 20)));
+        rng.value = String(px);
+        num.value = String(px);
+        lbl.textContent = `${px} px`;
+        pv.style.fontSize = `${px}px`;
+      };
+      rng.addEventListener('input', () => syncPx(rng.value));
+      num.addEventListener('input', () => syncPx(num.value));
+      formClient.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = formClient.querySelector('button[type=submit]');
+        btn.disabled = true;
+        try {
+          const px = Math.max(16, Math.min(28, Math.round(Number(rng.value) || 20)));
+          await API.put('/api/admin/settings', { 'client.font_size_px': px });
+          message(document.getElementById('message-interface-client'), `Taille de police Client (${px} px) enregistrée durablement et appliquée à tous les menus QR !`, 'succes');
+        } catch (e) {
+          message(document.getElementById('message-interface-client'), e.message, 'erreur');
+        } finally { btn.disabled = false; }
+      });
+      document.getElementById('reset-police-client')?.addEventListener('click', async () => {
+        try {
+          await API.post('/api/admin/settings/client-font/reset', {});
+          syncPx(20);
+          message(document.getElementById('message-interface-client'), 'Police de l’Interface Client réinitialisée à la valeur par défaut (20 px).', 'succes');
+        } catch (e) {
+          message(document.getElementById('message-interface-client'), e.message, 'erreur');
+        }
+      });
+    }
 
     zone().querySelectorAll('[data-onglet]').forEach((bouton) => {
       bouton.addEventListener('click', () => { window.location.hash = `#/parametres/${bouton.dataset.onglet}`; });

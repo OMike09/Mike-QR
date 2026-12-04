@@ -143,13 +143,18 @@ window.TABLES = (() => {
 
   function barreOutils(tables, venueId, permis = {}) {
     const actions = [];
-    actions.push(`<button class="bouton discret" type="button" id="filtrer-mes-tables">${etatLocal.mesTables ? 'Afficher toutes les tables' : 'Afficher mes tables'}</button>`);
+    actions.push(`<button class="bouton discret" type="button" id="filtrer-mes-tables">${etatLocal.mesTables ? 'Afficher toutes les tables' : 'Mes Tables'}</button>`);
+    actions.push(`<button class="bouton discret" type="button" id="filtrer-non-attribuees">${etatLocal.nonAttribuees ? 'Toutes les tables' : 'Tables Non Attribuées'}</button>`);
+    if (permis.attribuerTables) {
+      actions.push('<button class="bouton secondaire" type="button" id="attribuer-lot">Attribution Multi-Tables</button>');
+      actions.push('<button class="bouton discret" type="button" id="historique-lot">Historique des Affectations</button>');
+    }
     if (permis.gererTables) actions.push('<button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>');
     if (permis.qr) {
       actions.push(`<a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
          ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>`);
     }
-    if (permis.stats) actions.push('<a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>');
+    if (permis.stats) actions.push('<a class="bouton discret" href="#/tables-stats">Statistiques de scans</a>');
     return `<div class="barre-outils">${actions.join('')}</div>`;
   }
 
@@ -642,12 +647,110 @@ window.TABLES = (() => {
     afficherListe(conteneur, tables, permis);
     conteneur.querySelector('#filtrer-mes-tables')?.addEventListener('click', async () => {
       etatLocal.mesTables = !etatLocal.mesTables;
+      if (etatLocal.mesTables) etatLocal.nonAttribuees = false;
       try {
         const liste = await charger(etablissement.id, etatLocal.mesTables);
         afficherListe(conteneur, liste, permis);
         const bouton = conteneur.querySelector('#filtrer-mes-tables');
-        if (bouton) bouton.textContent = etatLocal.mesTables ? 'Afficher toutes les tables' : 'Afficher mes tables';
+        if (bouton) bouton.textContent = etatLocal.mesTables ? 'Afficher toutes les tables' : 'Mes Tables';
       } catch (erreur) { message(erreur.message, 'erreur'); }
+    });
+    conteneur.querySelector('#filtrer-non-attribuees')?.addEventListener('click', async () => {
+      etatLocal.nonAttribuees = !etatLocal.nonAttribuees;
+      if (etatLocal.nonAttribuees) etatLocal.mesTables = false;
+      try {
+        const liste = await API.get(`${base(etablissement.id)}/tables${etatLocal.nonAttribuees ? '?unassigned=1' : ''}`);
+        etatLocal.tables = liste;
+        afficherListe(conteneur, liste, permis);
+        const bouton = conteneur.querySelector('#filtrer-non-attribuees');
+        if (bouton) bouton.textContent = etatLocal.nonAttribuees ? 'Toutes les tables' : 'Tables Non Attribuées';
+      } catch (erreur) { message(erreur.message, 'erreur'); }
+    });
+    conteneur.querySelector('#attribuer-lot')?.addEventListener('click', async () => {
+      try {
+        const opts = await API.get(`${base(etablissement.id)}/table-assignments/options`);
+        const serveurs = opts.serveurs || [];
+        const toutesTables = await API.get(`${base(etablissement.id)}/tables`);
+        if (!serveurs.length) {
+          message('Aucun serveur actif disponible. Créez ou réactivez un membre dans Mon Équipe.', 'info');
+          return;
+        }
+        modale({
+          titre: 'Attribution Multi-Tables aux Serveurs',
+          taille: '620px',
+          corps: `
+            <label class="interrupteur" style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+              <input type="checkbox" id="lot-mode-partage" ${opts.sharedTablesMode ? 'checked' : ''}>
+              <span class="petit-texte"><strong>Mode Table Partagée</strong> (permettre à plusieurs serveurs de co-servir les tables en binôme)</span>
+            </label>
+            <div class="champ">
+              <label for="lot-serveur">Serveur / Serveuse Responsable</label>
+              <select id="lot-serveur">
+                <option value="">— Retirer l’attribution des tables cochées —</option>
+                ${serveurs.map((s) => `<option value="${echapper(s.id)}">${echapper(s.display_name)}${s.employee_code ? ` (${echapper(s.employee_code)})` : ''}</option>`).join('')}
+              </select>
+            </div>
+            <div class="champ">
+              <label>Cochez les Tables à Attribuer ou Réattribuer</label>
+              <div style="max-height:220px;overflow-y:auto;border:1px solid var(--bord);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
+                ${toutesTables.map((t) => `<label style="display:flex;gap:6px;align-items:center;font-size:.88rem">
+                  <input type="checkbox" data-table-lot value="${echapper(t.id)}">
+                  <span><strong>${echapper(nomTable(t))}</strong><br><small style="opacity:.75">${echapper(t.assigned_user_name || 'Non attribuée')}</small></span>
+                </label>`).join('')}
+              </div>
+            </div>
+            <div class="champ"><label for="lot-note">Note de service (facultative)</label>
+              <input type="text" id="lot-note" maxlength="200" placeholder="Ex. Service du soir — Terrasse"></div>
+            <div class="message erreur" id="lot-err" hidden></div>`,
+          actions: [
+            { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+            {
+              cle: 'valider',
+              libelle: 'Appliquer l’Attribution',
+              auClic: async ({ dialogue: d, fermer }) => {
+                const err = d.querySelector('#lot-err');
+                err.hidden = true;
+                const shared = d.querySelector('#lot-mode-partage').checked;
+                const tableIds = [...d.querySelectorAll('[data-table-lot]:checked')].map((c) => c.value);
+                try {
+                  if (shared !== Boolean(opts.sharedTablesMode)) {
+                    await API.put(`${base(etablissement.id)}/table-assignments/shared-mode`, { enabled: shared });
+                  }
+                  if (tableIds.length) {
+                    await API.post(`${base(etablissement.id)}/table-assignments/bulk`, {
+                      userId: d.querySelector('#lot-serveur').value || null,
+                      tableIds,
+                      note: d.querySelector('#lot-note').value.trim(),
+                    });
+                  }
+                  fermer();
+                  message('Attribution multi-tables enregistrée avec succès.', 'succes');
+                  await recharger(conteneur);
+                } catch (e) { err.textContent = e.message; err.hidden = false; }
+              },
+            },
+          ],
+        });
+      } catch (e) { message(e.message, 'erreur'); }
+    });
+    conteneur.querySelector('#historique-lot')?.addEventListener('click', async () => {
+      try {
+        const lignes = await API.get(`${base(etablissement.id)}/table-assignments/history`);
+        modale({
+          titre: 'Historique Global des Affectations de Tables',
+          taille: '660px',
+          corps: lignes.length ? `<div class="tableau-defilant"><table class="tableau">
+            <thead><tr><th>Table</th><th>Serveur</th><th>Début</th><th>Fin</th><th>Par</th></tr></thead>
+            <tbody>${lignes.map((l) => `<tr>
+              <td><strong>${echapper(l.table_label || `Table ${l.table_number}`)}</strong></td>
+              <td>${echapper(l.display_name || '—')}</td>
+              <td>${dateHeure(l.started_at)}</td>
+              <td>${l.ended_at ? dateHeure(l.ended_at) : '<span class="etiquette actif">En cours</span>'}</td>
+              <td class="petit-texte">${echapper(l.assigned_by_name || '—')}</td>
+            </tr>`).join('')}</tbody></table></div>` : '<p class="petit-texte">Aucune affectation enregistrée.</p>',
+          actions: [{ cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() }],
+        });
+      } catch (e) { message(e.message, 'erreur'); }
     });
     conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));

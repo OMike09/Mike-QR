@@ -134,6 +134,11 @@ window.CIRCUIT = (() => {
     if (!compteurs) return;
     etat.compteurs = { ...etat.compteurs, ...normaliserCompteurs(compteurs) };
     dessinerBadge(etat.compteurs.nouvelle);
+    if (window.PUSH_BADGE) {
+      const nonTraitees = (Number(etat.compteurs.nouvelle) || 0) + (Number(etat.compteurs.acceptee) || 0);
+      const nonLus = Number(window.MESSAGES_ESPACE?.nonLus?.() || 0);
+      window.PUSH_BADGE.appliquerBadgeLocal(nonTraitees + nonLus);
+    }
     emettre('compteurs', etat.compteurs);
   }
 

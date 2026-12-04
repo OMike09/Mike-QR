@@ -93,11 +93,16 @@ window.VueApparence = (() => {
     const { couleurs, formes } = valeursCourantes();
     const p = paletteDe(couleurs, formes);
     if (choix === 'client') {
-      const taille = formes.taille_texte === 'grande' ? 20 : 18;
-      return `<article style="max-width:440px;background:${p.carte};color:${p.texte};border:${p.epaisseur} solid ${p.bord};border-radius:${p.rayonCarte};padding:16px;font-family:${p.police};font-size:${taille}px;overflow-wrap:anywhere">
-        <strong style="font-size:1.3em;color:${p.titre}">Menu de Démonstration</strong><p style="margin-bottom:4px"><strong>Poulet Braisé Maison</strong></p>
-        <p style="font-size:.9em;margin-top:0">Accompagnement au choix et sauce maison.</p><p style="color:${p.prix};font-weight:700">2 500 FCFA</p>
-        <span style="display:inline-block;padding:8px 12px;border-radius:${p.rayon};background:${p.accent};color:${p.surAccent}">Ajouter au panier</span></article>`;
+      const taille = Number(formes.font_size_px) || (formes.taille_texte === 'tres_grande' ? 23 : (formes.taille_texte === 'grande' ? 20 : 18));
+      return `<article style="max-width:440px;background:${p.carte};color:${p.texte};border:${p.epaisseur} solid ${p.bord};border-radius:${p.rayonCarte};padding:16px;font-family:${p.police};font-size:${taille}px;line-height:1.35;overflow-wrap:anywhere">
+        <div style="font-size:.75em;opacity:.75;margin-bottom:4px">Aperçu Réel — Taille de Police : <strong>${taille} px</strong></div>
+        <strong style="font-size:1.3em;color:${p.titre};display:block;margin-bottom:6px">Menu de Démonstration</strong>
+        <p style="margin:0 0 4px"><strong>Poulet Braisé Maison</strong></p>
+        <p style="font-size:.88em;margin:0 0 10px">Accompagnement au choix (alloco, attiéké) et sauce maison.</p>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <strong style="color:${p.prix};font-size:1.05em">2 500 FCFA</strong>
+          <span style="display:inline-block;padding:8px 14px;border-radius:${p.rayon};background:${p.accent};color:${p.surAccent};font-weight:700">Ajouter au panier</span>
+        </div></article>`;
     }
     const carteFond = `${p.carte}; border:${p.epaisseur} solid ${p.bord}; border-radius:${p.rayonCarte}; box-shadow:${p.ombre}`;
     const bouton = `background:${p.accent}; color:${p.surAccent}; border-radius:${p.rayon}; padding:6px 12px; font-weight:650; font-size:12px; display:inline-block`;

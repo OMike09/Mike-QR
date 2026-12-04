@@ -1,370 +1,111 @@
 'use strict';
 
-// Point d'entrée. Assemble les modules, sans logique métier : chaque domaine vit dans src/modules.
-
-const http = require('http');
-const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const { runMigrations } = require('./db/migrator');
+const { attachAuth } = require('./lib/permissions');
 
-const config = require('./config');
-const { App, HttpError, unauthorized, forbidden, notFound } = require('./http/http');
-const { createPool } = require('./db/pool');
-const { createSessionService } = require('./modules/auth/sessions');
-const { createAuthService } = require('./modules/auth/service');
-const { createVenueService } = require('./modules/venues/service');
-const { createAuditService } = require('./modules/audit/service');
-const { registerAuthRoutes } = require('./routes/auth.routes');
-const { registerPublicRoutes } = require('./routes/public.routes');
-const { registerVenueRoutes } = require('./routes/venues.routes');
-const { createCatalogService } = require('./modules/catalog/service');
-const { createTableService } = require('./modules/tables/service');
-const { createTableAssignmentService } = require('./modules/tables/assignments');
-const { createQrService } = require('./modules/qr/service');
-const { createOrderService } = require('./modules/orders/service');
-// Circuit simplifié (point 2) : Nouvelle → Acceptée → Servie, sans fiche d'encaissement.
-const { createCircuitService } = require('./modules/orders/circuit');
-const { registerOperationsRoutes } = require('./routes/operations.routes');
-const { registerOrdersStaffRoutes } = require('./routes/orders-staff.routes');
-const { registerCircuitRoutes } = require('./routes/circuit.routes');
-const { registerServiceSettingsRoutes } = require('./routes/service-settings.routes');
-const { createStaffService } = require('./modules/staff/service');
-const { registerAdminRoutes } = require('./routes/admin.routes');
-const { registerAccountsRoutes } = require('./routes/accounts.routes');
-const { createMerchantService } = require('./modules/admin/merchants');
-const { createManagerService } = require('./modules/admin/managers');
-const { createAccountsService } = require('./modules/admin/accounts');
-const { createPublicQrService } = require('./modules/qr/public');
-const { createStockService } = require('./modules/catalog/stock');
-const { createProcurementService } = require('./modules/catalog/procurement');
-const { registerProcurementRoutes } = require('./routes/procurement.routes');
-const { createConsignmentService } = require('./modules/catalog/consignment');
-const { registerConsignmentRoutes } = require('./routes/consignment.routes');
-const { creerQuotasService } = require('./modules/staff/quotas');
-const { createAnnouncementService } = require('./modules/admin/announcements');
-const { createSettingsService } = require('./modules/admin/settings');
-const { createApparenceService } = require('./modules/admin/apparence');
-const { createActivityService } = require('./modules/admin/activity');
-const { createMaintenanceService } = require('./modules/admin/maintenance');
-const { registerMaintenanceRoutes } = require('./routes/maintenance.routes');
-const { createStatsService } = require('./modules/admin/stats');
-const { createQrDirectory } = require('./modules/admin/qr-directory');
-const { createMediaService } = require('./modules/media/service');
-const { createRegistrationService } = require('./modules/merchant/registration');
-const { createMerchantWorkspace } = require('./modules/merchant/workspace');
-const { registerMerchantRoutes } = require('./routes/merchant.routes');
-const { createActivationService } = require('./modules/activation/service');
-const { registerActivationRoutes } = require('./routes/activation.routes');
-const { registerDemandesRoutes } = require('./routes/demandes.routes');
-const { createNotificationService } = require('./modules/notifications/service');
-const { registerNotificationRoutes } = require('./routes/notifications.routes');
+const authRoutes = require('./routes/auth');
+const pushRoutes = require('./routes/push');
+const publicQrRoutes = require('./routes/public-qr');
+const ordersCircuitRoutes = require('./routes/orders-circuit');
+const messagesRoutes = require('./routes/messages');
+const consignmentsRoutes = require('./routes/consignments');
+const { router: stocksExpensesRoutes } = require('./routes/stocks-expenses');
+const suppliersRoutes = require('./routes/suppliers');
+const merchantRoutes = require('./routes/merchant');
+const adminRoutes = require('./routes/admin');
 
-function createApplication({ pool }) {
-  const app = new App({
-    pool,
-    production: config.production,
-    onRequest: (info) => {
-      if (config.logLevel === 'debug' || info.status >= 400) {
-        console.log(`[http] ${info.method} ${info.path} → ${info.status} (${info.durationMs} ms) ${info.requestId}`);
+function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+
+  // En-têtes de sécurité (compatibles à la fois avec Render/Cloudflare et l'aperçu Arena)
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    const isRenderProd = Boolean(process.env.RENDER);
+    const frameAncestors = isRenderProd ? "frame-ancestors 'none';" : '';
+    if (isRenderProd) {
+      res.setHeader('X-Frame-Options', 'DENY');
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; ${frameAncestors} base-uri 'self'; form-action 'self'`
+    );
+    next();
+  });
+
+  app.use(express.json({ limit: '12mb' }));
+  app.use(express.urlencoded({ extended: false, limit: '12mb' }));
+  app.use(attachAuth);
+
+  // Montage de tous les routeurs API
+  app.use(authRoutes);
+  app.use(pushRoutes);
+  app.use(publicQrRoutes);
+  app.use(ordersCircuitRoutes);
+  app.use(messagesRoutes);
+  app.use(consignmentsRoutes);
+  app.use(stocksExpensesRoutes);
+  app.use(suppliersRoutes);
+  app.use(merchantRoutes);
+  app.use(adminRoutes);
+
+  // Route API inconnue → réponse JSON structurée
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: `Route inconnue : ${req.method} ${req.originalUrl}`,
+      code: 'ROUTE_NOT_FOUND',
+      requestId: crypto.randomBytes(8).toString('hex'),
+    });
+  });
+
+  const publicDir = path.join(__dirname, '..', 'public');
+
+  // Pages dynamiques publiques Client (Menu QR & Suivi de Commande)
+  app.get('/q/:code', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'q.html'));
+  });
+  app.get('/suivi/:token', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'suivi.html'));
+  });
+
+  // Fichiers statiques PWA et interfaces (/espace/, /equipe/, /fournisseur/, /admin/, /inscription/)
+  app.use(express.static(publicDir, {
+    etag: true,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
       }
     },
+  }));
+
+  app.use((_req, res) => {
+    res.status(404).send('Page introuvable');
   });
-  const sessions = createSessionService({ pool, config });
-  const auth = createAuthService({ pool, sessions, config });
-  const venues = createVenueService({ pool });
-  const audit = createAuditService({ pool, sessions });
-  const catalog = createCatalogService({ pool });
-  const tables = createTableService({ pool });
-  const tableAssignments = createTableAssignmentService({ pool });
-  const qr = createQrService({ pool, config });
-  const notifications = createNotificationService({ pool });
-  // Phase 6.5 : le stock est un service à part, injecté dans les commandes (sortie à la vente,
-  // restitution à l'annulation). Les alertes de rupture sont écrites dans la même transaction.
-  const stock = createStockService({ pool, audit, notifications });
-  const procurement = createProcurementService({ pool });
-  const consignment = createConsignmentService({ pool });
-  const orders = createOrderService({ pool, stock });
-  const circuit = createCircuitService({ pool, stock });
-  // Adresse encodée dans les QR : contrôlée AVANT d'accepter la moindre requête.
-  config.verifierBasePublique(config.publicBaseUrl, { production: config.env === 'production' });
-
-  const merchants = createMerchantService({ pool });
-  const managers = createManagerService({ pool });
-  // Phase 6.5 : contrôle des comptes et QR public du marchand.
-  const accounts = createAccountsService({ pool, audit });
-  const publicQr = createPublicQrService({ pool, config, audit });
-  const announcements = createAnnouncementService({ pool });
-  const settings = createSettingsService({ pool });
-  // Point 3 : personnalisation par interface (couleurs + formes), appliquée seulement sur validation.
-  const apparence = createApparenceService({ pool, settings });
-  const activity = createActivityService({ pool });
-  const maintenance = createMaintenanceService({ pool });
-  const stats = createStatsService({ pool });
-  const qrDirectory = createQrDirectory({ pool });
-  const media = createMediaService({ pool });
-  const registration = createRegistrationService({ pool, media });
-  const workspace = createMerchantWorkspace({ pool, media, stock });
-  const quotas = creerQuotasService({ pool });
-  const staff = createStaffService({ pool, quotas });
-  // Activation des marchands par QR : seule porte d'entrée vers les QR de table.
-  const activation = createActivationService({ pool, config });
-
-  // Middleware d'authentification : attache `context.auth` si un cookie valide est présent.
-  // Aucune route ne lit le cookie directement.
-  app.use(async (context) => {
-    const token = context.cookies[sessions.COOKIE];
-    context.auth = token ? await auth.authenticate(token) : null;
-    // Changement de mot de passe imposé (réinitialisation par l'administration) : la règle est
-    // TENUE PAR LE SERVEUR, pas seulement par l'écran. Seules les routes qui permettent de sortir
-    // de cette situation restent accessibles : lire son identité, choisir son mot de passe,
-    // se déconnecter. Partout ailleurs, 428 « action requise ».
-    // Le blocage porte sur les ACTIONS DE GESTION, pas sur les écrans de travail quotidiens :
-    // un serveur dont le mot de passe vient d'être créé doit pouvoir prendre une commande, sinon
-    // le service du restaurant s'arrête. Cette portée est celle validée depuis la phase 5 (le
-    // changement est imposé à la connexion, et toute action de gestion est refusée).
-    if (context.auth?.access?.mustChangePassword) {
-      const libres = new Set(['/api/auth/me', '/api/auth/change-password', '/api/auth/logout',
-        '/api/auth/login', '/api/auth/session']);
-      // GESTES QUOTIDIENS : ce dont un écran de travail a besoin pour s'OUVRIR et fonctionner.
-      // `/api/merchant/state` et `/api/merchant/me` manquaient ici : l'espace marchand recevait 403
-      // au démarrage et affichait « Espace indisponible », sans aucun accès au formulaire de
-      // changement de mot de passe — l'utilisateur était bloqué sans issue (reproduit en recette).
-      const gestesQuotidiens = /^\/api\/(equipe|merchant\/(state|me)|venues\/[^/]+\/(orders|tables|qr-codes|stocks|products|categories))/.test(context.path);
-      if (context.path.startsWith('/api/') && !libres.has(context.path) && !gestesQuotidiens) {
-        // 403 + code dédié : contrat déjà en place depuis la phase 2 (test 11.14), que l'interface
-        // sait interpréter. On ne change pas le statut, on étend seulement la PORTÉE du contrôle à
-        // toutes les routes, y compris celles de l'établissement.
-        throw new HttpError(403, 'Vous devez choisir un nouveau mot de passe avant de continuer.',
-          'PASSWORD_CHANGE_REQUIRED');
-      }
-    }
-  });
-
-  // Défense en profondeur contre les requêtes forgées (CSRF) : le cookie de session est déjà
-  // SameSite=Strict, mais une écriture venue d'un AUTRE site est refusée ici, explicitement, avec
-  // un code dédié. Aucun écran de l'application n'appelle l'API depuis une autre origine : cette
-  // règle ne gêne donc aucun usage réel.
-  app.use(async (context) => {
-    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(context.method)) return;
-    // Connexion, activation et pages publiques : aucune session à protéger, la limitation de débit
-    // et la vérification du mot de passe suffisent.
-    if (context.path === '/api/auth/login') return;
-    const origine = context.req.headers.origin;
-    const siteDemandeur = context.req.headers['sec-fetch-site'];
-    // Requêtes d'un client non-navigateur (outil, test, application mobile) : pas d'en-tête, on
-    // laisse passer — la session reste exigée par la route.
-    if (!origine && !siteDemandeur) return;
-    if (siteDemandeur && siteDemandeur !== 'same-origin' && siteDemandeur !== 'none') {
-      throw new HttpError(403, 'Requête refusée : elle provient d’un autre site. Rechargez la page et recommencez.',
-        'CROSS_SITE_REQUEST');
-    }
-    if (origine) {
-      const hote = String(context.req.headers['x-forwarded-host'] || context.req.headers.host || '').split(',')[0].trim().toLowerCase();
-      let origineHote = '';
-      try { origineHote = new URL(origine).host.toLowerCase(); } catch (_) { origineHote = ''; }
-      if (!origineHote || origineHote !== hote) {
-        throw new HttpError(403, 'Requête refusée : elle provient d’un autre site. Rechargez la page et recommencez.',
-          'CROSS_SITE_REQUEST');
-      }
-    }
-  });
-
-  app.use(async (context) => {
-    const access = context.auth?.access;
-    if (!access || access.can('maintenance.manage') || !context.path.startsWith('/api/')) return;
-    if (['/api/maintenance/current', '/api/public/ticker', '/api/auth/me', '/api/auth/session', '/api/auth/logout', '/api/health'].includes(context.path)) return;
-    const notice = await maintenance.pourRequete({ userId: access.userId, roles: access.roles,
-      venueId: context.auth.session?.venue_id, blockingOnly: true });
-    if (!notice) return;
-    const error = new HttpError(503, notice.message, 'MAINTENANCE_ACTIVE');
-    error.expose = true;
-    throw error;
-  });
-
-  require('./routes/ticker.routes').registerTicker(app, pool);
-  registerPublicRoutes(app, { settings, config, pool, apparence });
-  // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
-  registerDemandesRoutes(app, { merchants, audit, auth, sessions });
-  registerAuthRoutes(app, { auth, sessions, audit, config });
-  registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
-  registerProcurementRoutes(app, { venues, procurement });
-  registerConsignmentRoutes(app, { venues, consignment });
-  registerNotificationRoutes(app, { venues, notifications });
-  registerMaintenanceRoutes(app, { maintenance });
-  // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
-  registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });
-  // Point 2 : circuit à trois étapes (Nouvelle → Acceptée → Servie), sans fiche d'encaissement.
-  registerCircuitRoutes(app, { venues, circuit });
-  // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
-  registerServiceSettingsRoutes(app, { venues, settings });
-  // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
-  registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock,
-    announcements, auth });
-
-  // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
-  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config, apparence,
-    accounts, publicQr, stock });
-  registerAccountsRoutes(app, { accounts });
-  // QR d'activation : routes d'administration + routes publiques (scan du marchand).
-  registerActivationRoutes(app, { activation, config });
 
   return app;
 }
 
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-].join('; ');
-
-/**
- * Statut HTTP réel d'une adresse de QR : 200 si le code existe encore, 404 s'il a été remplacé
- * ou si la table est désactivée/archivée. Le contenu de la page reste servi dans les deux cas
- * (c'est elle qui affiche l'explication au client) ; seul le statut change.
- * En cas d'erreur (base momentanément indisponible), on répond 200 : mieux vaut une page
- * explicative qu'un faux 404.
- */
-function verificateurQr(pool) {
-  if (!pool) return async () => true;
-  return async (code) => {
-    try {
-      // Un QR valide est soit un QR de TABLE (table active, non archivée), soit un QR PUBLIC
-      // d'établissement (kind = 'venue', sans table). Depuis la phase 6.5, une affiche
-      // d'établissement est un QR parfaitement légitime : la page doit répondre 200.
-      const { rows } = await pool.query(
-        `SELECT 1 FROM qr_codes q JOIN venues v ON v.id = q.venue_id
-          LEFT JOIN service_points sp ON sp.id = q.service_point_id
-          WHERE q.public_code = $1 AND q.is_active AND q.deleted_at IS NULL AND v.deleted_at IS NULL
-            AND (q.kind = 'venue'
-                 OR (sp.id IS NOT NULL AND sp.deleted_at IS NULL AND sp.is_active))`, [code]);
-      return rows.length > 0;
-    } catch (erreur) {
-      console.error('[qr] vérification impossible :', erreur.message);
-      return true;
-    }
-  };
-}
-
-function serveStatic(root, { qrEstValide = async () => true } = {}) {
-  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-    '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
-    '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
-  return async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
-    const demande = decodeURIComponent(url.pathname);
-    // URL publique d'un QR de table : /q/<code> sert l'interface client, qui interroge l'API.
-    // Aucune adresse technique n'apparaît donc dans le QR code.
-    // Un chemin inconnu n'est pas un fichier : on répond 404 sans tenter de le résoudre.
-    const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
-    // Page de suivi : /suivi/<jeton>. Le jeton est aléatoire (43 caractères base64url) : sans lui
-    // la page n'affiche rien et renvoie vers le menu. Aucun numéro de commande dans l'URL.
-    const estSuivi = /^\/suivi\/[A-Za-z0-9_-]{20,64}\/?$/.test(demande);
-    // Page publique d'activation d'un marchand : /activation/<code>. Le code public est dans
-    // l'adresse ; le code secret, lui, est saisi à la main et n'apparaît jamais dans une URL.
-    const estActivation = /^\/activation\/[A-Za-z0-9]{6,12}\/?$/.test(demande);
-    // Le gabarit du QR lit le code dans son adresse : il n'est donc pas un fichier.
-    // Un code inconnu ou remplacé est signalé dans la page (« Ce QR code n'existe pas ou a été
-    // retiré ») et reçoit un statut 404 réel — les robots ne doivent pas l'indexer.
-    const codeQr = estQr ? demande.split('/')[2] : null;
-    // /admin → /admin/ : une redirection explicite, pour que les chemins relatifs restent valides.
-    if (demande === '/admin') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
-    if (demande === '/espace' || demande === '/inscription' || demande === '/equipe' || demande === '/activation') {
-      res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
-    }
-    // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
-    let chemin = estQr ? '/q.html' : estSuivi ? '/suivi.html' : estActivation ? '/activation.html' : demande;
-    if (!estQr && !estSuivi && !estActivation && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
-    let filePath = path.join(root, chemin);
-    if (!filePath.startsWith(root)) { res.statusCode = 403; return res.end('Interdit'); }
-    if (!estQr && !estSuivi && !estActivation && chemin !== '/' && !path.extname(chemin) && !chemin.endsWith('/index.html')) {
-      res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      return res.end('Page introuvable');
-    }
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
-    if (!fs.existsSync(filePath)) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('Page introuvable'); }
-    const ext = path.extname(filePath).toLowerCase();
-    res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-    if (ext === '.html' || ext === '.webmanifest') res.setHeader('Cache-Control', 'no-cache');
-    else if (chemin === '/sw.js') res.setHeader('Cache-Control', 'no-cache');
-    else res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    if (codeQr && await qrEstValide(codeQr) === false) res.statusCode = 404;
-    res.setHeader('Content-Security-Policy', CSP);
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
-    // Le service worker a besoin d'être autorisé à contrôler tout le site.
-    if (chemin === '/sw.js') res.setHeader('Service-Worker-Allowed', '/');
-    fs.createReadStream(filePath).pipe(res);
-  };
-}
-
-/** Serveur HTTP complet : API sous /api/, fichiers statiques (PWA) pour tout le reste. */
-function createHttpServer({ app, pool = null, publicDir = path.join(__dirname, '..', 'public') }) {
-  const staticHandler = serveStatic(publicDir, { qrEstValide: verificateurQr(pool) });
-  return http.createServer((req, res) => {
-    if (req.url.startsWith('/api/')) return app.handle(req, res);
-    // Un gestionnaire asynchrone : une erreur ne doit jamais laisser la requête suspendue.
-    return Promise.resolve(staticHandler(req, res)).catch((erreur) => {
-      console.error('[statique]', erreur.message);
-      if (!res.headersSent) { res.statusCode = 500; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); }
-      res.end('Erreur interne');
+async function startServer(port = Number(process.env.PORT || 3000)) {
+  const mig = await runMigrations();
+  const app = createApp();
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, '0.0.0.0', () => {
+      console.log(`[mikedigital] Serveur démarré sur http://0.0.0.0:${port} (migration ${mig.dernier})`);
+      resolve({ app, server, migration: mig });
     });
+    server.on('error', reject);
   });
 }
 
-async function start() {
-  const pool = createPool();
-  await pool.query('SELECT 1');                        // échec immédiat si la base est injoignable
-
-  // MIGRATIONS AU DÉMARRAGE (par défaut).
-  // Cause d'une panne réelle : le code était déployé mais la base ne l'était pas, et chaque
-  // commande client échouait en 500. Un serveur qui ne connaît pas son schéma ne doit pas se
-  // déclarer prêt. Le moteur est idempotent et verrouille par advisory lock : deux instances qui
-  // démarrent ensemble ne se marchent pas dessus. `AUTO_MIGRATE=false` rend la main à une
-  // migration manuelle (déploiement qui gère lui-même `npm run migrate`).
-  if (process.env.AUTO_MIGRATE !== 'false') {
-    try {
-      const { migrate } = require('./db/migrate');
-      const resultat = await migrate(pool);
-      if (resultat.applied.length) {
-        console.log(`[migrations] appliquées : ${resultat.applied.join(', ')}`);
-      } else {
-        console.log(`[migrations] schéma à jour (${resultat.total} migrations vérifiées)`);
-      }
-    } catch (erreur) {
-      // On REFUSE de démarrer : mieux vaut un service qui ne répond pas (et une alerte) qu'un
-      // service qui répond « Une erreur interne » à chaque commande.
-      console.error('[migrations] échec, démarrage interrompu :', erreur.message);
-      throw erreur;
-    }
-  }
-
-  const app = createApplication({ pool });
-  const server = createHttpServer({ app, pool });
-
-  await new Promise((resolve) => server.listen(config.port, '0.0.0.0', resolve));
-  console.log(`MikeDigital QR écoute sur http://0.0.0.0:${config.port} (${config.env})`);
-
-  const shutdown = async (signal) => {
-    console.log(`[serveur] ${signal} reçu, arrêt propre.`);
-    server.close();
-    await pool.end();
-    process.exit(0);
-  };
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
-  return { server, pool, app };
-}
-
 if (require.main === module) {
-  start().catch((error) => { console.error('Démarrage impossible :', error.message); process.exit(1); });
+  startServer().catch((err) => {
+    console.error('[mikedigital] Erreur fatale au démarrage :', err);
+    process.exit(1);
+  });
 }
 
-module.exports = { createApplication, createHttpServer, start, serveStatic };
+module.exports = { createApp, startServer };

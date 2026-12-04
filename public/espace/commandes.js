@@ -78,7 +78,7 @@ window.COMMANDES = (() => {
       actions.push(`<button class="bouton petit" type="button" data-action="prete" data-id="${id}">Prête</button>`);
     }
     if (commande.status === 'ready' && peut.avancer) {
-      actions.push(`<button class="bouton petit" type="button" data-action="servie" data-id="${id}">Servie / remise</button>`);
+      actions.push(`<button class="bouton petit" type="button" data-action="servie" data-id="${id}">Servir</button>`);
     }
     // Parcours direct : la commande est servie dès l'acceptation. Le paiement reste à faire.
     if (commande.status === 'served' && peut.avancer && commande.payment_status === 'paid') {

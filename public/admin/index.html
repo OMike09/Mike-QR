@@ -30,20 +30,23 @@
   </div>
 
   <nav class="lateral-nav" id="nav">
-    <a href="#/tableau-de-bord" data-vue="tableau-de-bord" data-famille="vue-generale"><span class="ico">▦</span> Tableau de bord</a>
+    <a href="#/tableau-de-bord" data-vue="tableau-de-bord" data-famille="vue-generale"><span class="ico">▦</span> Tableau de Bord</a>
     <a href="#/marchands" data-vue="marchands" data-famille="comptes"><span class="ico">🏪</span> Marchands</a>
-    <a href="#/demandes" data-vue="demandes" data-perm="merchants.view" data-famille="comptes" aria-label="Demandes d’inscription"><span class="ico">📥</span><span>Demandes d’inscription</span><span class="badge-demandes" id="badge-demandes" hidden>0</span></a>
+    <a href="#/demandes" data-vue="demandes" data-perm="merchants.view" data-famille="comptes" aria-label="Demandes d’Inscription"><span class="ico">📥</span><span>Demandes d’Inscription</span><span class="badge-demandes" id="badge-demandes" hidden>0</span></a>
+    <a href="#/fournisseurs" data-vue="fournisseurs" data-perm="suppliers.manage" data-famille="comptes"><span class="ico">🚚</span> Fournisseurs</a>
     <a href="#/gestionnaires" data-vue="gestionnaires" data-famille="comptes"><span class="ico">👤</span> Gestionnaires</a>
-    <a href="#/comptes" data-vue="comptes" data-perm="accounts.view" data-famille="comptes"><span class="ico">🗂</span> Tous les comptes</a>
-    <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view" data-famille="plateforme"><span class="ico">▤</span> QR publics</a>
-    <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas" data-famille="plateforme"><span class="ico">👥</span> Quotas de personnel</a>
+    <a href="#/comptes" data-vue="comptes" data-perm="accounts.view" data-famille="comptes"><span class="ico">🗂</span> Tous les Comptes</a>
+    <a href="#/consignations-admin" data-vue="consignations-admin" data-admin="true" data-famille="plateforme"><span class="ico">🔑</span> Consignations</a>
+    <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view" data-famille="plateforme"><span class="ico">▤</span> QR Publics</a>
+    <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas" data-famille="plateforme"><span class="ico">👥</span> Quotas de Personnel</a>
     <a href="#/maintenance" data-vue="maintenance" data-perm="maintenance.manage" data-famille="plateforme"><span class="ico">🛠</span> Maintenance</a>
-    <a href="#/qr" data-vue="qr" data-perm="qr.view_all" data-famille="plateforme"><span class="ico">▣</span> QR codes &amp; scans</a>
-    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage" data-famille="communication"><span class="ico">📣</span> Annonces</a>
+    <a href="#/qr" data-vue="qr" data-perm="qr.view_all" data-famille="plateforme"><span class="ico">▣</span> QR Codes et Scans</a>
+    <a href="#/messages" data-vue="messages" data-famille="communication"><span class="ico">💬</span><span>Messages</span><span class="badge-demandes" id="badge-messages-admin" hidden>0</span></a>
+    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage" data-famille="communication"><span class="ico">📣</span> Annonces Officielles</a>
     <a href="#/historique" data-vue="historique" data-perm="audit.view" data-famille="activites"><span class="ico">🕘</span> Historique</a>
     <a href="#/apparence" data-vue="apparence" data-famille="apparence"><span class="ico">🎨</span> Apparence</a>
     <a href="#/parametres" data-vue="parametres" data-famille="parametres"><span class="ico">⚙</span> Paramètres</a>
-    <a href="#/mon-compte" data-vue="mon-compte" data-famille="parametres"><span class="ico">🔑</span> Mon compte</a>
+    <a href="#/mon-compte" data-vue="mon-compte" data-famille="parametres"><span class="ico">🔑</span> Mon Compte</a>
   </nav>
 
   <div class="lateral-pied">
@@ -97,6 +100,8 @@
 
 <div class="drapeau-reseau" id="hors-ligne" role="status" hidden>Hors ligne : les actions ne seront pas enregistrées.</div>
 
+<script src="/intitules.js" defer></script>
+<script src="/push-badge.js" defer></script>
 <script src="/admin/api.js" defer></script>
 <script src="/admin/ui.js" defer></script>
 <script src="/espace/mdp-impose.js" defer></script>
@@ -107,6 +112,9 @@
 <script src="/admin/comptes.js" defer></script>
 <script src="/admin/apparence.js" defer></script>
 <script src="/admin/maintenance.js" defer></script>
+<script src="/admin/fournisseurs.js" defer></script>
+<script src="/admin/messages.js" defer></script>
+<script src="/admin/consignations.js" defer></script>
 <script src="/maintenance-notice.js" defer></script>
 <script src="/admin/app.js" defer></script>
 </body>
