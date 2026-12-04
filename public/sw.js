@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v51';
+const VERSION = 'md-v52';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -29,7 +29,7 @@ const PRECACHE = [
   '/icons/icone-192.png', '/icons/icone-512.png', '/icons/icone.svg', '/icons/apple-touch-icon.png',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
-  '/equipe/', '/espace/', '/espace/espace.css', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
+  '/equipe/', '/espace/', '/espace/espace.css?v=52', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
   '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js', '/espace/commandes.js', '/espace/vues-commandes.js',
   '/espace/equipe.js', '/espace/app.js',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
@@ -37,7 +37,7 @@ const PRECACHE = [
   '/espace/circuit.js', '/espace/vues-circuit.js',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js', '/espace/stocks.js', '/espace/approvisionnement.js',
-  '/espace/consignation.js', '/espace/annonces.js', '/maintenance-notice.js',
+  '/espace/consignation.js?v=52', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
   '/messages.js', '/espace/order-push.js', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js', '/admin/apparence.js', '/admin/maintenance.js', '/admin/app.js', '/familles.js', '/palette.css',
