@@ -82,7 +82,7 @@ test('01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer 
        VALUES ('Annonce existante','Conserver ce texte','merchants','published',$1,now()) RETURNING id`, [ownerId])).rows[0];
 
     const upgrade = await migrate(pool);
-    assert.deepEqual(upgrade.applied, ['030_modules_manquants.sql', '031_receptions_approvisionnement.sql', '032_consignment_integrity.sql', '033_consignment_customer_codes.sql', '034_maintenance_blocking.sql', '035_maintenance_panel.sql', '036_ticker.sql', '037_order_public_codes.sql', '038_internal_messages.sql', '039_message_images.sql', '040_consignment_withdrawal_credentials.sql', '041_consignment_attempt_limits.sql', '042_venue_expenses.sql', '043_shared_table_assignments.sql', '044_supplier_accounts.sql', '045_supplier_offers.sql', '046_order_push_subscriptions.sql', '047_consignment_cash.sql', '048_consignment_cancellations.sql', '049_expense_document_reference.sql']);
+    assert.deepEqual(upgrade.applied, ['030_modules_manquants.sql', '031_receptions_approvisionnement.sql', '032_consignment_integrity.sql', '033_consignment_customer_codes.sql', '034_maintenance_blocking.sql', '035_maintenance_panel.sql', '036_ticker.sql', '037_order_public_codes.sql', '038_internal_messages.sql', '039_message_images.sql', '040_consignment_withdrawal_credentials.sql', '041_consignment_attempt_limits.sql', '042_venue_expenses.sql', '043_shared_table_assignments.sql', '044_supplier_accounts.sql', '045_supplier_offers.sql', '046_order_push_subscriptions.sql', '047_consignment_cash.sql', '048_consignment_cancellations.sql', '049_expense_document_reference.sql', '050_expense_image.sql']);
     const preserved = await pool.query(
       `SELECT v.name,v.max_merchants,a.body,a.audience,a.placement,a.max_impressions
          FROM venues v CROSS JOIN announcements a WHERE v.id=$1 AND a.id=$2`, [venue.id, announcement.id]);
@@ -121,4 +121,22 @@ test('01.6 — migrate:status observe les migrations sans modifier le schéma', 
   } finally {
     await verification.end();
   }
+});
+
+test('la mise à niveau de la base Live 036 conserve les empreintes et les comptes',async()=>{
+  const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'md-live036-'));
+  const pool=await emptyDatabase();
+  try{
+    const files=listMigrationFiles(MIGRATIONS_DIR);
+    for(const f of files.filter(f=>f.version<=36))fs.copyFileSync(f.fullPath,path.join(dir,f.name));
+    assert.equal((await migrate(pool,{dir})).applied.length,36);
+    const snapshot=async()=>(await pool.query('SELECT version,name,checksum FROM schema_migrations WHERE version<=36 ORDER BY version')).rows;
+    const original=await snapshot();
+    const id=await createUser(pool,{username:'upgrade.live036',displayName:'Compte à conserver',roles:['merchant']});
+    assert.deepEqual((await migrate(pool)).applied,files.filter(f=>f.version>36).map(f=>f.name));
+    assert.deepEqual(await snapshot(),original);
+    assert.equal((await pool.query('SELECT username FROM users WHERE id=$1',[id])).rows[0].username,'upgrade.live036');
+    assert.deepEqual((await migrate(pool)).applied,[]);
+  }finally{await pool.end();fs.rmSync(dir,{recursive:true,force:true});}
 });

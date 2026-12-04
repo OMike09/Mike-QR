@@ -287,7 +287,7 @@ test.after(async () => {
 
 test('dépenses : cloisonnement, rejeu sans doublon et rapport de période', async () => {
   const url=`/api/venues/${venueA}/expenses`;
-  const data={category:'Transport',description:'Transport local',beneficiary:'Transporteur',documentReference:'Reçu T-014',amount:1250,date:'2026-01-17',key:require('node:crypto').randomUUID()};
+  const data={category:'Transport',description:'Transport local',beneficiary:'Transporteur',documentReference:'Reçu T-014',documentImage:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1sAAAAASUVORK5CYII=',amount:1250,date:'2026-01-17',key:require('node:crypto').randomUUID()};
   const first=await marchandA.post(url,data);
   assert.equal(first.status,201,JSON.stringify(first.body));
   assert.equal((await marchandA.post(url,data)).body.data.id,first.body.data.id);
@@ -295,6 +295,13 @@ test('dépenses : cloisonnement, rejeu sans doublon et rapport de période', asy
   assert.equal((await marchandB.get(url)).status,404);
   const report=await marchandA.get(`${url}?from=2026-01-01&to=2026-01-31&category=Transport`);
   assert.equal(report.body.data.rows.length,1);
+  assert.equal(report.body.data.rows[0].has_document,true);
+  const document=`${base}${url}/${first.body.data.id}/document`;
+  const photo=await fetch(document,{headers:{cookie:marchandA.cookie}});
+  assert.equal(photo.status,200);
+  assert.equal(photo.headers.get('content-type'),'image/png');
+  assert.equal(photo.headers.get('cache-control'),'private, no-store');
+  assert.equal((await fetch(document,{headers:{cookie:marchandB.cookie}})).status,404);
   assert.equal(report.body.data.rows[0].document_reference,'Reçu T-014');
   assert.equal((await marchandA.post(url,{...data,documentReference:'Autre reçu'})).status,409);
   assert.deepEqual(report.body.data.totals,[{category:'Transport',total_xof:'1250',count:1}]);
