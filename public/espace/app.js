@@ -83,8 +83,8 @@ window.APP = (() => {
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
         espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
-      { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand'],
-        si: () => peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
+      { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand', 'personnel'],
+        si: () => ESPACE === 'personnel' ? peut.commandes : peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
       { cle: 'compte', titre: 'Mon Compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
     return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
@@ -366,7 +366,6 @@ window.APP = (() => {
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
     // n'importe quelle page (voir public/espace/circuit.js).
-    window.OrderPush?.mount(etat.etablissement?.id);
     if (window.CIRCUIT) {
       CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
       // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.
@@ -435,7 +434,6 @@ window.APP = (() => {
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
     // n'importe quelle page (voir public/espace/circuit.js).
-    window.OrderPush?.mount(etat.etablissement?.id);
     if (window.CIRCUIT) {
       CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
       // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.

@@ -644,9 +644,10 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre apparence…');
     const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
     const style = `
-      <div class="entete-page"><div><div class="fil">Espace Marchant</div><h1>Paramètres</h1>
+      <div class="entete-page"><div><div class="fil">Mike Digital</div><h1>Paramètres</h1>
         <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
       ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
+      ${etat.compte?.peut?.commandes ? '<section class="carte"><h2>Notifications des Nouvelles Commandes</h2><label class="interrupteur"><input type="checkbox" data-son-commandes> <span>Alerte sonore</span></label> <button type="button" class="bouton secondaire" data-tester-son-commandes>Tester le son</button><p role="status" data-etat-son-commandes></p><div data-order-push-panel></div></section>' : ''}
       <div class="carte">
         <h2>Couleurs de la plateforme</h2>
         <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
@@ -693,6 +694,16 @@ window.VUES = (() => {
         </div>
       </div>`;
     conteneur.innerHTML = style;
+    const son=conteneur.querySelector('[data-son-commandes]');
+    if(son && window.CIRCUIT){
+      const retour=conteneur.querySelector('[data-etat-son-commandes]');
+      son.checked=window.CIRCUIT.sonActif();
+      son.onchange=()=>{window.CIRCUIT.reglerSon(son.checked);retour.textContent=son.checked?'Alerte sonore activée.':'Alerte sonore désactivée.';};
+      conteneur.querySelector('[data-tester-son-commandes]').onclick=()=>{
+        retour.textContent=window.CIRCUIT.bip({forcer:true})?'Son d’alerte lancé.':'Son indisponible dans ce navigateur. Le compteur visuel reste actif.';
+      };
+    }
+    window.OrderPush?.mount(etat.etablissement?.id,conteneur.querySelector('[data-order-push-panel]'));
     if (window.CHARTE) await window.CHARTE.charger();
   }
 

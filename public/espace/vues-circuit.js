@@ -162,11 +162,6 @@ window.VUES_CIRCUIT = (() => {
             <p class="petit-texte">Le client scanne, choisit, envoie. Vous acceptez, puis sélectionnez <strong>Servir</strong>.
             Aucun montant à ressaisir : tout vient du panier. Mise à jour automatique.</p>
           </div>
-          <div class="actions-entete">
-            <label class="interrupteur"><input type="checkbox" id="son-circuit">
-              <span>Alerte sonore</span></label>
-            <button class="bouton secondaire" type="button" id="essayer-son-circuit">Tester le son</button>
-          </div>
         </div>
         ${bandeauFlux()}
         <div class="onglets-etapes" role="tablist" aria-label="Étapes des commandes">
@@ -300,19 +295,6 @@ window.VUES_CIRCUIT = (() => {
         CIRCUIT.sur('etat', (type) => peindreBandeau(conteneur, type)),
         CIRCUIT.sur('action', () => { if (vue !== 'nouvelle') charger({ silencieux: true }); }),
       ];
-
-      const caseSon = conteneur.querySelector('#son-circuit');
-      caseSon.checked = CIRCUIT.sonActif();
-      caseSon.addEventListener('change', () => {
-        CIRCUIT.reglerSon(caseSon.checked);
-        message(caseSon.checked ? 'Alerte sonore activée.' : 'Alerte sonore désactivée.', 'info');
-      });
-      conteneur.querySelector('#essayer-son-circuit').addEventListener('click', () => {
-        const joue = CIRCUIT.bip({ forcer: true });
-        message(joue
-          ? 'Son d’alerte joué.'
-          : 'Le navigateur a refusé le son : l’alerte visuelle et le compteur rouge restent actifs.', 'info');
-      });
 
       peindreBandeau(conteneur, CIRCUIT.etat.etatFlux);
       await charger();
