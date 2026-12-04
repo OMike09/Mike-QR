@@ -211,6 +211,8 @@ window.CHARTE = (() => {
     };
     r.style.setProperty('--forme-police', PILES[formes.police] || PILES.systeme);
     r.style.setProperty('--forme-taille', formes.taille_texte === 'grande' ? '17px' : '16px');
+    if (interfaceCourante === 'client') r.style.setProperty('--taille-interface-client', formes.taille_texte === 'grande' ? '20px' : '18px');
+    else r.style.removeProperty('--taille-interface-client');
     r.style.colorScheme = p.sombre ? 'dark' : 'light';
     // La barre du système (PWA, téléphone) suit la charte.
     let meta = document.querySelector('meta[name="theme-color"]');

@@ -116,7 +116,7 @@ window.TABLES = (() => {
             <div class="menu-plus-liste">
               ${permis.attribuerTables ? `<button type="button" data-action="assigner">${table.assigned_user_id ? 'Changer le serveur' : 'Attribuer un serveur'}</button>
               <button type="button" data-action="historique-attributions">Historique des affectations</button>` : ''}
-              ${permis.stats ? '<button type="button" data-action="stats">Statistiques de scans</button>' : ''}
+              ${permis.stats ? '<button type="button" data-action="stats">Statistiques de Scans</button>' : ''}
               ${peutGerer ? `<button type="button" data-action="modifier">Modifier la table</button>
               <button type="button" data-action="basculer">${table.is_active ? 'Désactiver' : 'Réactiver'}</button>
               <button type="button" data-action="archiver" class="danger-texte">Archiver</button>` : ''}
@@ -239,7 +239,7 @@ window.TABLES = (() => {
         if (!userId) { dialogue.querySelector('#erreur-attribution').textContent = 'Choisissez un serveur.'; return; }
         try {
           await API.put(`${base(etatLocal.venueId)}/tables/${table.id}/assignment`, {
-            userId, note: dialogue.querySelector('#note-attribution').value,
+            userId, shared: dialogue.querySelector('#attribution-partagee').checked, note: dialogue.querySelector('#note-attribution').value,
           });
           fermer(); message(`${nomTable(table)} attribuée à ${dialogue.querySelector('#serveur-attribue').selectedOptions[0].textContent}.`, 'succes');
           await recharger(conteneur);
@@ -248,8 +248,9 @@ window.TABLES = (() => {
     ];
     modale({
       titre: `Attribuer ${nomTable(table)}`,
-      corps: `<p>Une table ne peut avoir qu’un serveur responsable actif à la fois. Les attributions précédentes restent dans l’historique.</p>
+      corps: `<p>Par défaut, cette attribution remplace les précédentes. Le mode partagé conserve les autres responsables.</p>
         <div class="champ"><label for="serveur-attribue">Serveur / serveuse</label><select id="serveur-attribue" required>${options}</select></div>
+        <label><input type="checkbox" id="attribution-partagee"> Ajouter sans remplacer (mode partagé)</label>
         <div class="champ"><label for="note-attribution">Note (facultative)</label><input id="note-attribution" maxlength="300" type="text" placeholder="Ex. : terrasse ou service du soir"></div>
         <p id="erreur-attribution" class="erreur-champ" role="alert"></p>`,
       actions,
@@ -626,7 +627,7 @@ window.TABLES = (() => {
       <div class="entete-page">
         <div>
           <div class="fil">Salle</div>
-          <h1>Mes tables</h1>
+          <h1>Mes Tables</h1>
           <p class="petit-texte">${peutGerer
     ? 'Créez vos tables, suivez leur statut et imprimez leur QR code. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.'
     : 'L’état des tables de l’établissement, mis à jour depuis le serveur. Un scan n’occupe jamais une table : seule une commande enregistrée le fait.'}</p>
@@ -665,7 +666,7 @@ window.TABLES = (() => {
     if (!etablissement.id) return;
     const permis = await droits();
     if (!permis.stats) {
-      conteneur.innerHTML = `<div class="entete-page"><div><h1>Statistiques de scans</h1></div></div>
+      conteneur.innerHTML = `<div class="entete-page"><div><h1>Statistiques de Scans</h1></div></div>
         <div class="message avertissement">Votre compte n’a pas le droit de consulter les statistiques.
         Demandez-le au responsable de l’établissement.</div>`;
       return;
@@ -674,7 +675,7 @@ window.TABLES = (() => {
     const stats = await chargerStats(etablissement.id);
     conteneur.innerHTML = `
       <div class="entete-page">
-        <div><div class="fil">Salle</div><h1>Statistiques de scans</h1>
+        <div><div class="fil">Salle</div><h1>Statistiques de Scans</h1>
           <p class="petit-texte">Chiffres lus dans la base, établissement par établissement et table par table.</p></div>
         <a class="bouton secondaire" href="#/tables">Retour aux tables</a>
       </div>

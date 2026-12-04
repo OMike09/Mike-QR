@@ -74,7 +74,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre fiche…');
     const donnees = await API.get('/api/merchant/venue');
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mon établissement</div><h1>Fiche de l’établissement</h1>
+      <div class="entete-page"><div><div class="fil">Mon Établissement</div><h1>Fiche de l’établissement</h1>
         <p class="petit-texte">Ces informations apparaissent sur votre page publique et votre menu.</p></div></div>
       <div class="carte">
         <form id="form-etablissement" novalidate>
@@ -286,9 +286,18 @@ window.VUES = (() => {
       API.get(`/api/merchant/products?statut=${encodeURIComponent(filtres.statut)}&categorie=${encodeURIComponent(filtres.categorie)}&recherche=${encodeURIComponent(filtres.recherche)}`),
       API.get('/api/merchant/categories'),
     ]);
+    const venueId = etat.etablissement?.id;
+    const transfert = Boolean(venueId && etat.compte?.peut?.transfererReserve && window.APPROVISIONNEMENT);
+    let reserve = [];
+    let erreurReserve = '';
+    if (transfert) {
+      try { reserve = await API.get(`/api/venues/${encodeURIComponent(venueId)}/reserve`); }
+      catch (_) { erreurReserve = 'Réserve temporairement indisponible : aucun transfert ne peut être lancé ici.'; }
+    }
+    const reserveParProduit = new Map(reserve.filter(p => p.track_stock).map(p => [p.product_id,p]));
     const categoriesActives = listeCategories.categories.filter((c) => c.is_active);
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mes produits</div><h1>La carte</h1>
+      <div class="entete-page"><div><div class="fil">Mes Produits</div><h1>La carte</h1>
         <p class="petit-texte">${donnees.compteurs.total} produit(s) · ${donnees.compteurs.disponibles} disponible(s) · ${donnees.compteurs.sans_photo} sans photo.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="bouton secondaire" type="button" id="ajout-serie">Ajout en série</button>
@@ -312,6 +321,7 @@ window.VUES = (() => {
       </div>
 
       <div class="carte">
+        ${erreurReserve ? `<p role="status">${erreurReserve}</p>` : ''}
         ${donnees.produits.length ? `<div class="liste">${donnees.produits.map((produit) => `
           <div class="ligne" data-produit="${produit.id}">
             <div>${produit.image_url ? `<img class="photo" src="${echapper(produit.image_url)}" alt="">`
@@ -323,6 +333,7 @@ window.VUES = (() => {
             <div>
               <div class="prix" style="text-align:right">${fcfa(produit.price_xof)}</div>
               <div class="actions" style="margin-top:8px">
+                ${Number(reserveParProduit.get(produit.id)?.reserve_quantity) > 0 ? `<button class="bouton secondaire petit" type="button" data-transferer="${echapper(produit.id)}">Transférer vers la vente</button>` : ''}
                 <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
                 <button class="bouton discret petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
                 <button class="bouton discret petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
@@ -559,6 +570,7 @@ window.VUES = (() => {
     };
 
     conteneur.querySelector('#nouveau-produit').addEventListener('click', () => formulaireProduit());
+    if (transfert) APPROVISIONNEMENT.brancherTransferts(conteneur, venueId, etat, reserve, true, () => produits(conteneur, etat));
     conteneur.querySelector('[data-premier-produit]')?.addEventListener('click', () => formulaireProduit());
     conteneur.querySelectorAll('[data-modifier-produit]').forEach((bouton) => bouton.addEventListener('click', () => formulaireProduit(parId[bouton.dataset.modifierProduit])));
     conteneur.querySelectorAll('[data-basculer-produit]').forEach((bouton) => bouton.addEventListener('click', () => {
@@ -632,8 +644,9 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre apparence…');
     const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
     const style = `
-      <div class="entete-page"><div><div class="fil">Paramètres</div><h1>Apparence</h1>
+      <div class="entete-page"><div><div class="fil">Espace Marchant</div><h1>Paramètres</h1>
         <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
+      ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
       <div class="carte">
         <h2>Couleurs de la plateforme</h2>
         <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
@@ -688,7 +701,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre compte…');
     const moi = await API.get('/api/merchant/me');
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mon compte</div><h1>Identifiants et sécurité</h1></div></div>
+      <div class="entete-page"><div><div class="fil">Mon Compte</div><h1>Identifiants et sécurité</h1></div></div>
       <div class="carte">
         <div class="ligne-info"><dt>Responsable</dt><dd>${echapper(moi.display_name)}</dd></div>
         <div class="ligne-info"><dt>Identifiant de connexion</dt><dd>${echapper(moi.username || '—')}</dd></div>
@@ -756,7 +769,7 @@ window.VUES = (() => {
             <h2>Ce qui sera possible</h2>
             <ul>${points.map((point) => `<li>${echapper(point)}</li>`).join('')}</ul>
           </div>
-          <p class="petit-texte" style="margin-top:16px">En attendant, votre menu et votre fiche fonctionnent déjà : <a href="#/produits">Mes produits</a> · <a href="#/etablissement">Mon établissement</a>.</p>
+          <p class="petit-texte" style="margin-top:16px">En attendant, votre menu et votre fiche fonctionnent déjà : <a href="#/produits">Mes Produits</a> · <a href="#/etablissement">Mon Établissement</a>.</p>
         </div>`;
     };
   }

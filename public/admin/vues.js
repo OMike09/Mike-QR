@@ -986,6 +986,7 @@ window.Vues = (() => {
     const peutBranding = Admin.etat.isAdmin || peut('settings.branding');
     const peutGeneral = Admin.etat.isAdmin || peut('settings.general');
     const peutStock = Admin.etat.isAdmin;
+    if (onglet === 'client' && peutBranding) return window.VueApparence.vue('client');
 
     const section = {
       apparence: peutBranding ? `
@@ -1102,6 +1103,10 @@ window.Vues = (() => {
 
       stock: peutStock ? `
         <form class="formulaire" id="formulaire-stock-global">
+          <fieldset><legend>Consignations</legend>
+            <label class="champ"><span>Validité des nouveaux codes (jours)</span><input type="number" name="consignment.expiry_days" required min="1" max="365" value="${Number(valeurs['consignment.expiry_days']) || 90}"></label>
+            <label><input type="checkbox" name="consignment.allow_partial" ${valeurs['consignment.allow_partial'] !== false ? 'checked' : ''}> Autoriser les retraits partiels avec code</label>
+          </fieldset>
           <p class="aide" style="margin:0">Les seuils sont utilisés comme réglages initiaux des <strong>nouveaux produits</strong>.
             Les seuils déjà personnalisés ne sont pas modifiés; couleur, taille et style s’appliquent à l’affichage public des quantités.</p>
           <label class="champ"><span>Couleur des quantités restantes visibles (défaut rouge)</span>
@@ -1184,7 +1189,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete"><h2>Paramètres de la plateforme</h2></div>
         <div class="onglets">
-          ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button>` : ''}
+          ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button><button type="button" data-onglet="client">Interface Client</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="dashboard" class="${onglet === 'dashboard' ? 'actif' : ''}">Tableau de bord marchand</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}
@@ -1409,6 +1414,8 @@ window.Vues = (() => {
       bouton.disabled = true;
       try {
         await API.put('/api/admin/settings', {
+          'consignment.expiry_days': Number(formulaireStock.elements.namedItem('consignment.expiry_days').value),
+          'consignment.allow_partial': formulaireStock.elements.namedItem('consignment.allow_partial').checked,
           'stock.low_threshold_default': faible,
           'stock.warning_threshold_default': critique,
           'stock.allow_custom_messages': formulaireStock.querySelector('input[name="stock.allow_custom_messages"]').checked,
@@ -1417,7 +1424,7 @@ window.Vues = (() => {
           'stock.quantity_size': formulaireStock.querySelector('select[name="stock.quantity_size"]').value,
           'stock.quantity_style': formulaireStock.querySelector('select[name="stock.quantity_style"]').value,
         });
-        message(zoneMessage, 'Réglages globaux de stock enregistrés. Les nouveaux produits utiliseront ces seuils.', 'succes');
+        message(zoneMessage, 'Réglages de stock et de consignation enregistrés.', 'succes');
       } catch (erreur) {
         message(zoneMessage, erreur.message, 'erreur');
       } finally { bouton.disabled = false; }
@@ -1557,7 +1564,7 @@ window.Vues = (() => {
     zone().innerHTML = `
       <div class="bloc">
         <div class="bloc-entete">
-          <h2>Demandes d’inscription</h2>
+          <h2>Demandes d’Inscription</h2>
           <div class="a-droite">
             <a class="bouton petit" href="/inscription" target="_blank" rel="noopener">Voir le formulaire public</a>
           </div>

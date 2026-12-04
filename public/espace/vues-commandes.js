@@ -77,7 +77,7 @@ window.VUES_COMMANDES = (() => {
           ${paiements.length ? `<h3>Paiements</h3>
             <ul class="liste-paiements">${paiements.map((p) => `<li>
               <span>${fcfa(p.amount_xof)} · ${echapper(COMMANDES.LIBELLES_MOYEN[p.method] || p.method)}</span>
-              <span class="petit-texte">${p.status === 'confirmed' ? `Confirmé le ${dateHeure(p.confirmed_at)}${p.confirme_par ? ` par ${echapper(p.confirme_par)}` : ''}` : 'En attente de confirmation'}</span>
+              <span class="petit-texte">${p.status === 'confirmed' ? `Confirmé le ${dateHeure(p.confirmed_at)}${p.confirme_par ? ` par ${echapper(p.confirme_par)}` : ''}` : 'Non comptabilisé'}</span>
             </li>`).join('')}</ul>` : '<p class="petit-texte">Aucun paiement enregistré.</p>'}
           ${etapes.length ? `<h3>Étapes du traitement</h3>
             <ul class="journal-commande">${etapes.map((ligne) => `<li>
@@ -255,7 +255,7 @@ window.VUES_COMMANDES = (() => {
         <div class="bande-compteurs" id="compteurs-commandes" aria-live="polite"></div>
         <div id="liste-a-traiter">${chargement('Chargement des commandes…')}</div>
         <section class="section-encaissement" id="section-encaissement" hidden>
-          <h2>Servies, à encaisser</h2>
+          <h2>Paiements Historiques à Régulariser</h2>
           <p class="petit-texte">Le service est fait, le paiement n’est pas soldé. Tant qu’elle est là, la commande n’est pas « validée et payée ».</p>
           <div id="liste-a-encaisser"></div>
         </section>`;
@@ -481,7 +481,7 @@ window.VUES_COMMANDES = (() => {
         <div class="entete-page">
           <div>
             <div class="fil">${echapper((etat.etablissement && etat.etablissement.name) || '')}</div>
-            <h1>Historique des commandes</h1>
+            <h1>Historique des Commandes</h1>
             <p class="petit-texte">Toutes les commandes, y compris refusées et annulées : rien n’est supprimé.</p>
           </div>
         </div>
@@ -496,8 +496,8 @@ window.VUES_COMMANDES = (() => {
               <option value="refused">Refusée</option><option value="cancelled">Annulée</option></select></div>
           <div class="champ"><label for="h-paiement">Paiement</label>
             <select id="h-paiement"><option value="">Tous</option>
-              <option value="unpaid">En attente</option><option value="partial">Partiel</option>
-              <option value="paid">Payée</option><option value="refunded">Remboursée</option></select></div>
+              <option value="unpaid">Non encaissée</option><option value="partial">Partiel</option>
+              <option value="paid">Payé(es)</option><option value="refunded">Remboursée</option></select></div>
           <div class="champ"><label for="h-date">Date</label><input type="date" id="h-date"></div>
           <div class="champ"><label for="h-table">Table</label><input type="text" id="h-table" placeholder="Numéro ou nom" style="max-width:130px"></div>
           <button class="bouton" type="submit">Filtrer</button>

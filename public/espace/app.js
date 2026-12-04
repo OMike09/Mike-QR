@@ -27,6 +27,8 @@ window.APP = (() => {
     if (bouton) bouton.disabled = true;
     try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
     catch (_) { /* l'interface ferme quand même la session locale */ }
+    window.CIRCUIT?.arreter();
+    window.CIRCUIT?.dessinerBadge(0);
     window.location.assign('/?deconnexion=1');
   }
 
@@ -47,41 +49,43 @@ window.APP = (() => {
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
     const toutes = [
-      { cle: 'tableau-de-bord', titre: 'Tableau de bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'] },
-      { cle: 'etablissement', titre: 'Mon établissement', vue: () => VUES.etablissement, espaces: ['marchand'] },
+      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'] },
+      { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'] },
       { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'] },
-      { cle: 'produits', titre: 'Mes produits', vue: () => VUES.produits, espaces: ['marchand'] },
-      { cle: 'tables', titre: 'Mes tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
-      { cle: 'tables-stats', titre: 'Statistiques de scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
+      { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'] },
+      { cle: 'tables', titre: 'Mes Tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
+      { cle: 'tables-stats', titre: 'Statistiques de Scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
         horsMenu: true, si: () => peut.stats },
       // Une seule rubrique « Commandes » : elle contient les trois vues (Nouvelles / Acceptées /
       // Servies). L'ancienne rubrique « Commandes validées et payées » n'est plus proposée : les
       // commandes servies se lisent dans la troisième vue et dans l'historique.
       { cle: 'commandes', titre: 'Commandes', vue: () => VUES_CIRCUIT.service(),
         espaces: ['marchand', 'personnel'], si: () => peut.commandes },
-      { cle: 'historique', titre: 'Historique des commandes', vue: () => VUES_COMMANDES.historique(),
+      { cle: 'historique', titre: 'Historique des Commandes', vue: () => VUES_COMMANDES.historique(),
         espaces: ['marchand', 'personnel'], si: () => peut.commandes },
-      { cle: 'equipe', titre: 'Mon équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
+      { cle: 'equipe', titre: 'Mon Équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
       // Phase 6.5 (§3) : le QR public du menu appartient au marchand propriétaire, lui seul le
       // génère et le révoque. La rubrique n'apparaît pas aux autres comptes (serveur compris).
-      { cle: 'qr-public', titre: 'QR public du menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
+      { cle: 'qr-public', titre: 'QR Public du Menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.qrPublic },
       // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
-      { cle: 'stocks', titre: 'Stocks et ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
+      { cle: 'stocks', titre: 'Stocks et Ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.stocks },
-      { cle: 'approvisionnement', titre: 'Fournisseurs et réserve', vue: () => APPROVISIONNEMENT.vue,
+      { cle: 'depenses', titre: 'Dépenses', vue: () => APPROVISIONNEMENT.depenses, espaces: ['marchand','personnel'], si: () => peut.acheterStock },
+      { cle: 'approvisionnement', titre: 'Mon Fournisseur', vue: () => APPROVISIONNEMENT.vue,
         espaces: ['marchand', 'personnel'], si: () => peut.approvisionnement },
       { cle: 'consignations', titre: 'Consignations', vue: () => CONSIGNATION.vue,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
-      { cle: 'annonces', titre: 'Annonces et messages', vue: () => ANNONCES_MARCHAND.vue,
+      { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe },
+      { cle: 'annonces', titre: 'Annonces', vue: () => ANNONCES_MARCHAND.vue,
         espaces: ['marchand', 'personnel'] },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
-      { cle: 'service-reglages', titre: 'Service des commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
-        espaces: ['marchand', 'personnel'], si: () => peut.parametres || peut.commandes },
+      { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
+        espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
       { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand'],
-        si: () => peut.gererTables || peut.equipe },
-      { cle: 'compte', titre: 'Mon compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
+        si: () => peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
+      { cle: 'compte', titre: 'Mon Compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
     return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
@@ -116,7 +120,7 @@ window.APP = (() => {
     const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
     const familles = famillesDuProfil(visibles);
     const ligne = (rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
     // n'importe quelle rubrique. Un menu reconstruit ne peut donc pas perdre le compteur ni en
     // afficher un périmé.
@@ -362,6 +366,7 @@ window.APP = (() => {
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
     // n'importe quelle page (voir public/espace/circuit.js).
+    window.OrderPush?.mount(etat.etablissement?.id);
     if (window.CIRCUIT) {
       CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
       // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.
@@ -430,6 +435,7 @@ window.APP = (() => {
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
     // n'importe quelle page (voir public/espace/circuit.js).
+    window.OrderPush?.mount(etat.etablissement?.id);
     if (window.CIRCUIT) {
       CIRCUIT.demarrer(etat.etablissement && etat.etablissement.id);
       // Un menu reconstruit (droits rechargés) doit retrouver son compteur immédiatement.

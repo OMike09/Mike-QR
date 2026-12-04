@@ -49,7 +49,7 @@ window.Comptes = (() => {
     conteneur.innerHTML = `
       <div class="bloc">
         <div class="entete-bloc">
-          <div><h2>Tous les comptes</h2>
+          <div><h2>Tous les Comptes</h2>
             <p class="aide">Gestionnaires, marchands, gérants et serveurs. Chaque action est enregistrée dans l’historique.</p></div>
         </div>
         <div class="barre-filtres">

@@ -27,7 +27,7 @@ window.FAMILLES = {
     { cle: 'pilotage', titre: 'Pilotage', vues: ['tableau-de-bord'] },
     { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats', 'consignations'] },
     { cle: 'carte', titre: 'Carte et menu', vues: ['etablissement', 'categories', 'produits'] },
-    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'approvisionnement'] },
+    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'depenses', 'approvisionnement'] },
     { cle: 'communication', titre: 'Communication', vues: ['annonces'] },
     { cle: 'acces', titre: 'Accès et équipe', vues: ['equipe', 'qr-public'] },
     { cle: 'reglages', titre: 'Réglages', vues: ['parametres', 'compte'] },
@@ -36,7 +36,7 @@ window.FAMILLES = {
   /* ------------------------------------------------------------------ Gérant / Serveur (espace équipe) */
   equipe: [
     { cle: 'service', titre: 'Service', vues: ['commandes', 'service-reglages', 'historique', 'tables', 'tables-stats', 'consignations'] },
-    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'approvisionnement'] },
+    { cle: 'approvisionnement', titre: 'Stocks', vues: ['stocks', 'depenses', 'approvisionnement'] },
     { cle: 'communication', titre: 'Communication', vues: ['annonces'] },
     { cle: 'equipe', titre: 'Équipe', vues: ['equipe'] },
     // Le titre de famille ne répète jamais le libellé d'une rubrique (« Mon compte » / « Mon compte »).

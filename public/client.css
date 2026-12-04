@@ -4,6 +4,7 @@
    Aucune ressource externe : tout est servi par le site (fonctionne hors CDN). */
 
 :root {
+  font-size: var(--taille-interface-client, 18px);
   --fond: #0b1120;
   --carte: #121c31;
   --carte-2: #17233d;
@@ -89,16 +90,16 @@ body.page-client {
 .liste-menu { padding: 4px 14px 120px; }
 .groupe-categorie { margin: 18px 0 8px; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--discret); }
 .produit {
-  display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 12px;
+  display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 12px;
   background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); margin-bottom: 10px;
 }
 .produit.indisponible { opacity: .62; }
 .produit .photo { width: 92px; height: 92px; border-radius: 12px; overflow: hidden; background: var(--carte-2); }
 .produit .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .produit .photo .sans-photo { width: 100%; height: 100%; display: grid; place-items: center; font-size: 1.6rem; color: var(--discret); }
-.produit .nom { font-weight: 700; font-size: 1rem; }
+.produit .nom { overflow-wrap: anywhere; font-weight: 700; font-size: 1rem; }
 .produit .desc { color: var(--discret); font-size: .84rem; margin: 3px 0 0; }
-.produit .pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.produit .pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .produit .prix { color: var(--prix); font-weight: 800; font-size: 1.02rem; white-space: nowrap; }
 .etiquette { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700;
   background: rgba(239,68,68,.15); color: #ef4444; border: 1px solid rgba(239,68,68,.4); }
@@ -275,5 +276,4 @@ input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B
   color: var(--accent-texte); background: var(--accent); font-weight: 700; text-decoration: none;
 }
 
-/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
-button, .bouton, nav a { text-transform: capitalize; }
+/* La casse française est définie dans les libellés, sans transformation automatique. */

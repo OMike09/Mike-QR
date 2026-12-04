@@ -98,9 +98,19 @@ window.CIRCUIT = (() => {
   }
 
   // ------------------------------------------------------------------ compteurs et badge
+  let dernierBadgeNatif = null;
+  function badgeNatif(n) {
+    if (n === dernierBadgeNatif) return;
+    dernierBadgeNatif = n;
+    try {
+      const action = n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.();
+      action?.catch(() => { if (dernierBadgeNatif === n) dernierBadgeNatif = null; });
+    } catch (_) { dernierBadgeNatif = null; }
+  }
   /** Dessine le compteur rouge dans le menu, quelle que soit la rubrique ouverte. */
   function dessinerBadge(valeur) {
-    const n = Number(valeur) || 0;
+    const n = Math.max(0, Math.trunc(Number(valeur) || 0));
+    badgeNatif(n);
     document.querySelectorAll('#menu a[data-cle="commandes"], #menu a[data-cle="circuit"]').forEach((lien) => {
       let puce = lien.querySelector('.puce-nombre');
       if (n <= 0) { puce?.remove(); return; }

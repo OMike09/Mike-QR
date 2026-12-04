@@ -47,14 +47,14 @@ window.VUES_EQUIPE = (() => {
     const venue = etat.etablissement && etat.etablissement.id;
     if (!permis.peut.equipe) {
       conteneur.innerHTML = `
-        <div class="entete-page"><div><h1>Mon équipe</h1></div></div>
+        <div class="entete-page"><div><h1>Mon Équipe</h1></div></div>
         <div class="message avertissement">Cette rubrique est réservée aux personnes qui gèrent le personnel.
           Si vous devez disposer de ces droits, adressez-vous au responsable de l’établissement.
           Votre compte ne permet aucune modification : rien n’est masqué par erreur, le serveur refuserait l’accès.</div>`;
       return;
     }
     if (!venue) {
-      conteneur.innerHTML = `<div class="entete-page"><div><h1>Mon équipe</h1></div></div>
+      conteneur.innerHTML = `<div class="entete-page"><div><h1>Mon Équipe</h1></div></div>
         <div class="message avertissement">Aucun établissement n’est rattaché à votre compte.</div>`;
       return;
     }
@@ -63,7 +63,7 @@ window.VUES_EQUIPE = (() => {
       <div class="entete-page">
         <div>
           <div class="fil">${echapper((etat.etablissement && etat.etablissement.name) || '')}</div>
-          <h1>Mon équipe</h1>
+          <h1>Mon Équipe</h1>
           <p class="petit-texte">Chaque membre a son propre compte : aucun identifiant partagé. Les droits sont vérifiés par le serveur à chaque action.</p>
         </div>
         <button class="bouton" type="button" id="ajouter-membre">Ajouter un membre</button>

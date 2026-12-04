@@ -289,7 +289,9 @@ body.modale-ouverte { overflow: hidden; }
     transition: transform .2s ease;
     box-shadow: 12px 0 40px rgba(18, 60, 50, .25);
   }
-  .lateral.ouverte { transform: translateX(0); }
+  /* Le voile ferme le menu au toucher, mais ne doit pas intercepter ses gestes. */
+  #voile { z-index: 39; }
+  .lateral.ouverte { transform: translateX(0); overscroll-behavior-y: contain; touch-action: pan-y; }
   .contenu { margin-left: 0; padding: 0 14px 40px; }
   .menu-burger { display: inline-grid; place-items: center; }
   .barre-haut h1 { font-size: 1.05rem; }
@@ -383,5 +385,4 @@ body.modale-ouverte { overflow: hidden; }
   .actions-maintenance button { flex: 1 1 auto; }
 }
 
-/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
-button, .bouton, nav a { text-transform: capitalize; }
+/* La casse française est définie dans les libellés, sans transformation automatique. */
