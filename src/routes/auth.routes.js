@@ -36,6 +36,7 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     const token = context.cookies[sessions.COOKIE];
     const qui = context.auth?.access;
     await sessions.revoke(token, 'logout');
+    if (context.auth?.session?.id) await context.app.pool.query('DELETE FROM order_push_subscriptions WHERE session_id=$1', [context.auth.session.id]).catch(() => {});
     sessions.clearCookie(context);
     if (qui) {
       await audit.record({ actor: { userId: qui.userId, displayName: qui.displayName, roles: qui.roles },

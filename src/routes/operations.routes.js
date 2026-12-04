@@ -65,6 +65,11 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   const resoudreCommande = async (venueId, valeur) => {
     const texte = String(valeur || '');
     if (/^[0-9a-f-]{36}$/i.test(texte)) return texte;
+    if (/^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{8}$/i.test(texte)) {
+      const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id=$1 AND reference=$2', [venueId, texte.toUpperCase()]);
+      if (!rows.length) throw notFound('Commande introuvable dans cet établissement.', 'ORDER_NOT_FOUND');
+      return rows[0].id;
+    }
     const trouve = texte.match(/^(?:CMD-)?(\d{1,9})$/i);
     if (!trouve) throw badRequest('Identifiant de commande invalide.', 'ORDER_ID');
     const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id = $1 AND order_number = $2',
@@ -110,7 +115,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     app.put('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
       const venue = await venueFor(context, 'tables.assign');
       return { data: await tableAssignments.assigner(venue.id, context.params.tableId, context.body?.userId,
-        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '' }) };
+        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '', shared: context.body?.shared === true }) };
     });
     app.delete('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
       const venue = await venueFor(context, 'tables.assign');

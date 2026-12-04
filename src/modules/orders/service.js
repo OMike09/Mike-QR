@@ -31,6 +31,14 @@ function createOrderService({ pool, stock = null }) {
     if (!Array.isArray(items) || !items.length) throw badRequest('La commande doit contenir au moins un article.');
     if (items.length > 60) throw badRequest('Trop d’articles dans une même commande (60 maximum).');
 
+    // Verrouiller la table avant insertion : les clés étrangères prennent sinon deux verrous
+    // partagés que les transactions concurrentes tentent ensuite toutes deux de promouvoir.
+    if (servicePointId) {
+      const { rows: table } = await client.query(`SELECT is_active, deleted_at FROM service_points WHERE id=$1 AND venue_id=$2 FOR NO KEY UPDATE`, [servicePointId,venueId]);
+      if (!table.length || table[0].deleted_at) throw badRequest('La table indiquée n’existe plus dans cet établissement.', 'TABLE_NOT_FOUND');
+      if (!table[0].is_active) throw conflict('Cette table est désactivée : aucune nouvelle commande n’est acceptée.', 'TABLE_DISABLED');
+    }
+
     // Lignes : on relit prix et nom EN BASE. Un prix envoyé par le client est ignoré.
     const ids = [...new Set(items.map((item) => String(item.productId || '')))];
     const { rows: products } = await client.query(
@@ -106,11 +114,6 @@ function createOrderService({ pool, stock = null }) {
     // La table n'est occupée QUE par une commande réellement enregistrée : un simple scan ne
     // change rien. Table désactivée ou archivée : la commande est refusée ici, en base.
     if (servicePointId) {
-      const { rows: table } = await client.query(
-        `SELECT id, is_active, deleted_at FROM service_points
-          WHERE id = $1 AND venue_id = $2 FOR UPDATE`, [servicePointId, venueId]);
-      if (!table.length || table[0].deleted_at) throw badRequest('La table indiquée n’existe plus dans cet établissement.', 'TABLE_NOT_FOUND');
-      if (!table[0].is_active) throw conflict('Cette table est désactivée : aucune nouvelle commande n’est acceptée.', 'TABLE_DISABLED');
       const { rows: ouverte } = await client.query(
         'SELECT id FROM table_occupations WHERE service_point_id = $1 AND closed_at IS NULL', [servicePointId]);
       if (!ouverte.length) {
@@ -234,6 +237,11 @@ function createOrderService({ pool, stock = null }) {
     });
   }
 
+  async function refuserSecondEncaissement(client, orderId) {
+    const { rowCount } = await client.query('SELECT 1 FROM cash_receipts WHERE order_id=$1', [orderId]);
+    if (rowCount) throw conflict('Cette commande possède déjà un reçu de caisse.', 'ORDER_ALREADY_RECEIPTED');
+  }
+
   async function recordPayment(venueId, orderId, { amount, method, actorUserId, reference: externalRef = null }) {
     if (!DELIVERY_METHODS.has(method)) throw badRequest('Moyen de paiement inconnu.');
     const value = Number(amount);
@@ -243,6 +251,7 @@ function createOrderService({ pool, stock = null }) {
         'SELECT id, reference, total_xof, payment_status FROM orders WHERE venue_id = $1 AND id = $2 FOR UPDATE', [venueId, orderId]);
       if (!rows.length) throw notFound('Commande introuvable dans cet établissement.');
       const order = rows[0];
+      await refuserSecondEncaissement(client, orderId);
       const { rows: paid } = await client.query(
         `SELECT COALESCE(SUM(amount_xof),0)::bigint AS total FROM payments WHERE order_id = $1 AND status = 'confirmed'`, [orderId]);
       const remaining = Number(order.total_xof) - Number(paid[0].total);
@@ -266,6 +275,7 @@ function createOrderService({ pool, stock = null }) {
           WHERE p.venue_id = $1 AND p.id = $2 FOR UPDATE`, [venueId, paymentId]);
       if (!rows.length) throw notFound('Paiement introuvable.');
       if (rows[0].status === 'confirmed') return rows[0];
+      await refuserSecondEncaissement(client, rows[0].order_id);
       if (rows[0].status !== 'pending') throw conflict('Ce paiement ne peut plus être confirmé.', 'PAYMENT_CLOSED');
       const { rows: updated } = await client.query(
         `UPDATE payments SET status = 'confirmed', confirmed_by = $3, confirmed_at = now(), updated_at = now()
@@ -311,15 +321,16 @@ function createOrderService({ pool, stock = null }) {
   };
 
   const PAIEMENTS = {
-    unpaid: { libelle: 'En attente' },
+    unpaid: { libelle: 'Non encaissée' },
     partial: { libelle: 'Partiellement payée' },
-    paid: { libelle: 'Payée' },
+    paid: { libelle: 'Payé(es)' },
     refunded: { libelle: 'Remboursée' },
   };
 
   /** Référence lisible : numéro + code de l'établissement (deux établissements ont chacun CMD-00001). */
   function referenceAffichee(ligne) {
     if (!ligne) return '';
+    if (ligne.order_number == null && /^[A-Z0-9]{8}$/.test(ligne.reference || '')) return ligne.reference;
     const numero = ligne.order_number !== null && ligne.order_number !== undefined
       ? `CMD-${String(ligne.order_number).padStart(5, '0')}` : ligne.reference;
     return ligne.venue_code ? `${numero} · ${ligne.venue_code}` : numero;
@@ -342,9 +353,11 @@ function createOrderService({ pool, stock = null }) {
         String(summary).slice(0, 500), result]);
   }
 
+  const PAIEMENT_EFFECTIF = `(CASE WHEN cr.order_id IS NOT NULL AND o.status IN ('served','completed') AND o.payment_status <> 'refunded' THEN 'paid' ELSE o.payment_status END)`;
+
   /** Colonnes communes à toutes les listes de commandes (référence affichable incluse). */
   const COLONNES = `
-    o.id, o.reference, o.order_number, o.status, o.payment_status, o.subtotal_xof, o.total_xof,
+    o.id, o.reference, o.order_number, o.status, ${PAIEMENT_EFFECTIF} AS payment_status, o.subtotal_xof, o.total_xof,
     o.customer_name, o.customer_phone, o.customer_note, o.created_at, o.updated_at,
     o.accepted_at, o.refused_at, o.refusal_reason, o.served_at, o.cancelled_at, o.cancel_reason,
     o.service_point_id,
@@ -354,8 +367,9 @@ function createOrderService({ pool, stock = null }) {
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id) AS lignes,
     (SELECT count(*)::int FROM order_items oi WHERE oi.order_id = o.id
        AND oi.unavailable_reported_at IS NOT NULL) AS produits_indisponibles,
-    (SELECT COALESCE(sum(p.amount_xof),0)::bigint FROM payments p
-       WHERE p.order_id = o.id AND p.status = 'confirmed') AS montant_paye,
+    CASE WHEN ${PAIEMENT_EFFECTIF} = 'paid' AND cr.order_id IS NOT NULL THEN cr.amount_xof ELSE
+      (SELECT COALESCE(sum(p.amount_xof),0)::bigint FROM payments p WHERE p.order_id = o.id AND p.status = 'confirmed') END AS montant_paye,
+    cr.received_at AS recu_caisse_le, cr.received_by AS recu_caisse_par,
     (SELECT COALESCE(json_agg(json_build_object(
         'id', oi.id, 'nom', oi.product_name, 'prix_unitaire', oi.unit_price_xof,
         'quantite', oi.quantity, 'total', oi.line_total_xof, 'note', oi.note,
@@ -370,7 +384,8 @@ function createOrderService({ pool, stock = null }) {
   const JOINTURES = `
     FROM orders o
     JOIN venues v ON v.id = o.venue_id
-    LEFT JOIN service_points sp ON sp.id = o.service_point_id`;
+    LEFT JOIN service_points sp ON sp.id = o.service_point_id
+    LEFT JOIN cash_receipts cr ON cr.order_id = o.id AND cr.venue_id = o.venue_id`;
 
   /** Enrichit une ligne : référence affichée, libellés de statut, moyens de paiement confirmés. */
   async function enrichir(lignes) {
@@ -413,7 +428,7 @@ function createOrderService({ pool, stock = null }) {
         servie_par: ligne.served_by ? { id: ligne.served_by, nom: ligne.servie_par_nom } : null,
         validee_par: confirmationsPar.get(ligne.id)?.validee_par || null,
         est_validee_payee: Boolean(ligne.accepted_at) && ligne.payment_status === 'paid'
-          && confirmes.length > 0,
+          && (confirmes.length > 0 || Boolean(ligne.recu_caisse_le)),
       };
     });
   }
@@ -442,7 +457,7 @@ function createOrderService({ pool, stock = null }) {
     const { rows } = await pool.query(
       `SELECT ${COLONNES} ${JOINTURES}
         WHERE o.venue_id = $1 AND o.status IN ('served','completed')
-          AND o.payment_status IN ('unpaid','partial')
+          AND ${PAIEMENT_EFFECTIF} IN ('unpaid','partial')
         ORDER BY o.served_at ASC NULLS LAST, o.created_at ASC LIMIT $2`,
       [venueId, Math.min(200, Number(limit) || 100)]);
     return enrichir(rows);
@@ -469,9 +484,9 @@ function createOrderService({ pool, stock = null }) {
   async function valideesPayees(venueId, { limit = 100, depuis = null, jusqua = null } = {}) {
     const { rows } = await pool.query(
       `SELECT ${COLONNES} ${JOINTURES}
-        WHERE o.venue_id = $1 AND o.status IN ('served','completed') AND o.payment_status = 'paid'
+        WHERE o.venue_id = $1 AND o.status IN ('served','completed') AND ${PAIEMENT_EFFECTIF} = 'paid'
           AND o.accepted_at IS NOT NULL
-          AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'confirmed')
+          AND (cr.order_id IS NOT NULL OR EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'confirmed'))
           AND ($2::timestamptz IS NULL OR o.created_at >= $2::timestamptz)
           AND ($3::timestamptz IS NULL OR o.created_at <= $3::timestamptz)
         ORDER BY o.served_at DESC NULLS LAST, o.created_at DESC LIMIT $4`,
@@ -505,7 +520,7 @@ function createOrderService({ pool, stock = null }) {
     const statuts = liste(statut);
     if (statuts.length) condition('o.status = ANY(?::text[])', statuts);
     const paiements = liste(paiement);
-    if (paiements.length) condition('o.payment_status = ANY(?::text[])', paiements);
+    if (paiements.length) condition(`${PAIEMENT_EFFECTIF} = ANY(?::text[])`, paiements);
 
     if (table) {
       const valeur = String(table).trim();

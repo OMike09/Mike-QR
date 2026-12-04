@@ -181,6 +181,10 @@ function createApplication({ pool }) {
   });
 
   require('./routes/ticker.routes').registerTicker(app, pool);
+  require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
+  require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues);
+  require("./routes/supplier-offers.routes").registerSupplierOffers(app, pool, venues);
+  require("./routes/messages.routes").registerMessages(app, pool, { auth, sessions, maintenance });
   registerPublicRoutes(app, { settings, config, pool, apparence });
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
@@ -348,12 +352,14 @@ async function start() {
 
   const app = createApplication({ pool });
   const server = createHttpServer({ app, pool });
+  const stopPush = require("./modules/notifications/order-push").démarrerPush(pool);
 
   await new Promise((resolve) => server.listen(config.port, '0.0.0.0', resolve));
   console.log(`MikeDigital QR écoute sur http://0.0.0.0:${config.port} (${config.env})`);
 
   const shutdown = async (signal) => {
     console.log(`[serveur] ${signal} reçu, arrêt propre.`);
+    stopPush();
     server.close();
     await pool.end();
     process.exit(0);

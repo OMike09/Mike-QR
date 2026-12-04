@@ -159,7 +159,7 @@ function createAuthService({ pool, sessions, config }) {
         `SELECT 1 FROM venue_members vm JOIN venues v ON v.id = vm.venue_id
           WHERE vm.user_id = $1 AND vm.status = 'active' AND v.status = 'active' AND v.deleted_at IS NULL
           LIMIT 1`, [user.id])).rowCount);
-    const redirection = plaque ? '/admin/' : (equipe ? '/equipe/' : '/espace/');
+    const redirection = plaque ? '/admin/' : codes.includes('supplier') ? '/fournisseur/' : (equipe ? '/equipe/' : '/espace/');
     return { token, session, redirectTo: redirection,
       user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
         isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };

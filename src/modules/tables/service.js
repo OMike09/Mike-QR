@@ -32,8 +32,8 @@ function createTableService({ pool }) {
   async function list(venueId, { userId = null } = {}) {
     const { rows } = await pool.query(
       `SELECT sp.id, sp.kind, sp.label, sp.number, sp.seats, sp.zone, sp.is_active, sp.created_at,
-              ta.id AS assignment_id, ta.user_id AS assigned_user_id, au.display_name AS assigned_user_name,
-              avm.role_code AS assigned_role, ta.started_at AS assigned_at,
+              ta.id AS assignment_id, ta.user_id AS assigned_user_id, ta.names AS assigned_user_name,
+              ta.role_code AS assigned_role, ta.started_at AS assigned_at,
               o.id AS occupation_id, o.opened_at, o.guest_count,
               c.id AS commande_id, c.reference AS commande_reference, c.order_number, c.customer_name,
               c.total_xof, c.payment_status, c.status AS commande_statut,
@@ -50,9 +50,14 @@ function createTableService({ pool }) {
               qr.public_code, qr.is_active AS qr_active, qr.last_scan_at, qr.scan_count
          FROM service_points sp
          LEFT JOIN table_occupations o ON o.service_point_id = sp.id AND o.closed_at IS NULL
-         LEFT JOIN table_assignments ta ON ta.service_point_id=sp.id AND ta.venue_id=sp.venue_id AND ta.ended_at IS NULL
-         LEFT JOIN users au ON au.id=ta.user_id
-         LEFT JOIN venue_members avm ON avm.venue_id=sp.venue_id AND avm.user_id=ta.user_id AND avm.status='active'
+         LEFT JOIN LATERAL (
+           SELECT a.id,a.user_id,a.started_at,vm.role_code,
+             string_agg(u.display_name, ', ') OVER () AS names
+           FROM table_assignments a JOIN users u ON u.id=a.user_id
+           JOIN venue_members vm ON vm.venue_id=a.venue_id AND vm.user_id=a.user_id AND vm.status='active'
+           WHERE a.service_point_id=sp.id AND a.venue_id=sp.venue_id AND a.ended_at IS NULL AND u.deleted_at IS NULL AND u.status='active'
+           ORDER BY (a.user_id=$2) DESC NULLS LAST,a.started_at,a.id LIMIT 1
+         ) ta ON true
          LEFT JOIN orders c ON c.id = (
                 SELECT o2.id FROM orders o2
                  WHERE o2.service_point_id = sp.id AND o2.status NOT IN ('completed','cancelled')

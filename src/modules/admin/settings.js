@@ -74,6 +74,8 @@ const DEFAUTS = {
   'stock.quantity_color': '#DC2626',
   'stock.quantity_size': 'medium',
   'stock.quantity_style': 'bold',
+  'consignment.expiry_days': 90,
+  'consignment.allow_partial': true,
   // Le PDG décide si et comment le total de caisse est affiché, et quels rôles le voient.
   'dashboard.merchant_cash_visible': true,
   'dashboard.merchant_cash_color': '#DC2626',
@@ -98,7 +100,7 @@ const FAMILLES = {
     'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
   // Seul le PDG touche aux valeurs qui s'appliquent aux nouveaux produits de toute la plateforme.
   stock: ['stock.low_threshold_default', 'stock.warning_threshold_default', 'stock.allow_custom_messages',
-    'stock.alert_staff_at_zero', 'stock.quantity_color', 'stock.quantity_size', 'stock.quantity_style'],
+    'stock.alert_staff_at_zero', 'stock.quantity_color', 'stock.quantity_size', 'stock.quantity_style', 'consignment.expiry_days', 'consignment.allow_partial'],
   dashboard: ['dashboard.merchant_cash_visible', 'dashboard.merchant_cash_color', 'dashboard.merchant_cash_size',
     'dashboard.merchant_cash_style', 'dashboard.merchant_cash_roles'],
 };
@@ -149,6 +151,8 @@ function createSettingsService({ pool }) {
 
     // Validation par famille : on refuse une valeur douteuse AVANT d'écrire.
     for (const [cle, valeur] of entrees) {
+      if (cle === 'consignment.expiry_days' && (!Number.isInteger(valeur) || valeur < 1 || valeur > 365)) throw badRequest('L’expiration doit être comprise entre 1 et 365 jours.');
+      if (cle === 'consignment.allow_partial' && typeof valeur !== 'boolean') throw badRequest('Le retrait partiel attend vrai ou faux.');
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
