@@ -46,7 +46,7 @@ test('08.3 — le service worker ne met JAMAIS en cache les appels API', async (
   const blocApi = source.slice(source.indexOf("startsWith('/api/')"), source.indexOf("request.method !== 'GET'"));
   assert.ok(!/caches\.open|cache\.put|caches\.match/.test(blocApi), 'aucune écriture de cache dans la branche API');
   assert.match(source, /OFFLINE/, 'réponse explicite hors ligne');
-  assert.match(source, /const VERSION = 'md-v20'/, 'le cache change pour livrer le panneau de maintenance partout');
+  assert.match(source, /const VERSION = 'md-v49'/, 'le cache change pour livrer le panneau de maintenance partout');
   assert.match(source, /'\/espace\/'/, 'l’espace Marchand est précaché');
   assert.match(source, /'\/equipe\/'/, 'l’espace Équipe est précaché');
   assert.match(source, /'\/espace\.html'/, 'la page de session est précachée');

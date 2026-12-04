@@ -217,3 +217,45 @@ test('40.7 — bande publique : brouillon privé, planification, publication, su
   await change('restore',0);
   assert.equal((await admin.get('/api/admin/ticker')).body.data.draft.messages.length,2);
 });
+
+test('messagerie : échange, déduplication, lecture et isolation', async () => {
+  const { randomUUID } = require('node:crypto');
+  const payload={venueId,recipientId:marchandId,key:randomUUID(),body:'Message privé de la direction'};
+  const first=await admin.post('/api/messages',payload);
+  assert.equal(first.status,200,JSON.stringify(first.body));
+  assert.equal((await admin.post('/api/messages',payload)).body.data.id,first.body.data.id);
+  assert.equal((await manager.get('/api/messages')).body.data.length,0);
+  assert.equal((await manager.post('/api/messages',{...payload,key:randomUUID()})).status,404);
+  assert.equal((await manager.post(`/api/messages/${first.body.data.id}/read`)).status,404);
+  assert.equal((await marchand.get('/api/messages/unread')).body.data.count,1);
+  assert.equal((await marchand.get('/api/messages?box=inbox')).body.data[0].recu,true);
+  assert.equal((await marchand.post(`/api/messages/${first.body.data.id}/read`)).status,200);
+  assert.equal((await marchand.get('/api/messages/unread')).body.data.count,0);
+  assert.equal((await marchand.post('/api/messages',{venueId,recipientId:adminId,key:randomUUID(),body:'Réponse reçue'})).status,200);
+  assert.equal((await admin.get('/api/messages/unread')).body.data.count,1);
+});
+
+test('messagerie : le flux authentifié fournit le compteur durable à la reconnexion', async () => {
+  const noSession=await fetch(`${base}/api/messages/events`);
+  assert.equal(noSession.status,401);
+  const controller=new AbortController();
+  try {
+    const res=await fetch(`${base}/api/messages/events`,{headers:{cookie:admin.cookie},signal:controller.signal});
+    assert.match(res.headers.get('content-type'),/text\/event-stream/);
+    const reader=res.body.getReader(); let text='';
+    while(!text.includes('"count":1')){const chunk=await reader.read();assert.equal(chunk.done,false);text+=new TextDecoder().decode(chunk.value);}
+    assert.match(text,/event: change/);
+  }finally{controller.abort();}
+});
+
+test('les images des messages ne sont servies qu’aux participants autorisés', async () => {
+  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==';
+  const {randomUUID}=require('node:crypto');
+  const {status,body}=await admin.post('/api/messages',{venueId,recipientId:marchandId,key:randomUUID(),image});
+  assert.equal(status,200,JSON.stringify(body));
+  const path=`${base}/api/messages/${body.data.id}/image`;
+  assert.equal((await fetch(path,{headers:{cookie:manager.cookie}})).status,404);
+  const seen=await fetch(path,{headers:{cookie:marchand.cookie}});
+  assert.equal(seen.status,200);assert.equal(seen.headers.get('content-type'),'image/png');
+  assert.equal(Buffer.from(await seen.arrayBuffer()).toString('base64'),image.split(',')[1]);
+});

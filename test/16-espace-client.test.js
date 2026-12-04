@@ -194,7 +194,7 @@ test('16.5 — la commande renvoie un numéro lisible ET un jeton de suivi disti
     customerName: 'Client Suivi', customerPhone: '0709001122', customerNote: 'Sans piment' });
   assert.equal(r.status, 201);
   const d = r.body.data;
-  assert.match(d.orderNumber, /^CMD-\d{5}$/);
+  assert.match(d.orderNumber, /^[A-Z0-9]{8}$/);
   assert.ok(d.trackingToken && d.trackingToken.length >= 40, 'jeton long, non devinable');
   assert.ok(!d.trackingToken.includes(d.orderNumber), 'le jeton ne contient pas le numéro');
   assert.equal(d.trackingUrl, `/suivi/${d.trackingToken}`);
@@ -401,8 +401,8 @@ test('16.13 — une commande servie, refusée ou payée ne peut plus être annul
   const refus = await client(base).post(`/api/public/suivi/${t}/annulation`, { reason: 'Trop tard' });
   assert.equal(refus.status, 409);
   assert.equal(refus.body.code, 'CANCEL_NOT_ALLOWED');
-  const { rows } = await pool.query('SELECT status FROM orders WHERE venue_id = $1 AND order_number = $2',
-    [venueA, Number(numero.replace('CMD-', ''))]);
+  const { rows } = await pool.query('SELECT status FROM orders WHERE venue_id = $1 AND reference = $2',
+    [venueA, numero]);
   assert.equal(rows[0].status, 'served', 'la commande servie reste servie');
 });
 

@@ -106,7 +106,7 @@ test('27.1 — une commande neuve apparaît avec tout ce que le personnel doit v
   assert.ok(ligne, 'la commande doit être dans la vue « Nouvelle »');
 
   // Les huit informations exigées par la demande.
-  assert.ok(ligne.order_number !== null && ligne.order_number !== undefined, 'numéro de commande');
+  assert.match(ligne.reference, /^[A-Z0-9]{8}$/);
   assert.equal(ligne.table_label, 'TABLE 04', 'numéro de table (convention : deux chiffres)');
   assert.equal(ligne.customer_phone, '+225 07 00 00 00 00', 'téléphone');
   assert.equal(Number(ligne.total_xof), 2000, 'montant calculé');
@@ -148,6 +148,22 @@ test('27.3 et 27.4 — servir : un seul geste, sans formulaire, et tout est enre
   assert.ok(ligne, 'la commande est dans l’historique des servies');
   assert.equal(ligne.servie_par, 'Serveur 27');
   assert.equal(Number(ligne.total_xof), 2000);
+});
+
+test('le reçu de caisse apparaît dans l’historique des paiements sans transaction artificielle', async () => {
+  const venue = etat.a.venue.id;
+  const id = etat.commande.id;
+  const { createOrderService } = require('../src/modules/orders/service');
+  const service = createOrderService({ pool });
+  const paid = await service.valideesPayees(venue);
+  const row = paid.find(o => o.id === id);
+  assert.ok(row);
+  assert.equal(row.payment_status, 'paid');
+  assert.equal(row.paiement_libelle, 'Payé(es)');
+  assert.equal(Number(row.montant_paye), 2000);
+  assert.ok(row.recu_caisse_le);
+  assert.equal((await service.aEncaisser(venue)).some(o => o.id === id), false);
+  await assert.rejects(service.recordPayment(venue,id,{amount:2000,method:'cash'}), {code:'ORDER_ALREADY_RECEIPTED'});
 });
 
 test('27.5 — aucun montant n’est inventé : pas de paiement fictif', async () => {
@@ -263,4 +279,23 @@ test('27.10 — compteurs exacts, isolés par établissement', async () => {
 test.after(async () => {
   try { await serveur?.close(); } catch (_) { /* déjà fermé */ }
   try { await pool?.end(); } catch (_) { /* déjà fermé */ }
+});
+
+test('Web Push : destinations admises, périmètre de session, compte exact et révocation', async () => {
+  const {endpointValide,démarrerPush}=require('../src/modules/notifications/order-push');
+  const venue=etat.a.venue.id;
+  const endpoint='https://fcm.googleapis.com/fcm/send/recette-mikedigital';
+  assert.equal(endpointValide(endpoint),true);
+  for(const x of ['http://fcm.googleapis.com/test','https://fcm.googleapis.com.evil.example/test','https://127.0.0.1/push','https://fcm.googleapis.com:8443/test'])assert.equal(endpointValide(x),false);
+  const me=await serveurCompte.get('/api/auth/me');assert.equal(me.status,200);
+  const {rows:[session]}=await pool.query('SELECT id FROM sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1',[me.body.data.user.id]);
+  await pool.query('INSERT INTO order_push_subscriptions(endpoint,session_id,venue_id,keys) VALUES($1,$2,$3,$4)',[endpoint,session.id,venue,{}]);
+  const sent=[];const stop=démarrerPush(pool,{},async(sub,payload)=>{sent.push({sub,...JSON.parse(payload)});});
+  try{
+    const expected=(await pool.query(`SELECT count(*)::int AS n FROM orders WHERE venue_id=$1 AND status='pending'`,[venue])).rows[0].n;
+    await stop.tick();assert.equal(sent.length,1);assert.equal(sent[0].count,expected);assert.equal(sent[0].sub.endpoint,endpoint);
+    await pool.query(`UPDATE order_push_subscriptions SET checked_at='-infinity' WHERE endpoint=$1`,[endpoint]);await stop.tick();assert.equal(sent.length,1);
+    assert.equal((await serveurCompte.post('/api/auth/logout')).status,200);
+    assert.equal((await pool.query('SELECT 1 FROM order_push_subscriptions WHERE endpoint=$1',[endpoint])).rowCount,0);
+  }finally{stop();}
 });
