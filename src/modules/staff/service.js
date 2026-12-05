@@ -86,7 +86,7 @@ function createStaffService({ pool, quotas = null }) {
               u.display_name, u.phone, u.username, u.status AS compte_statut, u.must_change_password,
               u.last_login_at, u.is_platform_admin
          FROM venue_members vm JOIN users u ON u.id = vm.user_id
-        WHERE vm.venue_id = $1 AND vm.id = $2 AND vm.status <> 'removed'`, [venueId, memberId]);
+        WHERE vm.venue_id = $1 AND vm.id = $2 AND vm.status <> 'removed' AND u.deleted_at IS NULL`, [venueId, memberId]);
     if (!rows.length) throw notFound('Membre introuvable dans cet établissement.');
     return rows[0];
   }
@@ -101,7 +101,7 @@ function createStaffService({ pool, quotas = null }) {
               (SELECT count(*)::int FROM orders o WHERE o.venue_id = $1 AND o.created_by = vm.user_id
                  AND o.created_at > now() - interval '7 days') AS commandes_7j
          FROM venue_members vm JOIN users u ON u.id = vm.user_id
-        WHERE vm.venue_id = $1 AND vm.status <> 'removed'
+        WHERE vm.venue_id = $1 AND vm.status <> 'removed' AND u.deleted_at IS NULL
         ORDER BY CASE vm.role_code WHEN 'venue_manager' THEN 0 WHEN 'waiter' THEN 1 ELSE 2 END, u.display_name`,
       [venueId]);
     const membres = [];
@@ -290,6 +290,9 @@ function createStaffService({ pool, quotas = null }) {
     const membre = await membreDe(venueId, memberId);
     await verifierCibleModifiable(venue, membre, access);
     return withTransaction(pool, async (client) => {
+      const {rows:[current]}=await client.query('SELECT status,status_reason FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[membre.user_id]);
+      if(!current)throw notFound('Compte introuvable.');
+      if(current.status==='blocked'&&current.status_reason==='login_failures')throw conflict('Réinitialisez les accès avec un code temporaire pour débloquer ce compte.', 'RESET_REQUIRED');
       await client.query('UPDATE venue_members SET status = $2, updated_at = now() WHERE id = $1', [memberId, String(statut)]);
       await client.query('UPDATE users SET status = $2, status_reason = $3 WHERE id = $1',
         [membre.user_id, statut === 'active' ? 'active' : 'suspended', statut === 'active' ? '' : String(motif).slice(0, 300)]);
@@ -339,6 +342,31 @@ function createStaffService({ pool, quotas = null }) {
     });
   }
 
+  async function emettreCodeAcces(access, venueId, memberId) {
+    const venue={id:venueId,owner_id:(await pool.query('SELECT owner_id FROM venues WHERE id=$1',[venueId])).rows[0]?.owner_id};
+    const membre=await membreDe(venueId,memberId);
+    await verifierCibleModifiable(venue,membre,access);
+    if (!['venue_manager','waiter','waitress'].includes(membre.role_code)) throw forbidden('Ce rôle ne se gère pas depuis l’équipe.');
+    if (membre.role_code==='venue_manager' && venue.owner_id!==access.userId && !access.isPlatformAdmin) throw forbidden('Seul le propriétaire peut réinitialiser un gérant.');
+    const code=crypto.randomBytes(32).toString('base64url');
+    const hash=crypto.createHash('sha256').update(code).digest('hex');
+    const inaccessible=await hashPassword(crypto.randomBytes(32).toString('hex'));
+    return withTransaction(pool,async db=>{
+      const id=membre.user_id;
+      const {rowCount}=await db.query(`UPDATE users SET password_hash=$2,password_algo='bcrypt',must_change_password=true
+        WHERE id=$1 AND deleted_at IS NULL AND NOT is_platform_admin AND EXISTS(SELECT 1 FROM venue_members WHERE id=$3 AND venue_id=$4 AND user_id=$1 AND status<>'removed')`,[id,inaccessible,memberId,venueId]);
+      if(!rowCount)throw notFound('Membre introuvable.');
+      if ((await db.query("SELECT to_regclass('user_password_extras') IS NOT NULL AS present")).rows[0].present)
+        await db.query('DELETE FROM user_password_extras WHERE user_id=$1',[id]);
+      await db.query('UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL',[id]);
+      await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='staff_reset' WHERE user_id=$1 AND revoked_at IS NULL",[id]);
+      await db.query(`INSERT INTO one_time_tokens(user_id,purpose,token_hash,expires_at,metadata) VALUES($1,'password_reset',$2,now()+interval '30 minutes','{"adminIssued":true}')`,[id,hash]);
+      await db.query(`INSERT INTO audit_log(venue_id,actor_id,actor_label,action,entity_type,entity_id,summary)
+        VALUES($1,$2,$3,'staff.password_reset_issued','user',$4,'Code temporaire de réinitialisation émis.')`,[venueId,access.userId,access.displayName,id]);
+      return {code,validiteMinutes:30};
+    });
+  }
+
   /** Activité d'un membre : lecture seule, dans cet établissement uniquement. */
   async function activite(access, venueId, memberId, { limit = 100 } = {}) {
     const membre = await membreDe(venueId, memberId);
@@ -355,7 +383,7 @@ function createStaffService({ pool, quotas = null }) {
       actions: rows, commandes };
   }
 
-  return { lister, creer, modifier, attribuerPermissions, changerStatut, reinitialiserAcces, activite,
+  return { lister, creer, modifier, attribuerPermissions, changerStatut, reinitialiserAcces, emettreCodeAcces, activite,
     droitsAttribuables, ACCORDABLES_EQUIPE, INTERDITS_EQUIPE, ROLES_EQUIPE, ROLES_LABEL };
 }
 

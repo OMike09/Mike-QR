@@ -12,14 +12,27 @@ const PHONE = /^[0-9+().\s-]{7,32}$/;
 const MAX_QUANTITY = 10000;
 const MAX_DEPOSIT_XOF = 1000000000;
 
+const WITHDRAWAL_CODE = /^(?:[A-HJ-NP-Z2-9]{8}|[A-F0-9]{32})$/;
+const WITHDRAWAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 function createConsignmentService({ pool }) {
   const hashCode = code => crypto.createHash('sha256').update(code).digest('hex');
   async function emettreCode(db, depositId) {
-    const code = crypto.randomBytes(16).toString('hex').toUpperCase();
+    for (let attempt = 0; attempt < 12; attempt++) {
+    let code;
+    do {
+      code = Array.from({length: 8}, () => WITHDRAWAL_ALPHABET[crypto.randomInt(WITHDRAWAL_ALPHABET.length)]).join('');
+    } while (!/[A-Z]/.test(code) || !/[2-9]/.test(code));
+    const hash = hashCode(code);
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['consignment-code:' + hash]);
+    const existing = await db.query('SELECT 1 FROM consignment_withdrawal_credentials WHERE code_hash=$1', [hash]);
+    if (existing.rowCount) continue;
     const {rows:[row]}=await db.query(`INSERT INTO consignment_withdrawal_credentials (deposit_id,code_hash,expires_at)
       VALUES ($1,$2,now()+make_interval(days => COALESCE((SELECT (value #>> '{}')::integer FROM platform_settings WHERE key='consignment.expiry_days'),90))) ON CONFLICT (deposit_id) DO UPDATE
-      SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, consumed_at=NULL RETURNING expires_at`, [depositId,hashCode(code)]);
+      SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, consumed_at=NULL RETURNING expires_at`, [depositId,hash]);
     return {withdrawalCode:code,withdrawalExpiresAt:row.expires_at};
+    }
+    throw conflict('Impossible de générer un code unique. Réessayez.', 'CONSIGNMENT_CODE_COLLISION');
   }
   const texte = (value, max = 200) => String(value ?? '').trim().slice(0, max);
   const identifiant = (value, label) => {
@@ -183,7 +196,7 @@ function createConsignmentService({ pool }) {
   // Le code protégé ne voyage ni dans une URL ni dans l'historique navigateur.
   async function trouverReferenceParCode(venueId, code, actorId) {
     const normalized=String(code||'').trim().toUpperCase();
-    if(!/^[A-F0-9]{32}$/.test(normalized)) throw badRequest('Code de retrait invalide.');
+    if(!WITHDRAWAL_CODE.test(normalized)) throw badRequest('Code de retrait invalide.');
     const result=await withTransaction(pool,async db=>{
       await db.query('INSERT INTO consignment_withdrawal_attempts(venue_id,actor_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',[venueId,actorId]);
       const {rows:[attempt]}=await db.query('SELECT failures,reset_at>now() AS active FROM consignment_withdrawal_attempts WHERE venue_id=$1 AND actor_id=$2 FOR UPDATE',[venueId,actorId]);
@@ -376,7 +389,7 @@ function createConsignmentService({ pool }) {
           FROM consignment_withdrawal_attempts WHERE venue_id=$1 AND actor_id=$2 FOR UPDATE`,[venueId,actor.userId]);
         if (attempts.active && attempts.failures >= 5) return { withdrawalError: 'locked' };
         const code = String(input.withdrawalCode || '').trim().toUpperCase();
-        if (!/^[A-F0-9]{32}$/.test(code) || credential.consumed_at || !credential.valid ||
+        if (!WITHDRAWAL_CODE.test(code) || credential.consumed_at || !credential.valid ||
           !crypto.timingSafeEqual(Buffer.from(credential.code_hash, 'hex'), Buffer.from(hashCode(code), 'hex'))) {
           await db.query(`UPDATE consignment_withdrawal_attempts SET failures=$3,
             reset_at=CASE WHEN $3=5 OR reset_at<=now() THEN now()+interval '15 minutes' ELSE reset_at END

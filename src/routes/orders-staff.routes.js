@@ -334,6 +334,12 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
       statut: context.body?.statut, motif: context.body?.motif }) };
   });
 
+  app.post('/api/venues/:venueId/staff/:memberId/code-acces', async context => {
+    const venue=await venueFor(context,'venue.manage_staff');
+    context.res.setHeader('Cache-Control','no-store');
+    return {data:await staff.emettreCodeAcces(context.auth.access,venue.id,context.params.memberId)};
+  });
+
   app.post('/api/venues/:venueId/staff/:memberId/reinitialiser', async (context) => {
     const venue = await venueFor(context, 'venue.manage_staff');
     return { data: await staff.reinitialiserAcces(context.auth.access, venue.id, context.params.memberId,

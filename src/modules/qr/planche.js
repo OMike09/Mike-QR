@@ -108,6 +108,10 @@ function pageTable(venue, ligne, numero) {
 
   // Consigne + URL (utile si l'appareil photo ne fonctionne pas).
   operateurs.push('BT /F2 15 Tf 0.06 0.09 0.16 rg', `${marge} ${origineY - 48} Td (${textePdf('Scannez pour consulter le menu et commander')}) Tj ET`);
+  if(ligne.logo){
+    const {size,offset,width}=ligne.logo, side=cote*size/width;
+    operateurs.push(`q ${side} 0 0 ${side} ${origineX+cote*offset/width} ${origineY+cote-(cote*offset/width)-side} cm /Logo Do Q`);
+  }
   operateurs.push('BT /F1 10 Tf 0.42 0.45 0.52 rg', `${marge} ${origineY - 68} Td (${textePdf(ligne.url)}) Tj ET`);
   operateurs.push('BT /F1 9 Tf 0.55 0.58 0.64 rg',
     `${marge} ${marge - 12} Td (${textePdf(`Document généré par MikeDigital — ${venue.name} — page ${numero}`)}) Tj ET`);
@@ -127,8 +131,10 @@ function planchePdf(venue, lignes) {
   lignes.forEach((ligne, index) => {
     const contenu = pageTable(venue, ligne, index + 1);
     const idContenu = ajouter(`<< /Length ${Buffer.byteLength(contenu, 'latin1')} >>\nstream\n${contenu}\nendstream`);
+    const image=ligne.logo;
+    const imageId=image?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.compressed.length} >>\nstream\n${image.compressed.toString('latin1')}\nendstream`):null;
     const idPage = ajouter(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${A4.largeur} ${A4.hauteur}] `
-      + `/Resources << /Font << /F1 ${police1} 0 R /F2 ${police2} 0 R >> >> /Contents ${idContenu} 0 R >>`);
+      + `/Resources << /Font << /F1 ${police1} 0 R /F2 ${police2} 0 R >> ${imageId ? `/XObject << /Logo ${imageId} 0 R >>` : ''} >> /Contents ${idContenu} 0 R >>`);
     idsPages.push(idPage);
   });
   objets[catalogue - 1] = `<< /Type /Catalog /Pages ${pages} 0 R >>`;

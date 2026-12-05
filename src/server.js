@@ -189,6 +189,7 @@ function createApplication({ pool }) {
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
   registerAuthRoutes(app, { auth, sessions, audit, config });
+  require('./routes/ogevent.routes').registerOgEvent(app,{pool,config});
   registerVenueRoutes(app, { venues, audit, catalog, tables });
   registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
   registerProcurementRoutes(app, { venues, procurement });

@@ -34,6 +34,7 @@ const DEFAUTS = {
   // Tant que le PDG n'a rien personnalisé, c'est CETTE palette que voit l'utilisateur.
   'brand.accent_color': '#0F766E',
   'brand.background_color': '#F5F7F4',
+  'brand.client_text_size': 'large',
   'brand.price_color': '#123C32',
   // Phase 6.5 : quatre teintes supplémentaires, réglables par le PDG (elles existaient en base
   // depuis la migration 014, mais n'étaient pas déclarées ici — donc invisibles et non validées).
@@ -49,7 +50,7 @@ const DEFAUTS = {
   'commerce.currency': 'XOF',
   'security.session_idle_minutes': 30,
   'security.session_max_hours': 12,
-  'security.max_login_attempts': 8,
+  'security.max_login_attempts': 3,
   'security.lock_minutes': 15,
   // ------------------------------------------------------------------ circuit des commandes (023)
   // Le circuit simple est le défaut : le client envoie, le personnel accepte puis sert.
@@ -90,7 +91,7 @@ const COULEURS = ['brand.background_color', 'brand.surface_color', 'brand.accent
 
 const FAMILLES = {
   branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color',
-    'brand.price_color', 'brand.surface_color', 'brand.text_color', 'brand.heading_color',
+    'brand.client_text_size', 'brand.price_color', 'brand.surface_color', 'brand.text_color', 'brand.heading_color',
     'brand.notification_color', 'contact.email', 'contact.phone', 'contact.address'],
   general: ['commerce.price_style', 'commerce.currency'],
   security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
@@ -134,6 +135,7 @@ function createSettingsService({ pool }) {
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
       // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
       // même s'il détient settings.branding (qui couvre le nom, le logo et le contact).
+      if (cle === 'brand.client_text_size' && !access.isPlatformAdmin) throw forbidden('Seul le PDG définit la taille des textes clients.');
       if (COULEURS.includes(cle) && !access.isPlatformAdmin) {
         throw forbidden('Seul le PDG définit les couleurs de la plateforme.', 'ADMIN_ONLY_COLORS');
       }
@@ -159,6 +161,7 @@ function createSettingsService({ pool }) {
       if (COULEURS.includes(cle) || cle === 'stock.quantity_color' || cle === 'dashboard.merchant_cash_color') {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
       }
+      if (cle === 'brand.client_text_size' && !['large','extra_large','maximum'].includes(valeur)) throw badRequest('Taille de texte client invalide.');
       if (cle === 'stock.quantity_size' && !['small','medium','large'].includes(valeur)) {
         throw badRequest('La taille des quantités doit être small, medium ou large.', 'STOCK_PRESENTATION');
       }
@@ -278,6 +281,7 @@ function createSettingsService({ pool }) {
   async function publicSettings() {
     const { values } = await all();
     return {
+      clientTextSize: values['brand.client_text_size'],
       name: values['brand.name'], logoUrl: values['brand.logo_url'],
       accentColor: values['brand.accent_color'], backgroundColor: values['brand.background_color'],
       priceColor: values['brand.price_color'],

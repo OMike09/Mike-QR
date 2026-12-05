@@ -51,12 +51,13 @@ function createClientService({ pool, orders, qr }) {
         WHERE key IN ('brand.accent_color','brand.background_color','brand.price_color',
                       'brand.surface_color','brand.text_color','brand.heading_color',
                       'brand.notification_color','brand.charte_version','stock.quantity_color',
-                      'stock.quantity_size','stock.quantity_style')`);
+                      'stock.quantity_size','stock.quantity_style','brand.client_text_size')`);
     const valeurs = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
     return {
       accentColor: hex(valeurs['brand.accent_color'], '#f59e0b'),
       backgroundColor: hex(valeurs['brand.background_color'], '#0f172a'),
+      clientTextSize: ['large','extra_large','maximum'].includes(valeurs['brand.client_text_size']) ? valeurs['brand.client_text_size'] : 'large',
       priceColor: hex(valeurs['brand.price_color'], '#dc2626'),
       // Phase 6.5 : le menu ouvert par le QR doit porter la même palette que l'administration.
       surfaceColor: hex(valeurs['brand.surface_color'], '#16223a'),
@@ -343,6 +344,7 @@ function createClientService({ pool, orders, qr }) {
       venue: {
         name: commande.venue_name, slug: commande.venue_slug,
         logoUrl: commande.logo_url || '', theme: commande.theme || 'vert_blanc',
+        clientTextSize: (await charte()).clientTextSize,
       },
       // table_number/table_label sont GRAVÉS sur la commande (migration 025) : l'historique reste
       // juste même si la table est renommée ensuite. Les commandes antérieures retombent sur la

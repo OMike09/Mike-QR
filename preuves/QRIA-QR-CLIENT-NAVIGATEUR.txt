@@ -1,0 +1,42 @@
+[http] POST /api/auth/login → 200 (304 ms) 1119fef4233ec537
+[http] POST /api/auth/login → 200 (294 ms) 71c69fe7af649bc0
+[http] POST /api/venues/6fa7f563-ae47-46dd-99bc-e34d9054cefd/tables → 201 (13 ms) 5f74604bfbee7b03
+[http] POST /api/venues/6fa7f563-ae47-46dd-99bc-e34d9054cefd/tables/e795613a-e8ed-4015-b103-2481bd6d3809/qr-code → 201 (8 ms) 72265125c9880351
+[http] POST /api/venues/6fa7f563-ae47-46dd-99bc-e34d9054cefd/qr-public → 201 (10 ms) 3673c9b35702ac92
+[http] POST /api/venues/6fa7f563-ae47-46dd-99bc-e34d9054cefd/products → 201 (10 ms) 9cd969d140a9bc76
+[http] PATCH /api/merchant/venue → 200 (12 ms) 04cbd37f09a860f5
+[http] GET /api/merchant/venue → 200 (6 ms) 930ebfa992a90851
+[http] PATCH /api/merchant/venue → 200 (9 ms) 53168069f05617c8
+OK QR public + table : logo PNG/SVG décodé, destinations conservées, et planche PDF avec logo.
+[http] PUT /api/admin/settings → 200 (7 ms) bc2d903849466554
+[http] GET /api/public/settings → 200 (27 ms) 0e720c4c319c27de
+[http] GET /api/public/qr/is4g83b9n4 → 200 (35 ms) ea2cb30f69805143
+[http] GET /api/media/4bf2056d-6896-490e-9e39-713b9729686a → 200 (2 ms) 770509a9eb61b56f
+[http] PUT /api/admin/settings → 200 (7 ms) c1cd139edf140109
+[http] GET /api/public/settings → 200 (6 ms) d40a90c2fa94aedb
+[http] GET /api/public/qr/is4g83b9n4 → 200 (14 ms) f71da58d1369b8f9
+OK véritable page QR 320px : prix 21.9136 → 25.6px ; aucune barre horizontale.
+[http] PUT /api/admin/settings → 200 (6 ms) 5ff95f0189507206
+[http] GET /api/public/settings → 200 (10 ms) 3f3f62b6b28492ea
+[http] GET /api/public/qr/is4g83b9n4 → 200 (18 ms) e6cd71b93cbc4dd3
+[http] GET /api/media/4bf2056d-6896-490e-9e39-713b9729686a → 200 (1 ms) e0279340c77a04ff
+[http] PUT /api/admin/settings → 200 (7 ms) d05b13550d6cce55
+[http] GET /api/public/settings → 200 (1 ms) 5a8f47b179cf97fe
+[http] GET /api/public/qr/is4g83b9n4 → 200 (15 ms) 6d701f4112c2d5bf
+OK véritable page QR 390px : prix 22.2272 → 26.0352px ; aucune barre horizontale.
+[http] PUT /api/admin/settings → 200 (6 ms) af523095f7edebea
+[http] GET /api/public/settings → 200 (5 ms) b1846d747d15b7cd
+[http] GET /api/public/qr/is4g83b9n4 → 200 (22 ms) 5f13ff0065037799
+[http] GET /api/media/4bf2056d-6896-490e-9e39-713b9729686a → 200 (1 ms) 203308b865f4e194
+[http] PUT /api/admin/settings → 200 (6 ms) 42c8d97ffb7ca980
+[http] GET /api/public/settings → 200 (3 ms) 7869ef2fc904e3f1
+[http] GET /api/public/qr/is4g83b9n4 → 200 (20 ms) b0e8f511a9897181
+OK véritable page QR 768px : prix 23.9206 → 28.9382px ; aucune barre horizontale.
+[http] PUT /api/admin/settings → 200 (7 ms) 926143c5aa01b320
+[http] GET /api/public/settings → 200 (3 ms) 2a1e0719c18324a7
+[http] GET /api/public/qr/is4g83b9n4 → 200 (19 ms) e071cff3f8ffa155
+[http] GET /api/media/4bf2056d-6896-490e-9e39-713b9729686a → 200 (1 ms) 12cfb2aedba21624
+[http] PUT /api/admin/settings → 200 (5 ms) efe40febe3cbefd8
+[http] GET /api/public/settings → 200 (2 ms) 42eca0f51ce1d380
+[http] GET /api/public/qr/is4g83b9n4 → 200 (9 ms) a4ab668ab0d65d6f
+OK véritable page QR 1280px : prix 25.6 → 30.72px ; aucune barre horizontale.

@@ -1,0 +1,32 @@
+'use strict';
+const sharp = require('sharp');
+const decode = require('jsqr');
+const {versPng,versSvg} = require('./rendu');
+
+async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode=''}) {
+  const simple = () => ({ logo:false, raw:format==='png'?versPng(matrice,{taillePixels}):Buffer.from(versSvg(matrice,{taillePixels})) });
+  if(mode==='simple')return simple();
+  try {
+    const {rows:[logo]} = await pool.query(`SELECT m.data FROM venues v JOIN media m
+      ON v.logo_url='/api/media/'||m.id::text AND m.venue_id=v.id AND m.kind='logo'
+      WHERE v.id=$1 AND (v.qr_logo_enabled OR $2)`, [venueId,mode==='logo']);
+    if(!logo)return simple();
+    const step=Math.floor(taillePixels/(matrice.taille+8));
+    const width=step*(matrice.taille+8);
+    const cover=step*Math.max(3,Math.floor(matrice.taille*.17));
+    if(cover<16)return simple();
+    const inset=Math.max(2,step);
+    const dimension=cover-2*inset;
+    const mark=await sharp(logo.data,{limitInputPixels:16e6}).rotate().resize(dimension,dimension,{fit:'contain',background:'#fff'}).flatten({background:'#fff'}).png().toBuffer();
+    const tile=await sharp(mark).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#fff'}).png().toBuffer();
+    const offset=Math.floor((width-cover)/2);
+    const png=await sharp(versPng(matrice,{taillePixels})).composite([{input:tile,left:offset,top:offset}]).png().toBuffer();
+    for (const size of [width,Math.min(width,240)]) {
+      const {data,info}=await sharp(png).resize(size,size).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+      if(decode(new Uint8ClampedArray(data),info.width,info.height,{inversionAttempts:'dontInvert'})?.data!==url)return simple();
+    }
+    const ref=`<image x="${offset}" y="${offset}" width="${cover}" height="${cover}" href="data:image/png;base64,${tile.toString('base64')}"/>`;
+    return {logo:true,tile,offset,cover,width, raw:format==='png'?png:Buffer.from(versSvg(matrice,{taillePixels:width}).replace('</svg>',ref+'</svg>'))};
+  } catch {return simple();}
+}
+module.exports={rendreQr};

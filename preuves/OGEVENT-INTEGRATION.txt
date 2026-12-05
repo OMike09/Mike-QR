@@ -1,0 +1,232 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 436.496462
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 418.883945
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 113.410092
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 18.139517
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 584.582697
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 175.853022
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+  ---
+  duration_ms: 558.27385
+  ...
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 8 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 456.745107
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 9 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.507689
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 10 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.420758
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 11 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 16.312836
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 12 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 12.450955
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 13 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 7.700845
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 14 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 7.656502
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 15 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 4.543079
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 16 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 4.605643
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 17 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 3.506824
+  ...
+# [http] POST /api/auth/login → 200 (308 ms) 5eee3842bf13022f
+# [http] POST /api/auth/login → 200 (298 ms) 4876ed88fe3fa6f7
+# [http] POST /api/ogevent/events → 201 (11 ms) fbad245680095c4b
+# [http] POST /api/ogevent/events → 201 (6 ms) c414f2bccbc369b3
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/services → 201 (8 ms) be68526223cbd22e
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/services → 201 (7 ms) b627fcd876159dd9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/participants → 201 (121 ms) d57cb3355105a0b2
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) 243fc40a0a829c93
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (8 ms) 1d490a782542ad65
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 70b54cc9501aa53c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) 1bfc18dfe278dd44
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 870329ae09e5b858
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 9fcf1ea92ba14a49
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) 688cf0583a3aca2c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) b3624962386bfdee
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (8 ms) 3426caf798a71f52
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (11 ms) 52f5a2f396951c53
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) 0c69b95c9a446f5f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 347d90cbcbdd221f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) 04dd5382100b07c4
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 59e49e7a2caf0812
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 29d5ae0b959c766f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 0956db79d59f6aad
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 44b8cf5dcdb413a5
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 37d12337ebfea23b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (8 ms) 6709fce35eeb222f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (9 ms) 9448514ca1cc092a
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) cf7d1c7cee6a36e0
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (7 ms) bee9c76b992c3a14
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 865b3bef369ea791
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) cbcd197f42ea07a7
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) e3f004c5ba4b1476
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) a7b6e5bab6c3188f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) fa815ad05c018bfb
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) fbe8e3e96a1a8692
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 76ae4de2b7695287
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 867a95ba3430943b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 57c6bb7e9d749faf
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) a3f7462e4d7a6b02
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 0f29a64cdf7d974b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 426c0913a5a390ce
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (10 ms) 962a1d644f1fadcd
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 57efb4621924cbeb
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (9 ms) f0d4ac074dcbce96
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 6d310f445a00cd65
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 10eb6c3502b5cd1c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) f054623f57e68cc7
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 01311b343146821b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 8c7a8f3608a65a07
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 72cb09acf4deb14b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) ca3a9e13d192e75c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 7052ba19a36c4d27
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 1f41bb6266bdc6b3
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 4bcadf593bbbe73b
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) e09694578692e324
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) eef6896fce72a187
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) ea3f57b79a8115c8
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 795defb93988e537
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) f81f48e3e7ae429c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 2cb1350e72af1a33
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) d930182c9ecb4555
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 546663584a5da1a9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 6065b7816afa8213
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) d6bfa1af837dffdb
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) a84337a66b8bb61d
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) c80654b38decf0bf
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) aac3cb2c9a061ff5
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (8 ms) 22b5aa9a11b0f3f6
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 79652829e2664de8
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) a5dccf48033215e0
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 95c79eee0d855497
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 8f886111097ce960
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) b8897982c4766c84
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (14 ms) 9808079b93d60054
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 80595754f67084ec
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 75f5eea960d02f10
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) f9f4cfa9e7f9cdc9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 3491a59131a1c040
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 29e576ce107ae965
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 5b17e66d4645c95d
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 4d7fbf9de0f8742c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 9f8230b65418f55c
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) ad7e6e1a352bcffd
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 3297218c3e854faa
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 02c861552ca3e85a
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 1ffeba728627a4b9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 48c1ca207c3ecb95
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) e772e91ef54b4281
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) a4381e34aa15bbe9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 0e8ef7c1fd9d4d83
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 0912f4e1ebec9690
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 7596faafdd08e916
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 19cdc206dbca7fd7
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) ed0c3599d538a5bb
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) d8f55e667d5a9d4f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) ec8fbd1fbb78e085
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 5a8a0550c0923668
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) c64b3ac193da7835
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 5df57d61bcebd6d8
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 34ac26bc779a30b5
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) f47c1650fbb77985
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 50340f4ddff4f8e2
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 6baa73b8945acbc7
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (4 ms) 41ef49dc0fad1a07
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 817f5ce0850d3bdf
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 7d23fd47ad3690d6
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (5 ms) 6ca325266da6a341
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/agents/create → 201 (10 ms) 6a02b1b9f13fabaf
+# [http] POST /api/auth/password-reset/confirm → 200 (279 ms) 49aa10e187cd4be3
+# [http] POST /api/auth/login → 200 (282 ms) 7765e40baaf5da81
+# [http] POST /api/ogevent/events/d50f029d-1e1a-4ed2-a6c6-784aa0998489/scan → 404 (4 ms) 0a5de8a51f9ced90
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (6 ms) 64eb5dcc299b42a9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (13 ms) 3d3b114127718146
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 409 (24 ms) aaf1f9669e24990d
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (6 ms) 2dafd6ed9691199f
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 409 (5 ms) f96a62e7f7e3800e
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (7 ms) 245860a45bb0b7a3
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (6 ms) 7308c5f8d21eb548
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/participants/7c42d7b0-9899-411a-940d-cc227d32036d/credential → 200 (6 ms) 50ec337f64da2407
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 404 (5 ms) 5da6146f223435ab
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 200 (6 ms) 47a797b5c6cb1043
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/scan → 404 (6 ms) ac0b229a3f2464b7
+# [http] GET /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264 → 200 (6 ms) 4e49d0281f8d4c11
+# [http] GET /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/history → 200 (7 ms) a813588da3bf20de
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/participants/f2ce71e0-a6ff-4703-8e45-9741153d00bb/adjust → 200 (5 ms) d1e640af01761ceb
+# [http] GET /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264 → 200 (6 ms) 7183c2cdb2267d51
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/settings → 200 (11 ms) 6d29bae8d973e5b9
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 200 (6 ms) ccb0737232a04557
+# [http] POST /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/actions → 409 (5 ms) 912942efd5668edb
+# [http] POST /api/auth/login → 200 (287 ms) 463a89e84b26effd
+# [http] POST /api/admin/ogevent/accounts → 201 (5 ms) 032f61f4f5746f53
+# [http] GET /api/ogevent/events/37ed5377-1481-4a0d-baee-46fd6dc48264/history → 200 (4 ms) 39fef9447f9eab9b
+# Subtest: OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+ok 18 - OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+  ---
+  duration_ms: 6886.676798
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10170.974278
