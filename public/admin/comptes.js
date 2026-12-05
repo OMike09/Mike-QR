@@ -120,6 +120,10 @@ window.Comptes = (() => {
       return;
     }
     const protege = Boolean(compte.is_platform_admin);
+    let org=null;
+    if(estAdministrateur()&&compte.roles?.includes('ogevent')){
+      try{org=(await API.get(`/api/admin/ogevent/organizations/${id}`)).organization;}catch(_){}
+    }
     conteneur.innerHTML = `
       <div class="bloc">
         <div class="entete-bloc">
@@ -128,6 +132,7 @@ window.Comptes = (() => {
               · ${echapper(compte.username || '—')}</p></div>
           <button type="button" class="secondaire" data-retour>← Retour</button>
         </div>
+        ${org?`<section class="bloc"><h3>Structure OgEvent : ${echapper(org.name)}</h3><p>${echapper(org.manager)} · ${echapper(org.phone)} · ${echapper(org.location)}</p><p>${echapper(org.activity)}</p><p>Validation : ${org.status==='approved'?'Validée':'En attente'}</p>${org.status==='pending'?'<button type="button" id="approve-ogorg">Valider la Structure OgEvent</button>':''}</section>`:''}
         ${protege ? '<p class="etat actif">Compte principal protégé : il ne peut être ni suspendu, ni privé de ses droits, ni réinitialisé par un tiers.</p>' : ''}
         <div class="grille-deux">
           <label class="champ"><span>Nom affiché</span>
@@ -222,6 +227,7 @@ window.Comptes = (() => {
       }
     });
 
+    conteneur.querySelector('#approve-ogorg')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{await API.post(`/api/admin/ogevent/organizations/${id}/approve`,{});await fiche(id);}catch(error){message(zoneMessage,error.message,'erreur');b.disabled=false;}});
     conteneur.querySelector('#reinitialiser')?.addEventListener('click', async () => {
       const decision = await confirmer({
         titre: 'Réinitialiser l’accès',

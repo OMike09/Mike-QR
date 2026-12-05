@@ -17,7 +17,7 @@ window.CONSIGNATION = (() => {
     const numero = brut.startsWith('+') ? brut.replace(/\D/g,'') : '';
     const lien = `https://wa.me/${numero}?text=${encodeURIComponent(texte)}`;
     modale({ titre: 'Code de Retrait', classe: 'recu-consignation',
-      corps: `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">${echapper(texte)}</pre>
+      corps: `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">${texte.split('\n').map(ligne=>ligne===`Code de retrait : ${code}`?`Code de retrait : <strong data-withdrawal-code style="display:inline-block;color:#b91c1c;background:#fff1f1;border-radius:8px;padding:.12em .35em;font-size:1.65rem;letter-spacing:.08em">${echapper(code)}</strong>`:echapper(ligne)).join('\n')}</pre>
         <p><a class="bouton secondaire" href="${echapper(lien)}" target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a></p>
         <p class="petit-texte">WhatsApp ouvre un message prérempli ; aucun message n’est envoyé automatiquement.</p>
         <p data-feedback role="status"></p>`,
@@ -90,16 +90,16 @@ window.CONSIGNATION = (() => {
         <h2 id="titre-depot-consigne" style="margin-top:0">Enregistrer un dépôt</h2>
         ${!actifs.length ? '<div class="message avertissement">Aucun type actif. Demandez à un responsable de configurer les types et leurs valeurs.</div>' : ''}
         <form id="form-depot-consigne" class="formulaire">
-          <div class="grille-deux">
-            <label class="champ"><span>Nature du dépôt</span><select name="kind">${actifs.length?'<option value="product">Articles</option>':''}<option value="cash">Argent (FCFA)</option></select></label>
-            <label class="champ" data-cash hidden><span>Montant en FCFA *</span><input name="amount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required disabled></label>
-            <label class="champ" data-product><span>Article consigné *</span><select name="typeId" required ${!actifs.length ? 'disabled' : ''}>
+          <fieldset class="carte" style="min-width:0;margin:0 0 12px"><legend><strong>Nom(s) et Quantité Déposée</strong></legend>
+            <label class="champ"><span>Nature du dépôt</span><select name="kind">${actifs.length?'<option value="product">Articles</option>':''}<option value="cash">Monnaie (FCFA)</option></select></label>
+            <label class="champ" data-cash hidden><span>Montant déposé (FCFA)</span><input name="amount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required disabled></label>
+            <label class="champ" data-product><span>Nom du produit ou de l’article</span><select name="typeId" required ${!actifs.length ? 'disabled' : ''}>
               ${actifs.map((type) => `<option value="${echapper(type.id)}">${echapper(type.name)} · ${fcfa(type.deposit_xof)} / ${echapper(type.unit_label)}</option>`).join('')}
             </select></label>
-            <label class="champ" data-product><span>Quantité déposée *</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
-            <label class="champ"><span>Nom du client *</span><input name="partyName" required minlength="2" maxlength="120" autocomplete="name"></label>
-            <label class="champ"><span>Numéro WhatsApp du Client</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
-          </div>
+            <label class="champ" data-product><span>Nombre d’unités</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
+          </fieldset>
+          <label class="champ"><span>Nom du client (facultatif)</span><input name="partyName" minlength="2" maxlength="120" autocomplete="name"></label>
+          <label class="champ"><span>Numéro WhatsApp (facultatif)</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
           <label class="champ"><span>Description ou Observation (facultative)</span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
           <button class="bouton" type="submit">Enregistrer le dépôt</button>
         </form>
@@ -115,7 +115,7 @@ window.CONSIGNATION = (() => {
         </form>
         <div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Client / code</th><th>Article</th><th>Dépôt</th><th style="text-align:right">Déposé</th><th style="text-align:right">Restitué</th><th style="text-align:right">Solde</th><th style="text-align:right">Valeur ouverte</th><th></th></tr></thead>
           <tbody>${soldes.length ? soldes.map((lot) => `<tr>
-            <td><strong>${echapper(lot.party_name)}</strong><div class="code-client-consigne">Code client : <strong>${echapper(lot.public_code)}</strong></div>${lot.party_phone ? `<div class="petit-texte">${echapper(lot.party_phone)}</div>` : ''}</td>
+            <td><strong>${echapper(lot.party_name || '—')}</strong><div class="code-client-consigne">Code client : <strong>${echapper(lot.public_code)}</strong></div>${lot.party_phone ? `<div class="petit-texte">${echapper(lot.party_phone)}</div>` : ''}</td>
             <td>${echapper(lot.type_name)}<div class="petit-texte">${echapper(lot.unit_label)}</div></td>
             <td>${echapper(dateHeure(lot.deposited_at))}</td>
             <td style="text-align:right">${Number(lot.quantity_deposited)}</td>
@@ -134,7 +134,7 @@ window.CONSIGNATION = (() => {
             <td>${echapper(dateHeure(x.created_at))}</td>
             <td><span class="etiquette ${x.direction === 'deposit' ? 'info' : 'succes'}">${x.direction === 'deposit' ? 'Dépôt' : 'Restitution'}</span></td>
             <td><strong>${echapper(x.public_code || x.source_deposit_code || '—')}</strong></td>
-            <td>${echapper(x.party_name)}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
+            <td>${echapper(x.party_name || '—')}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
             <td>${echapper(x.type_name)}</td><td style="text-align:right">${Number(x.quantity)} ${echapper(x.unit_label)}</td>
             <td style="text-align:right">${fcfa(x.total_xof)}</td><td>${echapper(x.note || '—')}</td><td>${echapper(x.actor_name || '—')}</td>
           </tr>`).join('')}</tbody>
@@ -301,7 +301,7 @@ window.CONSIGNATION = (() => {
       const lot = soldes.find((x) => x.deposit_id === bouton.dataset.restituer);
       if (!lot) return;
       const max = Number(lot.quantity_outstanding);
-      const corps = `<p>Client : <strong>${echapper(lot.party_name)}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
+      const corps = `<p>Client : <strong>${echapper(lot.party_name || '—')}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
         <p>Code client : <strong>${echapper(lot.public_code)}</strong></p>
         <p>${echapper(lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
         <label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>
