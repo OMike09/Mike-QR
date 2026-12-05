@@ -90,13 +90,10 @@ window.CONSIGNATION = (() => {
         <h2 id="titre-depot-consigne" style="margin-top:0">Enregistrer un dépôt</h2>
         ${!actifs.length ? '<div class="message avertissement">Aucun type actif. Demandez à un responsable de configurer les types et leurs valeurs.</div>' : ''}
         <form id="form-depot-consigne" class="formulaire">
-          <fieldset class="carte" style="min-width:0;margin:0 0 12px"><legend><strong>Nom(s) et Quantité Déposée</strong></legend>
-            <label class="champ"><span>Nature du dépôt</span><select name="kind">${actifs.length?'<option value="product">Articles</option>':''}<option value="cash">Monnaie (FCFA)</option></select></label>
+          <fieldset class="carte" style="min-width:0;margin:0 0 12px"><legend><strong>Contenu du dépôt</strong></legend>
+            <label class="champ"><span>Nature du dépôt</span><select name="kind"><option value="free_items">Articles</option><option value="cash">Monnaie (FCFA)</option></select></label>
             <label class="champ" data-cash hidden><span>Montant déposé (FCFA)</span><input name="amount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required disabled></label>
-            <label class="champ" data-product><span>Nom du produit ou de l’article</span><select name="typeId" required ${!actifs.length ? 'disabled' : ''}>
-              ${actifs.map((type) => `<option value="${echapper(type.id)}">${echapper(type.name)} · ${fcfa(type.deposit_xof)} / ${echapper(type.unit_label)}</option>`).join('')}
-            </select></label>
-            <label class="champ" data-product><span>Nombre d’unités</span><input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label>
+            <label class="champ" data-free_items><span>Nom(s) et Quantité Déposée</span><textarea name="itemsDescription" rows="3" maxlength="1000" placeholder="Ex. : 2 tequilas et 1 Rhino" required></textarea></label>
           </fieldset>
           <label class="champ"><span>Nom du client (facultatif)</span><input name="partyName" minlength="2" maxlength="120" autocomplete="name"></label>
           <label class="champ"><span>Numéro WhatsApp (facultatif)</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
@@ -116,7 +113,7 @@ window.CONSIGNATION = (() => {
         <div style="overflow-x:auto"><table class="tableau"><thead><tr><th>Client / code</th><th>Article</th><th>Dépôt</th><th style="text-align:right">Déposé</th><th style="text-align:right">Restitué</th><th style="text-align:right">Solde</th><th style="text-align:right">Valeur ouverte</th><th></th></tr></thead>
           <tbody>${soldes.length ? soldes.map((lot) => `<tr>
             <td><strong>${echapper(lot.party_name || '—')}</strong><div class="code-client-consigne">Code client : <strong>${echapper(lot.public_code)}</strong></div>${lot.party_phone ? `<div class="petit-texte">${echapper(lot.party_phone)}</div>` : ''}</td>
-            <td>${echapper(lot.type_name)}<div class="petit-texte">${echapper(lot.unit_label)}</div></td>
+            <td>${echapper(lot.items_description || lot.type_name)}<div class="petit-texte">${echapper(lot.unit_label)}</div></td>
             <td>${echapper(dateHeure(lot.deposited_at))}</td>
             <td style="text-align:right">${Number(lot.quantity_deposited)}</td>
             <td style="text-align:right">${Number(lot.quantity_returned)}</td>
@@ -135,7 +132,7 @@ window.CONSIGNATION = (() => {
             <td><span class="etiquette ${x.direction === 'deposit' ? 'info' : 'succes'}">${x.direction === 'deposit' ? 'Dépôt' : 'Restitution'}</span></td>
             <td><strong>${echapper(x.public_code || x.source_deposit_code || '—')}</strong></td>
             <td>${echapper(x.party_name || '—')}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
-            <td>${echapper(x.type_name)}</td><td style="text-align:right">${Number(x.quantity)} ${echapper(x.unit_label)}</td>
+            <td>${echapper(x.items_description || x.type_name)}</td><td style="text-align:right">${x.items_description ? 'Lot' : `${Number(x.quantity)} ${echapper(x.unit_label)}`}</td>
             <td style="text-align:right">${fcfa(x.total_xof)}</td><td>${echapper(x.note || '—')}</td><td>${echapper(x.actor_name || '—')}</td>
           </tr>`).join('')}</tbody>
         </table></div>` : vide({ titre: 'Aucune opération enregistrée', texte: 'Les dépôts et restitutions apparaîtront ici avec leur date, leur auteur et leur valeur.' })}
@@ -269,10 +266,10 @@ window.CONSIGNATION = (() => {
     if (!form) return;
     const kind=form.elements.namedItem('kind');
     function actualiserNature(){
-      for(const nature of ['product','cash'])for(const label of form.querySelectorAll(`[data-${nature}]`)){
+      for(const nature of ['free_items','cash'])for(const label of form.querySelectorAll(`[data-${nature}]`)){
         label.hidden=kind.value!==nature;
         if(label.hidden)label.style.display='none';else label.style.removeProperty('display');
-        label.querySelector('input,select').disabled=label.hidden;
+        label.querySelector('input,select,textarea').disabled=label.hidden;
       }
     }
     kind.addEventListener('change',actualiserNature);actualiserNature();
@@ -284,13 +281,13 @@ window.CONSIGNATION = (() => {
       const bouton = form.querySelector('button[type="submit"]'); bouton.disabled = true;
       try {
         const data = Object.fromEntries(new FormData(form));
-        if(data.kind==='cash'){data.amount=Number(data.amount);data.currency='XOF';}else data.quantity=Number(data.quantity);
+        if(data.kind==='cash'){data.amount=Number(data.amount);data.currency='XOF';}
         data.idempotencyKey = idempotencyKey;
         data.secureWithdrawal = true;
         const resultat = await API.post(chemin(venueId, 'deposits'), data);
         message(resultat?.duplicate ? 'Dépôt déjà enregistré. Le code n’est pas réaffiché.' : 'Dépôt consigné enregistré.', 'succes');
         if (resultat.withdrawalCode) montrerCode(etat, resultat.withdrawalCode, resultat.transaction,
-          {telephone:data.partyPhone, article:resultat.transaction.type_name, quantite:data.amount ?? data.quantity, expiresAt:resultat.withdrawalExpiresAt});
+          {telephone:data.partyPhone, article:resultat.transaction.items_description || resultat.transaction.type_name, quantite:data.amount ?? '', expiresAt:resultat.withdrawalExpiresAt});
         await vue(conteneur, etat);
       } catch (erreur) { message(erreur.message, 'erreur'); bouton.disabled = false; }
     });
@@ -303,14 +300,14 @@ window.CONSIGNATION = (() => {
       const max = Number(lot.quantity_outstanding);
       const corps = `<p>Client : <strong>${echapper(lot.party_name || '—')}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
         <p>Code client : <strong>${echapper(lot.public_code)}</strong></p>
-        <p>${echapper(lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
-        <label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>
+        <p>${echapper(lot.items_description || lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
+        ${lot.items_description ? '<input type="hidden" id="quantite-restitution" value="1">' : `<label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>`}
         <label class="champ"><span>Code de retrait (nouveaux dépôts)</span><input id="code-restitution" maxlength="32" autocomplete="off"></label>
         <label class="champ"><span>Note (facultatif)</span><textarea id="note-restitution" maxlength="1000" rows="2"></textarea></label>
         <p class="petit-texte">La valeur est inscrite comme restitution de consigne; tout remboursement ou crédit doit être traité séparément selon votre procédure de caisse.</p>
         <p class="message erreur" id="erreur-restitution" hidden></p>`;
       let retryKey = uid(); let dernierEnvoi = null;
-      modale({ titre: `Restituer — ${lot.type_name}`, corps, actions: [
+      modale({ titre: `Restituer — ${lot.items_description || lot.type_name}`, corps, actions: [
         { cle: 'retour', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
         { cle: 'confirmer', libelle: 'Enregistrer la restitution', auClic: async ({ dialogue, fermer }) => {
           const quantity = Number(dialogue.querySelector('#quantite-restitution').value);

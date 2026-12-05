@@ -80,7 +80,7 @@ function createConsignmentService({ pool }) {
   async function lireTransaction(venueId, transactionId, db = pool) {
     const { rows } = await db.query(
       `SELECT x.id,x.venue_id,x.type_id,t.name AS type_name,t.unit_label,x.direction,x.source_deposit_id,
-              x.public_code,source.public_code AS source_deposit_code,
+              x.public_code,source.public_code AS source_deposit_code, COALESCE(source.items_description,x.items_description) AS items_description,
               x.quantity,x.unit_deposit_xof,x.total_xof,x.party_name,x.party_phone,x.note,x.actor_id,x.created_at,
               CASE WHEN x.direction='deposit' THEN
                 GREATEST(x.quantity-COALESCE((SELECT sum(r.quantity)::int FROM consignment_transactions r
@@ -100,7 +100,7 @@ function createConsignmentService({ pool }) {
               (SELECT count(*)::int FROM consignment_transactions x
                 WHERE x.type_id=t.id AND x.direction='deposit') AS deposits_count
          FROM consignment_types t
-        WHERE t.venue_id=$1 AND NOT t.cash_xof AND ($2::boolean OR t.is_active)
+        WHERE t.venue_id=$1 AND NOT t.cash_xof AND NOT t.free_items AND ($2::boolean OR t.is_active)
         ORDER BY t.is_active DESC,t.name`, [venueId, Boolean(archives)]);
     return rows;
   }
@@ -157,7 +157,7 @@ function createConsignmentService({ pool }) {
       return await withTransaction(pool, async (db) => {
         const before = (await db.query(
           `SELECT id,name,unit_label,deposit_xof,is_active FROM consignment_types
-            WHERE venue_id=$1 AND id=$2 AND NOT cash_xof FOR UPDATE`, [venueId, id])).rows[0];
+            WHERE venue_id=$1 AND id=$2 AND NOT cash_xof AND NOT free_items FOR UPDATE`, [venueId, id])).rows[0];
         if (!before) throw notFound('Type de consigne introuvable dans cet établissement.', 'CONSIGNMENT_TYPE_NOT_FOUND');
         const { rows } = await db.query(
           `UPDATE consignment_types SET ${sets.join(',')},updated_at=now()
@@ -226,14 +226,14 @@ function createConsignmentService({ pool }) {
               (d.quantity-COALESCE(sum(r.quantity),0))::int AS quantity_outstanding,
               d.unit_deposit_xof,d.total_xof AS deposit_total_xof,
               ((d.quantity-COALESCE(sum(r.quantity),0))::bigint*d.unit_deposit_xof) AS outstanding_xof,
-              d.note,d.created_at AS deposited_at,count(r.id)::int AS returns_count
+              d.note,d.items_description,d.created_at AS deposited_at,count(r.id)::int AS returns_count
          FROM consignment_transactions d
          JOIN consignment_types t ON t.id=d.type_id AND t.venue_id=d.venue_id
          LEFT JOIN consignment_transactions r ON r.source_deposit_id=d.id AND r.direction='return'
         WHERE d.venue_id=$1 AND d.direction='deposit' AND NOT EXISTS (SELECT 1 FROM consignment_cancellations c WHERE c.deposit_id=d.id)
           AND ($2::uuid IS NULL OR d.type_id=$2)
           AND ($3::text='' OR d.party_name ILIKE '%' || $3 || '%' OR d.party_phone ILIKE '%' || $3 || '%'
-               OR d.public_code ILIKE '%' || $3 || '%')
+               OR d.items_description ILIKE '%' || $3 || '%' OR d.public_code ILIKE '%' || $3 || '%')
         GROUP BY d.id,t.name,t.unit_label,t.cash_xof
        HAVING $4::boolean OR d.quantity>COALESCE(sum(r.quantity),0)
         ORDER BY d.created_at DESC,d.id DESC LIMIT $5`, [venueId, type, recherche, Boolean(includeClosed), taille]);
@@ -247,7 +247,7 @@ function createConsignmentService({ pool }) {
     const taille = limite(requested, 100, 300);
     const { rows } = await pool.query(
       `SELECT x.id,x.type_id,t.name AS type_name,t.unit_label,x.direction,x.source_deposit_id,
-              x.public_code,source.public_code AS source_deposit_code,
+              x.public_code,source.public_code AS source_deposit_code, COALESCE(source.items_description,x.items_description) AS items_description,
               x.quantity,x.unit_deposit_xof,x.total_xof,x.party_name,x.party_phone,x.note,x.actor_id,x.created_at,
               u.display_name AS actor_name,
               source.created_at AS source_deposit_at
@@ -258,14 +258,14 @@ function createConsignmentService({ pool }) {
         WHERE x.venue_id=$1 AND ($2::uuid IS NULL OR x.type_id=$2)
           AND ($3::text='' OR x.direction=$3)
           AND ($4::text='' OR x.party_name ILIKE '%' || $4 || '%' OR x.party_phone ILIKE '%' || $4 || '%'
-               OR x.public_code ILIKE '%' || $4 || '%' OR source.public_code ILIKE '%' || $4 || '%')
+               OR COALESCE(source.items_description,x.items_description) ILIKE '%' || $4 || '%' OR x.public_code ILIKE '%' || $4 || '%' OR source.public_code ILIKE '%' || $4 || '%')
         ORDER BY x.created_at DESC,x.id DESC LIMIT $5`, [venueId, type, sens, recherche, taille]);
     return rows;
   }
 
   async function trouverCle(db, venueId, key) {
     const { rows } = await db.query(
-      `SELECT id,direction,type_id,source_deposit_id,quantity,party_name,party_phone,note
+      `SELECT id,direction,type_id,source_deposit_id,quantity,party_name,party_phone,note,items_description
          FROM consignment_transactions WHERE venue_id=$1 AND idempotency_key=$2`, [venueId, key]);
     return rows[0] || null;
   }
@@ -278,6 +278,7 @@ function createConsignmentService({ pool }) {
       && Number(existing.quantity) === Number(expected.quantity)
       && (expected.partyName === undefined || String(existing.party_name || '') === String(expected.partyName))
       && (expected.partyPhone === undefined || String(existing.party_phone || '') === String(expected.partyPhone))
+      && (expected.itemsDescription === undefined || existing.items_description === expected.itemsDescription)
       && String(existing.note || '') === String(expected.note || '');
     if (!same) throw conflict('Cette clé a déjà servi pour une autre opération de consignation.', 'CONSIGNMENT_IDEMPOTENCY_REUSED');
     return true;
@@ -286,8 +287,11 @@ function createConsignmentService({ pool }) {
   async function creerDepot(venueId, input = {}, { actor, requestId = '' } = {}) {
     const cash = input.kind === 'cash';
     if (cash && input.currency !== 'XOF') throw badRequest('Seul le franc CFA (XOF) est pris en charge.');
-    const itemType = cash ? null : identifiant(input.typeId ?? input.type_id, 'Type de consigne');
-    const quantity = cash ? quantite(input.amount, 'somme consignée', MAX_DEPOSIT_XOF) : quantite(input.quantity);
+    const free = input.kind === 'free_items';
+    const itemsDescription=free && typeof input.itemsDescription==='string' ? input.itemsDescription.trim() : '';
+    if(free && (!itemsDescription || itemsDescription.length>1000))throw badRequest('Décrivez les articles et leurs quantités (1 000 caractères maximum).');
+    const itemType = (cash || free) ? null : identifiant(input.typeId ?? input.type_id, 'Type de consigne');
+    const quantity = cash ? quantite(input.amount, 'somme consignée', MAX_DEPOSIT_XOF) : free ? 1 : quantite(input.quantity);
     const idempotencyKey = cleIdempotence(input.idempotencyKey ?? input.idempotency_key);
     const partyName = texte(input.partyName ?? input.party_name, 120);
     const partyPhone = texte(input.partyPhone ?? input.party_phone, 32);
@@ -297,15 +301,16 @@ function createConsignmentService({ pool }) {
 
     return withTransaction(pool, async (db) => {
       if (cash) await db.query(`INSERT INTO consignment_types(venue_id,name,unit_label,deposit_xof,is_active,cash_xof) VALUES ($1,'Argent consigné','FCFA',1,false,true) ON CONFLICT(venue_id) WHERE cash_xof DO NOTHING`,[venueId]);
-      const typeId = cash ? (await db.query('SELECT id FROM consignment_types WHERE venue_id=$1 AND cash_xof',[venueId])).rows[0].id : itemType;
-      const expected = { direction: 'deposit', typeId, quantity, partyName, partyPhone, note };
+      if(free)await db.query(`INSERT INTO consignment_types(venue_id,name,unit_label,deposit_xof,is_active,free_items) VALUES($1,'Articles (description libre)','lot',0,false,true) ON CONFLICT(venue_id) WHERE free_items DO NOTHING`,[venueId]);
+      const typeId = free ? (await db.query('SELECT id FROM consignment_types WHERE venue_id=$1 AND free_items',[venueId])).rows[0].id : cash ? (await db.query('SELECT id FROM consignment_types WHERE venue_id=$1 AND cash_xof',[venueId])).rows[0].id : itemType;
+      const expected = { direction: 'deposit', typeId, quantity, partyName, partyPhone, note, itemsDescription };
       const existing = await trouverCle(db, venueId, idempotencyKey);
       if (verifierRejeu(existing, expected)) {
         return { duplicate: true, transaction: await lireTransaction(venueId, existing.id, db) };
       }
       const type = (await db.query(
         `SELECT id,name,unit_label,deposit_xof FROM consignment_types
-          WHERE venue_id=$1 AND id=$2 AND (is_active OR ($3 AND cash_xof)) FOR UPDATE`, [venueId, typeId, cash])).rows[0];
+          WHERE venue_id=$1 AND id=$2 AND (is_active OR ($3 AND cash_xof) OR ($4 AND free_items)) FOR UPDATE`, [venueId, typeId, cash, free])).rows[0];
       if (!type) throw notFound('Type de consigne actif introuvable dans cet établissement.', 'CONSIGNMENT_TYPE_NOT_FOUND');
       const total = BigInt(quantity) * BigInt(type.deposit_xof);
       if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw badRequest('Le montant total dépasse la limite prise en charge.', 'CONSIGNMENT_TOTAL');
@@ -321,11 +326,11 @@ function createConsignmentService({ pool }) {
           inserted = await db.query(
             `INSERT INTO consignment_transactions
                (venue_id,type_id,direction,quantity,unit_deposit_xof,total_xof,party_name,party_phone,
-                idempotency_key,public_code,note,actor_id)
-             VALUES ($1,$2,'deposit',$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                idempotency_key,public_code,note,actor_id,items_description)
+             VALUES ($1,$2,'deposit',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
              ON CONFLICT (venue_id,idempotency_key) WHERE (idempotency_key <> '') DO NOTHING
              RETURNING id`, [venueId, typeId, quantity, type.deposit_xof, total.toString(), partyName, partyPhone,
-              idempotencyKey, publicCode, note, actor?.userId || null]);
+              idempotencyKey, publicCode, note, actor?.userId || null, itemsDescription]);
           await db.query(`RELEASE SAVEPOINT ${savepoint}`);
           break;
         } catch (error) {
