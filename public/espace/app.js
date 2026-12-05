@@ -17,27 +17,12 @@ window.APP = (() => {
     vueCourante: '',
   };
 
-  async function demanderDeconnexion(bouton) {
-    const accord = await confirmer({
-      titre: 'Se déconnecter ?',
-      texte: 'Votre session sera fermée sur cet appareil.',
-      libelle: 'Se déconnecter',
-    });
-    if (!accord) return;
-    if (bouton) bouton.disabled = true;
-    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
-    catch (_) { /* l'interface ferme quand même la session locale */ }
-    window.CIRCUIT?.arreter();
-    window.CIRCUIT?.dessinerBadge(0);
-    window.location.assign('/?deconnexion=1');
-  }
-
   // Délégation : les boutons des écrans d'état sont créés après le chargement.
   document.addEventListener('click', (evenement) => {
     const cible = evenement.target instanceof Element ? evenement.target.closest('[data-deconnexion]') : null;
     if (!cible) return;
     evenement.preventDefault();
-    demanderDeconnexion(cible);
+    NavigationRetour.logout(cible);
   });
 
   // L'espace est fixé par la page qui nous sert : /espace/ (marchand) ou /equipe/ (personnel).
@@ -140,6 +125,7 @@ window.APP = (() => {
       + `<button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
           <span>Se déconnecter</span></button>`;
+    window.MessagesInternes?.badge();
   }
 
   /** Relit les droits effectifs (ils peuvent changer pendant la session, côté serveur). */

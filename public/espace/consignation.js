@@ -161,7 +161,7 @@ window.CONSIGNATION = (() => {
       const form=event.currentTarget;
       let q=String(new FormData(form).get('q') || '').trim().slice(0, 120);
       try {
-        if (/^[A-F0-9]{32}$/i.test(q)) {
+        if (/^(?:[A-HJ-NP-Z2-9]{8}|[A-F0-9]{32})$/i.test(q)) {
           form.elements.namedItem('q').value='';
           q=(await API.post(chemin(venueId,'lookup'),{code:q})).reference;
         }

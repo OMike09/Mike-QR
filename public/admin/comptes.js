@@ -12,6 +12,10 @@ window.Comptes = (() => {
   const estAdministrateur = () => Boolean(window.Admin && Admin.estAdministrateur && Admin.estAdministrateur());
 
   const LIBELLES_ROLE = {
+    ogevent: 'OgEvent',
+    ogevent_agent: 'Agent OgEvent',
+    supplier: 'Fournisseur',
+    waitress: 'Serveuse',
     platform_manager: 'Gestionnaire',
     merchant: 'Marchand',
     venue_manager: 'Gérant',
@@ -52,6 +56,7 @@ window.Comptes = (() => {
           <div><h2>Tous les Comptes</h2>
             <p class="aide">Gestionnaires, marchands, gérants et serveurs. Chaque action est enregistrée dans l’historique.</p></div>
         </div>
+        ${estAdministrateur()?`<details><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux"><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" pattern="[a-z0-9][a-z0-9._-]{2,39}" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><button type="submit">Créer et générer le code initial</button><p role="status"></p></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
         <div class="barre-filtres">
           <input type="search" id="compte-recherche" placeholder="Nom, identifiant, e-mail ou téléphone…"
                  value="${echapper(filtres.recherche)}" aria-label="Rechercher un compte">
@@ -79,6 +84,11 @@ window.Comptes = (() => {
         ], comptes, { messageVide: 'Aucun compte ne correspond à cette recherche.' })}
       </div>`;
 
+    conteneur.querySelector('#create-ogevent')?.addEventListener('submit',async e=>{
+      e.preventDefault();const form=e.currentTarget,b=form.querySelector('button'),status=form.querySelector('[role=status]');b.disabled=true;
+      try{const {code}=await API.post('/api/admin/ogevent/accounts',Object.fromEntries(new FormData(form)));status.textContent=`Code valable 30 minutes, à saisir sur /reinitialiser/ : ${code}`;form.reset();}
+      catch(error){status.textContent=error.message;}finally{b.disabled=false;}
+    });
     conteneur.querySelector('#compte-recherche').addEventListener('change', (evenement) => {
       filtres.recherche = evenement.target.value.trim(); vue();
     });
@@ -158,6 +168,7 @@ window.Comptes = (() => {
             `<button type="button" class="${compte.status === statut ? 'principal' : 'secondaire'} petit"
                data-statut="${statut}" ${protege && statut !== 'active' && statut !== 'activated' ? 'disabled' : ''}>
                ${echapper(LIBELLES_STATUT[statut] || statut)}</button>`).join('')}
+          ${estAdministrateur()&&!protege?'<button type="button" class="danger petit" id="supprimer-compte">Supprimer définitivement</button>':''}
         </div>
       </div>
 
@@ -214,24 +225,24 @@ window.Comptes = (() => {
     conteneur.querySelector('#reinitialiser')?.addEventListener('click', async () => {
       const decision = await confirmer({
         titre: 'Réinitialiser l’accès',
-        texte: 'Un mot de passe provisoire sera généré. Il ne sera affiché qu’une seule fois, et la personne '
-          + 'devra le changer à sa prochaine connexion. Toutes ses sessions ouvertes seront fermées.',
-        libelle: 'Générer un mot de passe provisoire', motif: true,
+        texte: 'Un code valable 30 minutes et utilisable une fois sera généré. La personne '
+          + 'le saisira sur la page de réinitialisation pour choisir son mot de passe. Ses anciennes sessions seront fermées.',
+        libelle: 'Générer un code temporaire', motif: true,
       });
       if (!decision) return;
       try {
-        const resultat = await API.post(`/api/admin/accounts/${id}/reinitialiser`, { motif: decision.motif });
+        const resultat = await API.post(`/api/admin/accounts/${id}/code-acces`, { motif: decision.motif });
         const zoneResultat = conteneur.querySelector('#resultat-reinitialisation');
         zoneResultat.hidden = false;
         zoneResultat.innerHTML = `
           <div class="bloc" style="margin-top:12px;border:1px solid var(--bord)">
-            <h3>Mot de passe provisoire — à communiquer maintenant</h3>
-            <p class="mono" style="font-size:20px;letter-spacing:1px;user-select:all">${echapper(resultat.motDePasseProvisoire)}</p>
-            <p class="aide">${echapper(resultat.message)}</p>
+            <h3>Code à usage unique — valable 30 minutes</h3>
+            <p class="mono" style="font-size:20px;letter-spacing:1px;user-select:all">${echapper(resultat.code)}</p>
+            <p class="aide">Demandez au titulaire d’ouvrir <a href="/reinitialiser/">la page de réinitialisation</a> et de saisir le code.</p>
             <button type="button" class="secondaire petit" id="copier-provisoire">Copier</button>
           </div>`;
         zoneResultat.querySelector('#copier-provisoire').addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(resultat.motDePasseProvisoire); } catch (_) { /* l'utilisateur peut sélectionner */ }
+          try { await navigator.clipboard.writeText(resultat.code); } catch (_) { /* l'utilisateur peut sélectionner */ }
         });
       } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
     });
@@ -247,6 +258,17 @@ window.Comptes = (() => {
       } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
     });
 
+    conteneur.querySelector('#supprimer-compte')?.addEventListener('click', async e=>{
+      const button=e.currentTarget;
+      const identifiant=compte.username||compte.email||compte.display_name;
+      const decision=await confirmer({titre:`Supprimer définitivement ${compte.display_name} ?`,texte:`Compte : ${identifiant}. Les accès seront supprimés et le profil anonymisé. Les historiques nécessaires sont conservés.`,libelle:'Continuer',motif:true,danger:true});
+      if(!decision)return;
+      const confirmation=window.prompt(`Action irréversible. Pour confirmer, saisissez exactement : ${identifiant}`);
+      if(confirmation!==identifiant)return;
+      button.disabled=true;
+      try{await API.post(`/api/admin/accounts/${id}/supprimer`,{motif:decision.motif,confirmation});await vue();message(document.getElementById('message-global'),'Compte supprimé. Historique conservé.','succes');}
+      catch(err){message(zoneMessage,err.message,'erreur');button.disabled=false;}
+    });
     conteneur.querySelectorAll('[data-statut]').forEach((bouton) => bouton.addEventListener('click', async () => {
       const statut = bouton.dataset.statut;
       if (statut === compte.status) return;

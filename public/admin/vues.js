@@ -1174,10 +1174,9 @@ window.Vues = (() => {
               <input name="security.session_max_hours" type="number" min="1" max="1440" value="${echapper(valeurs['security.session_max_hours'])}"></label>
           </div>
           <div class="duo">
-            <label class="champ"><span>Tentatives avant verrouillage</span>
-              <input name="security.max_login_attempts" type="number" min="1" max="100" value="${echapper(valeurs['security.max_login_attempts'])}"></label>
-            <label class="champ"><span>Durée du verrouillage (minutes)</span>
-              <input name="security.lock_minutes" type="number" min="1" max="1440" value="${echapper(valeurs['security.lock_minutes'])}"></label>
+            <label class="champ"><span>Tentatives avant blocage</span>
+              <input type="number" value="3" readonly></label>
+            <p class="aide">Après 3 échecs, le compte reste bloqué jusqu’à la réinitialisation autorisée de ses accès.</p>
           </div>
           <p class="aide">Ces réglages s'appliquent aux nouvelles tentatives de connexion. Les sessions en cours ne sont pas fermées.</p>
           <p class="message" id="message-securite" role="status"></p>
@@ -1371,7 +1370,7 @@ window.Vues = (() => {
       'Apparence enregistrée.');
     brancher('formulaire-general', 'message-general', ['commerce.price_style', 'commerce.currency'], 'Réglages enregistrés.');
     brancher('formulaire-securite', 'message-securite',
-      ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
+      ['security.session_idle_minutes', 'security.session_max_hours'],
       'Paramètres de sécurité enregistrés.');
 
     const formulaireDashboard = document.getElementById('formulaire-dashboard-global');

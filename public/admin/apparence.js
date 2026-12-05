@@ -404,6 +404,27 @@ window.VueApparence = (() => {
     rendre();
   }
 
+  async function monterTailleClient() {
+    const host = document.getElementById('taille-client');
+    if (!host) return;
+    try {
+      const {values} = await API.get('/api/admin/settings');
+      if (!host.isConnected) return;
+      host.innerHTML = `<h2>Lisibilité de l’Interface Client</h2><form><label class="champ">Taille du texte
+        <select name="taille"><option value="large">Grande (par défaut)</option><option value="extra_large">Très grande</option><option value="maximum">Maximale</option></select></label>
+        <button type="submit" class="bouton principal">Enregistrer la taille</button><p role="status"></p></form>`;
+      const form = host.querySelector('form'), status = form.querySelector('[role=status]');
+      form.elements.taille.value = values['brand.client_text_size'] || 'large';
+      form.onsubmit = async e => {
+        e.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
+        try { await API.put('/api/admin/settings', {'brand.client_text_size':form.elements.taille.value});
+          status.textContent='Taille enregistrée. Elle s’applique à la prochaine ouverture ou actualisation de la page client.'; }
+        catch (error) { status.textContent=error.message; }
+        finally { button.disabled=false; }
+      };
+    } catch (error) { host.textContent = error.message; }
+  }
+
   async function vue(interfaceInitiale) {
     choix = interfaceInitiale === 'client' ? 'client' : 'global';
     brouillon = { couleurs: {}, formes: {} };
@@ -415,7 +436,9 @@ window.VueApparence = (() => {
           ou pour toute l’application. Un marchand ne peut pas remplacer ce que vous imposez : ses écrans
           reprennent vos valeurs. Rien n’est appliqué avant votre confirmation.</p>
       </div>
+      ${choix === 'client' && window.Admin?.estAdministrateur() ? '<section class="bloc" id="taille-client"></section>' : ''}
       <div id="zone-apparence"></div>`;
+    void monterTailleClient();
     try {
       await recharger();
     } catch (erreur) {

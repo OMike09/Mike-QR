@@ -104,6 +104,8 @@ window.VUES = (() => {
             <div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>
           </div>
 
+          <label class="champ"><span>Logo de la boutique sur mes QR Codes</span><input type="checkbox" name="qrLogoEnabled" ${donnees.qr_logo_enabled ? 'checked' : ''}></label>
+          <p class="petit-texte">Utilise le logo ci-dessus. Sans logo valide, le QR reste simple. <a href="#/qr-public">Voir le QR public</a></p>
           <div class="separation"></div>
           <div class="ligne-info"><dt>Statut de l’établissement</dt><dd>${badgeStatut(donnees.status)}</dd></div>
           <div class="ligne-info"><dt>Adresse de votre page publique</dt>
@@ -136,7 +138,7 @@ window.VUES = (() => {
         name: formulaire.name.value, venueType: formulaire.venueType.value,
         phone: formulaire.phone.value, city: formulaire.city.value,
         address: formulaire.address.value, description: formulaire.description.value,
-        orderingEnabled: formulaire.orderingEnabled.checked,
+        orderingEnabled: formulaire.orderingEnabled.checked, qrLogoEnabled: formulaire.qrLogoEnabled.checked,
       };
       if (logo.fichier) donneesEnvoi.logo = logo.fichier;
       if (logo.retirer) donneesEnvoi.supprimerLogo = true;
@@ -648,6 +650,7 @@ window.VUES = (() => {
         <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
       ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
       ${etat.compte?.peut?.commandes ? '<section class="carte"><h2>Notifications des Nouvelles Commandes</h2><label class="interrupteur"><input type="checkbox" data-son-commandes> <span>Alerte sonore</span></label> <button type="button" class="bouton secondaire" data-tester-son-commandes>Tester le son</button><p role="status" data-etat-son-commandes></p><div data-order-push-panel></div></section>' : ''}
+      <section class="carte" data-qr-logo-settings hidden><h2>Logo de la boutique sur mes QR Codes</h2><label><input type="checkbox" data-qr-logo-toggle> Intégrer mon logo aux QR publics et de table</label> <button type="button" data-save-qr-logo>Enregistrer</button><p role="status" data-qr-logo-status></p><p><a href="#/etablissement">Ajouter ou changer le logo</a> · <a href="#/qr-public">Prévisualiser les QR</a></p></section>
       <div class="carte">
         <h2>Couleurs de la plateforme</h2>
         <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
@@ -694,6 +697,15 @@ window.VUES = (() => {
         </div>
       </div>`;
     conteneur.innerHTML = style;
+    const qrSettings=conteneur.querySelector('[data-qr-logo-settings]');
+    if (document.getElementById('coquille')?.dataset.espace === 'marchand' && etat.etablissement?.id) await (async()=>{
+      try {
+        const details=await API.get('/api/merchant/venue',{silencieux:true});
+        const toggle=qrSettings.querySelector('[data-qr-logo-toggle]'), status=qrSettings.querySelector('[data-qr-logo-status]');
+        const button=qrSettings.querySelector('[data-save-qr-logo]');toggle.checked=Boolean(details.qr_logo_enabled);qrSettings.hidden=false;
+        button.onclick=async()=>{button.disabled=true;try{const value=await API.patch('/api/merchant/venue',{qrLogoEnabled:toggle.checked});toggle.checked=Boolean(value.qr_logo_enabled);status.textContent='Réglage enregistré.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
+      } catch (_) { /* Réglage non accessible à ce compte. */ }
+    })();
     const son=conteneur.querySelector('[data-son-commandes]');
     if(son && window.CIRCUIT){
       const retour=conteneur.querySelector('[data-etat-son-commandes]');

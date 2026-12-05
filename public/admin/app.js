@@ -313,13 +313,7 @@ window.Admin = (() => {
     $('#voile').addEventListener('click', fermerMenu);
     $('#nav').addEventListener('click', e => {if(e.target.closest('a[data-vue]')) fermerMenu();});
     document.addEventListener('keydown', (evenement) => { if (evenement.key === 'Escape') fermerMenu(); });
-    $('#deconnexion').addEventListener('click', async () => {
-      const accord = await UI.confirmer({ titre: 'Se déconnecter ?', texte: 'Votre session sera fermée sur cet appareil.',
-        libelle: 'Se déconnecter', danger: false });
-      if (!accord) return;
-      try { await API.post('/api/auth/logout'); } catch (_) { /* on quitte quand même */ }
-      window.location.assign('/');
-    });
+    $('#deconnexion').addEventListener('click', e => NavigationRetour.logout(e.currentTarget));
     $('#cloche').addEventListener('click', () => { window.location.hash = '#/mon-compte'; });
     const reseau = () => {
       const horsLigne = !navigator.onLine;

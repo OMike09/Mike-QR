@@ -3,7 +3,7 @@ window.NavigationRetour=(()=>{
  const token=history.state?.mdRouteToken || Math.random().toString(36).slice(2);
  const scroll=new Map(), drafts=new WeakMap();
  let depth=history.state?.mdRouteToken===token?history.state.mdRouteDepth||0:0;
- let route=location.hash, root, button, touch, pending=false;
+ let route=location.hash, root, button, touch, pending=false, signingOut=false;
  function values(form){return JSON.stringify(Array.from(new FormData(form),([k,v])=>[k,typeof v==='string'?v:[v.name,v.size,v.lastModified]]));}
  const editable=form=>form instanceof HTMLFormElement&&!form.matches('[role=search],[data-filter],[data-filters],[data-navigation-ignore]')&&!!form.querySelector('input:not([type=hidden]),textarea,select');
  function dirty(){return !!root&&Array.from(root.querySelectorAll('form')).some(f=>drafts.has(f)&&drafts.get(f)!==values(f));}
@@ -27,7 +27,7 @@ window.NavigationRetour=(()=>{
      else{depth+=1;history.replaceState({...state,mdRouteToken:token,mdRouteDepth:depth},'');}
      route=location.hash;pending=false;draw();
    },true);
-   window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
+   window.addEventListener('beforeunload',e=>{if(!signingOut&&dirty()){e.preventDefault();e.returnValue='';}});
    // En Safari les gestes système ont priorité : le navigateur gère son propre retour.
    const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
    if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standalone)return;
@@ -45,5 +45,20 @@ window.NavigationRetour=(()=>{
      if(p&&p.clientX-start.x>80&&Math.abs(p.clientY-start.y)<35&&performance.now()-start.start<750)back();
    },{passive:true});
  }
- return {mount,rendered,back,consent};
+ window.addEventListener('pageshow',e=>{if(e.persisted){document.documentElement.style.visibility='hidden';location.reload();}});
+ async function logout(button){
+   if(signingOut)return;
+   signingOut=true;if(button)button.disabled=true;
+   try{
+     const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
+     if(!response.ok)throw new Error('logout');
+     window.CIRCUIT?.arreter();window.MessagesInternes?.arreter();
+     document.documentElement.style.visibility='hidden';
+     location.replace('/');
+   }catch{
+     signingOut=false;if(button)button.disabled=false;
+     window.alert('La session n’a pas pu être fermée. Vérifiez la connexion et réessayez.');
+   }
+ }
+ return {mount,rendered,back,consent,logout};
 })();
