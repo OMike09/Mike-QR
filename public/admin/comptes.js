@@ -33,15 +33,20 @@ window.Comptes = (() => {
     return (ligne.roles || []).map((code) => LIBELLES_ROLE[code] || code).join(', ') || '—';
   }
 
-  async function vue() {
+  const filtresOgEvent = { recherche: '', statut: '', role: 'ogevent' };
+  async function vue(ogOnly = location.hash === '#/ogevent') {
+    if (ogOnly === true && !estAdministrateur()) return;
+    const organ = ogOnly === true;
+    const selection = organ ? filtresOgEvent : filtres;
+    const relire = () => vue(organ);
     const conteneur = zone();
     conteneur.innerHTML = '<div class="bloc"><p class="vide">Chargement des comptes…</p></div>';
     let donnees;
     try {
       const requete = new URLSearchParams();
-      if (filtres.recherche) requete.set('recherche', filtres.recherche);
-      if (filtres.role) requete.set('role', filtres.role);
-      if (filtres.statut) requete.set('statut', filtres.statut);
+      if (selection.recherche) requete.set('recherche', selection.recherche);
+      if (selection.role) requete.set('role', selection.role);
+      if (selection.statut) requete.set('statut', selection.statut);
       donnees = await API.get(`/api/admin/accounts?${requete.toString()}`);
     } catch (erreur) {
       conteneur.innerHTML = `<div class="bloc"><h2>Comptes</h2>
@@ -53,22 +58,22 @@ window.Comptes = (() => {
     conteneur.innerHTML = `
       <div class="bloc">
         <div class="entete-bloc">
-          <div><h2>Tous les Comptes</h2>
-            <p class="aide">Gestionnaires, marchands, gérants et serveurs. Chaque action est enregistrée dans l’historique.</p></div>
+          <div><h2>${organ ? 'Comptes OrgEvent' : 'Tous les Comptes'}</h2>
+            <p class="aide">${organ ? 'Comptes organisateurs uniquement. Les comptes agents ne figurent pas dans cette liste.' : 'Chaque action est enregistrée dans l’historique.'}</p></div>
         </div>
-        ${estAdministrateur()?`<details><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux"><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" pattern="[a-z0-9][a-z0-9._-]{2,39}" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><button type="submit">Créer et générer le code initial</button><p role="status"></p></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
+        ${estAdministrateur()?`<details><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux"><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" autocapitalize="none" autocomplete="off" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><button type="submit">Créer et générer le code initial</button><p role="status"></p></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
         <div class="barre-filtres">
           <input type="search" id="compte-recherche" placeholder="Nom, identifiant, e-mail ou téléphone…"
-                 value="${echapper(filtres.recherche)}" aria-label="Rechercher un compte">
-          <select id="compte-role" aria-label="Filtrer par rôle">
+                 value="${echapper(selection.recherche)}" aria-label="Rechercher un compte">
+          <select id="compte-role" aria-label="Filtrer par rôle" ${organ ? 'hidden disabled' : ''}>
             <option value="">Tous les rôles</option>
             ${Object.entries(LIBELLES_ROLE).map(([code, libelle]) =>
-              `<option value="${code}" ${filtres.role === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
+              `<option value="${code}" ${selection.role === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
           </select>
           <select id="compte-statut" aria-label="Filtrer par statut">
             <option value="">Tous les statuts</option>
             ${Object.entries(LIBELLES_STATUT).map(([code, libelle]) =>
-              `<option value="${code}" ${filtres.statut === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
+              `<option value="${code}" ${selection.statut === code ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
           </select>
         </div>
         ${tableau([
@@ -86,17 +91,21 @@ window.Comptes = (() => {
 
     conteneur.querySelector('#create-ogevent')?.addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget,b=form.querySelector('button'),status=form.querySelector('[role=status]');b.disabled=true;
-      try{const {code}=await API.post('/api/admin/ogevent/accounts',Object.fromEntries(new FormData(form)));status.textContent=`Code valable 30 minutes, à saisir sur /reinitialiser/ : ${code}`;form.reset();}
+      try{const data=Object.fromEntries(new FormData(form));data.username=data.username.trim().toLowerCase();data.name=data.name.trim();
+        if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(data.username))throw Error('Identifiant : 3 à 40 caractères, lettres, chiffres, points, tirets ou tirets bas.');
+        const {code}=await API.post('/api/admin/ogevent/accounts',data);if(!code)throw Error('Aucun code reçu. Vérifiez le compte dans la liste avant de réessayer.');
+        const label=document.createElement('label');label.textContent='Code initial (valable 30 minutes)';const input=document.createElement('input');input.readOnly=true;input.value=code;input.setAttribute('aria-label','Code initial');input.onclick=()=>input.select();label.append(input);
+        const reset=document.createElement('a');reset.href='/reinitialiser/';reset.textContent='Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}
       catch(error){status.textContent=error.message;}finally{b.disabled=false;}
     });
     conteneur.querySelector('#compte-recherche').addEventListener('change', (evenement) => {
-      filtres.recherche = evenement.target.value.trim(); vue();
+      selection.recherche = evenement.target.value.trim(); relire();
     });
     conteneur.querySelector('#compte-role').addEventListener('change', (evenement) => {
-      filtres.role = evenement.target.value; vue();
+      selection.role = evenement.target.value; relire();
     });
     conteneur.querySelector('#compte-statut').addEventListener('change', (evenement) => {
-      filtres.statut = evenement.target.value; vue();
+      selection.statut = evenement.target.value; relire();
     });
     conteneur.querySelectorAll('[data-compte]').forEach((bouton) => bouton.addEventListener('click', () => {
       fiche(bouton.dataset.compte);
@@ -116,7 +125,7 @@ window.Comptes = (() => {
     } catch (erreur) {
       conteneur.innerHTML = `<div class="bloc"><p class="message visible erreur">${echapper(erreur.message)}</p>
         <button type="button" class="secondaire" data-retour>Retour à la liste</button></div>`;
-      conteneur.querySelector('[data-retour]').addEventListener('click', vue);
+      conteneur.querySelector('[data-retour]').addEventListener('click', () => vue());
       return;
     }
     const protege = Boolean(compte.is_platform_admin);
@@ -201,7 +210,7 @@ window.Comptes = (() => {
         ], historique || [], { messageVide: 'Aucune intervention enregistrée sur ce compte.' })}
       </div>`;
 
-    conteneur.querySelector('[data-retour]').addEventListener('click', vue);
+    conteneur.querySelector('[data-retour]').addEventListener('click', () => vue());
     const zoneMessage = conteneur.querySelector('#message-compte');
 
     conteneur.querySelector('#enregistrer-compte').addEventListener('click', async (evenement) => {
@@ -443,5 +452,5 @@ window.Comptes = (() => {
     });
   }
 
-  return { vue, fiche, qrPublics, quotas };
+  return { vue, ogevent: () => vue(true), fiche, qrPublics, quotas };
 })();

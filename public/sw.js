@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v71';
+const VERSION = 'md-v73';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -37,10 +37,10 @@ const PRECACHE = [
   '/espace/circuit.js', '/espace/vues-circuit.js?v=55',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js',
-  '/espace/consignation.js?v=71', '/espace/annonces.js', '/maintenance-notice.js',
+  '/espace/consignation.js?v=70', '/espace/consignation.js?v=71', '/espace/annonces.js', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=69',
-  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=55', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=70', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=64', '/familles.js', '/palette.css',
+  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=55', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=73', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=72', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {

@@ -121,6 +121,7 @@ window.Admin = (() => {
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
+    'ogevent': { titre: 'OrgEvent', rendu: () => Comptes.ogevent() },
     'comptes': { titre: 'Tous les Comptes', rendu: () => Comptes.vue() },
     'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
     'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
