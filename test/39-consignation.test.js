@@ -343,7 +343,7 @@ test('le code protégé est remplacé après retrait partiel et inutilisable apr
   const d=await marchandA.post(path,{typeId:typeA.id,quantity:4,partyName:'Client code protégé',secureWithdrawal:true,idempotencyKey:'secure-deposit-rotation'});
   assert.equal(d.status,201,JSON.stringify(d.body));
   const {transaction,withdrawalCode}=d.body.data;
-  assert.match(withdrawalCode,/^[A-F0-9]{32}$/);
+  assert.match(withdrawalCode,/^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{8}$/);
   const lookup=`/api/venues/${venueA}/consignments/lookup`;
   assert.equal((await marchandA.post(lookup,{code:withdrawalCode})).body.data.reference,transaction.public_code);
   assert.notEqual((await pool.query('SELECT code_hash FROM consignment_withdrawal_credentials WHERE deposit_id=$1',[transaction.id])).rows[0].code_hash,withdrawalCode);
@@ -356,7 +356,7 @@ test('le code protégé est remplacé après retrait partiel et inutilisable apr
   assert.equal(partial.status,201,JSON.stringify(partial.body));
   assert.equal((await pool.query('SELECT ceil(extract(epoch FROM expires_at-now())/86400)::int AS days FROM consignment_withdrawal_credentials WHERE deposit_id=$1',[transaction.id])).rows[0].days,7);
   const next=partial.body.data.withdrawalCode;
-  assert.match(next,/^[A-F0-9]{32}$/); assert.notEqual(next,withdrawalCode);
+  assert.match(next,/^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{8}$/); assert.notEqual(next,withdrawalCode);
   assert.equal((await retour(withdrawalCode,'secure-rejected-old-code',1)).body.code,'CONSIGNMENT_INVALID_WITHDRAWAL_CODE');
   assert.equal((await retour(next,'secure-final-rotation',3)).status,201);
   assert.equal((await marchandA.post(lookup,{code:next})).status,404);

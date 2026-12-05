@@ -1,24 +1,32 @@
-# MikeDigital — état vérifié, schéma 049 / cache md-v49
+# Mike Digital — colis source complet md-v67
 
-Projet complet à examiner en préproduction. Ce colis n’est pas une attestation de clôture des 38 scénarios. 421 tests automatisés ont réussi sur PostgreSQL jetable (`preuves/RECETTE-COLIS-049.txt`). Aucun déploiement ni sauvegarde de la production n’a été effectué.
+Version attendue : `md-v67`, migration `051_qr_shop_logo.sql`. Aucun déploiement ni accès à la base de production effectué pendant la recette.
 
-## GitHub et Render
+## Déploiement GitHub / Render
 
-1. Extraire le ZIP et contrôler les fichiers avec `sha256sum -c MANIFEST.sha256`. Placer le contenu à la racine d’une branche de recette GitHub. Ne jamais commiter `.env`, sauvegardes ou secrets.
-2. Sur Render : service Node.js 20 ou ultérieur, racine contenant `package.json`, build `npm ci --omit=dev`, commande de démarrage `npm start`, contrôle de santé `/api/health`. Configurer les variables dans Render d’après `.env.production.example`, en conservant les secrets existants si l’installation est compatible.
-3. Démarrer sur une nouvelle base de recette, ou sur une copie restaurée d’une base compatible. Pour une copie, exécuter d’abord `npm run migrate:status` et contrôler noms, versions et empreintes de toutes les migrations déjà enregistrées. Ne jamais éditer `schema_migrations` pour forcer une compatibilité. Sur une base confirmée compatible, `npm run migrate` puis `npm run migrate:status` doivent converger vers 049. Le démarrage applique normalement les migrations restantes.
-4. Ne pas pointer ce colis vers la base Render qui a échoué sur `base_v070_retrocompatible` avant comparaison explicite des historiques. La migration 036 de ce projet est `036_ticker.sql`. Le colis ne résout pas le problème du migrateur de cette autre branche.
-5. Tester les parcours authentifiés sur ordinateur et téléphone avant promotion. La suite automatisée recrée le schéma : utiliser exclusivement `DATABASE_URL_TEST` vers une base jetable. Avant toute mise en production, conserver une sauvegarde restaurable du code et de la base.
+1. Sauvegarder la base de production (dump PostgreSQL, contrôle de lisibilité et restauration sur une base distincte). Sauvegarder le commit actuellement déployé. Ne jamais versionner les secrets ou le dump.
+2. Extraire le colis à la racine de la branche de recette. Vérifier que `package.json`, `public/`, `src/` et `src/db/migrations/` sont à la racine. Ne pas supprimer ni réécrire les anciennes migrations. Vérifier les différences avant de pousser.
+3. Sur une préproduction avec une copie de la base, utiliser `npm ci --omit=dev` pour construire et `npm start` pour démarrer. Garder les variables existantes et ne pas changer les secrets. Vérifier `npm run migrate:status`, puis `/api/health` (`md-v67`, migration 51). Si le démarrage signale une migration en attente, appliquer `npm run migrate` depuis un environnement autorisé après sauvegarde.
+4. Exercer les scénarios ci-dessous avec des comptes de test avant toute promotion. Ne jamais tester une suppression sur un compte réel. Vérifier les scans physiques à l'écran et sur papier (iPhone et Android) avant l'impression en série.
+5. En cas de retour arrière, redéployer le commit précédent après répétition sur la copie. La colonne booléenne ajoutée par 051 est additive. Ne pas restaurer aveuglément une base plus ancienne après de nouvelles commandes. La suppression/anonymisation n'est pas annulée par un rollback du code.
 
-## Fonctionnalités et limites
+## Changements et preuves
 
-- Commandes et caisse : identifiant unique serveur, circuit Accepter → Servir, encaissement automatique et conservation de l’historique. Messagerie durable avec compteur et images privées ; documents PDF non livrés.
-- Consignations : produits et argent en XOF, codes protégés, expiration et rotation, recherche, renouvellement motivé et annulation des dépôts erronés. WhatsApp ouvre un message prérempli et ne l’envoie pas automatiquement. Scan par caméra et recette complète de partage sur téléphone non validés.
-- Stocks et dépenses : réceptions en réserve, transfert vers la vente, ajustement motivé et dépenses issues des réceptions. La référence de justificatif est facultative, mais aucun téléversement de facture ou de justificatif n’est livré.
-- Fournisseurs : administration, accès limité aux fiches associées, messagerie, offres et propositions, réceptions et partage explicite d’une partie de la réserve. Les offres sont liées aux fournisseurs autorisés et portent sur un produit ; les besoins publics multiproduits et l’auto-inscription ne sont pas validés.
-- Tables : affectation et partage selon permissions ; historique et filtre personnel. Notifications : Web Push configurable par VAPID, transport testé en simulation seulement. Pas de preuve de réception sur appareil réel après fermeture ; badge selon navigateur et système.
-- Interface : libellés prioritaires uniformisés et réglage de police client. Pas de revue exhaustive de tous les titres ni de recette intégrale sur téléphone physique et ordinateur pour ce colis.
+| Point | Modification | Recette |
+|---|---|---|
+| Comptes | Code d'accès de 30 min, stocké haché et à usage unique ; révocation des anciennes sessions/jetons. Suppression avec deux confirmations, protection PDG, retrait des autorisations et anonymisation du profil ; conservation des références historiques. | Intégration PostgreSQL ; propriétaire sans transfert refusé par le garde serveur. |
+| Consignations | Codes cryptographiques de 8 caractères (majuscules et chiffres non ambigus), anciens codes encore valables jusqu'à expiration/invalidation, rotation au retrait partiel. | Tests d'intégration produits et monnaie. |
+| Client | Taille par défaut augmentée ; PDG : Paramètres → Interface Client. Actualiser les pages déjà ouvertes pour appliquer une nouvelle valeur. | Page réelle de recette ouverte depuis la destination d'un QR décodé, Chromium 320/390/768/1280 px, prix/nom/détails et débordement vérifiés. |
+| Déconnexion | Appel de révocation, arrêt des flux côté interface, retour direct à la connexion. En cas d'échec réseau, la session n'est pas présentée comme fermée. | Chromium + serveur local, six profils, absence de dialogue et refus de l'ancien cookie. |
+| Blocage | Trois échecs consécutifs enregistrés côté serveur. Réponse générique aux mauvais mots de passe pour éviter d'exposer l'existence du compte. Le message précis s'affiche si le bon mot de passe est fourni après le blocage. | Test du seuil, du gérant vs établissement tiers, et récupération de secours PDG. |
+| Logo QR | Mon Établissement : utiliser le logo enregistré et activer « Logo de la boutique sur mes QR Codes ». QR boutique et table, aperçu simple/logo, planche PDF, retour au QR simple si le décodage échoue. | Décodage PNG et SVG ; URL inchangée ; présence de l'image dans le PDF contrôlée. |
+| Badge | Nombre rouge dans le menu, total des messages reçus non lus et autorisés, synchronisé par SSE avec lecture de secours. | Chromium + PostgreSQL, six profils en mobile et bureau, réception et remise à zéro. |
 
-## Périmètre des rôles
+Rapports : `preuves/QRIA-RECETTE-FINALE.txt` (426/426), `preuves/QRIA-BADGE-ET-DECONNEXION.txt`, `preuves/QRIA-QR-CLIENT-NAVIGATEUR.txt`, `preuves/QRIA-HIERARCHIE-MIGRATION.txt`.
 
-Le PDG administre la plateforme, les comptes fournisseurs et la vue globale des consignations. Les gestionnaires restent bornés à leurs autorisations et périmètres. Marchands et personnel habilité interviennent sur leurs établissements ; les actions sensibles de consignation et de stocks contrôlent les droits côté serveur. Un fournisseur ne peut pas écrire dans la réserve ni consulter la caisse ou les ventes : seule la validation de réception par un compte habilité ajoute le stock, et le partage des soldes reste explicite et limité.
+## Limites à vérifier en recette terrain
+
+- Aucun iPhone/Android physique ni impression physique n'était disponible. Le décodage logiciel et la présence du logo dans le PDF ne remplacent pas la lecture d'un PDF imprimé. Retour avec cache natif Safari, son/badges natifs et Push en arrière-plan non certifiés ici.
+- La suppression conserve une ligne technique désidentifiée pour les références historiques. Elle n'efface pas rétroactivement les contenus libres, documents de transaction ou journaux d'audit susceptibles de contenir des données personnelles. Valider la politique de rétention applicable avant production.
+- Le parcours hiérarchique fournisseur testé relève de l'administration ; pas de déblocage automatique depuis une boutique liée. Le principal PDG peut être récupéré par l'opérateur de la base via `node tools/recuperer-pdg.js IDENTIFIANT` depuis un terminal privé configuré avec `DATABASE_URL`. Remettre le code hors canal public, ne jamais le coller dans des logs. Une session active n'est pas requise pour cette procédure opérateur.
+- La validation Chromium a testé l'interface et les API réelles sur une base jetable, pas sur les comptes de production.
