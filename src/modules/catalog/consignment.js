@@ -292,7 +292,7 @@ function createConsignmentService({ pool }) {
     const partyName = texte(input.partyName ?? input.party_name, 120);
     const partyPhone = texte(input.partyPhone ?? input.party_phone, 32);
     const note = texte(input.note, 1000);
-    if (partyName.length < 2) throw badRequest('Le nom du client doit contenir au moins 2 caractères.', 'CONSIGNMENT_PARTY_NAME');
+    if (partyName && partyName.length < 2) throw badRequest('Le nom du client doit contenir au moins 2 caractères.', 'CONSIGNMENT_PARTY_NAME');
     if (partyPhone && !PHONE.test(partyPhone)) throw badRequest('Le téléphone du client est invalide.', 'CONSIGNMENT_PARTY_PHONE');
 
     return withTransaction(pool, async (db) => {
@@ -346,7 +346,7 @@ function createConsignmentService({ pool }) {
       const id = inserted.rows[0].id;
       const credentialIssued = (cash || input.secureWithdrawal === true) ? await emettreCode(db, id) : {withdrawalCode:null};
       await auditer(db, { venueId, actor, action: 'consignment.deposit_created', entityId: id,
-        summary: `Dépôt de ${quantity} ${type.unit_label} « ${type.name} » pour ${partyName}.`,
+        summary: `Dépôt de ${quantity} ${type.unit_label} « ${type.name} » ${partyName ? `pour ${partyName}` : 'sans nom de client'}.`,
         after: { typeId, typeName: type.name, quantity, unitDepositXof: type.deposit_xof, totalXof: total.toString(),
           publicCode, partyName, partyPhone }, requestId });
       return { duplicate: false, ...credentialIssued, transaction: await lireTransaction(venueId, id, db) };
@@ -427,7 +427,7 @@ function createConsignmentService({ pool }) {
         else await db.query('UPDATE consignment_withdrawal_credentials SET consumed_at=now() WHERE deposit_id=$1', [sourceDepositId]);
       }
       await auditer(db, { venueId, actor, action: 'consignment.return_created', entityId: id,
-        summary: `Restitution de ${quantity} ${source.unit_label} « ${source.type_name} » par ${source.party_name}.`,
+        summary: `Restitution de ${quantity} ${source.unit_label} « ${source.type_name} » ${source.party_name ? `par ${source.party_name}` : 'sans nom de client'}.`,
         after: { sourceDepositId, typeId: source.type_id, quantity, unitDepositXof: source.unit_deposit_xof,
           totalXof: total.toString(), partyName: source.party_name }, requestId });
       return { duplicate: false, ...credentialIssued, transaction: await lireTransaction(venueId, id, db) };

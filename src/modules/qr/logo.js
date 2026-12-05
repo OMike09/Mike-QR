@@ -13,7 +13,8 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
     if(!logo)return simple();
     const step=Math.floor(taillePixels/(matrice.taille+8));
     const width=step*(matrice.taille+8);
-    const cover=step*Math.max(3,Math.floor(matrice.taille*.17));
+    for(const ratio of [.22,.20,.17]){
+    const cover=step*Math.max(3,Math.floor(matrice.taille*ratio));
     if(cover<16)return simple();
     const inset=Math.max(2,step);
     const dimension=cover-2*inset;
@@ -21,12 +22,16 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
     const tile=await sharp(mark).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#fff'}).png().toBuffer();
     const offset=Math.floor((width-cover)/2);
     const png=await sharp(versPng(matrice,{taillePixels})).composite([{input:tile,left:offset,top:offset}]).png().toBuffer();
+    let readable=true;
     for (const size of [width,Math.min(width,240)]) {
       const {data,info}=await sharp(png).resize(size,size).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-      if(decode(new Uint8ClampedArray(data),info.width,info.height,{inversionAttempts:'dontInvert'})?.data!==url)return simple();
+      if(decode(new Uint8ClampedArray(data),info.width,info.height,{inversionAttempts:'dontInvert'})?.data!==url){readable=false;break;}
     }
+    if(!readable)continue;
     const ref=`<image x="${offset}" y="${offset}" width="${cover}" height="${cover}" href="data:image/png;base64,${tile.toString('base64')}"/>`;
     return {logo:true,tile,offset,cover,width, raw:format==='png'?png:Buffer.from(versSvg(matrice,{taillePixels:width}).replace('</svg>',ref+'</svg>'))};
+    }
+    return simple();
   } catch {return simple();}
 }
 module.exports={rendreQr};

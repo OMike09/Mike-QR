@@ -1,0 +1,387 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 408.902325
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 375.264085
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 110.6244
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 17.403047
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 576.926216
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 206.543188
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+  ---
+  duration_ms: 580.50839
+  ...
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 8 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 460.086775
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 9 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.558005
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 10 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.404078
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 11 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 18.708319
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 12 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 13.05273
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 13 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 9.910429
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 14 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 9.104695
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 15 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 5.350257
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 16 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 6.97883
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 17 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 3.49662
+  ...
+# Subtest: 20.1 — une URL de QR public se relit à l’identique
+ok 18 - 20.1 — une URL de QR public se relit à l’identique
+  ---
+  duration_ms: 43.207492
+  ...
+# Subtest: 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+ok 19 - 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+  ---
+  duration_ms: 60.359398
+  ...
+# Subtest: 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+ok 20 - 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+  ---
+  duration_ms: 162.253403
+  ...
+# Subtest: 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+ok 21 - 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+  ---
+  duration_ms: 6.616837
+  ...
+# Subtest: 20.5 — le dessin SVG est complet et sans dépendance externe
+ok 22 - 20.5 — le dessin SVG est complet et sans dépendance externe
+  ---
+  duration_ms: 1.351755
+  ...
+# Subtest: 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+ok 23 - 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+  ---
+  duration_ms: 0.337652
+  ...
+# Subtest: Logo boutique : décodage des PNG et SVG, désactivation et repli automatique
+ok 24 - Logo boutique : décodage des PNG et SVG, désactivation et repli automatique
+  ---
+  duration_ms: 530.482169
+  ...
+# [http] POST /api/auth/login → 200 (282 ms) 8f1eabe2b8b17117
+# [http] POST /api/auth/login → 200 (293 ms) a8884c17e88ef419
+# [http] POST /api/auth/login → 200 (331 ms) 24a15ca9d1b41c12
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types → 201 (13 ms) 9fe5c70d041de1ee
+# [http] GET /api/equipe/etat → 200 (9 ms) 474e8e779a0c83a3
+# [http] GET /api/equipe/etat → 200 (7 ms) 7baa50ac3267c537
+# Subtest: 39.0 — permissions et écran de consignation sont raccordés aux deux espaces
+ok 25 - 39.0 — permissions et écran de consignation sont raccordés aux deux espaces
+  ---
+  duration_ms: 2303.602361
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (15 ms) 836572f76aef2764
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 200 (9 ms) cd141bc994769ebd
+# [http] PATCH /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types/ce1b6813-a662-44c7-96f3-c74447a4d530 → 200 (11 ms) 613d9485b5408e4c
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (11 ms) a996a37684a35b87
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/7aba90e6-bc91-45fd-88d8-0487f77d07d4/returns → 201 (14 ms) 2573d58e39e9ddfc
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/7aba90e6-bc91-45fd-88d8-0487f77d07d4/returns → 200 (8 ms) 825f5a80269bd8ec
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (8 ms) 294e572e123ec831
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (7 ms) bb57ae6c4b1b7785
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/7aba90e6-bc91-45fd-88d8-0487f77d07d4/returns → 201 (11 ms) 10b64534efadfb3c
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (7 ms) cc446827d1247322
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (7 ms) 00a906556ab0e70e
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/transactions → 200 (7 ms) 808ba2942beb3421
+# Subtest: 39.1 — dépôt idempotent, tarif figé, restitutions partielles et solde append-only
+ok 26 - 39.1 — dépôt idempotent, tarif figé, restitutions partielles et solde append-only
+  ---
+  duration_ms: 168.835397
+  ...
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types → 200 (8 ms) 371c19fce54e1bc2
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (11 ms) b4d982cfb4abdba1
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types/ce1b6813-a662-44c7-96f3-c74447a4d530/archive → 200 (8 ms) e39e76470cb2099d
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types → 200 (6 ms) 92daaabcee60272a
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types → 200 (7 ms) 01d8a0f8ab3bf203
+# Subtest: 39.2 — types archivés, validation, droits et isolation par établissement
+ok 27 - 39.2 — types archivés, validation, droits et isolation par établissement
+  ---
+  duration_ms: 129.239237
+  ...
+# [http] PATCH /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types/ce1b6813-a662-44c7-96f3-c74447a4d530 → 200 (8 ms) c916f761939e918e
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (10 ms) 726ebc91c05b3694
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/840a1e1a-3f1a-49a7-8401-217b844f3191/returns → 201 (14 ms) 4931401f7af3f9c1
+# Subtest: 39.3 — clés d’idempotence réutilisées avec un autre contenu sont refusées
+ok 28 - 39.3 — clés d’idempotence réutilisées avec un autre contenu sont refusées
+  ---
+  duration_ms: 59.16899
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (10 ms) ff8eac3d6ec05e12
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/3bcbad7d-ebc3-434f-85d0-3dc5680ea0ec/returns → 201 (11 ms) cd21ea52e37bf893
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (7 ms) d63b0303a73f0928
+# Subtest: 39.4 — les restitutions concurrentes ne dépassent pas le dépôt disponible
+ok 29 - 39.4 — les restitutions concurrentes ne dépassent pas le dépôt disponible
+  ---
+  duration_ms: 43.110475
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (10 ms) 57c69ca324c5c81a
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/1b0902e2-4e6e-4539-8451-22d50c2d0a2c/returns → 201 (12 ms) 1d0df138a6f38d74
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/1b0902e2-4e6e-4539-8451-22d50c2d0a2c/returns → 200 (13 ms) 649ea129929367dc
+# Subtest: 39.5 — une nouvelle tentative concurrente avec la même clé ne double pas une restitution
+ok 30 - 39.5 — une nouvelle tentative concurrente avec la même clé ne double pas une restitution
+  ---
+  duration_ms: 28.68447
+  ...
+# Subtest: 39.6 — une collision de code est retentée dans la même transaction sans l’invalider
+ok 31 - 39.6 — une collision de code est retentée dans la même transaction sans l’invalider
+  ---
+  duration_ms: 8.094692
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (11 ms) 25e422a055332e45
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/lookup → 200 (9 ms) d563bb98cf49b6ef
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/f59fb72b-682c-4af5-a0e5-951ba0d55d3c/returns → 201 (10 ms) 878fff720fefe2e6
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/f59fb72b-682c-4af5-a0e5-951ba0d55d3c/returns → 201 (9 ms) ed8ae5e84364af87
+# Subtest: le code protégé est remplacé après retrait partiel et inutilisable après le solde
+ok 32 - le code protégé est remplacé après retrait partiel et inutilisable après le solde
+  ---
+  duration_ms: 81.276982
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (9 ms) 5153b2ad92f03154
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/58a861d0-70a8-4916-80c8-c8d51b40ee2b/returns → 201 (10 ms) ed8e9c58b36fa3ab
+# Subtest: après cinq erreurs de code, le verrou persiste et expire
+ok 33 - après cinq erreurs de code, le verrou persiste et expire
+  ---
+  duration_ms: 85.821038
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (9 ms) 420cbabd8fdd3238
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 200 (6 ms) fcf754e4a7281647
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/bdb7d418-34fc-4902-b59a-3cef7194cb2e/returns → 201 (10 ms) 26c382ff4f2c7fb2
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (6 ms) 434da0d2aa798f62
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/types → 200 (5 ms) 8e0f3551a4dcfc75
+# Subtest: dépôt de 25 000 FCFA, retrait partiel et rotation du code sans mêler les types articles
+ok 34 - dépôt de 25 000 FCFA, retrait partiel et rotation du code sans mêler les types articles
+  ---
+  duration_ms: 48.314753
+  ...
+# [http] POST /api/auth/login → 200 (296 ms) eb031966606b0f2e
+# [http] GET /api/admin/consignments → 200 (4 ms) cf29949f49de0093
+# Subtest: le PDG consulte les soldes inter-établissements sans exposer de secret
+ok 35 - le PDG consulte les soldes inter-établissements sans exposer de secret
+  ---
+  duration_ms: 597.581893
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (8 ms) 7c54bf3b6307c303
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/8419e335-94f1-4765-8101-534fd7524136/renew-code → 200 (9 ms) 6a5b002cbe5dc498
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/8419e335-94f1-4765-8101-534fd7524136/returns → 201 (8 ms) 5d6b22b804e4fe36
+# Subtest: un renouvellement motivé invalide le code précédent sans mouvement de solde
+ok 36 - un renouvellement motivé invalide le code précédent sans mouvement de solde
+  ---
+  duration_ms: 38.689061
+  ...
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits → 201 (9 ms) 5bec24eebb298d3c
+# [http] POST /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/deposits/bd99ae67-4735-4d19-b222-b3c9820facf9/cancel → 200 (6 ms) ce1d986905d12fdb
+# [http] GET /api/venues/fb1df3ea-eabc-42d2-a1cd-fd03029b1268/consignments/balances → 200 (10 ms) d30a24ada77528ce
+# Subtest: annulation motivée : dépôt conservé, code invalidé et sortie des soldes
+ok 37 - annulation motivée : dépôt conservé, code invalidé et sortie des soldes
+  ---
+  duration_ms: 40.787998
+  ...
+# [http] POST /api/auth/login → 200 (320 ms) 5fa7a4c8956ace78
+# [http] POST /api/auth/login → 200 (263 ms) e1e8cbc0893771da
+# [http] POST /api/auth/login → 200 (311 ms) ec4e5956cdaf9137
+# [http] POST /api/ogevent/organization → 201 (7 ms) dd35c71280f58486
+# [http] POST /api/admin/ogevent/organizations/1b882cc4-8cf0-47e2-8e24-84328f701238/approve → 200 (7 ms) 2178f59436deb18a
+# [http] POST /api/ogevent/organization → 201 (6 ms) 4fdf2b56b7c388ca
+# [http] POST /api/admin/ogevent/organizations/669c756a-1ac3-4ffd-ac65-3e8f762f64f2/approve → 200 (5 ms) 0a65fa92f4089c04
+# [http] POST /api/ogevent/events → 201 (8 ms) 522730bd0ddd2a42
+# [http] POST /api/ogevent/events → 201 (7 ms) 2aef83ddb8903a84
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/services → 201 (9 ms) a3b57dcabea605da
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/services → 201 (7 ms) 2b5deec4acde0ea9
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/participants → 201 (167 ms) 241d399eed7e87d4
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) b8ea7635ef557154
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (9 ms) 0b6ae5ffa3a13443
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 820552da6c514bc5
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) d13a8ab928340778
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 4cd9aa7754081015
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) d82b91585229f8d7
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 840935b8e13374b5
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) a379203b5c5b09c0
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 0914b3cce6b51841
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 2d04eac7af323ca4
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (9 ms) 1b20851bc0bd764e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (14 ms) dd85cdb347ed0b8b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 2f83f030e0a0062b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (10 ms) 3a05c129e149882e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (10 ms) a33b244365398307
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 7a2d6bfe8edebd5e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 538d94edafa59f0a
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 12dee80a36d717cf
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 4d42a5bbb4692784
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) b42552f8d80e1564
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) d7a994ebb91eef3c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (9 ms) 68784d0854c37f04
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 4c611cfa9f8304d6
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 75112befb5051108
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (10 ms) 9f437249b8bc9e65
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 36ba24fe568d12c5
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 7277450468224268
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (9 ms) 77129658294b5850
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 4166f42b40961971
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) dc22a4b89ab9fa32
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) bd5ec3d05ce8584c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 1ee804a5f3dc0aad
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 2077089b077ad930
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) c576407f2a386534
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 9223fbd1a673bcd2
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) f872bf8070900142
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 095c60d865807c14
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) e0d85b21e7c3762e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 18fcd874acec3f48
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 416ea07f7f2d320b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 107e21518a8943d0
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) ab0d49280af03832
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 8dfb7d46bb3897a6
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 191f0eadd4a7a259
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 493109a908346567
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) 34364f8e6a9d98e5
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) e819bd274a7a5dfe
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) 21774788161dbb2f
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 47e20324e3386d38
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 992f5bb7678c7536
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 8ff02c31c780b406
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) e2a765a7abd8f0ad
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 8c79f121e757c63e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (12 ms) fb1041e303cba716
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) f1e3f830e6f63aad
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 32500bff25e9b56e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) fba10475161647bf
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 248f9cccaf545bb4
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 715b23edab83d92b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 51b39349fb4b5bd9
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) e1833d192a55b64b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 2c1d3d00649ff3ed
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 6bb8ae351594614d
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 3dcc5f9a16225894
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) 25ac4e01bb4dced7
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 5af0791f747492e0
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 23b3c069e163bc45
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (8 ms) 3c5f0c2ccd61628c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 08747c3d2b549430
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 17d4ffeb59738789
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 0485e9be48f1e796
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 8e8777e08e19ca08
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 119fbdaaf132b290
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) d66b0c14ddc4c144
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (8 ms) 7f832d0ebd63fc1b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 95a4316c6b3771a0
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 79593fc8a7589a1c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) c390c304a879bb8c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (7 ms) 94ea7e2e7a9c8509
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (8 ms) 88a87086691d3c25
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (8 ms) e1e577cc9b4bc4ea
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 255d68b782382255
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) ba418aeb6fb01958
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 9c25f8d8ba08d65f
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 5bb202c4b8ba49c4
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) 7d52a833493c58f6
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) 33b2d9c64676a822
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) ff0f769bbe7bc7e2
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (8 ms) c85a1c837af18206
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) c44f2a0161c7a834
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) d62d7a15dcc3fcf1
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) fa1de98d19c6262b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) e2d8b8485bec15de
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (6 ms) 2c1e2445988aca2f
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) df9f4af041f0a680
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) a3ab5c61b2fcb187
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) e1b29b8c9b5313d8
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (3 ms) 739a048864046791
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) f8adc4224aaad6d9
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (4 ms) a1807d415425bb9c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/agents/create → 201 (10 ms) c8b4e257fcbd63da
+# [http] POST /api/auth/password-reset/confirm → 200 (305 ms) 3139dd7c1606e12a
+# [http] POST /api/auth/login → 200 (303 ms) ccc4f9364289fc32
+# [http] POST /api/ogevent/events/3de08dc3-95a6-483b-a1c8-42cc3af6e363/scan → 404 (6 ms) 35267781b011db3e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (5 ms) 9098b2dd0959890c
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (10 ms) 01427e6006545a70
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 409 (23 ms) 9c65c31ff839b54f
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (6 ms) cbbe4d7655a332df
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 409 (6 ms) 9929504edb219b0e
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (6 ms) 74153f2de4add48f
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (6 ms) 63db092c823ac5d5
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/participants/cdda2bf0-bcb2-4198-80da-f8ef89a4284f/credential → 200 (5 ms) 7426fbc1b6eca93b
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 404 (7 ms) 5b7a8ded66464bdf
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 200 (5 ms) a1850cbbeaf96fdf
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/scan → 404 (6 ms) 96847d495a859371
+# [http] GET /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550 → 200 (5 ms) 0ea2c805d33bce4c
+# [http] GET /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/history → 200 (6 ms) 66e3a005d5d7ba60
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/participants/29f40832-4da8-4438-9856-e124ec975100/adjust → 200 (5 ms) b7ca201fa1024eb3
+# [http] GET /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550 → 200 (5 ms) 7f359d58ba1e4725
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/settings → 200 (5 ms) adbf1e822963fe59
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 200 (6 ms) 38948c2d7abcb721
+# [http] POST /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/actions → 409 (7 ms) 8265a816d1ab6b8c
+# [http] POST /api/admin/ogevent/accounts → 201 (7 ms) 1d3924359562e21f
+# [http] GET /api/ogevent/events/41b67ddd-7503-40f0-9db1-d94b65cd1550/history → 200 (6 ms) 0920e27f7cd83d1b
+# Subtest: OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+ok 38 - OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+  ---
+  duration_ms: 7312.883986
+  ...
+1..38
+# tests 38
+# suites 0
+# pass 38
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15270.039873
