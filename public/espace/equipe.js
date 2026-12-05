@@ -47,14 +47,14 @@ window.VUES_EQUIPE = (() => {
     const venue = etat.etablissement && etat.etablissement.id;
     if (!permis.peut.equipe) {
       conteneur.innerHTML = `
-        <div class="entete-page"><div><h1>Mon équipe</h1></div></div>
+        <div class="entete-page"><div><h1>Mon Équipe</h1></div></div>
         <div class="message avertissement">Cette rubrique est réservée aux personnes qui gèrent le personnel.
           Si vous devez disposer de ces droits, adressez-vous au responsable de l’établissement.
           Votre compte ne permet aucune modification : rien n’est masqué par erreur, le serveur refuserait l’accès.</div>`;
       return;
     }
     if (!venue) {
-      conteneur.innerHTML = `<div class="entete-page"><div><h1>Mon équipe</h1></div></div>
+      conteneur.innerHTML = `<div class="entete-page"><div><h1>Mon Équipe</h1></div></div>
         <div class="message avertissement">Aucun établissement n’est rattaché à votre compte.</div>`;
       return;
     }
@@ -63,7 +63,7 @@ window.VUES_EQUIPE = (() => {
       <div class="entete-page">
         <div>
           <div class="fil">${echapper((etat.etablissement && etat.etablissement.name) || '')}</div>
-          <h1>Mon équipe</h1>
+          <h1>Mon Équipe</h1>
           <p class="petit-texte">Chaque membre a son propre compte : aucun identifiant partagé. Les droits sont vérifiés par le serveur à chaque action.</p>
         </div>
         <button class="bouton" type="button" id="ajouter-membre">Ajouter un membre</button>
@@ -285,30 +285,16 @@ window.VUES_EQUIPE = (() => {
     }
 
     async function reinitialiser(membre) {
-      const proposition = motDePasseAleatoire();
-      let termine = false;
-      modale({
-        titre: `Réinitialiser l’accès de ${membre.display_name}`,
-        corps: `<p>Un nouveau mot de passe temporaire sera imposé. Toutes ses sessions ouvertes seront fermées immédiatement.</p>
-          <div class="champ"><label for="r-mdp">Nouveau mot de passe</label><input id="r-mdp" value="${echapper(proposition)}">
-            <span class="petit-texte">Il ne sera plus affiché après fermeture de cette fenêtre.</span></div>
-          <div class="message erreur" id="r-erreur" hidden></div>`,
-        actions: [
-          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => { termine = true; fermer(); } },
-          { cle: 'valider', libelle: 'Réinitialiser', classe: 'danger', auClic: async ({ dialogue, fermer }) => {
-            const erreur = dialogue.querySelector('#r-erreur');
+      modale({titre:`Réinitialiser l’accès de ${membre.display_name}`,
+        corps:'<p>Un code à usage unique valable 30 minutes sera créé. Les anciennes sessions seront fermées.</p><p role="status"></p>',
+        actions:[{cle:'annuler',libelle:'Annuler',classe:'secondaire',auClic:({fermer})=>fermer()},
+          {cle:'valider',libelle:'Générer le code',classe:'danger',auClic:async({dialogue,fermer})=>{
             try {
-              const resultat = await API.post(`/api/venues/${venue}/staff/${membre.id}/reinitialiser`,
-                { password: dialogue.querySelector('#r-mdp').value });
-              termine = true; fermer();
-              afficherIdentifiants({ ...resultat, display_name: membre.display_name, username: membre.username,
-                identifiant: membre.username }, true);
-              await charger();
-            } catch (erreurApi) { erreur.textContent = erreurApi.message; erreur.hidden = false; }
-          } },
-        ],
-        auFermer: () => { if (!termine) termine = true; },
-      });
+              const {code}=await API.post(`/api/venues/${venue}/staff/${membre.id}/code-acces`,{});
+              fermer();
+              modale({titre:'Code temporaire',corps:`<p><code style="overflow-wrap:anywhere">${echapper(code)}</code></p><p>À saisir sur <a href="/reinitialiser/">la page de réinitialisation</a>.</p>`,actions:[{cle:'fermer',libelle:'Fermer',auClic:({fermer:f})=>f()}]});
+            }catch(e){dialogue.querySelector('[role=status]').textContent=e.message;}
+          }}]});
     }
 
     await charger();

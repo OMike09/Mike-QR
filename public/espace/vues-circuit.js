@@ -53,11 +53,7 @@ window.VUES_CIRCUIT = (() => {
   };
 
   const numero = (commande) => echapper(
-    commande.order_code
-    || commande.reference_affichee
-    || commande.reference
-    || (commande.order_number ? `CMD-${String(commande.order_number).padStart(5, '0')}` : '—')
-  );
+    commande.order_number ? `CMD-${String(commande.order_number).padStart(5, '0')}` : (commande.reference || '—'));
 
   /**
    * Carte d'une commande. `vue` décide des gestes :
@@ -93,13 +89,10 @@ window.VUES_CIRCUIT = (() => {
     return `<article class="carte-commande carte-circuit etape-${vue}" data-commande="${id}">
       <header class="entete-commande">
         <div>
-          <div class="numero">#${numero(commande)}</div>
-          <div class="sous">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}${commande.assigned_server_name ? ` · <span class="etiquette" style="font-size:.76rem">Serveur : ${echapper(commande.assigned_server_name)}</span>` : ''}</div>
+          <div class="numero">${numero(commande)}</div>
+          <div class="sous">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
         </div>
-        <div style="text-align:right">
-          <span class="total">${fcfa(commande.total_xof)}</span>
-          ${vue === 'servie' ? '<div style="margin-top:4px"><span class="statut-paiement paye" style="font-size:.75rem">Payé(es)</span></div>' : ''}
-        </div>
+        <span class="total">${fcfa(commande.total_xof)}</span>
       </header>
       <div class="client-ligne">
         <strong>${echapper(commande.customer_name || 'Client')}</strong>
@@ -169,13 +162,6 @@ window.VUES_CIRCUIT = (() => {
             <p class="petit-texte">Le client scanne, choisit, envoie. Vous acceptez, puis sélectionnez <strong>Servir</strong>.
             Aucun montant à ressaisir : tout vient du panier. Mise à jour automatique.</p>
           </div>
-          <div class="actions-entete" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <label class="interrupteur"><input type="checkbox" id="filtre-mes-tables">
-              <span>Mes Tables uniquement</span></label>
-            <label class="interrupteur"><input type="checkbox" id="son-circuit">
-              <span>Alerte sonore</span></label>
-            <button class="bouton secondaire" type="button" id="essayer-son-circuit">Tester le son</button>
-          </div>
         </div>
         ${bandeauFlux()}
         <div class="onglets-etapes" role="tablist" aria-label="Étapes des commandes">
@@ -204,36 +190,27 @@ window.VUES_CIRCUIT = (() => {
       let commandes = [];
       let totalEncaisseDuJour = 0;
       let nombreRecusDuJour = 0;
-      let mesTablesSeulement = sessionStorage.getItem('md-circuit-mes-tables') === 'oui';
 
       const dessiner = () => {
         conteneur.querySelectorAll('.onglet-etape').forEach((bouton) => {
           bouton.setAttribute('aria-selected', String(bouton.dataset.etape === vue));
         });
-        const monUserId = etat.compte && etat.compte.id;
-        const listeAffichee = mesTablesSeulement && monUserId
-          ? commandes.filter((c) => String(c.assigned_server_user_id || '') === String(monUserId))
-          : commandes;
-        if (!listeAffichee.length) {
+        if (!commandes.length) {
           const textes = {
-            nouvelle: ['Aucune nouvelle commande', mesTablesSeulement ? 'Aucune commande nouvelle sur vos tables attribuées.' : 'Dès qu’un client envoie une commande depuis un QR code, elle apparaît ici — sans recharger la page.'],
+            nouvelle: ['Aucune nouvelle commande', 'Dès qu’un client envoie une commande depuis un QR code, elle apparaît ici — sans recharger la page.'],
             acceptee: ['Aucune commande acceptée en cours', 'Les commandes que vous acceptez restent ici jusqu’à ce qu’elles soient servies.'],
             servie: ['Aucune commande servie aujourd’hui', 'Les commandes marquées « Servie » s’ajoutent ici, avec l’heure et le nom du serveur.'],
           }[vue];
           zone.innerHTML = vide({ titre: textes[0], texte: textes[1] });
           return;
         }
-        const total = vue === 'servie'
-          ? (mesTablesSeulement
-            ? listeAffichee.reduce((s, c) => s + (Number(c.total_xof) || 0), 0)
-            : totalEncaisseDuJour)
-          : 0;
-        const nombreServies = vue === 'servie' ? (mesTablesSeulement ? listeAffichee.length : nombreRecusDuJour) : listeAffichee.length;
+        const total = vue === 'servie' ? totalEncaisseDuJour : 0;
+        const nombreServies = vue === 'servie' ? nombreRecusDuJour : commandes.length;
         zone.innerHTML = `${vue === 'servie' ? `<div class="resume-servies">
-            <strong>${nombreServies} commande${nombreServies > 1 ? 's' : ''} servie${nombreServies > 1 ? 's' : ''} · <span style="color:var(--accent)">Payé(es)</span></strong>
+            <strong>${nombreServies} commande${nombreServies > 1 ? 's' : ''} servie${nombreServies > 1 ? 's' : ''}</strong>
             <span>Total Encaissé : ${fcfa(total)}</span>
           </div>` : ''}
-          <div class="grille-commandes">${listeAffichee.map((c) => carte(c, vue, { peut: droits })).join('')}</div>`;
+          <div class="grille-commandes">${commandes.map((c) => carte(c, vue, { peut: droits })).join('')}</div>`;
       };
 
       const charger = async ({ silencieux = false } = {}) => {
@@ -318,28 +295,6 @@ window.VUES_CIRCUIT = (() => {
         CIRCUIT.sur('etat', (type) => peindreBandeau(conteneur, type)),
         CIRCUIT.sur('action', () => { if (vue !== 'nouvelle') charger({ silencieux: true }); }),
       ];
-
-      const caseMesTables = conteneur.querySelector('#filtre-mes-tables');
-      if (caseMesTables) {
-        caseMesTables.checked = mesTablesSeulement;
-        caseMesTables.addEventListener('change', () => {
-          mesTablesSeulement = caseMesTables.checked;
-          sessionStorage.setItem('md-circuit-mes-tables', mesTablesSeulement ? 'oui' : 'non');
-          dessiner();
-        });
-      }
-      const caseSon = conteneur.querySelector('#son-circuit');
-      caseSon.checked = CIRCUIT.sonActif();
-      caseSon.addEventListener('change', () => {
-        CIRCUIT.reglerSon(caseSon.checked);
-        message(caseSon.checked ? 'Alerte sonore activée.' : 'Alerte sonore désactivée.', 'info');
-      });
-      conteneur.querySelector('#essayer-son-circuit').addEventListener('click', () => {
-        const joue = CIRCUIT.bip({ forcer: true });
-        message(joue
-          ? 'Son d’alerte joué.'
-          : 'Le navigateur a refusé le son : l’alerte visuelle et le compteur rouge restent actifs.', 'info');
-      });
 
       peindreBandeau(conteneur, CIRCUIT.etat.etatFlux);
       await charger();

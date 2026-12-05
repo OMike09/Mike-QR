@@ -213,5 +213,4 @@ dialog.dialogue-deconnexion::backdrop { background: rgba(18, 60, 50, .48); }
   .dialogue-deconnexion .dialogue-deconnexion-actions button { flex: 0 0 auto; width: 100%; }
 }
 
-/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
-button, .bouton, nav a { text-transform: capitalize; }
+/* La casse française est définie dans les libellés, sans transformation automatique. */

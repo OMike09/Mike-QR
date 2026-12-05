@@ -57,16 +57,5 @@
     } catch (_) { message(zone, 'Serveur injoignable : rien n’a été modifié.', 'erreur'); }
   });
 
-  const confirmationDeconnexion = $('#confirmation-deconnexion');
-  const boutonConfirmerDeconnexion = $('#confirmer-deconnexion');
-  $('#deconnexion').addEventListener('click', () => confirmationDeconnexion.showModal());
-  $('#annuler-deconnexion').addEventListener('click', () => confirmationDeconnexion.close());
-  confirmationDeconnexion.addEventListener('click', (evenement) => {
-    if (evenement.target === confirmationDeconnexion) confirmationDeconnexion.close();
-  });
-  boutonConfirmerDeconnexion.addEventListener('click', async () => {
-    boutonConfirmerDeconnexion.disabled = true;
-    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) { /* on sort quand même */ }
-    window.location.assign('/?deconnexion=1');
-  });
+  $('#deconnexion').addEventListener('click',e=>NavigationRetour.logout(e.currentTarget));
 })();

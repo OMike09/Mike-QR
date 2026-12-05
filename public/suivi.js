@@ -99,6 +99,7 @@
 
   function afficher(donnees) {
     appliquerTheme(donnees.venue.theme);
+    document.documentElement.dataset.clientTextSize = donnees.venue.clientTextSize || 'large';
     $('#suivi-etab').textContent = donnees.venue.name;
     $('#suivi-numero').textContent = donnees.order.number;
     $('#suivi-meta').textContent = [

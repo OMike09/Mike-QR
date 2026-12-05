@@ -74,7 +74,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre fiche…');
     const donnees = await API.get('/api/merchant/venue');
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mon établissement</div><h1>Fiche de l’établissement</h1>
+      <div class="entete-page"><div><div class="fil">Mon Établissement</div><h1>Fiche de l’établissement</h1>
         <p class="petit-texte">Ces informations apparaissent sur votre page publique et votre menu.</p></div></div>
       <div class="carte">
         <form id="form-etablissement" novalidate>
@@ -104,6 +104,8 @@ window.VUES = (() => {
             <div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>
           </div>
 
+          <label class="champ"><span>Logo de la boutique sur mes QR Codes</span><input type="checkbox" name="qrLogoEnabled" ${donnees.qr_logo_enabled ? 'checked' : ''}></label>
+          <p class="petit-texte">Utilise le logo ci-dessus. Sans logo valide, le QR reste simple. <a href="#/qr-public">Voir le QR public</a></p>
           <div class="separation"></div>
           <div class="ligne-info"><dt>Statut de l’établissement</dt><dd>${badgeStatut(donnees.status)}</dd></div>
           <div class="ligne-info"><dt>Adresse de votre page publique</dt>
@@ -136,7 +138,7 @@ window.VUES = (() => {
         name: formulaire.name.value, venueType: formulaire.venueType.value,
         phone: formulaire.phone.value, city: formulaire.city.value,
         address: formulaire.address.value, description: formulaire.description.value,
-        orderingEnabled: formulaire.orderingEnabled.checked,
+        orderingEnabled: formulaire.orderingEnabled.checked, qrLogoEnabled: formulaire.qrLogoEnabled.checked,
       };
       if (logo.fichier) donneesEnvoi.logo = logo.fichier;
       if (logo.retirer) donneesEnvoi.supprimerLogo = true;
@@ -286,9 +288,18 @@ window.VUES = (() => {
       API.get(`/api/merchant/products?statut=${encodeURIComponent(filtres.statut)}&categorie=${encodeURIComponent(filtres.categorie)}&recherche=${encodeURIComponent(filtres.recherche)}`),
       API.get('/api/merchant/categories'),
     ]);
+    const venueId = etat.etablissement?.id;
+    const transfert = Boolean(venueId && etat.compte?.peut?.transfererReserve && window.APPROVISIONNEMENT);
+    let reserve = [];
+    let erreurReserve = '';
+    if (transfert) {
+      try { reserve = await API.get(`/api/venues/${encodeURIComponent(venueId)}/reserve`); }
+      catch (_) { erreurReserve = 'Réserve temporairement indisponible : aucun transfert ne peut être lancé ici.'; }
+    }
+    const reserveParProduit = new Map(reserve.filter(p => p.track_stock).map(p => [p.product_id,p]));
     const categoriesActives = listeCategories.categories.filter((c) => c.is_active);
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mes produits</div><h1>La carte</h1>
+      <div class="entete-page"><div><div class="fil">Mes Produits</div><h1>La carte</h1>
         <p class="petit-texte">${donnees.compteurs.total} produit(s) · ${donnees.compteurs.disponibles} disponible(s) · ${donnees.compteurs.sans_photo} sans photo.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="bouton secondaire" type="button" id="ajout-serie">Ajout en série</button>
@@ -312,6 +323,7 @@ window.VUES = (() => {
       </div>
 
       <div class="carte">
+        ${erreurReserve ? `<p role="status">${erreurReserve}</p>` : ''}
         ${donnees.produits.length ? `<div class="liste">${donnees.produits.map((produit) => `
           <div class="ligne" data-produit="${produit.id}">
             <div>${produit.image_url ? `<img class="photo" src="${echapper(produit.image_url)}" alt="">`
@@ -319,15 +331,11 @@ window.VUES = (() => {
             <div>
               <div class="titre">${echapper(produit.name)} ${produit.is_available ? '' : '<span class="etiquette inactif">indisponible</span>'}</div>
               <div class="sous">${echapper(produit.category_name || 'Sans catégorie')}${produit.description ? ` · ${echapper(produit.description)}` : ''}</div>
-              <div class="petit-texte" style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap">
-                <span>En Vente : <strong>${produit.track_stock ? Number(produit.sales_quantity ?? produit.stock_quantity ?? 0) : 'Illimité'}</strong></span>
-                <span>· En Réserve : <strong style="color:var(--accent)">${Number(produit.reserve_quantity || 0)}</strong></span>
-              </div>
             </div>
             <div>
               <div class="prix" style="text-align:right">${fcfa(produit.price_xof)}</div>
               <div class="actions" style="margin-top:8px">
-                ${Number(produit.reserve_quantity || 0) > 0 ? `<button class="bouton petit" type="button" data-appro-reserve="${produit.id}">+ Depuis Réserve</button>` : ''}
+                ${Number(reserveParProduit.get(produit.id)?.reserve_quantity) > 0 ? `<button class="bouton secondaire petit" type="button" data-transferer="${echapper(produit.id)}">Transférer vers la vente</button>` : ''}
                 <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
                 <button class="bouton discret petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
                 <button class="bouton discret petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
@@ -564,43 +572,8 @@ window.VUES = (() => {
     };
 
     conteneur.querySelector('#nouveau-produit').addEventListener('click', () => formulaireProduit());
+    if (transfert) APPROVISIONNEMENT.brancherTransferts(conteneur, venueId, etat, reserve, true, () => produits(conteneur, etat));
     conteneur.querySelector('[data-premier-produit]')?.addEventListener('click', () => formulaireProduit());
-    conteneur.querySelectorAll('[data-appro-reserve]').forEach((bouton) => bouton.addEventListener('click', () => {
-      const produit = parId[bouton.dataset.approReserve];
-      const maxRes = Number(produit?.reserve_quantity || 0);
-      if (!produit || maxRes <= 0) return;
-      modale({
-        titre: `Alimenter « ${produit.name} » depuis la Réserve`,
-        taille: '460px',
-        corps: `
-          <div class="ligne-detail"><span>Stock en Réserve disponible</span><strong>${maxRes}</strong></div>
-          <div class="ligne-detail"><span>Actuellement en Vente</span><strong>${Number(produit.sales_quantity ?? produit.stock_quantity ?? 0)}</strong></div>
-          <div class="champ" style="margin-top:10px">
-            <label for="mp-tr-qte">Quantité à transférer de la Réserve vers Mes Produits *</label>
-            <input id="mp-tr-qte" type="number" min="1" max="${maxRes}" step="1" value="${Math.min(10, maxRes)}">
-          </div>
-          <div class="message erreur" id="mp-tr-err" hidden></div>`,
-        actions: [
-          { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
-          {
-            cle: 'valider',
-            libelle: 'Transférer',
-            auClic: async ({ dialogue: d, fermer }) => {
-              const err = d.querySelector('#mp-tr-err');
-              err.hidden = true;
-              try {
-                await API.patch(`/api/merchant/products/${produit.id}`, {
-                  transferFromReserve: Number(d.querySelector('#mp-tr-qte').value),
-                });
-                fermer();
-                message('Produit approvisionné depuis la Réserve !', 'succes');
-                await rafraichir();
-              } catch (e) { err.textContent = e.message; err.hidden = false; }
-            },
-          },
-        ],
-      });
-    }));
     conteneur.querySelectorAll('[data-modifier-produit]').forEach((bouton) => bouton.addEventListener('click', () => formulaireProduit(parId[bouton.dataset.modifierProduit])));
     conteneur.querySelectorAll('[data-basculer-produit]').forEach((bouton) => bouton.addEventListener('click', () => {
       const produit = parId[bouton.dataset.basculerProduit];
@@ -668,77 +641,71 @@ window.VUES = (() => {
     });
   }
 
-  // ---------------------------------------------------------------- paramètres (Service des Commandes + Notifications Push + Apparence)
+  // ---------------------------------------------------------------- apparence (charte imposée)
   async function theme(conteneur, etat) {
-    conteneur.innerHTML = chargement('Chargement de vos paramètres…');
-    const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#0F766E', backgroundColor: '#F5F7F4', priceColor: '#123C32' };
-    const etatPush = window.PUSH_BADGE ? await window.PUSH_BADGE.etatAbonnement() : { webPush: false, appBadge: false, abonneLocal: false };
-
-    conteneur.innerHTML = `
-      <div class="entete-page">
-        <div>
-          <div class="fil">Réglages de l’Établissement</div>
-          <h1>Paramètres</h1>
-          <p class="petit-texte">Configurez le <strong>Service des Commandes</strong>, vos <strong>Notifications en Arrière-Plan</strong> et consultez la charte d’apparence.</p>
-        </div>
-      </div>
-
-      <section id="section-service-commandes" style="margin-bottom:18px"></section>
-
-      <div class="carte" style="margin-bottom:18px">
-        <h2>Notifications en Arrière-Plan et Badge d’Icône</h2>
-        <p class="petit-texte">Recevez une alerte et mettez à jour le compteur sur l’icône de l’application installée même lorsque l’écran est en arrière-plan ou fermé.</p>
-        <div class="ligne-info"><span>Notifications Web Push (VAPID)</span><strong>${etatPush.webPush ? (etatPush.abonneLocal ? 'Activées sur cet appareil' : 'Disponibles (non activées)') : 'Non prises en charge sur ce navigateur'}</strong></div>
-        <div class="ligne-info"><span>Badge numérique sur l’icône d’application</span><strong>${etatPush.appBadge ? 'Supporté par cet appareil (PWA)' : 'Limité par le système (le badge interne et les notifications système prennent le relais)'}</strong></div>
-        ${etatPush.iosNonInstalle ? '<p class="petit-texte avertissement-texte" style="margin-top:8px">Sur iPhone / iPad, touchez « Partager → Sur l’écran d’accueil » pour activer les notifications en arrière-plan.</p>' : ''}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button class="bouton" type="button" id="btn-activer-push">${etatPush.abonneLocal ? 'Synchroniser les Notifications Push' : 'Activer les Notifications en Arrière-Plan'}</button>
-          ${etatPush.abonneLocal ? '<button class="bouton secondaire" type="button" id="btn-desactiver-push">Désactiver sur cet appareil</button>' : ''}
-        </div>
-      </div>
-
+    conteneur.innerHTML = chargement('Chargement de votre apparence…');
+    const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
+    const style = `
+      <div class="entete-page"><div><div class="fil">Mike Digital</div><h1>Paramètres</h1>
+        <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
+      ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
+      ${etat.compte?.peut?.commandes ? '<section class="carte"><h2>Notifications des Nouvelles Commandes</h2><label class="interrupteur"><input type="checkbox" data-son-commandes> <span>Alerte sonore</span></label> <button type="button" class="bouton secondaire" data-tester-son-commandes>Tester le son</button><p role="status" data-etat-son-commandes></p><div data-order-push-panel></div></section>' : ''}
       <div class="carte">
-        <h2>Apparence de la Plateforme</h2>
-        <p class="petit-texte">Les couleurs communes sont définies par l’Administration Générale et s’appliquent automatiquement à tous les espaces.</p>
+        <h2>Couleurs de la plateforme</h2>
+        <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0">
           <div style="text-align:center">
-            <div style="width:56px;height:56px;border-radius:12px;background:${charte.accentColor};border:1px solid var(--bord)"></div>
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.accentColor};border:1px solid var(--bord)"></div>
             <small>Accent<br><span class="mono">${echapper(charte.accentColor)}</span></small>
           </div>
           <div style="text-align:center">
-            <div style="width:56px;height:56px;border-radius:12px;background:${charte.backgroundColor};border:1px solid var(--bord)"></div>
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.backgroundColor};border:1px solid var(--bord)"></div>
             <small>Fond<br><span class="mono">${echapper(charte.backgroundColor)}</span></small>
           </div>
           <div style="text-align:center">
-            <div style="width:56px;height:56px;border-radius:12px;background:${charte.priceColor};border:1px solid var(--bord)"></div>
+            <div style="width:64px;height:64px;border-radius:14px;background:${charte.priceColor};border:1px solid var(--bord)"></div>
             <small>Prix<br><span class="mono">${echapper(charte.priceColor)}</span></small>
           </div>
         </div>
+        <p class="petit-texte">Version de la charte : ${Number(charte.charteVersion || 1)}.</p>
+      </div>
+      <div class="carte">
+        <h2>Ce que vous personnalisez vous-même</h2>
+        <ul style="margin:0 0 0 18px">
+          <li>Le nom, la description et l’adresse de votre établissement.</li>
+          <li>Votre logo et vos photos de produits.</li>
+          <li>Vos catégories, vos prix et la disponibilité de vos plats.</li>
+        </ul>
+        <p class="petit-texte" style="margin-top:10px">La couleur des boutons, des menus, des tableaux et des pages de connexion reste celle du PDG.</p>
+      </div>
+      <div class="carte">
+        <h2>Aperçu de votre menu public</h2>
+        <div style="max-width:360px;border:1px solid var(--bord);border-radius:14px;overflow:hidden">
+          <div style="padding:16px;background:var(--accent);color:var(--sur-accent)">
+            <div style="font-weight:700">${echapper(etat.etablissement?.name || 'Votre établissement')}</div>
+            <div style="font-size:.85rem;opacity:.85">TABLE 04 · Menu</div>
+          </div>
+          <div style="padding:14px;background:var(--carte)">
+            <div style="font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texte-doux)">Grillades</div>
+            <div style="display:flex;justify-content:space-between;margin-top:8px">
+              <span>Poulet braisé</span><strong style="color:var(--prix)">2 500 FCFA</strong></div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;color:var(--texte-doux)">
+              <span>Poisson grillé</span><strong style="color:var(--prix)">3 000 FCFA</strong></div>
+            <button class="bouton petit" type="button" style="margin-top:14px;pointer-events:none">Commander</button>
+          </div>
+        </div>
       </div>`;
-
-    const zoneService = conteneur.querySelector('#section-service-commandes');
-    if (zoneService && window.VUES_REGLAGES_SERVICE) {
-      await window.VUES_REGLAGES_SERVICE.vue()(zoneService, etat);
-      const enteteInterne = zoneService.querySelector('.entete-page');
-      if (enteteInterne) {
-        enteteInterne.innerHTML = '<div><h2 style="margin:0 0 4px">Service des Commandes</h2><p class="petit-texte" style="margin:0">Réglages opérationnels propres à votre établissement (stock visible aux clients, téléphone obligatoire, alerte sonore, QR général).</p></div>';
-      }
+    conteneur.innerHTML = style;
+    const son=conteneur.querySelector('[data-son-commandes]');
+    if(son && window.CIRCUIT){
+      const retour=conteneur.querySelector('[data-etat-son-commandes]');
+      son.checked=window.CIRCUIT.sonActif();
+      son.onchange=()=>{window.CIRCUIT.reglerSon(son.checked);retour.textContent=son.checked?'Alerte sonore activée.':'Alerte sonore désactivée.';};
+      conteneur.querySelector('[data-tester-son-commandes]').onclick=()=>{
+        retour.textContent=window.CIRCUIT.bip({forcer:true})?'Son d’alerte lancé.':'Son indisponible dans ce navigateur. Le compteur visuel reste actif.';
+      };
     }
-
-    conteneur.querySelector('#btn-activer-push')?.addEventListener('click', async () => {
-      try {
-        await window.PUSH_BADGE.abonnerCourant();
-        message('Notifications en arrière-plan et badge synchronisés sur cet appareil !', 'succes');
-        await theme(conteneur, etat);
-      } catch (e) { message(e.message, 'erreur'); }
-    });
-
-    conteneur.querySelector('#btn-desactiver-push')?.addEventListener('click', async () => {
-      await window.PUSH_BADGE.desabonnerCourant();
-      message('Notifications en arrière-plan désactivées sur cet appareil.', 'info');
-      await theme(conteneur, etat);
-    });
-
+    window.OrderPush?.mount(etat.etablissement?.id,conteneur.querySelector('[data-order-push-panel]'));
     if (window.CHARTE) await window.CHARTE.charger();
   }
 
@@ -747,7 +714,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre compte…');
     const moi = await API.get('/api/merchant/me');
     conteneur.innerHTML = `
-      <div class="entete-page"><div><div class="fil">Mon compte</div><h1>Identifiants et sécurité</h1></div></div>
+      <div class="entete-page"><div><div class="fil">Mon Compte</div><h1>Identifiants et sécurité</h1></div></div>
       <div class="carte">
         <div class="ligne-info"><dt>Responsable</dt><dd>${echapper(moi.display_name)}</dd></div>
         <div class="ligne-info"><dt>Identifiant de connexion</dt><dd>${echapper(moi.username || '—')}</dd></div>
@@ -815,7 +782,7 @@ window.VUES = (() => {
             <h2>Ce qui sera possible</h2>
             <ul>${points.map((point) => `<li>${echapper(point)}</li>`).join('')}</ul>
           </div>
-          <p class="petit-texte" style="margin-top:16px">En attendant, votre menu et votre fiche fonctionnent déjà : <a href="#/produits">Mes produits</a> · <a href="#/etablissement">Mon établissement</a>.</p>
+          <p class="petit-texte" style="margin-top:16px">En attendant, votre menu et votre fiche fonctionnent déjà : <a href="#/produits">Mes Produits</a> · <a href="#/etablissement">Mon Établissement</a>.</p>
         </div>`;
     };
   }

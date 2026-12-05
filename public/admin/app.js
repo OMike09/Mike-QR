@@ -107,21 +107,23 @@ window.Admin = (() => {
   const ROUTES = {
     'tableau-de-bord': { titre: 'Tableau de Bord', rendu: () => Vues.tableauDeBord() },
     'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
-    'marchands-fiche': { titre: 'Fiche Marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
+    'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
     'demandes': { titre: 'Demandes d’Inscription', rendu: () => Vues.demandes() },
-    'fournisseurs': { titre: 'Fournisseurs', rendu: () => FournisseursAdmin.vue() },
     'gestionnaires': { titre: 'Gestionnaires', rendu: () => Vues.gestionnaires() },
-    'consignations-admin': { titre: 'Consignations Multi-Établissements', rendu: () => ConsignationsAdmin.vue() },
-    'qr': { titre: 'QR Codes et Scans', rendu: () => Vues.qr() },
-    'messages': { titre: 'Messages', rendu: () => MessagesAdmin.vue() },
-    'annonces': { titre: 'Annonces Officielles', rendu: (parametres) => Vues.annonces(parametres) },
+    'fournisseurs': { titre: 'Comptes Fournisseurs', rendu: () => SupplierAccounts.vue(zone()) },
+    consignations: { titre: "Consignations", rendu: () => AdminConsignments.vue(zone()) },
+    'qr': { titre: 'Codes QR et Scans', rendu: () => Vues.qr() },
+    'annonces': { titre: 'Annonces', rendu: (parametres) => Vues.annonces(parametres) },
+    'messages': { titre: 'Messages', rendu: () => MessagesInternes.vue(zone()) },
     'historique': { titre: 'Historique', rendu: (parametres) => Vues.historique(parametres) },
+    // Point 3 : personnalisation par le PDG (couleurs et formes, par interface ou globalement).
     'apparence': { titre: 'Apparence', rendu: () => VueApparence.vue() },
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
+    // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
     'comptes': { titre: 'Tous les Comptes', rendu: () => Comptes.vue() },
-    'compte-fiche': { titre: 'Fiche du Compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
-    'qr-publics': { titre: 'QR Codes Publics', rendu: () => Comptes.qrPublics() },
+    'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
+    'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
     'quotas': { titre: 'Quotas de Personnel', rendu: () => Comptes.quotas() },
     'maintenance': { titre: 'Maintenance', rendu: () => MaintenanceAdmin.vue() },
   };
@@ -168,9 +170,11 @@ window.Admin = (() => {
     $('#titre-vue').textContent = route.titre;
     surligner(nom);
     fermerMenu();
+    window.NavigationRetour?.mount(zone());
     zone().innerHTML = '<p class="chargement">Chargement…</p>';
     try {
       await route.rendu(parametres);
+      window.NavigationRetour?.rendered();
     } catch (erreur) {
       if (erreur?.code === 'PASSWORD_CHANGE_REQUIRED') {
         // Le serveur vient de refuser la requête : on affiche l'écran de changement, sans insister.
@@ -299,8 +303,6 @@ window.Admin = (() => {
 
     window.MAINTENANCE_NOTICE?.demarrer();
     demarrerFluxDemandes();
-    if (window.MessagesAdmin) MessagesAdmin.demarrerFlux();
-    if (window.PUSH_BADGE) window.PUSH_BADGE.synchroniserCompteur();
     rafraichirAnnonces();
     await rendre();
   }
@@ -309,16 +311,10 @@ window.Admin = (() => {
   document.addEventListener('DOMContentLoaded', () => {
     $('#burger').addEventListener('click', ouvrirMenu);
     $('#voile').addEventListener('click', fermerMenu);
+    $('#nav').addEventListener('click', e => {if(e.target.closest('a[data-vue]')) fermerMenu();});
     document.addEventListener('keydown', (evenement) => { if (evenement.key === 'Escape') fermerMenu(); });
-    $('#deconnexion').addEventListener('click', async () => {
-      const accord = await UI.confirmer({ titre: 'Se déconnecter ?', texte: 'Votre session sera fermée sur cet appareil.',
-        libelle: 'Se déconnecter', danger: false });
-      if (!accord) return;
-      try { await window.PUSH_BADGE?.desabonnerCourant?.(); } catch (_) {}
-      try { await API.post('/api/auth/logout'); } catch (_) { /* on quitte quand même */ }
-      window.location.assign('/');
-    });
-    $('#cloche').addEventListener('click', () => { window.location.hash = '#/messages'; });
+    $('#deconnexion').addEventListener('click', e => NavigationRetour.logout(e.currentTarget));
+    $('#cloche').addEventListener('click', () => { window.location.hash = '#/mon-compte'; });
     const reseau = () => {
       const horsLigne = !navigator.onLine;
       $('#hors-ligne').classList.toggle('visible', horsLigne);

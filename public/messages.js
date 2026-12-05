@@ -1,6 +1,6 @@
 window.MessagesInternes=(()=>{
  const endpoint='/api/messages';
- let stream, audio, latestCount;
+ let stream, audio, latestCount, stopped=false, revision=0;
  function affiche(count){
    if(!Number.isInteger(count)||count<0)return;
    if(latestCount!==undefined&&count>latestCount&&audio?.state==='running'){
@@ -13,11 +13,12 @@ window.MessagesInternes=(()=>{
      b.setAttribute('aria-label',`${count} message(s) non lu(s)`);
    }
  }
- function connect(){if(stream||!window.EventSource||!document.querySelector('[data-badge-messages]'))return;
+ function connect(){if(stopped||stream||!window.EventSource||!document.querySelector('[data-badge-messages]'))return;
    stream=new EventSource(`${endpoint}/events`);
-   stream.addEventListener('change',event=>{try{affiche(JSON.parse(event.data).count);window.dispatchEvent(new Event('messages-change'));}catch{}});
+   stream.addEventListener('change',event=>{try{revision++;affiche(JSON.parse(event.data).count);window.dispatchEvent(new Event('messages-change'));}catch{}});
  }
- async function badge(){const b=document.querySelector('[data-badge-messages]');if(!b||!window.API)return;connect();try{const {count}=await API.get(`${endpoint}/unread`,{silencieux:true});affiche(count);}catch{}}
+ async function badge(){const b=document.querySelector('[data-badge-messages]');if(stopped||!b||!window.API)return;connect();const request=++revision;try{const {count}=await API.get(`${endpoint}/unread`,{silencieux:true});if(!stopped&&request===revision)affiche(count);}catch{}}
+
  new MutationObserver(changes=>{
    if(changes.some(change=>Array.from(change.addedNodes).some(node=>node.nodeType===1&&(node.matches('[data-badge-messages]')||node.querySelector('[data-badge-messages]'))))) {
      if(latestCount!==undefined)affiche(latestCount);badge();
@@ -90,5 +91,5 @@ window.MessagesInternes=(()=>{
   window.addEventListener('messages-change',refresh);
   const timer=setInterval(()=>{if(list.isConnected) refresh();else {clearInterval(timer);window.removeEventListener('messages-change',refresh);}},12000);
  }
- return {vue,badge};
+ return {vue,badge,arreter(){stopped=true;revision++;stream?.close();stream=null;}};
 })();

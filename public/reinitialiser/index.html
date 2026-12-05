@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Nouveau mot de passe — Mike Digital</title>
-  <link rel="icon" href="/icons/icone-192.png" sizes="192x192">
+  <link rel="icon" href="/icons/qria-192.png" sizes="192x192">
   <link rel="stylesheet" href="/espace/espace.css">
 </head>
 <body>
@@ -31,7 +31,8 @@
       </div>
 
       <!-- Formulaire -->
-      <form id="form-reinitialisation" hidden novalidate>
+      <form id="form-reinitialisation" novalidate>
+        <div class="champ"><label for="code-acces">Code temporaire</label><input id="code-acces" required maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         <p class="petit-texte">Votre lien est valable 30 minutes et ne peut servir qu’une fois.</p>
         <div class="champ"><label for="mdp">Nouveau mot de passe</label>
           <div class="champ-mot-de-passe">
@@ -86,11 +87,8 @@
             : classes < 3 ? 'Ajoutez majuscules, chiffres ou symboles (trois types de caractères).' : 'Mot de passe conforme.';
       });
 
-      if (!jeton || !/^[A-Za-z0-9_-]{20,}$/.test(jeton)) {
-        $('bloc-invalide').hidden = false;
-      } else {
-        formulaire.hidden = false;
-      }
+      $('code-acces').value = jeton;
+      if (jeton) history.replaceState(null, '', location.pathname);
 
       formulaire.addEventListener('submit', async (evenement) => {
         evenement.preventDefault();
@@ -102,7 +100,7 @@
         const bouton = $('valider');
         bouton.disabled = true; bouton.textContent = 'Enregistrement…';
         try {
-          await API.post('/api/auth/password-reset/confirm', { token: jeton, password: $('mdp').value });
+          await API.post('/api/auth/password-reset/confirm', { token: $('code-acces').value.trim(), password: $('mdp').value });
           formulaire.hidden = true;
           $('bloc-reussi').hidden = false;
         } catch (e) {

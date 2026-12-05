@@ -90,7 +90,10 @@ window.QR_PUBLIC = (() => {
       const cible = conteneur.querySelector('#qr-affiche');
       if (cible && donnees.actif) {
         // Le QR est réellement dessiné (module QR) : ce n'est pas une image décorative.
-        cible.innerHTML = QR.svg(donnees.actif.url, { taille: TAILLE_AFFICHE });
+        const image = `/api/venues/${id}/qr-public/image`;
+        cible.innerHTML = `<img width="${TAILLE_AFFICHE}" style="max-width:100%;height:auto" src="${image}" alt="QR public de la boutique">
+          <details><summary>Comparer avec et sans logo</summary><div>QR simple<br><img width="144" src="${image}?mode=simple" alt="QR simple"></div>
+          <div>QR avec logo (simple si le logo manque ou si le scan échoue)<br><img width="144" src="${image}?mode=logo" alt="Aperçu QR avec logo"></div></details>`;
       }
       conteneur.querySelector('#generer-qr')?.addEventListener('click', async (evenement) => {
         const bouton = evenement.currentTarget;
@@ -105,9 +108,11 @@ window.QR_PUBLIC = (() => {
         }
       });
 
-      conteneur.querySelector('#telecharger-qr')?.addEventListener('click', () => {
+      conteneur.querySelector('#telecharger-qr')?.addEventListener('click', async () => {
         // L'affiche téléchargée contient le QR + le nom de l'établissement : elle est prête à poser.
-        const svg = QR.svg(donnees.actif.url, { taille: 720 });
+        const response=await fetch(`/api/venues/${id}/qr-public/image`);
+        if(!response.ok){message('Impossible de télécharger le QR.','erreur');return;}
+        const svg=await response.text();
         const html = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="980" viewBox="0 0 760 980">
   <rect width="760" height="980" fill="#ffffff"/>
@@ -137,7 +142,7 @@ window.QR_PUBLIC = (() => {
           h1{font-size:26px;margin:0 0 6px}p{color:#4b5563;margin:0 0 18px}svg{max-width:80vw;height:auto}
           code{font-size:12px;color:#6b7280;word-break:break-all}</style>
           <h1>${echapper(nom)}</h1><p>Scannez pour voir le menu et commander</p>
-          ${QR.svg(donnees.actif.url, { taille: 600 })}<p><code>${echapper(donnees.actif.url)}</code></p>`);
+          <img style="max-width:80vw" src="/api/venues/${id}/qr-public/image" alt="QR public"><p><code>${echapper(donnees.actif.url)}</code></p>`);
         fenetre.document.close();
         fenetre.focus();
         setTimeout(() => fenetre.print(), 400);

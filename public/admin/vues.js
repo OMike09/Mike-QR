@@ -1103,6 +1103,10 @@ window.Vues = (() => {
 
       stock: peutStock ? `
         <form class="formulaire" id="formulaire-stock-global">
+          <fieldset><legend>Consignations</legend>
+            <label class="champ"><span>Validité des nouveaux codes (jours)</span><input type="number" name="consignment.expiry_days" required min="1" max="365" value="${Number(valeurs['consignment.expiry_days']) || 90}"></label>
+            <label><input type="checkbox" name="consignment.allow_partial" ${valeurs['consignment.allow_partial'] !== false ? 'checked' : ''}> Autoriser les retraits partiels avec code</label>
+          </fieldset>
           <p class="aide" style="margin:0">Les seuils sont utilisés comme réglages initiaux des <strong>nouveaux produits</strong>.
             Les seuils déjà personnalisés ne sont pas modifiés; couleur, taille et style s’appliquent à l’affichage public des quantités.</p>
           <label class="champ"><span>Couleur des quantités restantes visibles (défaut rouge)</span>
@@ -1170,8 +1174,8 @@ window.Vues = (() => {
               <input name="security.session_max_hours" type="number" min="1" max="1440" value="${echapper(valeurs['security.session_max_hours'])}"></label>
           </div>
           <div class="duo">
-            <label class="champ"><span>Tentatives avant verrouillage</span>
-              <input name="security.max_login_attempts" type="number" min="1" max="100" value="${echapper(valeurs['security.max_login_attempts'])}"></label>
+            <label class="champ"><span>Tentatives avant blocage</span>
+              <input type="number" value="3" readonly></label>
             <label class="champ"><span>Durée du verrouillage (minutes)</span>
               <input name="security.lock_minutes" type="number" min="1" max="1440" value="${echapper(valeurs['security.lock_minutes'])}"></label>
           </div>
@@ -1191,46 +1195,8 @@ window.Vues = (() => {
           ${peutStock ? `<button type="button" data-onglet="stock" class="${onglet === 'stock' ? 'actif' : ''}">Stocks</button>` : ''}
           ${donnees.securityVisible ? `<button type="button" data-onglet="securite" class="${onglet === 'securite' ? 'actif' : ''}">Sécurité</button>` : ''}
         </div>
-        <div id="panneau-parametres">${section[onglet] || section.apparence || section.client || section.general || section.dashboard || section.stock || section.securite}</div>
+        <div id="panneau-parametres">${section[onglet] || section.apparence || section.general || section.dashboard || section.stock || section.securite}</div>
       </div>`;
-
-    const formClient = document.getElementById('formulaire-interface-client');
-    if (formClient) {
-      const rng = document.getElementById('range-px-client');
-      const num = document.getElementById('num-px-client');
-      const lbl = document.getElementById('lbl-px-client');
-      const pv = document.getElementById('apercu-police-client');
-      const syncPx = (val) => {
-        const px = Math.max(16, Math.min(28, Math.round(Number(val) || 20)));
-        rng.value = String(px);
-        num.value = String(px);
-        lbl.textContent = `${px} px`;
-        pv.style.fontSize = `${px}px`;
-      };
-      rng.addEventListener('input', () => syncPx(rng.value));
-      num.addEventListener('input', () => syncPx(num.value));
-      formClient.addEventListener('submit', async (ev) => {
-        ev.preventDefault();
-        const btn = formClient.querySelector('button[type=submit]');
-        btn.disabled = true;
-        try {
-          const px = Math.max(16, Math.min(28, Math.round(Number(rng.value) || 20)));
-          await API.put('/api/admin/settings', { 'client.font_size_px': px });
-          message(document.getElementById('message-interface-client'), `Taille de police Client (${px} px) enregistrée durablement et appliquée à tous les menus QR !`, 'succes');
-        } catch (e) {
-          message(document.getElementById('message-interface-client'), e.message, 'erreur');
-        } finally { btn.disabled = false; }
-      });
-      document.getElementById('reset-police-client')?.addEventListener('click', async () => {
-        try {
-          await API.post('/api/admin/settings/client-font/reset', {});
-          syncPx(20);
-          message(document.getElementById('message-interface-client'), 'Police de l’Interface Client réinitialisée à la valeur par défaut (20 px).', 'succes');
-        } catch (e) {
-          message(document.getElementById('message-interface-client'), e.message, 'erreur');
-        }
-      });
-    }
 
     zone().querySelectorAll('[data-onglet]').forEach((bouton) => {
       bouton.addEventListener('click', () => { window.location.hash = `#/parametres/${bouton.dataset.onglet}`; });
@@ -1405,7 +1371,7 @@ window.Vues = (() => {
       'Apparence enregistrée.');
     brancher('formulaire-general', 'message-general', ['commerce.price_style', 'commerce.currency'], 'Réglages enregistrés.');
     brancher('formulaire-securite', 'message-securite',
-      ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
+      ['security.session_idle_minutes', 'security.session_max_hours', 'security.lock_minutes'],
       'Paramètres de sécurité enregistrés.');
 
     const formulaireDashboard = document.getElementById('formulaire-dashboard-global');
@@ -1448,6 +1414,8 @@ window.Vues = (() => {
       bouton.disabled = true;
       try {
         await API.put('/api/admin/settings', {
+          'consignment.expiry_days': Number(formulaireStock.elements.namedItem('consignment.expiry_days').value),
+          'consignment.allow_partial': formulaireStock.elements.namedItem('consignment.allow_partial').checked,
           'stock.low_threshold_default': faible,
           'stock.warning_threshold_default': critique,
           'stock.allow_custom_messages': formulaireStock.querySelector('input[name="stock.allow_custom_messages"]').checked,
@@ -1456,7 +1424,7 @@ window.Vues = (() => {
           'stock.quantity_size': formulaireStock.querySelector('select[name="stock.quantity_size"]').value,
           'stock.quantity_style': formulaireStock.querySelector('select[name="stock.quantity_style"]').value,
         });
-        message(zoneMessage, 'Réglages globaux de stock enregistrés. Les nouveaux produits utiliseront ces seuils.', 'succes');
+        message(zoneMessage, 'Réglages de stock et de consignation enregistrés.', 'succes');
       } catch (erreur) {
         message(zoneMessage, erreur.message, 'erreur');
       } finally { bouton.disabled = false; }
@@ -1596,7 +1564,7 @@ window.Vues = (() => {
     zone().innerHTML = `
       <div class="bloc">
         <div class="bloc-entete">
-          <h2>Demandes d’inscription</h2>
+          <h2>Demandes d’Inscription</h2>
           <div class="a-droite">
             <a class="bouton petit" href="/inscription" target="_blank" rel="noopener">Voir le formulaire public</a>
           </div>

@@ -98,9 +98,19 @@ window.CIRCUIT = (() => {
   }
 
   // ------------------------------------------------------------------ compteurs et badge
+  let dernierBadgeNatif = null;
+  function badgeNatif(n) {
+    if (n === dernierBadgeNatif) return;
+    dernierBadgeNatif = n;
+    try {
+      const action = n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.();
+      action?.catch(() => { if (dernierBadgeNatif === n) dernierBadgeNatif = null; });
+    } catch (_) { dernierBadgeNatif = null; }
+  }
   /** Dessine le compteur rouge dans le menu, quelle que soit la rubrique ouverte. */
   function dessinerBadge(valeur) {
-    const n = Number(valeur) || 0;
+    const n = Math.max(0, Math.trunc(Number(valeur) || 0));
+    badgeNatif(n);
     document.querySelectorAll('#menu a[data-cle="commandes"], #menu a[data-cle="circuit"]').forEach((lien) => {
       let puce = lien.querySelector('.puce-nombre');
       if (n <= 0) { puce?.remove(); return; }
@@ -134,11 +144,6 @@ window.CIRCUIT = (() => {
     if (!compteurs) return;
     etat.compteurs = { ...etat.compteurs, ...normaliserCompteurs(compteurs) };
     dessinerBadge(etat.compteurs.nouvelle);
-    if (window.PUSH_BADGE) {
-      const nonTraitees = (Number(etat.compteurs.nouvelle) || 0) + (Number(etat.compteurs.acceptee) || 0);
-      const nonLus = Number(window.MESSAGES_ESPACE?.nonLus?.() || 0);
-      window.PUSH_BADGE.appliquerBadgeLocal(nonTraitees + nonLus);
-    }
     emettre('compteurs', etat.compteurs);
   }
 

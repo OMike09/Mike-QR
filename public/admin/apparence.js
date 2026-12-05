@@ -93,16 +93,11 @@ window.VueApparence = (() => {
     const { couleurs, formes } = valeursCourantes();
     const p = paletteDe(couleurs, formes);
     if (choix === 'client') {
-      const taille = Number(formes.font_size_px) || (formes.taille_texte === 'tres_grande' ? 23 : (formes.taille_texte === 'grande' ? 20 : 18));
-      return `<article style="max-width:440px;background:${p.carte};color:${p.texte};border:${p.epaisseur} solid ${p.bord};border-radius:${p.rayonCarte};padding:16px;font-family:${p.police};font-size:${taille}px;line-height:1.35;overflow-wrap:anywhere">
-        <div style="font-size:.75em;opacity:.75;margin-bottom:4px">Aperçu Réel — Taille de Police : <strong>${taille} px</strong></div>
-        <strong style="font-size:1.3em;color:${p.titre};display:block;margin-bottom:6px">Menu de Démonstration</strong>
-        <p style="margin:0 0 4px"><strong>Poulet Braisé Maison</strong></p>
-        <p style="font-size:.88em;margin:0 0 10px">Accompagnement au choix (alloco, attiéké) et sauce maison.</p>
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
-          <strong style="color:${p.prix};font-size:1.05em">2 500 FCFA</strong>
-          <span style="display:inline-block;padding:8px 14px;border-radius:${p.rayon};background:${p.accent};color:${p.surAccent};font-weight:700">Ajouter au panier</span>
-        </div></article>`;
+      const taille = formes.taille_texte === 'grande' ? 20 : 18;
+      return `<article style="max-width:440px;background:${p.carte};color:${p.texte};border:${p.epaisseur} solid ${p.bord};border-radius:${p.rayonCarte};padding:16px;font-family:${p.police};font-size:${taille}px;overflow-wrap:anywhere">
+        <strong style="font-size:1.3em;color:${p.titre}">Menu de Démonstration</strong><p style="margin-bottom:4px"><strong>Poulet Braisé Maison</strong></p>
+        <p style="font-size:.9em;margin-top:0">Accompagnement au choix et sauce maison.</p><p style="color:${p.prix};font-weight:700">2 500 FCFA</p>
+        <span style="display:inline-block;padding:8px 12px;border-radius:${p.rayon};background:${p.accent};color:${p.surAccent}">Ajouter au panier</span></article>`;
     }
     const carteFond = `${p.carte}; border:${p.epaisseur} solid ${p.bord}; border-radius:${p.rayonCarte}; box-shadow:${p.ombre}`;
     const bouton = `background:${p.accent}; color:${p.surAccent}; border-radius:${p.rayon}; padding:6px 12px; font-weight:650; font-size:12px; display:inline-block`;
@@ -126,7 +121,7 @@ window.VueApparence = (() => {
             <div style="opacity:.85; padding:5px 7px">📣 Annonces</div>
           </div>
           <div style="flex:1; padding:12px">
-            <div style="color:${p.titre}; font-weight:700; font-size:15px; margin-bottom:2px">Tableau de bord</div>
+            <div style="color:${p.titre}; font-weight:700; font-size:15px; margin-bottom:2px">Tableau de Bord</div>
             <div style="color:${p.doux}; font-size:10px; margin-bottom:10px">Chiffres calculés à l’instant depuis la base.</div>
             <div style="display:flex; gap:8px; margin-bottom:10px">
               <div style="${carteFond}; padding:8px; flex:1">
@@ -409,6 +404,27 @@ window.VueApparence = (() => {
     rendre();
   }
 
+  async function monterTailleClient() {
+    const host = document.getElementById('taille-client');
+    if (!host) return;
+    try {
+      const {values} = await API.get('/api/admin/settings');
+      if (!host.isConnected) return;
+      host.innerHTML = `<h2>Lisibilité de l’Interface Client</h2><form><label class="champ">Taille du texte
+        <select name="taille"><option value="large">Grande (par défaut)</option><option value="extra_large">Très grande</option><option value="maximum">Maximale</option></select></label>
+        <button type="submit" class="bouton principal">Enregistrer la taille</button><p role="status"></p></form>`;
+      const form = host.querySelector('form'), status = form.querySelector('[role=status]');
+      form.elements.taille.value = values['brand.client_text_size'] || 'large';
+      form.onsubmit = async e => {
+        e.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
+        try { await API.put('/api/admin/settings', {'brand.client_text_size':form.elements.taille.value});
+          status.textContent='Taille enregistrée. Elle s’applique à la prochaine ouverture ou actualisation de la page client.'; }
+        catch (error) { status.textContent=error.message; }
+        finally { button.disabled=false; }
+      };
+    } catch (error) { host.textContent = error.message; }
+  }
+
   async function vue(interfaceInitiale) {
     choix = interfaceInitiale === 'client' ? 'client' : 'global';
     brouillon = { couleurs: {}, formes: {} };
@@ -420,7 +436,9 @@ window.VueApparence = (() => {
           ou pour toute l’application. Un marchand ne peut pas remplacer ce que vous imposez : ses écrans
           reprennent vos valeurs. Rien n’est appliqué avant votre confirmation.</p>
       </div>
+      ${choix === 'client' && window.Admin?.estAdministrateur() ? '<section class="bloc" id="taille-client"></section>' : ''}
       <div id="zone-apparence"></div>`;
+    void monterTailleClient();
     try {
       await recharger();
     } catch (erreur) {

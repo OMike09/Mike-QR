@@ -4,7 +4,7 @@
    Aucune ressource externe : tout est servi par le site (fonctionne hors CDN). */
 
 :root {
-  font-size: var(--taille-interface-client, 20px);
+  font-size: var(--taille-interface-client, 18px);
   --fond: #0b1120;
   --carte: #121c31;
   --carte-2: #17233d;
@@ -97,10 +97,10 @@ body.page-client {
 .produit .photo { width: 92px; height: 92px; border-radius: 12px; overflow: hidden; background: var(--carte-2); }
 .produit .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .produit .photo .sans-photo { width: 100%; height: 100%; display: grid; place-items: center; font-size: 1.6rem; color: var(--discret); }
-.produit .nom { overflow-wrap: anywhere; font-weight: 700; font-size: 1.03rem; line-height: 1.28; }
-.produit .desc { color: var(--discret); font-size: .86rem; line-height: 1.38; margin: 4px 0 0; overflow-wrap: anywhere; }
+.produit .nom { overflow-wrap: anywhere; font-weight: 700; font-size: 1rem; }
+.produit .desc { color: var(--discret); font-size: .84rem; margin: 3px 0 0; }
 .produit .pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
-.produit .prix { color: var(--prix); font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
+.produit .prix { color: var(--prix); font-weight: 800; font-size: 1.02rem; white-space: nowrap; }
 .etiquette { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700;
   background: rgba(239,68,68,.15); color: #ef4444; border: 1px solid rgba(239,68,68,.4); }
 
@@ -276,5 +276,18 @@ input#telephone:invalid:not(:placeholder-shown) { border-color: var(--danger, #B
   color: var(--accent-texte); background: var(--accent); font-weight: 700; text-decoration: none;
 }
 
-/* Casse de titres cohérente limitée aux commandes et à la navigation (pas aux textes longs). */
-button, .bouton, nav a { text-transform: capitalize; }
+/* La casse française est définie dans les libellés, sans transformation automatique. */
+
+/* Lisibilité des parcours publics, y compris panier et suivi. */
+html:has(.page-client) { --forme-taille: clamp(17px, 16px + .35vw, 20px) !important; }
+.produit .nom { font-size: 1.16rem; line-height: 1.22; }
+.produit .desc { font-size: .98rem; line-height: 1.45; }
+.produit .prix { font-size: 1.28rem; }
+.produit .compteur button { min-width: 44px; min-height: 44px; }
+.produit .compteur { flex-wrap: wrap; }
+.produit.indisponible { opacity: 1; }
+.stock-restant { font-size: max(.88rem, var(--stock-quantity-size, .88rem)); }
+.totaux .ligne-total.fort, .ligne-total.fort { font-size: 1.23rem; }
+@media(max-width: 360px){.produit{grid-template-columns:70px minmax(0,1fr)}.produit .photo{width:70px;height:70px}}
+html[data-client-text-size="extra_large"]:has(.page-client) {--forme-taille:clamp(18px,17px + .4vw,22px) !important}
+html[data-client-text-size="maximum"]:has(.page-client) {--forme-taille:clamp(20px,18px + .6vw,24px) !important}

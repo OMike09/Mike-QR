@@ -59,7 +59,7 @@ window.VUES_REGLAGES_SERVICE = (() => {
         <div class="entete-page">
           <div>
             <div class="fil">Réglages</div>
-            <h1>Service des commandes</h1>
+            <h1>Service des Commandes</h1>
             <p class="petit-texte">Ces réglages s’appliquent à <strong>${echapper(etat.etablissement.name || 'votre établissement')}</strong>
             uniquement. Les décisions du PDG restent au-dessus des vôtres.</p>
           </div>
@@ -89,7 +89,7 @@ window.VUES_REGLAGES_SERVICE = (() => {
           <h2>Par produit</h2>
           <p class="petit-texte">Un produit précis peut masquer son stock même si l’affichage est actif ici ;
           un produit dont le suivi est désactivé n’affiche aucun chiffre. Ces deux choix se font sur la fiche du produit,
-          dans <a href="#/produits">Mes produits</a>.</p>
+          dans <a href="#/produits">Mes Produits</a>.</p>
         </div>`;
 
       if (!donnees.peutRegler) return;
