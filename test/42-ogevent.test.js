@@ -7,7 +7,15 @@ test('OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et c
  const pool=await freshDatabase(),server=await startServer(pool);
  try{
   const log=async(name)=>{const id=await createUser(pool,{username:name,displayName:name,roles:['ogevent']});const c=client(server.base);A.equal((await c.post('/api/auth/login',{identifier:name,password:TEST_PASSWORD})).status,200);return {id,c};};
-  const {c}=await log('ogevent.organisateur'),other=await log('ogevent.autre');
+  const organizer=await log('ogevent.organisateur'),{c}=organizer,other=await log('ogevent.autre');
+  const pdg=client(server.base);await createUser(pool,{username:'pdg.ogevent',displayName:'PDG',admin:true});await pdg.post('/api/auth/login',{identifier:'pdg.ogevent',password:TEST_PASSWORD});
+  A.equal((await c.post('/api/ogevent/events',{})).body.code,'OGEVENT_ORGANIZATION_REQUIRED');
+  for(const account of [organizer,other]){
+    const created=await account.c.post('/api/ogevent/organization',{name:'Agence événements',manager:'Responsable OG',phone:'+2250701234567',location:'Abidjan',activity:'Réceptions privées'});
+    A.equal(created.status,201,JSON.stringify(created.body));A.equal(created.body.data.status,'pending');
+    A.equal((await account.c.post('/api/ogevent/events',{})).status,403);
+    A.equal((await pdg.post(`/api/admin/ogevent/organizations/${account.id}/approve`,{})).status,200);
+  }
   const make=async(session,mode)=>{const r=await session.post('/api/ogevent/events',{name:'Soirée VIP',kind:'soiree',startsAt:'2028-01-01T18:00:00Z',endsAt:'2028-01-02T00:00:00Z',location:'Abidjan',guests:100,meals:100,drinks:100,mode});A.equal(r.status,201,JSON.stringify(r.body));return '/api/ogevent/events/'+r.body.data.id;};
   const path=await make(c,'reentry'), otherPath=await make(other.c,'no_reentry');
   const service=async(kind,label)=>{const r=await c.post(path+'/services',{kind,label});A.equal(r.status,201);return r.body.data.id;};
@@ -40,8 +48,6 @@ test('OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et c
   A.equal((await c.post(path+`/participants/${p.id}/adjust`,{serviceId:meal,operation:'undo',reason:'Erreur de saisie'})).status,200);
   A.equal((await c.get(path)).body.data.distributions.find(x=>x.kind==='meal').served,0);
   await c.post(path+'/settings',{mode:'no_reentry'});A.equal((await action('exit')).status,200);A.equal((await action('entry')).status,409);
-  const pdgId=await createUser(pool,{username:'pdg.ogevent',displayName:'PDG',admin:true});A.ok(pdgId);
-  const pdg=client(server.base);await pdg.post('/api/auth/login',{identifier:'pdg.ogevent',password:TEST_PASSWORD});
   A.equal((await pdg.post('/api/admin/ogevent/accounts',{username:'ogevent.nouveau',name:'Nouvel Organisateur',role:'ogevent'})).status,201);
   A.equal((await pdg.get(path+'/history')).status,200);
   if(process.env.OGEVENT_BROWSER==='1'){
