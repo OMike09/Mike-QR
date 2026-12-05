@@ -21,7 +21,10 @@
     </div>
 
     <!-- Formulaire d'inscription -->
-    <section class="carte-publique large" id="bloc-inscription">
+    <section class="carte-publique large" id="choose-account"><h1>Inscrire mon Établissement</h1><button type="button" id="choose-ogevent" class="bouton">Compte OgEvent</button> <button type="button" id="choose-merchant" class="bouton secondaire">Compte Marchant</button></section>
+    <section class="carte-publique large" id="signup-ogevent" hidden><h2>Inscription OgEvent</h2><form id="ogevent-application">
+    <label class="champ">Identifiant<input name="username" maxlength="40" required></label><label class="champ">Nom de l’organisation<input name="name" maxlength="160" required></label><label class="champ">Nom du responsable<input name="manager" maxlength="120" required></label><label class="champ">Téléphone<input name="phone" type="tel" maxlength="30" required></label><label class="champ">Adresse ou localisation<input name="location" maxlength="240" required></label><label class="champ">Activités événementielles<textarea name="activity" maxlength="240" required></textarea></label><button class="bouton">Envoyer la demande</button><p role="status"></p></form></section>
+    <section class="carte-publique large" id="bloc-inscription" hidden>
       <h1>Créer mon établissement</h1>
       <p class="petit-texte">Remplissez cette fiche une fois. Votre compte sera examiné par un administrateur,
         puis vous pourrez vous connecter pour construire votre menu.</p>
@@ -140,5 +143,6 @@
   <script src="/espace/api.js"></script>
   <script src="/espace/ui.js"></script>
   <script src="/inscription/inscription.js"></script>
+  <script src="/inscription/ogevent.js" defer></script>
 </body>
 </html>

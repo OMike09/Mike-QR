@@ -40,13 +40,8 @@ const ROLES_GERES = {
 const STATUTS = ['pending', 'active', 'activated', 'suspended', 'blocked', 'archived'];
 
 /** Mot de passe provisoire : lisible à voix haute, sans caractère ambigu. */
-function motDePasseProvisoire(longueur = 14) {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  const tirer = () => alphabet[crypto.randomInt(0, alphabet.length)];
-  const corps = Array.from({ length: longueur - 4 }, tirer).join('');
-  // Deux symboles autorisés + deux chiffres garantis : le mot de passe passe la politique de la
-  // plateforme (majuscule, minuscule, chiffre, symbole) sans jamais dépendre du hasard seul.
-  return `${corps}${crypto.randomInt(2, 9)}${crypto.randomInt(2, 9)}@!`;
+function motDePasseProvisoire() {
+  return String(crypto.randomInt(0,1000000)).padStart(6,'0');
 }
 
 function createAccountsService({ pool, audit }) {

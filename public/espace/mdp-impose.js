@@ -16,15 +16,7 @@ window.MDP_IMPOSE = (() => {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** Règles annoncées AVANT la saisie : deviner après coup est la première cause d'abandon. */
-  const REGLES = [
-    // La longueur annoncée est CELLE DU SERVEUR (MIN_LENGTH = 12). Annoncer 10 puis se faire
-    // refuser à 11 est exactement ce que l'utilisateur ne pardonne pas.
-    ['longueur', 'Au moins 12 caractères', (v) => v.length >= 12],
-    ['minuscule', 'Une lettre minuscule', (v) => /[a-z]/.test(v)],
-    ['majuscule', 'Une lettre majuscule', (v) => /[A-Z]/.test(v)],
-    ['chiffre', 'Un chiffre', (v) => /\d/.test(v)],
-    ['special', 'Un caractère spécial (! ? @ # …)', (v) => /[^A-Za-z0-9]/.test(v)],
-  ];
+  const REGLES = [['six', 'Exactement 6 chiffres', (v) => /^[0-9]{6}$/.test(v)]];
 
   function force(valeur) {
     return REGLES.filter(([, , test]) => test(valeur)).length;

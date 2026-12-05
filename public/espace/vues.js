@@ -735,7 +735,7 @@ window.VUES = (() => {
       </div>
       <div class="carte">
         <h2>Changer mon mot de passe</h2>
-        <p class="petit-texte">12 caractères minimum, avec au moins trois types de caractères. Vos autres sessions seront fermées.</p>
+        <p class="petit-texte">6 chiffres exactement, avec au moins trois types de caractères. Vos autres sessions seront fermées.</p>
         <form id="form-mdp" novalidate>
           <div class="champ"><label for="mdp-actuel">Mot de passe actuel</label>
             <div class="champ-mot-de-passe"><input id="mdp-actuel" type="password" autocomplete="current-password">

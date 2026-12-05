@@ -10,11 +10,11 @@ const sha256 = (value) => crypto.createHash('sha256').update(String(value)).dige
 function createSessionService({ pool, config }) {
   const COOKIE = 'md_session';
 
-  async function create(userId, { venueId = null, userAgent = '', ip = '' } = {}) {
+  async function create(userId, { venueId = null, userAgent = '', ip = '' } = {}, db = pool) {
     const token = crypto.randomBytes(32).toString('base64url');
     const idleMinutes = config.sessionIdleMinutes;
     const maxHours = config.sessionMaxHours;
-    const { rows } = await pool.query(
+    const { rows } = await db.query(
       `INSERT INTO sessions (user_id, venue_id, token_hash, user_agent, ip_hash, idle_expires_at, absolute_expires_at)
        VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' minutes')::interval, now() + ($7 || ' hours')::interval)
        RETURNING id, created_at, idle_expires_at, absolute_expires_at`,

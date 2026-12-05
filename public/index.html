@@ -69,6 +69,7 @@
         </a>
       </div>
     </form>
+    <details id="ogevent-initial"><summary>Première connexion OgEvent</summary><form id="ogevent-initial-form"><label>Identifiant<input name="identifier" autocomplete="username" required></label><label>Code initial à 6 chiffres<input name="code" type="password" inputmode="numeric" maxlength="6" required></label><button type="button" id="ogevent-show-code">Afficher</button><button type="submit">Accéder à OgEvent</button><p role="status"></p></form></details>
   </section>
 
   <button type="button" class="principal" id="installer" hidden
@@ -93,6 +94,7 @@
 
 <script src="/pwa-install.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/ogevent/initial.js?v=74" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
 </body>

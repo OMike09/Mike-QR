@@ -95,7 +95,7 @@ window.Comptes = (() => {
         if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(data.username))throw Error('Identifiant : 3 à 40 caractères, lettres, chiffres, points, tirets ou tirets bas.');
         const {code}=await API.post('/api/admin/ogevent/accounts',data);if(!code)throw Error('Aucun code reçu. Vérifiez le compte dans la liste avant de réessayer.');
         const label=document.createElement('label');label.textContent='Code initial (valable 30 minutes)';const input=document.createElement('input');input.readOnly=true;input.value=code;input.setAttribute('aria-label','Code initial');input.onclick=()=>input.select();label.append(input);
-        const reset=document.createElement('a');reset.href='/reinitialiser/';reset.textContent='Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}
+        const reset=document.createElement('a');reset.href=data.role==='ogevent'?'/?ogevent=initial':'/reinitialiser/';reset.textContent=data.role==='ogevent'?'Ouvrir Première connexion OgEvent':'Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}
       catch(error){status.textContent=error.message;}finally{b.disabled=false;}
     });
     conteneur.querySelector('#compte-recherche').addEventListener('change', (evenement) => {
@@ -141,7 +141,8 @@ window.Comptes = (() => {
               · ${echapper(compte.username || '—')}</p></div>
           <button type="button" class="secondaire" data-retour>← Retour</button>
         </div>
-        ${org?`<section class="bloc"><h3>Structure OgEvent : ${echapper(org.name)}</h3><p>${echapper(org.manager)} · ${echapper(org.phone)} · ${echapper(org.location)}</p><p>${echapper(org.activity)}</p><p>Validation : ${org.status==='approved'?'Validée':'En attente'}</p>${org.status==='pending'?'<button type="button" id="approve-ogorg">Valider la Structure OgEvent</button>':''}</section>`:''}
+        ${estAdministrateur()&&compte.roles?.includes('ogevent')?`<section class="bloc"><h3>Agents OgEvent</h3><form id="og-quota"><label class="champ">Plafond autorisé<input name="maximum" type="number" min="0" max="10000" required disabled></label><button disabled>Enregistrer le plafond</button><p role="status"></p></form><button type="button" id="og-renew">Renouveler le code initial</button><p id="og-renew-status" role="status"></p></section>`:''}
+        ${org?`<section class="bloc"><h3>Structure OgEvent : ${echapper(org.name)}</h3><p>${echapper(org.manager)} · ${echapper(org.phone)} · ${echapper(org.location)}</p><p>${echapper(org.activity)}</p><p>Validation : ${org.status==='approved'?'Validée':org.status==='refused'?'Refusée':'En attente'}</p>${org.status==='pending'?'<button type="button" id="approve-ogorg">Valider la Structure OgEvent</button> <button type="button" id="refuse-ogorg">Refuser</button><p role="status" id="ogorg-result"></p>':''}</section>`:''}
         ${protege ? '<p class="etat actif">Compte principal protégé : il ne peut être ni suspendu, ni privé de ses droits, ni réinitialisé par un tiers.</p>' : ''}
         <div class="grille-deux">
           <label class="champ"><span>Nom affiché</span>
@@ -236,7 +237,15 @@ window.Comptes = (() => {
       }
     });
 
-    conteneur.querySelector('#approve-ogorg')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{await API.post(`/api/admin/ogevent/organizations/${id}/approve`,{});await fiche(id);}catch(error){message(zoneMessage,error.message,'erreur');b.disabled=false;}});
+    const quotaForm=conteneur.querySelector('#og-quota');
+    if(quotaForm){const limit=`/api/admin/ogevent/accounts/${id}/agent-limit`,field=quotaForm.elements.maximum,button=quotaForm.querySelector('button'),status=quotaForm.querySelector('[role=status]');
+      const show=q=>{field.value=q.maximum;status.textContent=`${q.used} agent(s) affecté(s) sur ${q.maximum}.`;};
+      API.get(limit).then(q=>{show(q);field.disabled=false;button.disabled=false;}).catch(e=>{status.textContent=e.message;});
+      quotaForm.onsubmit=async e=>{e.preventDefault();button.disabled=true;try{show(await API.post(limit,{maximum:Number(field.value)}));}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
+      conteneur.querySelector('#og-renew').onclick=async e=>{const b=e.currentTarget,out=conteneur.querySelector('#og-renew-status');if(!confirm('Renouveler le code initial et fermer les sessions actuelles ?'))return;b.disabled=true;try{const x=await API.post(`/api/admin/ogevent/accounts/${id}/initial-code`,{});out.textContent=`Code initial (30 minutes) : ${x.code}`;}catch(error){out.textContent=error.message;}finally{b.disabled=false;}};
+    }
+    conteneur.querySelector('#approve-ogorg')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{const result=await API.post(`/api/admin/ogevent/organizations/${id}/approve`,{});if(result.code){conteneur.querySelector('#ogorg-result').textContent=`Code initial (30 minutes) : ${result.code}`;conteneur.querySelector('#refuse-ogorg').disabled=true;}else await fiche(id);}catch(error){conteneur.querySelector('#ogorg-result').textContent=error.message;b.disabled=false;}});
+    conteneur.querySelector('#refuse-ogorg')?.addEventListener('click',async()=>{const reason=prompt('Motif du refus (5 caractères minimum)');if(!reason)return;try{await API.post(`/api/admin/ogevent/organizations/${id}/refuse`,{reason});await fiche(id);}catch(error){conteneur.querySelector('#ogorg-result').textContent=error.message;}});
     conteneur.querySelector('#reinitialiser')?.addEventListener('click', async () => {
       const decision = await confirmer({
         titre: 'Réinitialiser l’accès',

@@ -39,6 +39,7 @@ window.Vues = (() => {
   // ================================================================ TABLEAU DE BORD
   async function tableauDeBord() {
     const donnees = await API.get('/api/admin/dashboard?days=7');
+    const demandesOg=Admin.etat.isAdmin?await API.get('/api/admin/ogevent/applications').catch(()=>null):null;
     const d = donnees;
     const carte = (libelle, valeur, detail, lien, classe = '') => `
       <a class="indicateur ${classe}" href="${lien}">
@@ -48,7 +49,7 @@ window.Vues = (() => {
         <div class="detail">${echapper(detail)}</div>
       </a>`;
 
-    zone().innerHTML = `
+    zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OgEvent</h2><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Chaque indicateur ouvre la liste correspondante.</p>
 
       <div class="grille-indicateurs">
@@ -228,8 +229,8 @@ window.Vues = (() => {
           <label class="champ"><span>Ville</span><input name="city" maxlength="60" value="Abidjan"></label>
         </div>
         <label class="champ"><span>Mot de passe initial *</span>
-          <input name="password" type="password" required minlength="12" autocomplete="new-password">
-          <small>12 caractères minimum, avec au moins trois types de caractères. Le marchand devra le changer à sa première connexion.</small></label>
+          <input name="password" type="password" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="new-password">
+          <small>6 chiffres exactement, avec au moins trois types de caractères. Le marchand devra le changer à sa première connexion.</small></label>
         <p class="message" id="message-nouveau" role="alert"></p>
         <div class="modale-actions">
           <button type="button" class="secondaire" data-fermer>Annuler</button>
@@ -564,7 +565,7 @@ window.Vues = (() => {
         </div>
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
         ${creation ? champMotDePasse({ id: 'mot-de-passe-gestionnaire', label: 'Mot de passe initial',
-          aide: '12 caractères minimum, avec majuscule, minuscule et chiffre. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
+          aide: '6 chiffres exactement, avec majuscule, minuscule et chiffre. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
         ${creation ? `<label class="champ"><span>Statut du compte</span>
           <select name="status"><option value="active">Actif</option><option value="pending">En attente</option><option value="suspended">Suspendu</option></select></label>` : ''}
         <p class="message" id="message-formulaire" role="alert"></p>
@@ -583,7 +584,7 @@ window.Vues = (() => {
       effacerMessage(zoneMessage);
       if (!valeurs.firstName?.trim() || !valeurs.lastName?.trim()) { message(zoneMessage, 'Nom et prénom sont obligatoires.'); return; }
       if (creation && !valeurs.username && !valeurs.email) { message(zoneMessage, 'Indiquez un identifiant de connexion ou un e-mail.'); return; }
-      if (creation && (valeurs.password || '').length < 12) { message(zoneMessage, 'Le mot de passe doit faire au moins 12 caractères.'); return; }
+      if (creation && !/^[0-9]{6}$/.test(valeurs.password || '')) { message(zoneMessage, 'Le mot de passe doit faire exactement 6 chiffres.'); return; }
       const bouton = formulaire.querySelector('button[type=submit]');
       bouton.disabled = true;
       try {
@@ -1463,7 +1464,7 @@ window.Vues = (() => {
         <div class="bloc-entete"><h2>Changer mon mot de passe</h2></div>
         <form class="formulaire" id="formulaire-mdp">
           ${champMotDePasse({ id: 'mdp-actuel', label: 'Mot de passe actuel', autocomplete: 'current-password' })}
-          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '12 caractères minimum, avec au moins trois types de caractères. Vous restez connecté.' })}
+          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '6 chiffres exactement, avec au moins trois types de caractères. Vous restez connecté.' })}
           ${champMotDePasse({ id: 'mdp-confirmation', label: 'Confirmer le nouveau mot de passe' })}
           <p class="message" id="message-mdp" role="status"></p>
           <div><button type="submit" class="principal">Enregistrer mon mot de passe</button></div>
@@ -1502,7 +1503,7 @@ window.Vues = (() => {
       const confirmation = document.getElementById('mdp-confirmation').value;
       if (!actuel || !nouveau) { message(zoneMessage, 'Renseignez les deux premiers champs.'); return; }
       if (nouveau !== confirmation) { message(zoneMessage, 'La confirmation ne correspond pas au nouveau mot de passe.'); return; }
-      if (nouveau.length < 12) { message(zoneMessage, 'Le nouveau mot de passe doit faire au moins 12 caractères.'); return; }
+      if (!/^[0-9]{6}$/.test(nouveau)) { message(zoneMessage, 'Le nouveau mot de passe doit faire exactement 6 chiffres.'); return; }
       const bouton = evenement.currentTarget.querySelector('button[type=submit]');
       bouton.disabled = true;
       try {

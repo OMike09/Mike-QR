@@ -36,14 +36,14 @@
         <p class="petit-texte">Votre lien est valable 30 minutes et ne peut servir qu’une fois.</p>
         <div class="champ"><label for="mdp">Nouveau mot de passe</label>
           <div class="champ-mot-de-passe">
-            <input id="mdp" type="password" required autocomplete="new-password">
+            <input id="mdp" type="password" required inputmode="numeric" maxlength="6" autocomplete="new-password">
             <button type="button" class="voir-mdp" data-voir="mdp">Afficher</button>
           </div>
           <span class="aide">12 caractères au minimum, avec au moins trois types de caractères.</span>
           <div class="petit-texte" id="force-mdp" aria-live="polite"></div></div>
         <div class="champ"><label for="mdp2">Confirmer le mot de passe</label>
           <div class="champ-mot-de-passe">
-            <input id="mdp2" type="password" required autocomplete="new-password">
+            <input id="mdp2" type="password" required inputmode="numeric" maxlength="6" autocomplete="new-password">
             <button type="button" class="voir-mdp" data-voir="mdp2">Afficher</button>
           </div></div>
         <div class="erreur-champ" id="erreur" hidden></div>
@@ -81,10 +81,7 @@
 
       $('mdp').addEventListener('input', (evenement) => {
         const valeur = evenement.target.value;
-        const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(valeur)).length;
-        $('force-mdp').textContent = !valeur ? ''
-          : valeur.length < 12 ? `Encore ${12 - valeur.length} caractère(s) minimum.`
-            : classes < 3 ? 'Ajoutez majuscules, chiffres ou symboles (trois types de caractères).' : 'Mot de passe conforme.';
+        $('force-mdp').textContent=!valeur?'':/^[0-9]{6}$/.test(valeur)?'Mot de passe conforme.':'Saisissez exactement 6 chiffres.';
       });
 
       $('code-acces').value = jeton;
