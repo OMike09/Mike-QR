@@ -1,0 +1,67 @@
+'use strict';
+const webpush=require('web-push');
+const {loadUserAccess}=require('../permissions/service');
+const {createVenueService}=require('../venues/service');
+const {createMaintenanceService}=require('../admin/maintenance');
+const {badRequest,unauthorized,forbidden,conflict}=require('../../http/http');
+const {withTransaction}=require('../../db/pool');
+const exact=new Set(['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com','wns2-par02p.notify.windows.com']);
+function endpointValide(value){
+ try{const u=new URL(value);return typeof value==='string'&&value.length<=2048&&u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&!u.hash&&u.pathname.length>1&&
+   (exact.has(u.hostname)||u.hostname.endsWith('.push.apple.com')||u.hostname.endsWith('.notify.windows.com'));}catch{return false;}
+}
+function cle(value,size){return typeof value==='string'&&/^[A-Za-z0-9_-]+$/.test(value)&&Buffer.from(value,'base64url').length===size;}
+function configPush(env=process.env){
+ const subject=env.WEB_PUSH_SUBJECT,publicKey=env.WEB_PUSH_PUBLIC_KEY,privateKey=env.WEB_PUSH_PRIVATE_KEY;
+ if(!subject&&!publicKey&&!privateKey)return null;
+ if(!/^mailto:[^\s@]+@[^\s@]+$|^https:\/\//.test(subject||'')||!cle(publicKey,65)||!cle(privateKey,32))throw Error('Configuration WEB_PUSH incomplète ou invalide.');
+ return {subject,publicKey,privateKey};
+}
+function registerOrderPush(app,pool,venues,config=configPush()){
+ const actor=c=>{if(!c.auth)throw unauthorized();c.res.setHeader('Cache-Control','no-store');return c.auth.access;};
+ app.get('/api/order-push/config',async c=>{actor(c);const active=config ? (await pool.query('SELECT venue_id FROM order_push_subscriptions WHERE session_id=$1 LIMIT 1',[c.auth.session.id])).rows[0] : null;return {data:{publicKey:config?.publicKey||null,venueId:active?.venue_id||null}};});
+ app.post('/api/venues/:venueId/order-push',async c=>{
+   const a=actor(c);if(!config)throw conflict('Notifications système non configurées.');
+   const venue=await venues.getVenueOr404(a,c.params.venueId,'orders.view');if(!a.can('orders.view'))throw forbidden('Accès aux commandes requis.');
+   const {endpoint,keys}=c.body||{};
+   if(!endpointValide(endpoint)||!cle(keys?.p256dh,65)||!cle(keys?.auth,16)||Buffer.from(keys.p256dh,'base64url')[0]!==4)throw badRequest('Abonnement Web Push invalide.');
+   await withTransaction(pool,async db=>{
+     const sessionId=c.auth.session.id;
+     const {rowCount}=await db.query('SELECT id FROM sessions WHERE id=$1 AND revoked_at IS NULL FOR UPDATE',[sessionId]);if(!rowCount)throw unauthorized();
+     const {rows:[row]}=await db.query(`INSERT INTO order_push_subscriptions(endpoint,session_id,venue_id,keys) VALUES($1,$2,$3,$4)
+       ON CONFLICT(endpoint) DO UPDATE SET session_id=EXCLUDED.session_id,venue_id=EXCLUDED.venue_id,keys=EXCLUDED.keys,last_count=NULL,last_order_id=NULL,last_order_at=NULL,checked_at='-infinity'
+       WHERE order_push_subscriptions.session_id=EXCLUDED.session_id OR NOT EXISTS(SELECT 1 FROM sessions s WHERE s.id=order_push_subscriptions.session_id AND s.revoked_at IS NULL AND s.idle_expires_at>now() AND s.absolute_expires_at>now()) RETURNING endpoint`,[endpoint,sessionId,venue.id,{p256dh:keys.p256dh,auth:keys.auth}]);
+     if(!row)throw conflict('Abonnement déjà actif dans une autre session.');
+     await db.query(`DELETE FROM order_push_subscriptions WHERE session_id=$1 AND endpoint<>$2`,[sessionId,endpoint]);
+   });return {data:{enabled:true}};
+ });
+ app.delete('/api/order-push',async c=>{actor(c);await pool.query('DELETE FROM order_push_subscriptions WHERE session_id=$1',[c.auth.session.id]);return {data:{enabled:false}};});
+}
+function démarrerPush(pool,config=configPush(),send=(subscription,payload,opts)=>webpush.sendNotification(subscription,payload,opts)){
+ if(!config)return ()=>{};
+ const venues=createVenueService({pool}),maintenance=createMaintenanceService({pool});
+ let busy=false,stopped=false;
+ async function tick(){if(busy||stopped)return;busy=true;
+   try{
+     await pool.query(`DELETE FROM order_push_subscriptions p USING sessions s WHERE s.id=p.session_id AND (s.revoked_at IS NOT NULL OR s.idle_expires_at<=now() OR s.absolute_expires_at<=now())`);
+     const {rows}=await pool.query(`WITH due AS (SELECT endpoint FROM order_push_subscriptions WHERE checked_at<now()-interval '12 seconds' ORDER BY checked_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+       UPDATE order_push_subscriptions p SET checked_at=now() FROM due WHERE p.endpoint=due.endpoint RETURNING p.*`);
+     await Promise.allSettled(rows.map(async p=>{
+       const params=[p.endpoint,p.session_id,p.venue_id];const remove=()=>pool.query('DELETE FROM order_push_subscriptions WHERE endpoint=$1 AND session_id=$2 AND venue_id=$3',params);
+       const {rows:[s]}=await pool.query(`SELECT s.user_id FROM sessions s JOIN order_push_subscriptions p ON p.session_id=s.id WHERE p.endpoint=$1 AND s.id=$2 AND p.venue_id=$3 AND s.revoked_at IS NULL AND s.idle_expires_at>now() AND s.absolute_expires_at>now()`,params);
+       if(!s||!endpointValide(p.endpoint))return;
+       const a=await loadUserAccess(pool,s.user_id);
+       if(!a||!['active','activated'].includes(a.status)||a.mustChangePassword||!a.can('orders.view'))return remove();
+       try{await venues.getVenueOr404(a,p.venue_id,'orders.view');}catch(e){if([403,404].includes(e.status))return remove();throw e;}
+       const blocked=!a.can('maintenance.manage')&&await maintenance.pourRequete({userId:a.userId,roles:a.roles,venueId:p.venue_id,blockingOnly:true});
+       const {rows:[q]}=blocked?{rows:[{count:0,latest:null,latest_at:null}]}:await pool.query(`SELECT (SELECT count(*)::int FROM orders WHERE venue_id=$1 AND status='pending') AS count,(SELECT id FROM orders WHERE venue_id=$1 AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1) AS latest,(SELECT max(created_at) FROM orders WHERE venue_id=$1 AND status='pending') AS latest_at`,[p.venue_id]);
+       if(p.last_count===q.count&&p.last_order_id===q.latest)return;
+       try{await send({endpoint:p.endpoint,keys:p.keys},JSON.stringify({count:q.count,newOrder:!!q.latest_at&&(!p.last_order_at||q.latest_at>p.last_order_at)}),{vapidDetails:config,TTL:60,topic:'mikedigital-orders',timeout:5000});}
+       catch(e){if([404,410].includes(e.statusCode))return remove();return;}
+       await pool.query('UPDATE order_push_subscriptions SET last_count=$4,last_order_id=$5,last_order_at=GREATEST(last_order_at,$6::timestamptz) WHERE endpoint=$1 AND session_id=$2 AND venue_id=$3',[...params,q.count,q.latest,q.latest_at]);
+     }));
+   }catch(e){if(!stopped)console.error('[order-push]',e.code||'worker_error');}finally{busy=false;}
+ }
+ const timer=setInterval(tick,5000);timer.unref?.();const stop=()=>{stopped=true;clearInterval(timer);};stop.tick=tick;return stop;
+}
+module.exports={endpointValide,configPush,registerOrderPush,démarrerPush};

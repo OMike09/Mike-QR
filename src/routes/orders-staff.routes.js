@@ -30,6 +30,11 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
   const commandeId = async (venueId, valeur) => {
     const texte = String(valeur || '');
     if (/^[0-9a-f-]{36}$/i.test(texte)) return texte;
+    if (/^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{8}$/i.test(texte)) {
+      const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id=$1 AND reference=$2', [venueId, texte.toUpperCase()]);
+      if (!rows.length) throw notFound('Commande introuvable dans cet établissement.', 'ORDER_NOT_FOUND');
+      return rows[0].id;
+    }
     const trouve = texte.match(/^(?:CMD-)?(\d{1,9})$/i);
     if (!trouve) throw badRequest('Identifiant de commande invalide.', 'ORDER_ID');
     const { rows } = await app.pool.query(
@@ -327,6 +332,12 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
     const venue = await venueFor(context, 'venue.manage_staff');
     return { data: await staff.changerStatut(context.auth.access, venue.id, context.params.memberId, {
       statut: context.body?.statut, motif: context.body?.motif }) };
+  });
+
+  app.post('/api/venues/:venueId/staff/:memberId/code-acces', async context => {
+    const venue=await venueFor(context,'venue.manage_staff');
+    context.res.setHeader('Cache-Control','no-store');
+    return {data:await staff.emettreCodeAcces(context.auth.access,venue.id,context.params.memberId)};
   });
 
   app.post('/api/venues/:venueId/staff/:memberId/reinitialiser', async (context) => {

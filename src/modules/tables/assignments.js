@@ -32,7 +32,7 @@ function createTableAssignmentService({ pool }) {
     return rows;
   }
 
-  async function assigner(venueId, tableId, userId, { actorId, actorLabel = '', note = '' } = {}) {
+  async function assigner(venueId, tableId, userId, { actorId, actorLabel = '', note = '', shared = false } = {}) {
     if (!userId) throw badRequest('Choisissez un serveur ou une serveuse.', 'TABLE_ASSIGNMENT_USER');
     return withTransaction(pool, async (client) => {
       const { rows: tables } = await client.query(
@@ -47,10 +47,15 @@ function createTableAssignmentService({ pool }) {
       if (!users.length) throw notFound('Ce compte n’est pas un serveur actif de cet établissement.', 'ASSIGNEE_NOT_FOUND');
       const { rows: current } = await client.query(
         `SELECT id,user_id FROM table_assignments WHERE service_point_id=$1 AND ended_at IS NULL FOR UPDATE`, [tableId]);
-      if (current[0] && String(current[0].user_id) === String(userId)) {
-        return (await historique(venueId, tableId))[0] || current[0];
+      const same = current.find(a => a.user_id === userId);
+      if (!shared && current.length) await client.query(
+        'UPDATE table_assignments SET ended_at=now() WHERE service_point_id=$1 AND ended_at IS NULL AND user_id<>$2', [tableId,userId]);
+      if (same) {
+        if (!shared && current.length>1) await client.query(
+          `INSERT INTO audit_log (venue_id,actor_id,actor_label,action,entity_type,entity_id,target_user_id,summary)
+           VALUES ($1,$2,$3,'table.assignment_exclusive','service_point',$4,$5,'Attribution partagée remplacée par une attribution exclusive.')`,[venueId,actorId||null,actorLabel,tableId,userId]);
+        return same;
       }
-      if (current[0]) await client.query('UPDATE table_assignments SET ended_at=now() WHERE id=$1', [current[0].id]);
       const { rows } = await client.query(
         `INSERT INTO table_assignments (venue_id,service_point_id,user_id,assigned_by,note)
          VALUES ($1,$2,$3,$4,$5) RETURNING id,venue_id,service_point_id,user_id,assigned_by,started_at,ended_at,note`,

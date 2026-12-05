@@ -44,7 +44,7 @@ function createAuthService({ pool, sessions, config }) {
        WHERE created_at > now() - ($3 || ' minutes')::interval`,
       [String(identifier || ''), ip ? sha256(ip) : '', config.loginWindowMinutes]);
     const row = rows[0] || {};
-    return Number(row.par_identifiant) >= config.loginMaxAttempts || Number(row.par_adresse) >= config.loginMaxAttemptsPerIp;
+    return Number(row.par_identifiant) >= 12 || Number(row.par_adresse) >= config.loginMaxAttemptsPerIp;
   }
 
   /**
@@ -70,15 +70,16 @@ function createAuthService({ pool, sessions, config }) {
   async function login({ identifier, password, ip, userAgent, venueId = null }) {
     const started = Date.now();
     if (!identifier || !password) throw badRequest('Identifiant et mot de passe obligatoires.');
-    if (await isRateLimited(identifier, ip)) {
-      throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.', 'RATE_LIMITED');
-    }
     // On ne garde que les caractères réellement écrits (lettres, chiffres, ponctuation courante) :
     // un caractère de contrôle ou un octet nul venu d'un copier-coller ne doit pas produire une
     // requête refusée par PostgreSQL (« erreur interne » incompréhensible pour la personne).
     // (Deux caractères peuvent aussi venir d'un clavier : à l'écran ils sont invisibles, mais ils
     // font échouer la requête. Ils sont retirés comme les autres caractères de contrôle.)
     const identifiant = String(identifier).replace(/[\u0000-\u001F\u007F]|[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '').slice(0, 160);
+    if (identifiant !== String(identifier).slice(0, 160)) throw badRequest("Identifiant invalide.", "INVALID_INPUT");
+    if (await isRateLimited(identifiant, ip)) {
+      throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.', 'RATE_LIMITED');
+    }
     const user = await findByIdentifier(identifiant);
     // Coût constant proche même si l'utilisateur n'existe pas (protection contre l'analyse de temps).
     let ok = user ? await verifyPassword(password, user.password_hash) : await verifyPassword(password, '$2a$12$' + 'x'.repeat(53));
@@ -94,7 +95,7 @@ function createAuthService({ pool, sessions, config }) {
         pending: 'Votre compte est en attente de validation. Vous recevrez l’autorisation dès qu’un administrateur l’aura validé.',
         refused: 'Votre inscription a été refusée.',
         suspended: 'Votre compte est suspendu. Contactez l’administrateur de la plateforme.',
-        blocked: 'Votre compte est bloqué. Contactez l’administrateur de la plateforme.',
+        blocked: user.status_reason === 'login_failures' ? 'Votre compte est bloqué après 3 tentatives incorrectes. Contactez votre responsable pour réinitialiser vos accès.' : 'Votre compte est bloqué. Contactez l’administrateur de la plateforme.',
         archived: 'Ce compte n’existe plus. Contactez l’administrateur de la plateforme.',
         // Statut introduit avec l'inscription autonome : l'administration a demandé une
         // correction, le motif est transmis pour que le marchand sache EXACTEMENT quoi corriger.
@@ -107,41 +108,16 @@ function createAuthService({ pool, sessions, config }) {
     if (!user || !ok) {
       await recordAttempt(identifiant, false, user ? 'bad_password' : 'unknown_user', ip, userAgent);
       if (user) {
-        const { rows } = await pool.query(
-          `UPDATE users SET failed_login_count = failed_login_count + 1,
-                  locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN now() + ($3 || ' minutes')::interval ELSE locked_until END
-            WHERE id = $1 RETURNING failed_login_count, locked_until`, [user.id, config.loginMaxAttempts, config.accountLockMinutes]);
-        if (rows[0]?.locked_until) {
-          console.warn('[auth] compte verrouillé jusqu’à', rows[0].locked_until, 'pour', user.id);
-        }
+        await pool.query(`UPDATE users SET failed_login_count=LEAST(failed_login_count+1,3),
+          status=CASE WHEN failed_login_count>=2 THEN 'blocked' ELSE status END,
+          status_reason=CASE WHEN failed_login_count>=2 THEN 'login_failures' ELSE status_reason END,
+          locked_until=NULL WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated') AND password_hash IS NOT DISTINCT FROM $2`, [user.id,user.password_hash]);
       }
-      // Le détail est volontairement sobre mais utile : une personne qui se trompe de mot de passe
-      // doit savoir combien d'essais il lui reste, et être prévenue d'un verrouillage.
-      const verrou = user ? (await pool.query(
-        'SELECT failed_login_count, locked_until FROM users WHERE id = $1', [user.id])).rows[0] : null;
-      if (verrou?.locked_until && new Date(verrou.locked_until) > new Date()) {
-        const minutes = Math.max(1, Math.ceil((new Date(verrou.locked_until) - Date.now()) / 60000));
-        throw tooMany(`Trop d’essais sur ce compte : il est verrouillé ${minutes} minute(s). `
-          + 'Attendez la fin du verrouillage, puis réessayez avec le bon mot de passe.', 'ACCOUNT_LOCKED');
-      }
-      // Le message reste STRICTEMENT identique, que le compte existe ou non : c'est une règle de
-      // sécurité (test 02.2), sinon l'écran devient un annuaire de comptes. Le nombre d'essais
-      // restants est donc seulement dans `details`, que l'interface affiche séparément.
-      const erreur = unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
-      if (user) {
-        erreur.details = { essais_restants: Math.max(0, config.loginMaxAttempts - Number(verrou?.failed_login_count || 0)) };
-      }
-      throw erreur;
+      throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
     }
-    if (user.status !== 'active' && user.status !== 'activated') {
-      await recordAttempt(identifiant, false, `status_${user.status}`, ip, userAgent);
-      throw forbidden('Ce compte n’est pas actif. Contactez l’administrateur.', 'ACCOUNT_INACTIVE');
-    }
-    if (user.locked_until && new Date(user.locked_until) > new Date()) {
-      const minutes = Math.ceil((new Date(user.locked_until) - Date.now()) / 60000);
-      throw tooMany(`Compte temporairement verrouillé. Réessayez dans ${minutes} minute(s).`, 'ACCOUNT_LOCKED');
-    }
-    await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [user.id]);
+    const accepted = await pool.query(`UPDATE users SET failed_login_count=0,locked_until=NULL,last_login_at=now()
+      WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated') AND password_hash IS NOT DISTINCT FROM $2`, [user.id,user.password_hash]);
+    if (!accepted.rowCount) throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
     await recordAttempt(identifier, true, 'password', ip, userAgent);
     const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip });
     // Redirection décidée ICI, côté serveur : un marchand ne doit jamais atterrir dans
@@ -159,7 +135,7 @@ function createAuthService({ pool, sessions, config }) {
         `SELECT 1 FROM venue_members vm JOIN venues v ON v.id = vm.venue_id
           WHERE vm.user_id = $1 AND vm.status = 'active' AND v.status = 'active' AND v.deleted_at IS NULL
           LIMIT 1`, [user.id])).rowCount);
-    const redirection = plaque ? '/admin/' : (equipe ? '/equipe/' : '/espace/');
+    const redirection = plaque ? '/admin/' : codes.includes('supplier') ? '/fournisseur/' : (equipe ? '/equipe/' : '/espace/');
     return { token, session, redirectTo: redirection,
       user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
         isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };
@@ -218,15 +194,23 @@ function createAuthService({ pool, sessions, config }) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      const tokenHash = sha256(token);
+      const target = await client.query(`SELECT u.id FROM users u JOIN one_time_tokens t ON t.user_id=u.id WHERE t.token_hash=$1 AND u.deleted_at IS NULL FOR UPDATE OF u`, [tokenHash]);
+      if (!target.rowCount) throw badRequest('Ce lien est invalide ou a expiré. Demandez-en un nouveau.', 'TOKEN_INVALID');
       const { rows } = await client.query(
         `UPDATE one_time_tokens SET used_at = now()
           WHERE token_hash = $1 AND purpose = 'password_reset' AND used_at IS NULL AND expires_at > now()
-          RETURNING user_id`, [sha256(token)]);
+          RETURNING user_id,metadata`, [tokenHash]);
       if (!rows.length) throw badRequest('Ce lien est invalide ou a expiré. Demandez-en un nouveau.', 'TOKEN_INVALID');
-      await client.query('UPDATE users SET password_hash = $2, password_algo = $3, password_updated_at = now(), must_change_password = false, failed_login_count = 0, locked_until = NULL WHERE id = $1',
-        [rows[0].user_id, hash, 'bcrypt']);
+      const issued = rows[0].metadata?.adminIssued === true;
+      await client.query(`UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=false,
+        failed_login_count=CASE WHEN status='blocked' AND status_reason='login_failures' AND NOT $3 THEN failed_login_count ELSE 0 END,
+        locked_until=NULL,status=CASE WHEN $3 AND status='blocked' AND status_reason='login_failures' THEN 'active' ELSE status END,
+        status_reason=CASE WHEN $3 AND status='blocked' AND status_reason='login_failures' THEN '' ELSE status_reason END WHERE id=$1`,
+        [rows[0].user_id,hash,issued]);
+      await client.query("UPDATE sessions SET revoked_at=now(),revoked_reason='password_reset' WHERE user_id=$1 AND revoked_at IS NULL", [rows[0].user_id]);
+      await client.query('UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL', [rows[0].user_id]);
       await client.query('COMMIT');
-      await sessions.revokeAllForUser(rows[0].user_id, 'password_reset');
       return { userId: rows[0].user_id };
     } catch (error) { try { await client.query('ROLLBACK'); } catch (_) {} throw error; }
     finally { client.release(); }

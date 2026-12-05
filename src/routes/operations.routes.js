@@ -6,7 +6,9 @@
 const { unauthorized, forbidden, notFound, badRequest } = require('../http/http');
 const { withTransaction } = require('../db/pool');
 const { encoder } = require('../modules/qr/encodeur');
-const { versSvg, versPng } = require('../modules/qr/rendu');
+const sharp = require('sharp');
+const zlib = require('node:zlib');
+const { rendreQr } = require('../modules/qr/logo');
 const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
 const { libelleTable } = require('../modules/tables/libelle');
@@ -65,6 +67,11 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   const resoudreCommande = async (venueId, valeur) => {
     const texte = String(valeur || '');
     if (/^[0-9a-f-]{36}$/i.test(texte)) return texte;
+    if (/^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{8}$/i.test(texte)) {
+      const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id=$1 AND reference=$2', [venueId, texte.toUpperCase()]);
+      if (!rows.length) throw notFound('Commande introuvable dans cet établissement.', 'ORDER_NOT_FOUND');
+      return rows[0].id;
+    }
     const trouve = texte.match(/^(?:CMD-)?(\d{1,9})$/i);
     if (!trouve) throw badRequest('Identifiant de commande invalide.', 'ORDER_ID');
     const { rows } = await app.pool.query('SELECT id FROM orders WHERE venue_id = $1 AND order_number = $2',
@@ -110,7 +117,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     app.put('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
       const venue = await venueFor(context, 'tables.assign');
       return { data: await tableAssignments.assigner(venue.id, context.params.tableId, context.body?.userId,
-        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '' }) };
+        { actorId: context.auth.access.userId, actorLabel: context.auth.access.displayName, note: context.body?.note || '', shared: context.body?.shared === true }) };
     });
     app.delete('/api/venues/:venueId/tables/:tableId/assignment', async (context) => {
       const venue = await venueFor(context, 'tables.assign');
@@ -236,12 +243,8 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     const matrice = encoder(url, { niveau: 'H' });
     const format = String(context.query.get('format') || 'svg').toLowerCase();
     const largeur = Math.max(120, Math.min(2000, Number(context.query.get('taille')) || 600));
-    if (format === 'png') {
-      return { raw: versPng(matrice, { taillePixels: largeur }), contentType: 'image/png',
-        headers: { 'Content-Disposition': `inline; filename="qr-${rows[0].public_code}.png"` } };
-    }
-    return { raw: Buffer.from(versSvg(matrice, { taillePixels: largeur, titre: `QR ${venue.name}` }), 'utf8'),
-      contentType: 'image/svg+xml; charset=utf-8' };
+    const image = await rendreQr({pool:app.pool,venueId:venue.id,matrice,url,taillePixels:largeur,format,mode:context.query.get('mode')});
+    return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple'}};
   });
 
   /**
@@ -257,7 +260,17 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
         WHERE sp.venue_id = $1 AND sp.kind = 'table' AND sp.deleted_at IS NULL
         ORDER BY sp.number NULLS LAST, sp.label`, [venue.id]);
     if (!rows.length) throw notFound('Générez au moins un QR avant d’imprimer la planche.', 'NO_QR');
-    const pdf = planchePdf(venue, rows.map((ligne) => ({ ...ligne, url: qr.publicUrl(ligne.public_code) })));
+    const lignes=[];
+    for(const ligne of rows){
+      const url=qr.publicUrl(ligne.public_code);
+      const image=await rendreQr({pool:app.pool,venueId:venue.id,url,matrice:encoder(url,{niveau:'H'}),taillePixels:600,format:'png'});
+      if(image.logo){
+        const rgb=await sharp(image.tile).flatten({background:'#fff'}).toColourspace('srgb').removeAlpha().raw().toBuffer();
+        ligne.logo={size:image.cover,offset:image.offset,width:image.width,compressed:zlib.deflateSync(rgb)};
+      }
+      lignes.push({...ligne,url});
+    }
+    const pdf=planchePdf(venue,lignes);
     return { raw: pdf, contentType: 'application/pdf',
       headers: { 'Content-Disposition': `inline; filename="qr-tables-${venue.slug || venue.id}.pdf"` } };
   });
@@ -466,6 +479,16 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       const venue = await venueFor(context, 'venue.manage_qr');
       await exigerActivation(venue, context);
       return { data: await publicQr.etat(venue.id) };
+    });
+
+    app.get('/api/venues/:venueId/qr-public/image', async context => {
+      const venue=await venueFor(context,'venue.manage_qr');
+      await exigerActivation(venue,context);
+      const {actif}=await publicQr.etat(venue.id);
+      if(!actif)throw notFound('Aucun QR public actif.','QR_NOT_FOUND');
+      const format=context.query.get('format')==='png'?'png':'svg';
+      const image=await rendreQr({pool:app.pool,venueId:venue.id,url:actif.url,matrice:encoder(actif.url,{niveau:'H'}),format,mode:context.query.get('mode'),taillePixels:720});
+      return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple'}};
     });
 
     app.post('/api/venues/:venueId/qr-public', async (context) => {

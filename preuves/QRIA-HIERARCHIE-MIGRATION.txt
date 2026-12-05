@@ -1,0 +1,266 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.911945
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.09754
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma) # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.068676
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction) # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.108225
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 633.080434
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.157592
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.066267
+  ...
+# [http] POST /api/auth/login → 200 (284 ms) 6e47ba7846c0fe36
+# [http] POST /api/auth/login → 200 (318 ms) 944c4c32b5301842
+# [http] POST /api/auth/login → 200 (324 ms) 5c5efdb19c63e0ed
+# [http] POST /api/auth/login → 200 (315 ms) 481c999c56024eb8
+# [http] POST /api/auth/login → 200 (307 ms) 8b03e7542bcc8bc9
+# [http] POST /api/auth/login → 200 (266 ms) 1ca92fae89fd021c
+# [http] POST /api/venues/d1059534-e596-4321-a297-8bc4643f10f2/products → 201 (23 ms) f97c4913348e49a9
+# [http] POST /api/venues/d1059534-e596-4321-a297-8bc4643f10f2/products → 201 (8 ms) cdb1e06a01c01acc
+# Subtest: 19.1 — le PDG voit tous les comptes, tous rôles confondus
+ok 8 - 19.1 — le PDG voit tous les comptes, tous rôles confondus # SKIP test name does not match pattern
+  ---
+  duration_ms: 4351.467862
+  ...
+# Subtest: 19.2 — recherche et filtres par rôle et par statut
+ok 9 - 19.2 — recherche et filtres par rôle et par statut # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.203381
+  ...
+# Subtest: 19.3 — modifier les informations d’un compte : enregistré en base et journalisé
+ok 10 - 19.3 — modifier les informations d’un compte : enregistré en base et journalisé # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.077344
+  ...
+# Subtest: 19.4 — le changement d’identifiant est réservé au PDG, et son unicité est vérifiée
+ok 11 - 19.4 — le changement d’identifiant est réservé au PDG, et son unicité est vérifiée # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.144099
+  ...
+# Subtest: 19.5 — réinitialisation : mot de passe provisoire remis une fois, jamais stocké en clair, changement imposé
+ok 12 - 19.5 — réinitialisation : mot de passe provisoire remis une fois, jamais stocké en clair, changement imposé # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.084105
+  ...
+# Subtest: 19.6 — suspension : immédiate, motivée, et le compte ne peut plus se connecter
+ok 13 - 19.6 — suspension : immédiate, motivée, et le compte ne peut plus se connecter # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.113255
+  ...
+# Subtest: 19.7 — le compte principal du PDG est protégé
+ok 14 - 19.7 — le compte principal du PDG est protégé # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.160087
+  ...
+# Subtest: 19.8 — un gestionnaire sans la permission ne peut pas agir, et ne voit pas les comptes
+ok 15 - 19.8 — un gestionnaire sans la permission ne peut pas agir, et ne voit pas les comptes # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.090772
+  ...
+# Subtest: 19.9 — fermer les sessions sans suspendre le compte
+ok 16 - 19.9 — fermer les sessions sans suspendre le compte # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.166108
+  ...
+# Subtest: 20.1 — le marchand génère son QR public ; le code ne contient aucune donnée privée
+ok 17 - 20.1 — le marchand génère son QR public ; le code ne contient aucune donnée privée # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.081363
+  ...
+# Subtest: 20.2 — le gérant salarié et l’administration ne peuvent pas générer le QR public
+ok 18 - 20.2 — le gérant salarié et l’administration ne peuvent pas générer le QR public # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.075735
+  ...
+# Subtest: 20.3 — un second QR actif est refusé ; révoquer puis régénérer, sans rien supprimer
+ok 19 - 20.3 — un second QR actif est refusé ; révoquer puis régénérer, sans rien supprimer # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.096603
+  ...
+# Subtest: 20.4 — l’administration consulte et peut révoquer, mais ne génère pas
+ok 20 - 20.4 — l’administration consulte et peut révoquer, mais ne génère pas # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.094278
+  ...
+# Subtest: 20.5 — un marchand non validé ne génère aucun QR public
+ok 21 - 20.5 — un marchand non validé ne génère aucun QR public # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.058542
+  ...
+# Subtest: 21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur
+ok 22 - 21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.231079
+  ...
+# Subtest: 21.2 — quota de serveurs distinct du quota de gérants
+ok 23 - 21.2 — quota de serveurs distinct du quota de gérants # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.095044
+  ...
+# Subtest: 21.3 — un gestionnaire sans staff.quotas ne fixe pas les quotas
+ok 24 - 21.3 — un gestionnaire sans staff.quotas ne fixe pas les quotas # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.051971
+  ...
+# Subtest: 21.4 — aucune limite (null) reste possible et n’invente pas de plafond
+ok 25 - 21.4 — aucune limite (null) reste possible et n’invente pas de plafond # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.052195
+  ...
+# Subtest: 22.1 — la vente décrémente le stock, le mouvement est enregistré
+ok 26 - 22.1 — la vente décrémente le stock, le mouvement est enregistré # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.046079
+  ...
+# Subtest: 22.2 — impossible de commander au-delà du stock ; rupture = non commandable
+ok 27 - 22.2 — impossible de commander au-delà du stock ; rupture = non commandable # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.05197
+  ...
+# Subtest: 22.3 — affichage du stock au choix du marchand : exact ou disponible
+ok 28 - 22.3 — affichage du stock au choix du marchand : exact ou disponible # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.041759
+  ...
+# Subtest: 22.4 — annulation : le stock revient, une seule fois ; le motif est obligatoire
+ok 29 - 22.4 — annulation : le stock revient, une seule fois ; le motif est obligatoire # SKIP test name does not match pattern
+  ---
+  duration_ms: 9.971271
+  ...
+# Subtest: 22.5 — refus : pas de déduction définitive non plus
+ok 30 - 22.5 — refus : pas de déduction définitive non plus # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.067282
+  ...
+# Subtest: 22.6 — le tableau de stock est vrai : vendus, restant, ruptures, historique
+ok 31 - 22.6 — le tableau de stock est vrai : vendus, restant, ruptures, historique # SKIP test name does not match pattern
+  ---
+  duration_ms: 2.649212
+  ...
+# Subtest: 22.7 — une sortie de stock non motivée est refusée ; le stock ne devient jamais négatif
+ok 32 - 22.7 — une sortie de stock non motivée est refusée ; le stock ne devient jamais négatif # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.102663
+  ...
+# Subtest: 22.8 — un stock à zéro alors que la commande est en cours : la seconde commande simultanée échoue
+ok 33 - 22.8 — un stock à zéro alors que la commande est en cours : la seconde commande simultanée échoue # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.056208
+  ...
+# Subtest: 23.1 — service direct : Nouvelle → OK, servi → payée et terminée
+ok 34 - 23.1 — service direct : Nouvelle → OK, servi → payée et terminée # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.044787
+  ...
+# Subtest: 23.2 — préparation : Nouvelle → En préparation → Prête → Servie → Terminée
+ok 35 - 23.2 — préparation : Nouvelle → En préparation → Prête → Servie → Terminée # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.042685
+  ...
+# Subtest: 23.3 — commande mixte (boisson + plat) : le parcours de préparation prime
+ok 36 - 23.3 — commande mixte (boisson + plat) : le parcours de préparation prime # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.040763
+  ...
+# Subtest: 23.4 — le mode de service se règle par catégorie et reste modifiable
+ok 37 - 23.4 — le mode de service se règle par catégorie et reste modifiable # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.040955
+  ...
+# Subtest: 23.5 — la quantité affichée par le client est exacte quand le marchand le demande
+ok 38 - 23.5 — la quantité affichée par le client est exacte quand le marchand le demande # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.04029
+  ...
+# Subtest: 24.1 — la palette du PDG s’applique partout et survit à une actualisation
+ok 39 - 24.1 — la palette du PDG s’applique partout et survit à une actualisation # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.126654
+  ...
+# Subtest: 24.2 — le marchand ne peut pas remplacer les couleurs générales
+ok 40 - 24.2 — le marchand ne peut pas remplacer les couleurs générales # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.089845
+  ...
+# Subtest: 24.3 — une couleur invalide est refusée, jamais appliquée en silence
+ok 41 - 24.3 — une couleur invalide est refusée, jamais appliquée en silence # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.049491
+  ...
+# Subtest: 24.4 — les sept teintes de la palette sont réglables, validées et servies
+ok 42 - 24.4 — les sept teintes de la palette sont réglables, validées et servies # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.046161
+  ...
+# Subtest: 24.5 — une écriture venue d’un autre site est refusée (QR public, stocks, comptes)
+ok 43 - 24.5 — une écriture venue d’un autre site est refusée (QR public, stocks, comptes) # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.044868
+  ...
+# Subtest: 24.6 — un mot de passe provisoire est affiché une seule fois et impose son changement
+ok 44 - 24.6 — un mot de passe provisoire est affiché une seule fois et impose son changement # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.043852
+  ...
+# Subtest: 24.7 — un déploiement est identifiable : la santé dit la version ET la phase
+ok 45 - 24.7 — un déploiement est identifiable : la santé dit la version ET la phase # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.054263
+  ...
+# Subtest: 24.8 — mot de passe provisoire : l’espace marchand S’OUVRE, avec l’écran de changement
+ok 46 - 24.8 — mot de passe provisoire : l’espace marchand S’OUVRE, avec l’écran de changement # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.042282
+  ...
+# Subtest: Tous les Comptes : suppression logique PDG, journal et révocation, compte PDG protégé
+ok 47 - Tous les Comptes : suppression logique PDG, journal et révocation, compte PDG protégé # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.039855
+  ...
+# Subtest: 19 — code administratif temporaire : anciens accès invalidés et code non réutilisable
+ok 48 - 19 — code administratif temporaire : anciens accès invalidés et code non réutilisable # SKIP test name does not match pattern
+  ---
+  duration_ms: 0.039961
+  ...
+# [http] POST /api/venues/d1059534-e596-4321-a297-8bc4643f10f2/staff/a2ceb46e-9246-4643-95b6-60a6215c675b/code-acces → 200 (318 ms) 4318056cfda304f6
+# [http] POST /api/auth/password-reset/confirm → 200 (253 ms) 42127322e2e813ac
+# [http] POST /api/auth/login → 200 (326 ms) c9fbc4c829d7aac2
+# Subtest: Déblocage hiérarchique : autre établissement refusé, gérant autorisé pour une serveuse
+ok 49 - Déblocage hiérarchique : autre établissement refusé, gérant autorisé pour une serveuse
+  ---
+  duration_ms: 1338.607919
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 47
+# todo 0
+# duration_ms 6682.409603

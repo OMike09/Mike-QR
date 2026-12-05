@@ -61,6 +61,7 @@ function createProcurementService({ pool }) {
     const { rows } = await pool.query(
       `SELECT s.id, s.venue_id, s.name, s.contact, s.phone, s.email, s.notes, s.status,
               s.created_at, s.updated_at, s.archived_at,
+              (SELECT l.share_reserve FROM supplier_account_links l WHERE l.supplier_id=s.id) AS share_reserve,
               (SELECT count(*)::int FROM purchase_orders po WHERE po.supplier_id=s.id) AS purchase_orders_count
          FROM venue_suppliers s
         WHERE s.venue_id=$1 AND ($2::boolean OR s.status='active')
@@ -428,9 +429,29 @@ function createProcurementService({ pool }) {
     });
   }
 
+  async function inventorierReserve(venueId, productId, input, {actor,requestId=''}) {
+    const id=identifiant(productId,'Produit');
+    const {counted,expected}=input, motif=texte(input.motif,200);
+    if(![counted,expected].every(n=>Number.isInteger(n)&&n>=0&&n<=MAX_STOCK)||motif.length<5)
+      throw badRequest('Indiquez un comptage valide et un motif d’au moins 5 caractères.');
+    return withTransaction(pool,async db=>{
+      const {rows:[product]}=await db.query(`SELECT name FROM products WHERE id=$1 AND venue_id=$2 AND deleted_at IS NULL AND track_stock FOR UPDATE`,[id,venueId]);
+      if(!product)throw notFound('Produit suivi introuvable.');
+      await db.query(`INSERT INTO reserve_stock(venue_id,product_id,quantity) VALUES ($1,$2,0) ON CONFLICT DO NOTHING`,[venueId,id]);
+      const {rows:[r]}=await db.query(`SELECT quantity FROM reserve_stock WHERE venue_id=$1 AND product_id=$2 FOR UPDATE`,[venueId,id]);
+      const before=r.quantity;
+      if(before!==expected)throw conflict('La réserve a changé depuis le comptage. Actualisez la page et recommencez.','RESERVE_COUNT_STALE');
+      if(before===counted)return {before,after:counted,changed:false};
+      await db.query(`UPDATE reserve_stock SET quantity=$3,updated_at=now() WHERE venue_id=$1 AND product_id=$2`,[venueId,id,counted]);
+      await db.query(`INSERT INTO reserve_movements(venue_id,product_id,delta,reason,quantity_before,quantity_after,motif,actor_id) VALUES ($1,$2,$3,'adjustment',$4,$5,$6,$7)`,[venueId,id,counted-before,before,counted,motif,actor.userId]);
+      await journaliser(db,{venueId,actor,action:'stock.reserve_count_adjusted',entityType:'product',entityId:id,summary:`Inventaire de « ${product.name} » : ${before} → ${counted}.`,after:{before,counted,motif},requestId});
+      return {before,after:counted,changed:true};
+    });
+  }
+
   return { listerFournisseurs, creerFournisseur, modifierFournisseur, archiverFournisseur,
     listerBons, creerBon, lireBon, marquerCommandee, recevoirBon, annulerBon, lireReserve, lireMouvementsReserve,
-    transfererVersVente };
+    transfererVersVente, inventorierReserve };
 }
 
 module.exports = { createProcurementService };

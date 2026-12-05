@@ -56,6 +56,11 @@ function registerAccountsRoutes(app, { accounts }) {
   });
 
   // ------------------------------------------------------------------ écriture
+  app.post('/api/admin/accounts/:id/supprimer',async context=>{
+    if(!context.auth?.access?.isPlatformAdmin)throw forbidden('Action réservée au PDG.');
+    return {data:await accounts.supprimer({compteId:context.params.id,motif:context.body?.motif,confirmation:context.body?.confirmation,actor:acteur(context)})};
+  });
+
   app.patch('/api/admin/accounts/:id', async (context) => {
     need(context, 'accounts.edit');
     return {
@@ -67,6 +72,12 @@ function registerAccountsRoutes(app, { accounts }) {
         ip: context.ip,
       }),
     };
+  });
+
+  app.post('/api/admin/accounts/:id/code-acces', async context => {
+    need(context,'accounts.reset_password');
+    context.res?.setHeader?.('Cache-Control','no-store');
+    return {data:await accounts.emettreCodeAcces({compteId:context.params.id,actor:acteur(context),motif:context.body?.motif})};
   });
 
   app.post('/api/admin/accounts/:id/reinitialiser', async (context) => {

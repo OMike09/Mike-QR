@@ -339,6 +339,31 @@ function createStaffService({ pool, quotas = null }) {
     });
   }
 
+  async function emettreCodeAcces(access, venueId, memberId) {
+    const venue={id:venueId,owner_id:(await pool.query('SELECT owner_id FROM venues WHERE id=$1',[venueId])).rows[0]?.owner_id};
+    const membre=await membreDe(venueId,memberId);
+    await verifierCibleModifiable(venue,membre,access);
+    if (!['venue_manager','waiter','waitress'].includes(membre.role_code)) throw forbidden('Ce rôle ne se gère pas depuis l’équipe.');
+    if (membre.role_code==='venue_manager' && venue.owner_id!==access.userId && !access.isPlatformAdmin) throw forbidden('Seul le propriétaire peut réinitialiser un gérant.');
+    const code=crypto.randomBytes(32).toString('base64url');
+    const hash=crypto.createHash('sha256').update(code).digest('hex');
+    const inaccessible=await hashPassword(crypto.randomBytes(32).toString('hex'));
+    return withTransaction(pool,async db=>{
+      const id=membre.user_id;
+      const {rowCount}=await db.query(`UPDATE users SET password_hash=$2,password_algo='bcrypt',must_change_password=true
+        WHERE id=$1 AND deleted_at IS NULL AND NOT is_platform_admin AND EXISTS(SELECT 1 FROM venue_members WHERE id=$3 AND venue_id=$4 AND user_id=$1 AND status<>'removed')`,[id,inaccessible,memberId,venueId]);
+      if(!rowCount)throw notFound('Membre introuvable.');
+      if ((await db.query("SELECT to_regclass('user_password_extras') IS NOT NULL AS present")).rows[0].present)
+        await db.query('DELETE FROM user_password_extras WHERE user_id=$1',[id]);
+      await db.query('UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL',[id]);
+      await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='staff_reset' WHERE user_id=$1 AND revoked_at IS NULL",[id]);
+      await db.query(`INSERT INTO one_time_tokens(user_id,purpose,token_hash,expires_at,metadata) VALUES($1,'password_reset',$2,now()+interval '30 minutes','{"adminIssued":true}')`,[id,hash]);
+      await db.query(`INSERT INTO audit_log(venue_id,actor_id,actor_label,action,entity_type,entity_id,summary)
+        VALUES($1,$2,$3,'staff.password_reset_issued','user',$4,'Code temporaire de réinitialisation émis.')`,[venueId,access.userId,access.displayName,id]);
+      return {code,validiteMinutes:30};
+    });
+  }
+
   /** Activité d'un membre : lecture seule, dans cet établissement uniquement. */
   async function activite(access, venueId, memberId, { limit = 100 } = {}) {
     const membre = await membreDe(venueId, memberId);
@@ -355,7 +380,7 @@ function createStaffService({ pool, quotas = null }) {
       actions: rows, commandes };
   }
 
-  return { lister, creer, modifier, attribuerPermissions, changerStatut, reinitialiserAcces, activite,
+  return { lister, creer, modifier, attribuerPermissions, changerStatut, reinitialiserAcces, emettreCodeAcces, activite,
     droitsAttribuables, ACCORDABLES_EQUIPE, INTERDITS_EQUIPE, ROLES_EQUIPE, ROLES_LABEL };
 }
 

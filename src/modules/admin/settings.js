@@ -34,6 +34,7 @@ const DEFAUTS = {
   // Tant que le PDG n'a rien personnalisé, c'est CETTE palette que voit l'utilisateur.
   'brand.accent_color': '#0F766E',
   'brand.background_color': '#F5F7F4',
+  'brand.client_text_size': 'large',
   'brand.price_color': '#123C32',
   // Phase 6.5 : quatre teintes supplémentaires, réglables par le PDG (elles existaient en base
   // depuis la migration 014, mais n'étaient pas déclarées ici — donc invisibles et non validées).
@@ -49,7 +50,7 @@ const DEFAUTS = {
   'commerce.currency': 'XOF',
   'security.session_idle_minutes': 30,
   'security.session_max_hours': 12,
-  'security.max_login_attempts': 8,
+  'security.max_login_attempts': 3,
   'security.lock_minutes': 15,
   // ------------------------------------------------------------------ circuit des commandes (023)
   // Le circuit simple est le défaut : le client envoie, le personnel accepte puis sert.
@@ -74,6 +75,8 @@ const DEFAUTS = {
   'stock.quantity_color': '#DC2626',
   'stock.quantity_size': 'medium',
   'stock.quantity_style': 'bold',
+  'consignment.expiry_days': 90,
+  'consignment.allow_partial': true,
   // Le PDG décide si et comment le total de caisse est affiché, et quels rôles le voient.
   'dashboard.merchant_cash_visible': true,
   'dashboard.merchant_cash_color': '#DC2626',
@@ -88,7 +91,7 @@ const COULEURS = ['brand.background_color', 'brand.surface_color', 'brand.accent
 
 const FAMILLES = {
   branding: ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color',
-    'brand.price_color', 'brand.surface_color', 'brand.text_color', 'brand.heading_color',
+    'brand.client_text_size', 'brand.price_color', 'brand.surface_color', 'brand.text_color', 'brand.heading_color',
     'brand.notification_color', 'contact.email', 'contact.phone', 'contact.address'],
   general: ['commerce.price_style', 'commerce.currency'],
   security: ['security.session_idle_minutes', 'security.session_max_hours', 'security.max_login_attempts', 'security.lock_minutes'],
@@ -98,7 +101,7 @@ const FAMILLES = {
     'orders.allow_berth_table', 'features.stock_visible', 'features.realtime_orders', 'features.public_ordering'],
   // Seul le PDG touche aux valeurs qui s'appliquent aux nouveaux produits de toute la plateforme.
   stock: ['stock.low_threshold_default', 'stock.warning_threshold_default', 'stock.allow_custom_messages',
-    'stock.alert_staff_at_zero', 'stock.quantity_color', 'stock.quantity_size', 'stock.quantity_style'],
+    'stock.alert_staff_at_zero', 'stock.quantity_color', 'stock.quantity_size', 'stock.quantity_style', 'consignment.expiry_days', 'consignment.allow_partial'],
   dashboard: ['dashboard.merchant_cash_visible', 'dashboard.merchant_cash_color', 'dashboard.merchant_cash_size',
     'dashboard.merchant_cash_style', 'dashboard.merchant_cash_roles'],
 };
@@ -132,6 +135,7 @@ function createSettingsService({ pool }) {
       if (famille[0] === 'branding' && !access.can('settings.branding')) throw forbidden('Permission manquante : settings.branding.', 'MISSING_PERMISSION');
       // La charte de couleurs est une décision du PDG : un gestionnaire ne peut pas la changer,
       // même s'il détient settings.branding (qui couvre le nom, le logo et le contact).
+      if (cle === 'brand.client_text_size' && !access.isPlatformAdmin) throw forbidden('Seul le PDG définit la taille des textes clients.');
       if (COULEURS.includes(cle) && !access.isPlatformAdmin) {
         throw forbidden('Seul le PDG définit les couleurs de la plateforme.', 'ADMIN_ONLY_COLORS');
       }
@@ -149,12 +153,15 @@ function createSettingsService({ pool }) {
 
     // Validation par famille : on refuse une valeur douteuse AVANT d'écrire.
     for (const [cle, valeur] of entrees) {
+      if (cle === 'consignment.expiry_days' && (!Number.isInteger(valeur) || valeur < 1 || valeur > 365)) throw badRequest('L’expiration doit être comprise entre 1 et 365 jours.');
+      if (cle === 'consignment.allow_partial' && typeof valeur !== 'boolean') throw badRequest('Le retrait partiel attend vrai ou faux.');
       if (cle === 'brand.name' && (typeof valeur !== 'string' || valeur.trim().length < 2 || valeur.length > 40)) {
         throw badRequest('Le nom de la plateforme doit faire entre 2 et 40 caractères.');
       }
       if (COULEURS.includes(cle) || cle === 'stock.quantity_color' || cle === 'dashboard.merchant_cash_color') {
         if (!HEX.test(String(valeur))) throw badRequest(`Couleur invalide pour ${cle} : format attendu #rrggbb.`);
       }
+      if (cle === 'brand.client_text_size' && !['large','extra_large','maximum'].includes(valeur)) throw badRequest('Taille de texte client invalide.');
       if (cle === 'stock.quantity_size' && !['small','medium','large'].includes(valeur)) {
         throw badRequest('La taille des quantités doit être small, medium ou large.', 'STOCK_PRESENTATION');
       }

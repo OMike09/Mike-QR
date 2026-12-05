@@ -25,7 +25,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
       `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
-              v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
+              v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
               u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -40,7 +40,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (!rows.length) {
       const { rows: membre } = await pool.query(
         `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
-                v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled,
+                v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
            FROM venues v
@@ -137,7 +137,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     return {
       etablissement: {
         id: venue.id, name: venue.name, slug: venue.slug, venue_type: venue.venue_type,
-        status: venue.status, logo_url: venue.logo_url, cover_url: venue.cover_url,
+        status: venue.status, qr_logo_enabled: venue.qr_logo_enabled, logo_url: venue.logo_url, cover_url: venue.cover_url,
         city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
         description: venue.description,
       },
@@ -194,6 +194,10 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       if (texte.length > 1500) throw badRequest('La présentation est trop longue (1500 caractères).', 'DESCRIPTION_LONG');
       ajouter('description', texte);
     }
+    if (donnees.qrLogoEnabled !== undefined) {
+      if(typeof donnees.qrLogoEnabled !== 'boolean') throw badRequest('Choix de logo invalide.');
+      ajouter('qr_logo_enabled', donnees.qrLogoEnabled);
+    }
     if (donnees.orderingEnabled !== undefined) ajouter('ordering_enabled', Boolean(donnees.orderingEnabled));
     // Phase 6.5 : le marchand choisit ce que le CLIENT voit du stock. Jamais la palette du PDG.
     if (donnees.stockDisplay !== undefined || donnees.stock_display !== undefined) {
@@ -224,7 +228,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       `UPDATE venues SET ${champs.join(', ')}, updated_at = now()
         WHERE id = $1 AND deleted_at IS NULL
         RETURNING id, name, slug, venue_type, description, city, address, phone, status,
-                  theme, logo_url, cover_url, ordering_enabled, stock_display, updated_at`, valeurs);
+                  theme, logo_url, cover_url, ordering_enabled, stock_display, qr_logo_enabled, updated_at`, valeurs);
     if (!rows.length) throw notFound('Établissement introuvable.');
     await pool.query(
       `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, venue_id, ip_hash, request_id)

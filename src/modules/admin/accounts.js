@@ -27,6 +27,8 @@ const { hashPassword, validatePassword } = require('../security/passwords');
 
 // Rôles « gérables » par ce module. Le compte du PDG est visible mais protégé.
 const ROLES_GERES = {
+  supplier: 'Fournisseur',
+  waitress: 'Serveuse',
   platform_manager: 'Gestionnaire',
   merchant: 'Marchand',
   venue_manager: 'Gérant',
@@ -285,6 +287,60 @@ function createAccountsService({ pool, audit }) {
   }
 
   // ------------------------------------------------------------------ historique
+  async function emettreCodeAcces({compteId, actor, motif}) {
+    const raison = typeof motif === 'string' ? motif.trim() : '';
+    if (!raison || raison.length > 300) throw badRequest('Indiquez le motif de la réinitialisation.');
+    const token = crypto.randomBytes(32).toString('base64url');
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    const inaccessible = await hashPassword(crypto.randomBytes(32).toString('hex'));
+    await withTransaction(pool, async db => {
+      const {rows:[user]} = await db.query('SELECT id,is_platform_admin,status FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[compteId]);
+      if (!user) throw notFound('Compte introuvable.');
+      if (user.is_platform_admin) throw forbidden('Le compte PDG est protégé.');
+      const {rows} = await db.query('SELECT role_code FROM user_roles WHERE user_id=$1',[compteId]);
+      verifierPortee(actor,{roles:rows.map(row=>row.role_code)});
+      await db.query(`UPDATE users SET password_hash=$2, password_algo='bcrypt', must_change_password=true,last_admin_change_at=now(),last_admin_change_by=$3 WHERE id=$1`,[compteId,inaccessible,actor.userId]);
+      if ((await db.query("SELECT to_regclass('user_password_extras') IS NOT NULL AS present")).rows[0].present)
+        await db.query('DELETE FROM user_password_extras WHERE user_id=$1',[compteId]);
+      await db.query('UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL',[compteId]);
+      await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='password_reset' WHERE user_id=$1 AND revoked_at IS NULL",[compteId]);
+      await db.query(`INSERT INTO one_time_tokens(user_id,purpose,token_hash,expires_at,metadata) VALUES ($1,'password_reset',$2,now()+interval '30 minutes','{"adminIssued":true}')`,[compteId,hash]);
+      await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary) VALUES($1,$2,'account.password_reset_issued','user',$3,$4)`,[actor.userId,actor.displayName,compteId,raison]);
+    });
+    return {code:token, validiteMinutes:30};
+  }
+
+  async function supprimer({compteId, motif, actor, confirmation}) {
+    if (!actor?.isPlatformAdmin) throw forbidden('Action réservée au PDG.');
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(compteId)) throw badRequest('Compte invalide.');
+    const reason=typeof motif==='string'?motif.trim():'';
+    if(reason.length<5||reason.length>300)throw badRequest('Indiquez un motif de 5 à 300 caractères.');
+    return withTransaction(pool,async db=>{
+      const {rows:[c]}=await db.query('SELECT id,is_platform_admin,deleted_at,username,email,password_hash,display_name FROM users WHERE id=$1 FOR UPDATE',[compteId]);
+      if(!c)throw notFound('Compte introuvable.');
+      if(c.id===actor.userId||c.is_platform_admin)throw forbidden('Un compte PDG est protégé.','ACCOUNT_PROTECTED');
+      if (c.deleted_at && c.username === `deleted-${compteId}`) return {supprime:true};
+      if (confirmation !== (c.username || c.email || c.display_name)) throw badRequest('La confirmation ne correspond pas au compte.');
+      if ((await db.query('SELECT 1 FROM venues WHERE owner_id=$1 AND deleted_at IS NULL LIMIT 1',[compteId])).rowCount)
+        throw conflict('Transférez d’abord la propriété des établissements de ce compte.', 'ACCOUNT_OWNS_VENUES');
+      await db.query(`UPDATE users SET status='archived',deleted_at=COALESCE(deleted_at,now()),status_reason='',last_admin_change_at=now(),last_admin_change_by=$2,
+        email=NULL,username=$3,display_name='Compte supprimé',phone='',password_hash=NULL, password_updated_at=NULL,
+        must_change_password=false,failed_login_count=0,locked_until=NULL,email_verified_at=NULL,phone_verified_at=NULL,last_login_at=NULL WHERE id=$1`,[compteId,actor.userId,`deleted-${compteId}`]);
+      await db.query("UPDATE venue_members SET status='removed',removed_at=COALESCE(removed_at,now()),employee_code='',permissions='{}' WHERE user_id=$1",[compteId]);
+      await db.query("UPDATE venue_merchant_accounts SET status='removed',removed_at=COALESCE(removed_at,now()) WHERE user_id=$1",[compteId]);
+      await db.query('UPDATE table_assignments SET ended_at=now() WHERE user_id=$1 AND ended_at IS NULL',[compteId]);
+      for(const sql of ['DELETE FROM user_permissions WHERE user_id=$1','DELETE FROM user_roles WHERE user_id=$1',
+        'DELETE FROM supplier_account_links WHERE user_id=$1', 'DELETE FROM supplier_profiles WHERE user_id=$1',
+        'DELETE FROM order_push_subscriptions WHERE session_id IN (SELECT id FROM sessions WHERE user_id=$1)']) await db.query(sql,[compteId]);
+      if ((await db.query("SELECT to_regclass('user_password_extras') IS NOT NULL AS present")).rows[0].present)
+        await db.query('DELETE FROM user_password_extras WHERE user_id=$1',[compteId]);
+      await db.query(`UPDATE sessions SET revoked_at=now(),revoked_reason='account_removed' WHERE user_id=$1 AND revoked_at IS NULL`,[compteId]);
+      await db.query(`UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL`,[compteId]);
+      await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary) VALUES($1,$2,'account.removed','user',$3,$4)`,[actor.userId,actor.displayName,compteId,reason]);
+      return {supprime:true};
+    });
+  }
+
   /** Historique des interventions sur un compte, lu dans le journal immuable. */
   async function historique(compteId, { limite = 100 } = {}) {
     const { rows } = await pool.query(
@@ -296,7 +352,7 @@ function createAccountsService({ pool, audit }) {
     return rows;
   }
 
-  return { lister, detail, modifier, reinitialiserAcces, changerStatut, revoquerSessions, historique, ROLES_GERES, STATUTS };
+  return { lister, detail, modifier, supprimer, emettreCodeAcces, reinitialiserAcces, changerStatut, revoquerSessions, historique, ROLES_GERES, STATUTS };
 }
 
 module.exports = { createAccountsService, ROLES_GERES, motDePasseProvisoire };
