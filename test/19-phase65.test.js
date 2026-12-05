@@ -883,3 +883,52 @@ test('24.8 — mot de passe provisoire : l’espace marchand S’OUVRE, avec l�
     await pool.query('UPDATE users SET must_change_password = false WHERE id = $1', [rows[0].id]);
   }
 });
+
+test('Tous les Comptes : suppression logique PDG, journal et révocation, compte PDG protégé',async()=>{
+  const id=await createUser(pool,{username:'suppression.test65',displayName:'Compte temporaire',roles:['merchant']});
+  const session=await connexion('suppression.test65');
+  const url=`/api/admin/accounts/${id}/supprimer`;
+  assert.equal((await gestionnaire.post(url,{motif:'Fermeture confirmée'})).status,403);
+  assert.equal((await pdg.post(url,{motif:''})).status,400);
+  const admin=(await pool.query('SELECT id FROM users WHERE is_platform_admin LIMIT 1')).rows[0].id;
+  assert.equal((await pdg.post(`/api/admin/accounts/${admin}/supprimer`,{motif:'Fermeture confirmée'})).status,403);
+  assert.equal((await pdg.post(url,{motif:'Fermeture confirmée',confirmation:'autre-compte'})).status,400);
+  const res=await pdg.post(url,{motif:'Fermeture confirmée',confirmation:'suppression.test65'});assert.equal(res.status,200,JSON.stringify(res.body));
+  assert.equal((await session.get('/api/auth/me')).status,401);
+  assert.equal((await pdg.get('/api/admin/accounts?search=suppression.test65')).body.data.comptes.length,0);
+  const retained=(await pool.query('SELECT status,deleted_at,username,password_hash FROM users WHERE id=$1',[id])).rows[0];assert.equal(retained.status,'archived');assert.ok(retained.deleted_at);assert.equal(retained.username,`deleted-${id}`);assert.equal(retained.password_hash,null);
+  assert.equal((await pool.query('SELECT 1 FROM user_roles WHERE user_id=$1',[id])).rowCount,0);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE entity_id=$1 AND action='account.removed'`,[id])).rows[0].n,1);
+});
+
+test('19 — code administratif temporaire : anciens accès invalidés et code non réutilisable', async () => {
+  const username='code.acces65';
+  const id=await createUser(pool,{username,displayName:'Code Accès',roles:['merchant']});
+  const ancienne=await connexion(username);
+  const creation=await pdg.post(`/api/admin/accounts/${id}/code-acces`,{motif:'Accès à réinitialiser'});
+  assert.equal(creation.status,200,JSON.stringify(creation.body));
+  const token=creation.body.data.code;
+  assert.match(token,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await ancienne.get('/api/auth/me')).status,401);
+  assert.equal((await client(base).post('/api/auth/login',{identifier:username,password:TEST_PASSWORD})).status,401);
+  const password='Nouveau65!MotDePasse';
+  const tentative=()=>client(base).post('/api/auth/password-reset/confirm',{token,password});
+  assert.equal((await tentative()).status,200);
+  assert.equal((await tentative()).status,400);
+  await connexion(username,password);
+});
+
+test('Déblocage hiérarchique : autre établissement refusé, gérant autorisé pour une serveuse', async()=>{
+  const username='serveuse.blocage65';
+  const id=await createUser(pool,{username,displayName:'Serveuse Blocage',roles:['waiter']});
+  const member=(await pool.query(`INSERT INTO venue_members(venue_id,user_id,role_code) VALUES($1,$2,'waiter') RETURNING id`,[venueA,id])).rows[0].id;
+  await pool.query(`UPDATE users SET status='blocked',status_reason='login_failures',failed_login_count=3 WHERE id=$1`,[id]);
+  const chemin=`/api/venues/${venueA}/staff/${member}/code-acces`;
+  assert.ok([403,404].includes((await marchandB.post(chemin,{})).status));
+  const issuance=await gerantA.post(chemin,{});
+  assert.equal(issuance.status,200,JSON.stringify(issuance.body));
+  const password='Nouveau65!Serveuse';
+  assert.equal((await client(base).post('/api/auth/password-reset/confirm',{token:issuance.body.data.code,password})).status,200);
+  await connexion(username,password);
+  assert.equal((await pool.query('SELECT failed_login_count FROM users WHERE id=$1',[id])).rows[0].failed_login_count,0);
+});

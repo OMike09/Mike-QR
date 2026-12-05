@@ -87,3 +87,21 @@ test('20.5 — le dessin SVG est complet et sans dépendance externe', () => {
 test('20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence', () => {
   assert.throws(() => QR.construire('X'.repeat(300)), /trop long/);
 });
+
+test('Logo boutique : décodage des PNG et SVG, désactivation et repli automatique', async () => {
+  const sharp=require('sharp'), decode=require('jsqr');
+  const {encoder}=require('../src/modules/qr/encodeur');
+  const {rendreQr}=require('../src/modules/qr/logo');
+  const logo=await sharp({create:{width:128,height:64,channels:3,background:'#097354'}}).png().toBuffer();
+  for(const url of ['https://qr.oymiketech.com/q/a815363c0c2a19fd','https://qr.oymiketech.com/q/Table01-ab198a3110a210ad']) {
+    const opts={pool:{query:async()=>({rows:[{data:logo}]})},venueId:'test',url,matrice:encoder(url,{niveau:'H'}),taillePixels:720};
+    for(const format of ['png','svg']){
+      const im=await rendreQr({...opts,format});assert.equal(im.logo,true);
+      if(format==='svg')assert.match(im.raw.toString(),/data:image\/png;base64/);
+      const {data,info}=await sharp(im.raw).resize(280,280).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+      assert.equal(decode(new Uint8ClampedArray(data),info.width,info.height)?.data,url);
+    }
+    assert.equal((await rendreQr({...opts,mode:'simple'})).logo,false);
+    assert.equal((await rendreQr({...opts,pool:{query:async()=>({rows:[{data:Buffer.from('corrompu')}]})}})).logo,false);
+  }
+});

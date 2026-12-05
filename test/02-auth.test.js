@@ -35,22 +35,18 @@ test('02.2 — mauvais mot de passe : message neutre, aucune fuite d’existence
   assert.equal(bad.body.error, unknown.body.error, 'le message ne doit pas révéler si le compte existe');
 });
 
-test('02.2 bis — au-delà du seuil : le verrouillage est expliqué, et il porte sur le compte', async () => {
-  await createUser(pool, { email: 'essais@test.ci', username: 'essais1', displayName: 'Essais' });
-  const c = client(base);
-  const seuil = config.loginMaxAttempts;
-  let reponse = null;
-  // Les `seuil - 1` premiers échecs renseignent le compteur sans bloquer la personne.
-  for (let i = 0; i < seuil - 1; i += 1) {
-    reponse = await c.post('/api/auth/login', { identifier: 'essais1', password: 'MauvaisMotDePasse1!' });
-    assert.equal(reponse.status, 401, 'les tentatives précédant le seuil restent des 401');
+test('02.2 bis — trois échecs consécutifs bloquent le compte sans énumération', async () => {
+  const id=await createUser(pool,{username:'essais1',displayName:'Essais'});
+  const c=client(base), wrong='MauvaisMotDePasse1!';
+  for(let i=1;i<=3;i++){
+    const bad=await c.post('/api/auth/login',{identifier:'essais1',password:wrong});
+    const unknown=await c.post('/api/auth/login',{identifier:'inconnu-essais',password:wrong});
+    assert.equal(bad.status,401);assert.deepEqual(bad.body.details,unknown.body.details);assert.equal(bad.body.error,unknown.body.error);
+    const {rows:[u]}=await pool.query('SELECT status,failed_login_count FROM users WHERE id=$1',[id]);
+    assert.equal(u.failed_login_count,i);assert.equal(u.status,i===3?'blocked':'active');
   }
-  assert.equal(reponse.body.details?.essais_restants, 1, 'le dernier essai disponible est annoncé');
-  const apres = await c.post('/api/auth/login', { identifier: 'essais1', password: 'MauvaisMotDePasse1!' });
-  assert.equal(apres.status, 429, 'l’essai au-delà du seuil verrouille le compte et le dit');
-  assert.match(apres.body.error, /verrouillé/i, 'le motif du refus est explicite');
-  const { rows } = await pool.query("SELECT locked_until FROM users WHERE username = 'essais1'");
-  assert.ok(rows[0].locked_until, 'le verrouillage est enregistré en base');
+  const good=await c.post('/api/auth/login',{identifier:'essais1',password:TEST_PASSWORD});
+  assert.equal(good.status,403);assert.match(good.body.error,/bloqué après 3 tentatives/);
 });
 
 test('02.2 ter — un caractère illisible ne provoque pas de « erreur interne »', async () => {
@@ -90,14 +86,10 @@ test('02.3 — le mot de passe n’est jamais stocké en clair', async () => {
   assert.equal(rows[0].password_algo, 'bcrypt');
 });
 
-test('02.4 — verrouillage après trop de tentatives, puis message explicite', async () => {
-  await createUser(pool, { email: 'brute@test.ci', username: 'brute', displayName: 'Brute' });
-  const c = client(base);
-  let last;
-  for (let i = 0; i < 9; i += 1) last = await c.post('/api/auth/login', { identifier: 'brute', password: 'Faux-Mot-De-Passe1!' });
-  assert.ok([429, 403].includes(last.status), `statut attendu 429/403, obtenu ${last.status}`);
-  const { rows } = await pool.query("SELECT failed_login_count, locked_until FROM users WHERE username = 'brute'");
-  assert.ok(rows[0].locked_until, 'le compte doit être verrouillé temporairement');
+test('02.4 — limitation par identifiant y compris pour un identifiant inconnu', async () => {
+  const c=client(base);
+  for(let i=0;i<12;i++)assert.equal((await c.post('/api/auth/login',{identifier:'identifiant-absent-02',password:'Faux-Mot-De-Passe1!'})).status,401);
+  assert.equal((await c.post('/api/auth/login',{identifier:'identifiant-absent-02',password:'Faux-Mot-De-Passe1!'})).status,429);
 });
 
 test('02.5 — changement de mot de passe : autres sessions révoquées, session courante conservée', async () => {
@@ -164,4 +156,16 @@ test('02.9 — session expirée par inactivité refusée', async () => {
   // On force l'expiration côté base, comme le ferait le temps qui passe.
   await pool.query("UPDATE sessions SET idle_expires_at = now() - interval '1 minute' WHERE user_id = $1", [id]);
   assert.equal((await c.get('/api/auth/me')).status, 401);
+});
+
+test('Récupération du PDG bloqué via code opérateur, sans réutilisation',async()=>{
+  const id=await createUser(pool,{username:'pdg.recuperation',displayName:'PDG Récupération',admin:true});
+  await pool.query("UPDATE users SET status='blocked',status_reason='login_failures',failed_login_count=3 WHERE id=$1",[id]);
+  const {emettre}=require('../tools/recuperer-pdg');
+  const token=await emettre(pool,'pdg.recuperation');
+  const password='Nouveau!PDG98Securise';
+  const c=client(base);
+  assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,200);
+  assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,400);
+  assert.equal((await c.post('/api/auth/login',{identifier:'pdg.recuperation',password})).status,200);
 });

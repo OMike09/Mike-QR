@@ -233,19 +233,32 @@ test('messagerie : échange, déduplication, lecture et isolation', async () => 
   assert.equal((await marchand.get('/api/messages/unread')).body.data.count,0);
   assert.equal((await marchand.post('/api/messages',{venueId,recipientId:adminId,key:randomUUID(),body:'Réponse reçue'})).status,200);
   assert.equal((await admin.get('/api/messages/unread')).body.data.count,1);
+  const threads=await admin.get('/api/messages/conversations');
+  assert.equal(threads.status,200,JSON.stringify(threads.body));
+  assert.equal(threads.body.data.length,1);
+  assert.equal(threads.body.data[0].peer_id,marchandId);
+  assert.equal(threads.body.data[0].unread,1);
+  assert.deepEqual((await manager.get('/api/messages/conversations')).body.data,[]);
+  assert.equal((await manager.post('/api/messages/conversations/read',{peerId:marchandId,venueId})).body.data.updated,0);
+  assert.equal((await admin.get(`/api/messages?peer=${marchandId}&venue=${venueId}&limit=1`)).body.data.length,1);
+  assert.equal((await admin.post('/api/messages/conversations/read',{peerId:marchandId,venueId})).body.data.updated,1);
+  assert.equal((await admin.get('/api/messages/unread')).body.data.count,0);
+
 });
 
 test('messagerie : le flux authentifié fournit le compteur durable à la reconnexion', async () => {
   const noSession=await fetch(`${base}/api/messages/events`);
   assert.equal(noSession.status,401);
+  assert.equal((await marchand.post('/api/messages',{venueId,recipientId:adminId,key:require('node:crypto').randomUUID(),body:'Message pour la reconnexion'})).status,200);
   const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),5000);
   try {
     const res=await fetch(`${base}/api/messages/events`,{headers:{cookie:admin.cookie},signal:controller.signal});
     assert.match(res.headers.get('content-type'),/text\/event-stream/);
     const reader=res.body.getReader(); let text='';
     while(!text.includes('"count":1')){const chunk=await reader.read();assert.equal(chunk.done,false);text+=new TextDecoder().decode(chunk.value);}
     assert.match(text,/event: change/);
-  }finally{controller.abort();}
+  }finally{clearTimeout(timer);controller.abort();}
 });
 
 test('les images des messages ne sont servies qu’aux participants autorisés', async () => {
@@ -258,4 +271,19 @@ test('les images des messages ne sont servies qu’aux participants autorisés',
   const seen=await fetch(path,{headers:{cookie:marchand.cookie}});
   assert.equal(seen.status,200);assert.equal(seen.headers.get('content-type'),'image/png');
   assert.equal(Buffer.from(await seen.arrayBuffer()).toString('base64'),image.split(',')[1]);
+});
+
+test('messagerie : gérant et serveur du même établissement échangent sans exposer le fil aux tiers',async()=>{
+ const g=await createUser(pool,{username:'gerant.messages',displayName:'Gérant test',roles:['venue_manager']});
+ const w=await createUser(pool,{username:'serveuse.messages',displayName:'Serveuse test',roles:['waitress']});
+ await pool.query(`INSERT INTO venue_members(venue_id,user_id,role_code,status) VALUES($1,$2,'venue_manager','active'),($1,$3,'waitress','active')`,[venueId,g,w]);
+ const managerLocal=await connecter('gerant.messages'),waitress=await connecter('serveuse.messages');
+ const key=()=>require('node:crypto').randomUUID();
+ const send=await managerLocal.post('/api/messages',{venueId,recipientId:w,key:key(),body:'Préparation du service'});
+ assert.equal(send.status,200,JSON.stringify(send.body));
+ assert.equal((await waitress.post('/api/messages',{venueId,recipientId:g,key:key(),body:'Bien reçu'})).status,200);
+ assert.equal((await waitress.get('/api/messages/conversations')).body.data[0].peer_id,g);
+ assert.equal((await waitress.get('/api/messages/unread')).body.data.count,1);
+ assert.equal((await marchand.get(`/api/messages?peer=${w}&venue=${venueId}`)).body.data.length,0);
+ assert.equal((await manager.get(`/api/messages?peer=${w}&venue=${venueId}`)).body.data.length,0);
 });

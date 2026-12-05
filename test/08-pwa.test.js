@@ -31,7 +31,7 @@ test('08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
 });
 
 test('08.2 — chaque icône est un vrai PNG de la bonne dimension', async () => {
-  const attendu = { 'icone-192.png': 192, 'icone-512.png': 512, 'icone-masquable-512.png': 512, 'apple-touch-icon.png': 180 };
+  const attendu = { 'qria-192.png': 192, 'qria-512.png': 512, 'qria-maskable-512.png': 512, 'qria-touch-180.png': 180, 'qria-favicon-32.png': 32 };
   for (const [fichier, taille] of Object.entries(attendu)) {
     const buffer = fs.readFileSync(path.join(publicDir, 'icons', fichier));
     assert.equal(buffer.subarray(1, 4).toString(), 'PNG', `${fichier} n'est pas un PNG`);
@@ -46,7 +46,7 @@ test('08.3 — le service worker ne met JAMAIS en cache les appels API', async (
   const blocApi = source.slice(source.indexOf("startsWith('/api/')"), source.indexOf("request.method !== 'GET'"));
   assert.ok(!/caches\.open|cache\.put|caches\.match/.test(blocApi), 'aucune écriture de cache dans la branche API');
   assert.match(source, /OFFLINE/, 'réponse explicite hors ligne');
-  assert.match(source, /const VERSION = 'md-v49'/, 'le cache change pour livrer le panneau de maintenance partout');
+  assert.match(source, /const VERSION = 'md-v67'/, 'le cache change pour livrer le panneau de maintenance partout');
   assert.match(source, /'\/espace\/'/, 'l’espace Marchand est précaché');
   assert.match(source, /'\/equipe\/'/, 'l’espace Équipe est précaché');
   assert.match(source, /'\/espace\.html'/, 'la page de session est précachée');
@@ -54,11 +54,11 @@ test('08.3 — le service worker ne met JAMAIS en cache les appels API', async (
   assert.match(source, /'\/pwa-install\.js'/, 'le script d’installation est précaché');
   assert.match(source, /'\/espace\/notifications\.js'/, 'le module d’alertes est précaché pour le personnel');
   assert.match(source, /'\/espace\/approvisionnement\.js'/, 'les fournisseurs et la réserve sont précachés');
-  assert.match(source, /'\/espace\/consignation\.js'/, 'la consignation est précachée');
+  assert.match(source, /'\/espace\/consignation\.js\?v=64'/, 'la consignation est précachée');
   assert.match(source, /'\/maintenance-notice\.js'/, 'les avis de maintenance sont précachés');
   assert.match(source, /'\/admin\/maintenance\.js'/, 'la gestion de maintenance est précachée');
   assert.match(source, /'\/espace\/annonces\.js'/, 'les annonces Marchand sont précachées');
-  assert.match(source, /'\/admin\/app\.js'/, 'la nouvelle interface d’administration est précachée');
+  assert.match(source, /'\/admin\/app\.js\?v=64'/, 'la nouvelle interface d’administration est précachée');
 });
 
 test('08.4 — les fichiers PWA sont servis avec les bons types et en-têtes', async () => {
