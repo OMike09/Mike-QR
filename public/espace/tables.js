@@ -75,9 +75,7 @@ window.TABLES = (() => {
            <div><dt>Paiement</dt><dd>${libellePaiement(table.payment_status)}</dd></div>
            <div><dt>Commandes actives</dt><dd>${Number(table.commandes_actives) || 0}</dd></div>
          </dl>
-         ${Number(table.reste_du) > 0
-    ? `<div class="message avertissement" style="margin:10px 0 0">Reste à payer sur cette table : <strong>${fcfa(table.reste_du)}</strong>. Libérer la table ne supprime ni la dette ni l’historique.</div>`
-    : ''}`
+         `
       : '';
 
     return `
@@ -290,23 +288,7 @@ window.TABLES = (() => {
       libelle: 'Oui, libérer la table',
     });
     if (!daccord) return;
-    try {
-      await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: false });
-    } catch (erreur) {
-      if (erreur.code !== 'UNPAID_ORDERS') throw erreur;
-      const details = erreur.details || {};
-      const continuer = await confirmer({
-        titre: 'Cette table a une commande impayée',
-        texte: `<strong>${Number(details.commandesImpayees) || 1} commande(s) non payée(s)</strong> pour `
-          + `<strong>${fcfa(details.montantDu)}</strong>.<br><br>Libérer la table ne supprime pas la commande et `
-          + 'n’annule pas la dette : elle reste dans l’historique et dans les commandes à encaisser. '
-          + 'Voulez-vous vraiment libérer cette table ?',
-        libelle: 'Libérer malgré la dette',
-        danger: true,
-      });
-      if (!continuer) return;
-      await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: true });
-    }
+    await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: true });
     message(`${nomTable(table)} est de nouveau disponible. L’historique est conservé.`, 'succes');
     await recharger(conteneur);
   }

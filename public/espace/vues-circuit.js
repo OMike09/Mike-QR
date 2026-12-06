@@ -90,9 +90,9 @@ window.VUES_CIRCUIT = (() => {
       <header class="entete-commande">
         <div>
           <div class="numero">${numero(commande)}</div>
-          <div class="sous">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
+          <div class="sous md-commande-focus">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
         </div>
-        <span class="total">${fcfa(commande.total_xof)}</span>
+        <span class="total md-commande-focus">Total : ${fcfa(commande.total_xof)}</span>
       </header>
       <div class="client-ligne">
         <strong>${echapper(commande.customer_name || 'Client')}</strong>

@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v77';
+const VERSION = 'md-v78';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -29,12 +29,12 @@ const PRECACHE = [
   '/icons/qria-192.png?v=77', '/icons/qria-512.png?v=77', '/icons/qria-maskable-512.png?v=77', '/icons/qria-touch-180.png?v=77', '/icons/qria-favicon-32.png?v=77',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
-  '/equipe/', '/espace/', '/espace/espace.css?v=77', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
-  '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js?v=69', '/espace/commandes.js', '/espace/vues-commandes.js',
+  '/equipe/', '/espace/', '/espace/espace.css?v=78', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
+  '/espace/notifications.js', '/espace/tables.js?v=78', '/espace/vues.js?v=69', '/espace/commandes.js', '/espace/vues-commandes.js?v=78',
   '/espace/equipe.js?v=67', '/espace/app.js?v=77',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
-  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=55',
+  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=78',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js',
   '/espace/consignation.js?v=71', '/espace/annonces.js', '/maintenance-notice.js',

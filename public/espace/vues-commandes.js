@@ -63,7 +63,7 @@ window.VUES_COMMANDES = (() => {
       taille: '640px',
       corps: `
         <div class="detail-commande">
-          <div class="ligne-detail"><span>Table</span><strong>${commande.table_number !== null && commande.table_number !== undefined ? `TABLE ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'}</strong></div>
+          <div class="ligne-detail md-commande-focus"><span>Table</span><strong>${commande.table_number !== null && commande.table_number !== undefined ? `TABLE N° ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'}</strong></div>
           <div class="ligne-detail"><span>Reçue</span><strong>${dateHeure(commande.created_at)}</strong></div>
           <div class="ligne-detail"><span>Client</span><strong>${echapper(commande.customer_name || 'Non communiqué')}${commande.customer_phone ? ` · ${echapper(commande.customer_phone)}` : ''}</strong></div>
           <div class="ligne-detail"><span>Statut</span><strong>${echapper(commande.statut_libelle || commande.status)}</strong></div>
@@ -73,7 +73,7 @@ window.VUES_COMMANDES = (() => {
           ${commande.cancel_reason ? `<div class="ligne-detail"><span>Motif de l’annulation</span><strong>${echapper(commande.cancel_reason)}</strong></div>` : ''}
           <h3>Articles</h3>
           <ul class="articles-commande">${COMMANDES.articles(commande)}</ul>
-          <div class="ligne-detail total"><span>Total</span><strong>${fcfa(commande.total_xof)}</strong></div>
+          <div class="ligne-detail total md-commande-focus"><span>Total</span><strong>${fcfa(commande.total_xof)}</strong></div>
           ${paiements.length ? `<h3>Paiements</h3>
             <ul class="liste-paiements">${paiements.map((p) => `<li>
               <span>${fcfa(p.amount_xof)} · ${echapper(COMMANDES.LIBELLES_MOYEN[p.method] || p.method)}</span>
@@ -271,7 +271,6 @@ window.VUES_COMMANDES = (() => {
           ['acceptees', 'Acceptées', compteurs.acceptees],
           ['en_preparation', 'En préparation', compteurs.en_preparation],
           ['pretes', 'Prêtes', compteurs.pretes],
-          ['impayees', 'Impayées', compteurs.impayees],
         ];
         zoneCompteurs.innerHTML = cases.map(([cle, libelle, valeur]) => `
           <div class="compteur ${cle}"><span class="valeur">${Number(valeur) || 0}</span><span class="libelle">${libelle}</span></div>`).join('');
@@ -532,11 +531,11 @@ window.VUES_COMMANDES = (() => {
               <tbody>${liste.map((commande) => `<tr>
                 <td><strong>${echapper(commande.reference_affichee || commande.reference)}</strong></td>
                 <td>${dateHeure(commande.created_at)}</td>
-                <td>${commande.table_number !== null && commande.table_number !== undefined ? echapper(commande.table_number) : '—'}</td>
+                <td class="md-commande-focus">${commande.table_number !== null && commande.table_number !== undefined ? echapper(commande.table_number) : '—'}</td>
                 <td>${echapper(commande.customer_name || '—')}</td>
                 <td>${COMMANDES.pastille(commande)}</td>
                 <td>${COMMANDES.pastillePaiement(commande)}</td>
-                <td>${fcfa(commande.total_xof)}</td>
+                <td class="md-commande-focus">${fcfa(commande.total_xof)}</td>
                 <td><button class="bouton discret petit" type="button" data-detail="${echapper(commande.id)}">Détails</button></td>
               </tr>`).join('')}</tbody></table></div>
             <div class="pagination">

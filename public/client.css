@@ -291,3 +291,10 @@ html:has(.page-client) { --forme-taille: clamp(17px, 16px + .35vw, 20px) !import
 @media(max-width: 360px){.produit{grid-template-columns:70px minmax(0,1fr)}.produit .photo{width:70px;height:70px}}
 html[data-client-text-size="extra_large"]:has(.page-client) {--forme-taille:clamp(18px,17px + .4vw,22px) !important}
 html[data-client-text-size="maximum"]:has(.page-client) {--forme-taille:clamp(20px,18px + .6vw,24px) !important}
+/* Grande photo intacte, suivie des informations et de la commande. */
+.produit{grid-template-columns:minmax(0,1fr);gap:12px}
+.produit .photo{width:100%;height:auto;aspect-ratio:4/3;max-height:310px}
+.produit .photo img{object-fit:contain}
+.produit .photo:has(.sans-photo){height:76px;aspect-ratio:auto}
+.produit .nom{font-size:1.35rem}
+.produit .prix{font-size:1.55rem}

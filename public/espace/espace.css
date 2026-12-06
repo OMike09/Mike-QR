@@ -696,3 +696,5 @@ nav.menu a .puce-nombre {
  .barre-mobile #ouvrir-menu{pointer-events:auto;}
  .barre.ouverte{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);}
 }
+.entete-commande .md-commande-focus,.ligne-detail.md-commande-focus,.ligne-detail.md-commande-focus strong,td.md-commande-focus{color:#b91c1c!important;font-size:clamp(1.18rem,3vw,1.55rem)!important;font-weight:800!important;line-height:1.2}
+.entete-commande{flex-wrap:wrap;gap:.55rem}

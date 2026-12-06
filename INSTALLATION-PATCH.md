@@ -1,1 +1,1 @@
-Patch mobile uniquement. Base requise : md-v76, migration 59. Sauvegarder PostgreSQL, appliquer public/ et src/ aux mêmes chemins et déployer en recette. Vérifier md-v77 / migration 60. Voir GUIDE-MD77.md pour les limites et la recette terrain. Aucun déploiement effectué.
+Base requise : md-v77, migration 60. Copier les fichiers public/ aux mêmes chemins dans le dépôt existant. Aucune nouvelle migration. Vérifier md-v78 et migration 60 dans /api/health en préproduction. Aucun déploiement effectué.
