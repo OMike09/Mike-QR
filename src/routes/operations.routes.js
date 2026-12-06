@@ -135,10 +135,8 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
 
   app.post('/api/venues/:venueId/tables/:tableId/release', async (context) => {
     const venue = await venueFor(context, 'tables.release');
-    // `force` = l'utilisateur a vu l'avertissement « commande impayée » et a confirmé.
     const result = await tables.release(venue.id, context.params.tableId, {
-      closedBy: context.auth.access.userId, reason: context.body?.reason,
-      force: context.body?.force === true || context.body?.force === 'true' });
+      closedBy: context.auth.access.userId, reason: context.body?.reason });
     return { data: result };
   });
 
@@ -334,75 +332,6 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   // Flux public des annonces : EventSource se reconnecte seul après une coupure. À la reprise,
   // le serveur renvoie l'état complet courant, donc aucune annonce publiée pendant la coupure
   // n'est perdue. Seules des annonces déjà publiques pour le QR concerné sont exposées.
-  app.get('/api/public/qr/:code/announcements/events', async (context) => {
-    const scan = await qr.resolve(context.params.code, null, { compter: false });
-    // La page QR consomme la même forme camelCase que /api/public/qr. Ne pas exposer ici
-    // les noms SQL snake_case : le flux complet remplace l’instantané initial à la reconnexion.
-    const annoncesPubliques = async () => (await qr.announcementsForVenue(scan.venue_id)).map((a) => ({
-      id: a.id, title: a.title, body: a.body, imageUrl: a.image_url, videoUrl: a.video_url,
-      linkUrl: a.link_url, ctaLabel: a.cta_label, contentFormat: a.content_format || 'text',
-      publishedAt: a.published_at,
-    }));
-    // Lire l'instantané avant les en-têtes : une erreur SQL peut encore recevoir sa réponse HTTP.
-    // L'instantané complet est renvoyé à chaque reconnexion, donc aucun message n'est perdu.
-    const snapshot = JSON.stringify(await annoncesPubliques());
-    const { res } = context;
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no');
-    let closed = false;
-    let busy = false;
-    let previous = snapshot;
-    let timer = null;
-    let maximum = null;
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      clearInterval(timer);
-      clearTimeout(maximum);
-    };
-    const send = async () => {
-      if (closed || res.writableEnded || busy) return;
-      busy = true;
-      try {
-        const current = JSON.stringify(await annoncesPubliques());
-        if (closed || res.writableEnded) return;
-        if (current !== previous) {
-          previous = current;
-          res.write(`event: annonces\ndata: ${current}\n\n`);
-        } else res.write(': battement\n\n');
-      } finally { busy = false; }
-    };
-    res.on('close', close);
-    res.flushHeaders?.();
-    res.write(`event: annonces\ndata: ${snapshot}\n\n`);
-    timer = setInterval(() => {
-      send().catch((error) => {
-        console.error('[annonces] flux public interrompu :', error.message);
-        try { res.end(); } catch (_) { /* déjà fermé */ }
-        close();
-      });
-    }, 5000);
-    timer.unref?.();
-    maximum = setTimeout(() => { try { res.end(); } catch (_) { /* ignore */ } close(); }, 9 * 60 * 1000);
-    maximum.unref?.();
-    return { streamed: true };
-  });
-
-  if (announcements) {
-    app.post('/api/public/qr/:code/announcements/:announcementId/read', async (context) => {
-      const scan = await qr.resolve(context.params.code, null, { compter: false });
-      let visitor = context.cookies['md_visitor'];
-      if (!visitor || !/^[a-f0-9]{32}$/.test(visitor)) {
-        visitor = require('crypto').randomBytes(16).toString('hex');
-        context.setCookie('md_visitor', visitor, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true });
-      }
-      return { data: await announcements.markGuestRead(context.params.announcementId, scan.venue_id, visitor) };
-    });
-  }
-
   app.post('/api/public/qr/:code/orders', async (context) => {
     // `compter:false` : une commande n'est pas un scan, elle ne doit pas gonfler les statistiques.
     const scan = await qr.resolve(context.params.code, null, { compter: false });

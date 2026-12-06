@@ -8,7 +8,7 @@
 //  • une table « occupée » n'est jamais déduite d'un scan : elle le devient à l'enregistrement
 //    d'une commande (voir `occupyForOrder`) ou sur action explicite du personnel ;
 //  • libérer une table ne supprime aucune commande et n'annule aucun paiement : on clôt
-//    l'occupation, on garde tout, et on prévient s'il reste une dette ;
+//    l'occupation, on conserve les opérations financières ;
 //  • une table désactivée ou archivée refuse toute nouvelle commande (contrôlé en base).
 
 const crypto = require('crypto');
@@ -36,14 +36,9 @@ function createTableService({ pool }) {
               ta.role_code AS assigned_role, ta.started_at AS assigned_at,
               o.id AS occupation_id, o.opened_at, o.guest_count,
               c.id AS commande_id, c.reference AS commande_reference, c.order_number, c.customer_name,
-              c.total_xof, c.payment_status, c.status AS commande_statut,
+              c.status AS commande_statut,
               (SELECT count(*)::int FROM orders oc
                 WHERE oc.service_point_id = sp.id AND oc.status NOT IN ('completed','cancelled')) AS commandes_actives,
-              (SELECT COALESCE(sum(oc.total_xof),0)::bigint FROM orders oc
-                WHERE oc.service_point_id = sp.id AND oc.status NOT IN ('completed','cancelled','refused')) AS montant_actif,
-              (SELECT COALESCE(sum(oc.total_xof),0)::bigint FROM orders oc
-                WHERE oc.service_point_id = sp.id AND oc.payment_status <> 'paid'
-                  AND oc.status NOT IN ('cancelled','refused')) AS reste_du,
               (SELECT count(*)::int FROM orders oh WHERE oh.service_point_id = sp.id) AS commandes_historique,
               (SELECT count(*)::int FROM orders od WHERE od.service_point_id = sp.id
                  AND od.status IN ('pending','confirmed','preparing','ready')) AS commandes_a_traiter,
@@ -280,10 +275,8 @@ function createTableService({ pool }) {
 
   /**
    * Libération : clôt l'occupation, ne touche ni aux commandes ni aux paiements.
-   * Si des commandes restent impayées, l'appelant doit avoir confirmé (force=true) : on renvoie
-   * sinon un 409 détaillé pour que l'interface affiche l'avertissement AVANT d'agir.
    */
-  async function release(venueId, tableId, { closedBy, reason = 'service_termine', force = false } = {}) {
+  async function release(venueId, tableId, { closedBy, reason = 'service_termine' } = {}) {
     return withTransaction(pool, async (client) => {
       const { rows: table } = await client.query(
         'SELECT id, label, number FROM service_points WHERE id = $1 AND venue_id = $2 AND deleted_at IS NULL', [tableId, venueId]);
@@ -291,21 +284,6 @@ function createTableService({ pool }) {
       const { rows: occupation } = await client.query(
         'SELECT id, opened_at FROM table_occupations WHERE service_point_id = $1 AND closed_at IS NULL FOR UPDATE', [tableId]);
       if (!occupation.length) throw badRequest('Cette table n’est pas occupée.', 'TABLE_NOT_OCCUPIED');
-
-      // Dette réelle = total des commandes actives non soldées moins les paiements confirmés.
-      const { rows: dette } = await client.query(
-        `SELECT count(*)::int AS nombre,
-                COALESCE(sum(o.total_xof - COALESCE((SELECT sum(p.amount_xof) FROM payments p
-                            WHERE p.order_id = o.id AND p.status = 'confirmed'), 0)), 0)::bigint AS montant
-           FROM orders o WHERE o.venue_id = $1 AND o.service_point_id = $2
-            AND o.status NOT IN ('completed','cancelled','refused') AND o.payment_status <> 'paid'`, [venueId, tableId]);
-      if (dette[0].nombre > 0 && !force) {
-        const erreur = conflict(
-          `${dette[0].nombre} commande(s) non payée(s) sur cette table (${dette[0].montant} F CFA). Confirmez la libération : rien ne sera effacé.`,
-          'UNPAID_ORDERS');
-        erreur.details = { commandesImpayees: dette[0].nombre, montantDu: Number(dette[0].montant) };
-        throw erreur;
-      }
 
       const { rows } = await client.query(
         `UPDATE table_occupations SET closed_at = now(), closed_by = $3, close_reason = $4
@@ -315,8 +293,8 @@ function createTableService({ pool }) {
         `INSERT INTO audit_log (venue_id, actor_id, action, entity_type, entity_id, summary)
          VALUES ($1,$2,'table.released','service_point',$3,$4)`,
         [venueId, closedBy, tableId,
-          `${table[0].label} libérée.${dette[0].nombre ? ` ${dette[0].nombre} commande(s) impayée(s) conservée(s) : ${dette[0].montant} F CFA.` : ''}`]);
-      return { ...rows[0], commandesImpayees: dette[0].nombre, montantDu: Number(dette[0].montant) };
+          `${table[0].label} libérée.`]);
+      return rows[0];
     });
   }
 

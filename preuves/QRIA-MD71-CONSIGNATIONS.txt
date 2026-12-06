@@ -1,0 +1,219 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 521.324721
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 429.602607
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 127.734652
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 21.453265
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 650.07267
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 218.213172
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+  ---
+  duration_ms: 653.455259
+  ...
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 8 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 493.339538
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 9 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.567837
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 10 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.422706
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 11 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 20.947664
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 12 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 13.294201
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 13 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 8.895138
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 14 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 10.947159
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 15 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 3.408673
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 16 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 6.826624
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 17 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 3.462323
+  ...
+# [http] POST /api/auth/login → 200 (346 ms) d4da4cd80cc5269f
+# [http] POST /api/auth/login → 200 (323 ms) b7056aec609933c1
+# [http] POST /api/auth/login → 200 (320 ms) f94f4dd0842b960d
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types → 201 (14 ms) 2c9e04c838df7c75
+# [http] GET /api/equipe/etat → 200 (8 ms) 90f38b54218dab98
+# [http] GET /api/equipe/etat → 200 (8 ms) 0e729c4ce86a2b40
+# Subtest: 39.0 — permissions et écran de consignation sont raccordés aux deux espaces
+ok 18 - 39.0 — permissions et écran de consignation sont raccordés aux deux espaces
+  ---
+  duration_ms: 2523.217162
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (15 ms) 8c448db9aac872d8
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 200 (12 ms) 4ae4dc81de10a6f1
+# [http] PATCH /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types/cc80ae67-e0d1-4064-822b-020f5d77120a → 200 (11 ms) 6fc95210d22c176d
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (12 ms) 1b8bb7566a3d6f46
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/32635835-1027-40e1-b434-6b10085d9b2b/returns → 201 (16 ms) 5a84e9754248d63d
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/32635835-1027-40e1-b434-6b10085d9b2b/returns → 200 (10 ms) bf619ff0693008b3
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (9 ms) 445fbc25092fbc80
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (9 ms) 2490b528f92f71aa
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/32635835-1027-40e1-b434-6b10085d9b2b/returns → 201 (12 ms) 5499ef0722d151d7
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (9 ms) 1fd0ee93448291c0
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (10 ms) 33f02adc3e01b503
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/transactions → 200 (10 ms) d728086d80707355
+# Subtest: 39.1 — dépôt idempotent, tarif figé, restitutions partielles et solde append-only
+ok 19 - 39.1 — dépôt idempotent, tarif figé, restitutions partielles et solde append-only
+  ---
+  duration_ms: 193.928119
+  ...
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types → 200 (7 ms) 766d09c5b087c07d
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (14 ms) b27db520047b3e4b
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types/cc80ae67-e0d1-4064-822b-020f5d77120a/archive → 200 (8 ms) a98adf85d0f36848
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types → 200 (7 ms) 97493cb64267aa2f
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types → 200 (7 ms) 415d12ed3acca8a3
+# Subtest: 39.2 — types archivés, validation, droits et isolation par établissement
+ok 20 - 39.2 — types archivés, validation, droits et isolation par établissement
+  ---
+  duration_ms: 137.241203
+  ...
+# [http] PATCH /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types/cc80ae67-e0d1-4064-822b-020f5d77120a → 200 (12 ms) 1da1fea5305adcbc
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (10 ms) 83415167b0171d57
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/abd013ab-f95c-44a5-8262-199e3d0effe0/returns → 201 (14 ms) 05c93cb32d26cee9
+# Subtest: 39.3 — clés d’idempotence réutilisées avec un autre contenu sont refusées
+ok 21 - 39.3 — clés d’idempotence réutilisées avec un autre contenu sont refusées
+  ---
+  duration_ms: 62.092124
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (9 ms) bb3c746d9bbb0159
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/928dd4e7-c3cb-4a71-bbc2-42094fa2125c/returns → 201 (12 ms) a10d7a80a3bbcd98
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (8 ms) 94acba0167fcfdb9
+# Subtest: 39.4 — les restitutions concurrentes ne dépassent pas le dépôt disponible
+ok 22 - 39.4 — les restitutions concurrentes ne dépassent pas le dépôt disponible
+  ---
+  duration_ms: 43.364147
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (12 ms) ec68f2530de49741
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/7f1e000a-5167-4f62-9fd7-af8a93113e42/returns → 201 (13 ms) 979d19707ac07974
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/7f1e000a-5167-4f62-9fd7-af8a93113e42/returns → 200 (15 ms) ec8d7710b2e8126e
+# Subtest: 39.5 — une nouvelle tentative concurrente avec la même clé ne double pas une restitution
+ok 23 - 39.5 — une nouvelle tentative concurrente avec la même clé ne double pas une restitution
+  ---
+  duration_ms: 31.692166
+  ...
+# Subtest: 39.6 — une collision de code est retentée dans la même transaction sans l’invalider
+ok 24 - 39.6 — une collision de code est retentée dans la même transaction sans l’invalider
+  ---
+  duration_ms: 9.516467
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (12 ms) ca17811e63e5a048
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/lookup → 200 (9 ms) b9cab39ac8721604
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/265989b0-092e-40af-a22f-8bb8feac013a/returns → 201 (13 ms) d228d3de98238044
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/265989b0-092e-40af-a22f-8bb8feac013a/returns → 201 (9 ms) 14e64bac6aef5844
+# Subtest: le code protégé est remplacé après retrait partiel et inutilisable après le solde
+ok 25 - le code protégé est remplacé après retrait partiel et inutilisable après le solde
+  ---
+  duration_ms: 99.002581
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (10 ms) f0d5f6a8ba5b1aca
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/fe951362-a92e-46fd-842e-cbadd798ac5d/returns → 201 (16 ms) fc6dfc000f87119f
+# Subtest: après cinq erreurs de code, le verrou persiste et expire
+ok 26 - après cinq erreurs de code, le verrou persiste et expire
+  ---
+  duration_ms: 98.386267
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (12 ms) bdaf9cdc69419fe8
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 200 (7 ms) e847347eea6bd530
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/b723f1e1-556b-4e4d-a35f-792ffbeb8399/returns → 201 (12 ms) ffcc37bdfcd28ba3
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (7 ms) 155083f9c99447f6
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/types → 200 (5 ms) 3b9963b65a0f8045
+# Subtest: dépôt de 25 000 FCFA, retrait partiel et rotation du code sans mêler les types articles
+ok 27 - dépôt de 25 000 FCFA, retrait partiel et rotation du code sans mêler les types articles
+  ---
+  duration_ms: 55.568516
+  ...
+# [http] POST /api/auth/login → 200 (349 ms) 1ae827fb60a18a35
+# [http] GET /api/admin/consignments → 200 (6 ms) f0705587f1f1c0f6
+# Subtest: le PDG consulte les soldes inter-établissements sans exposer de secret
+ok 28 - le PDG consulte les soldes inter-établissements sans exposer de secret
+  ---
+  duration_ms: 622.407908
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (7 ms) 737019a78ccb09b9
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/f054cb0a-52d4-4fc3-b903-048c35042954/renew-code → 200 (8 ms) 64d61956bdae19e7
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/f054cb0a-52d4-4fc3-b903-048c35042954/returns → 201 (9 ms) 4013bb131d52024c
+# Subtest: un renouvellement motivé invalide le code précédent sans mouvement de solde
+ok 29 - un renouvellement motivé invalide le code précédent sans mouvement de solde
+  ---
+  duration_ms: 38.502778
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (11 ms) 7d79dd11c23d73bd
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/46af7fa0-31c5-4b5e-9540-98c056f41bfe/cancel → 200 (6 ms) 42c5393920af5d94
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/balances → 200 (6 ms) 061f6eec41babe8f
+# Subtest: annulation motivée : dépôt conservé, code invalidé et sortie des soldes
+ok 30 - annulation motivée : dépôt conservé, code invalidé et sortie des soldes
+  ---
+  duration_ms: 43.40502
+  ...
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits → 201 (10 ms) d81fd4a8103f7f26
+# [http] GET /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/transactions → 200 (6 ms) 1675708e469a05b0
+# [http] POST /api/venues/9ded2885-3ea6-468f-ba35-6b876801e555/consignments/deposits/8ac5019e-f12b-4c5c-947d-9fff0d38e03f/returns → 201 (9 ms) 010d54b5fc411fcb
+# Subtest: Consignation libre : description conservée, historique et retrait du lot avec code
+ok 31 - Consignation libre : description conservée, historique et retrait du lot avec code
+  ---
+  duration_ms: 41.192105
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7725.760431

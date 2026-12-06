@@ -95,21 +95,22 @@ function registerProcurementRoutes(app, { venues, procurement }) {
     const from=dateExpense(context.query.get('from') || `${today.slice(0,7)}-01`);
     const to=dateExpense(context.query.get('to') || today);
     if (from>to) throw badRequest('Période invalide.');
-    const values=[venue.id,from,to,String(context.query.get('category')||'').trim().slice(0,80)];
+    const kind=context.query.get('kind')||'';if(!['','operating','exceptional','purchase'].includes(kind))throw badRequest('Nature invalide.');
+    const values=[venue.id,from,to,String(context.query.get('category')||'').trim().slice(0,80),kind];
     const source=`WITH lignes AS (
-      SELECT e.id,e.category,e.description,e.beneficiary,e.amount_xof::numeric AS amount_xof,e.incurred_on,e.created_at,u.display_name AS actor_name,'manual' AS source,NULL::uuid AS purchase_order_id,e.document_reference,(e.document_image<>'') AS has_document
+      SELECT e.id,e.category,e.description,e.beneficiary,e.amount_xof::numeric AS amount_xof,e.incurred_on,e.created_at,u.display_name AS actor_name,'manual' AS source,e.expense_kind,NULL::uuid AS purchase_order_id,e.document_reference,(e.document_image<>'') AS has_document
       FROM venue_expenses e JOIN users u ON u.id=e.actor_id WHERE e.venue_id=$1
       UNION ALL
       SELECT r.id,'Achats de stock','Réception '||o.reference,s.name,sum(i.quantity::numeric*i.unit_cost_xof),
-        (r.received_at AT TIME ZONE 'UTC')::date,r.received_at,COALESCE(u.display_name,''),'receipt',o.id,'',false
+        (r.received_at AT TIME ZONE 'UTC')::date,r.received_at,COALESCE(u.display_name,''),'receipt','purchase',o.id,'',false
       FROM purchase_receipts r JOIN purchase_orders o ON o.id=r.purchase_order_id AND o.venue_id=r.venue_id
       JOIN venue_suppliers s ON s.id=o.supplier_id AND s.venue_id=o.venue_id
       JOIN purchase_receipt_items i ON i.receipt_id=r.id LEFT JOIN users u ON u.id=r.received_by
       WHERE r.venue_id=$1 GROUP BY r.id,o.id,s.name,u.display_name
       HAVING sum(i.quantity::numeric*i.unit_cost_xof)>0
-    ), periode AS (SELECT * FROM lignes WHERE incurred_on BETWEEN $2 AND $3 AND ($4='' OR category=$4))`;
+    ), periode AS (SELECT * FROM lignes WHERE incurred_on BETWEEN $2 AND $3 AND ($4='' OR category=$4) AND ($5='' OR expense_kind=$5))`;
     const [detail,report]=await Promise.all([
-      app.pool.query(`${source} SELECT id,category,description,beneficiary,amount_xof::text,incurred_on::text,actor_name,source,purchase_order_id,document_reference,has_document FROM periode ORDER BY incurred_on DESC,created_at DESC,id DESC LIMIT 200`,values),
+      app.pool.query(`${source} SELECT id,category,description,beneficiary,amount_xof::text,incurred_on::text,actor_name,source,expense_kind,purchase_order_id,document_reference,has_document FROM periode ORDER BY incurred_on DESC,created_at DESC,id DESC LIMIT 200`,values),
       app.pool.query(`${source} SELECT category,sum(amount_xof)::text AS total_xof,count(*)::int AS count FROM periode GROUP BY category ORDER BY category`,values),
     ]);
     return {data:{rows:detail.rows,totals:report.rows}};
@@ -127,7 +128,8 @@ function registerProcurementRoutes(app, { venues, procurement }) {
   });
   app.post('/api/venues/:venueId/expenses', async context => {
     const venue=await ouvrir(context,'stock.purchase');
-    const b=context.body||{}, category=String(b.category||'').trim(),description=String(b.description||'').trim(),beneficiary=String(b.beneficiary||'').trim();
+    const b=context.body||{},kind=b.kind??'operating', category=String(b.category||'').trim(),description=String(b.description||'').trim(),beneficiary=String(b.beneficiary||'').trim();
+    if(!['operating','exceptional'].includes(kind))throw badRequest('Nature de dépense invalide.');
     if(b.documentReference!=null && typeof b.documentReference!=='string')throw badRequest('Référence du justificatif invalide.');
     const documentImage=smallImage(b.documentImage);
     if (b.documentImage&&!documentImage)throw badRequest('Justificatif invalide : PNG, JPEG ou WebP, 100 ko maximum.');
@@ -136,10 +138,14 @@ function registerProcurementRoutes(app, { venues, procurement }) {
     const amount=Number(b.amount),date=dateExpense(b.date),key=String(b.key||'');
     if(!category||category.length>80||!description||description.length>500||beneficiary.length>120||!Number.isInteger(amount)||amount<1||amount>1000000000||! /^(?:[a-f0-9]{8})(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key))throw badRequest('Vérifiez les champs de la dépense.');
     if (category.toLowerCase() === 'achats de stock') throw badRequest('Les achats de stock sont ajoutés automatiquement lors de la réception.');
-    const {rows}=await app.pool.query(`INSERT INTO venue_expenses(venue_id,actor_id,category,description,beneficiary,amount_xof,incurred_on,client_key,document_reference,document_image) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT(venue_id,actor_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key WHERE venue_expenses.category=EXCLUDED.category AND venue_expenses.description=EXCLUDED.description AND venue_expenses.beneficiary=EXCLUDED.beneficiary AND venue_expenses.amount_xof=EXCLUDED.amount_xof AND venue_expenses.incurred_on=EXCLUDED.incurred_on AND venue_expenses.document_reference=EXCLUDED.document_reference AND venue_expenses.document_image=EXCLUDED.document_image RETURNING id`,[venue.id,actor(context).userId,category,description,beneficiary,amount,date,key,documentReference,documentImage]);
-    if(!rows.length)throw conflict('Cette demande d’enregistrement a déjà été utilisée.');
-    return {data:rows[0],status:201};
+    return require('../db/pool').withTransaction(app.pool,async db=>{
+      const user=actor(context);
+      const {rows:[created]}=await db.query(`INSERT INTO venue_expenses(venue_id,actor_id,category,description,beneficiary,amount_xof,incurred_on,client_key,document_reference,document_image,expense_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        ON CONFLICT(venue_id,actor_id,client_key) DO NOTHING RETURNING id`,[venue.id,user.userId,category,description,beneficiary,amount,date,key,documentReference,documentImage,kind]);
+      if(created){await db.query(`INSERT INTO audit_log(venue_id,actor_id,actor_label,actor_role,action,entity_type,entity_id,summary,after_data,request_id) VALUES($1,$2,$3,$4,'expense.created','venue_expense',$5,'Dépense enregistrée.',$6::jsonb,$7)`,[venue.id,user.userId,user.displayName||'Personnel',(user.roles||[]).join(','),created.id,JSON.stringify({category,amount,date,kind}),context.requestId||'']);return {data:created,status:201};}
+      const {rows:[same]}=await db.query(`SELECT id FROM venue_expenses WHERE venue_id=$1 AND actor_id=$2 AND category=$3 AND description=$4 AND beneficiary=$5 AND amount_xof=$6 AND incurred_on=$7 AND client_key=$8 AND document_reference=$9 AND document_image=$10 AND expense_kind=$11`,[venue.id,user.userId,category,description,beneficiary,amount,date,key,documentReference,documentImage,kind]);
+      if(!same)throw conflict('Cette demande d’enregistrement a déjà été utilisée.');return {data:same,status:201};
+    });
   });
 
   app.get('/api/venues/:venueId/reserve', async (context) => {

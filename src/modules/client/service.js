@@ -85,9 +85,8 @@ function createClientService({ pool, orders, qr }) {
     if (!['active', 'pending'].includes(scan.venue_status || 'active') || scan.venue_deleted_at) {
       throw forbidden('Cet établissement n’accepte pas de commandes pour le moment.', 'VENUE_UNAVAILABLE');
     }
-    const [{ rows: produits }, annonces] = await Promise.all([
-      pool.query(
-        `SELECT p.id, p.name, p.description, p.price_xof, p.image_url, p.is_available,
+    const { rows: produits } = await pool.query(
+        `SELECT p.id, p.name, p.description, p.price_xof, p.image_url,p.image_focus_x,p.image_focus_y,p.image_fit, p.is_available,
                 p.track_stock, p.stock_quantity, p.stock_visible, p.category_id, p.service_mode,
                 p.stock_low_threshold, p.stock_warning_threshold,
                 p.stock_low_message, p.stock_warning_message, p.stock_out_message,
@@ -98,9 +97,7 @@ function createClientService({ pool, orders, qr }) {
            LEFT JOIN categories c ON c.id = p.category_id AND c.is_active AND c.deleted_at IS NULL
           WHERE p.venue_id = $1 AND p.deleted_at IS NULL AND p.is_available
             AND (p.category_id IS NULL OR c.id IS NOT NULL)
-          ORDER BY c.position NULLS LAST, c.name NULLS LAST, p.position, p.name`, [scan.venue_id]),
-      qr.announcementsForVenue(scan.venue_id).catch(() => []),
-    ]);
+          ORDER BY c.position NULLS LAST, c.name NULLS LAST, p.position, p.name`, [scan.venue_id]);
     // Réglages qui décident de l'affichage du stock (points 3 et 5) :
     //   • `features.stock_visible` (PDG) ferme l'affichage pour TOUTE la plateforme ;
     //   • `venues.settings.stockVisible` (marchand) ferme l'affichage pour SON établissement ;
@@ -158,7 +155,7 @@ function createClientService({ pool, orders, qr }) {
         name: p.name,
         description: p.description || '',
         price: Number(p.price_xof),
-        imageUrl: p.image_url || '',
+        imageUrl: p.image_url || '',imageFraming:{x:p.image_focus_x,y:p.image_focus_y,fit:p.image_fit},
         // Deux notions distinctes, comme dans le reste de l'application :
         //   • masqué/archivé par le marchand (is_available = false) → ABSENT du menu (filtré en SQL) ;
         //   • épuisé (suivi de stock à zéro) → PRÉSENT, marqué « Épuisé », non commandable.
@@ -207,6 +204,14 @@ function createClientService({ pool, orders, qr }) {
         image_url: p.image_url || '', category: p.category, category_image: p.category_image,
         is_available: p.is_available, category_id: p.cat_id });
     }
+    const {rows:vocabulary}=await pool.query(`SELECT category,singular,plural FROM context_vocabulary WHERE scope IN ('platform',$1) AND activity IN ('',lower($2)) AND task IN ('','menu') ORDER BY (scope=$1) DESC,(activity<>'') DESC,(task<>'') DESC`,[scan.venue_id,scan.venue_type||'']);
+    for(const c of categories){const row=vocabulary.find(x=>x.category===c.name.toLowerCase())||vocabulary.find(x=>x.category==='');if(row)c.vocabulary={singular:row.singular,plural:row.plural};}
+    const {rows:[ranking]}=await pool.query('SELECT mode,period,top_count,product_ids FROM venue_menu_popularity WHERE venue_id=$1',[scan.venue_id]);
+    if(ranking){let rank;
+      if(ranking.mode==='manual')rank=new Map(ranking.product_ids.map((id,i)=>[id,i]));
+      else {const {rows}=await pool.query(`SELECT i.product_id,sum(i.quantity)::bigint AS quantity FROM cash_receipts r JOIN orders o ON o.id=r.order_id AND o.venue_id=r.venue_id JOIN order_items i ON i.order_id=o.id WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND i.product_id IS NOT NULL AND ($2=0 OR r.received_at>=now()-make_interval(days=>$2)) GROUP BY i.product_id ORDER BY quantity DESC,i.product_id`,[scan.venue_id,ranking.period]);rank=new Map(rows.map((x,i)=>[x.product_id,i]));}
+      for(const c of categories){const featured=c.products.filter(p=>p.available&&rank.has(p.id)).sort((a,b)=>rank.get(a.id)-rank.get(b.id)).slice(0,ranking.top_count);const ids=new Set(featured.map(p=>p.id));c.products=[...featured.map(p=>({...p,popular:true})),...c.products.filter(p=>!ids.has(p.id))];}
+    }
     return {
       venue: {
         name: scan.venue_name,
@@ -233,9 +238,6 @@ function createClientService({ pool, orders, qr }) {
       categories,
       // `menu` : la forme à plat, conservée pour les clients de la phase 5 déjà en circulation.
       menu: plat,
-      announcements: annonces.map((a) => ({ id: a.id, title: a.title, body: a.body,
-        imageUrl: a.image_url, videoUrl: a.video_url, linkUrl: a.link_url, ctaLabel: a.cta_label,
-        contentFormat: a.content_format || 'text', publishedAt: a.published_at })), 
       serverTime: new Date().toISOString(),
     };
   }

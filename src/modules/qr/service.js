@@ -68,7 +68,7 @@ function createQrService({ pool, config }) {
    */
   async function resolve(code, visitorKey = null, { compter = true } = {}) {
     const { rows } = await pool.query(
-      `SELECT q.id, q.venue_id, q.service_point_id, q.is_active, v.name AS venue_name, v.slug, v.ordering_enabled,
+      `SELECT q.id, q.venue_id, q.service_point_id, q.is_active, v.name AS venue_name, v.venue_type, v.slug, v.ordering_enabled,
               sp.label AS table_label, sp.number AS table_number, sp.is_active AS table_active,
               sp.deleted_at AS table_deleted_at, v.logo_url, v.cover_url, v.theme, v.status AS venue_status,
               v.deleted_at AS venue_deleted_at

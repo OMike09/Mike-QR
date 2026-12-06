@@ -16,7 +16,7 @@
 
 const { unauthorized, forbidden, badRequest, notFound } = require('../http/http');
 
-function registerCircuitRoutes(app, { venues, circuit }) {
+function registerCircuitRoutes(app, { venues, circuit, workspace }) {
   const access = (context) => context.auth?.access || null;
 
   const besoin = (context, permission) => {
@@ -70,9 +70,11 @@ function registerCircuitRoutes(app, { venues, circuit }) {
       throw badRequest('Date attendue au format AAAA-MM-JJ.', 'DATE');
     }
     const [liste, compteurs] = await Promise.all([
-      circuit.servies({ venueId: venue.id, jour: jour || null }),
+      circuit.servies({ venueId: venue.id, jour: jour || null, timezone:venue.timezone }),
       circuit.compteurs(venue.id),
     ]);
+    context.res.setHeader("Cache-Control","no-store");
+    if(workspace&&!(await workspace.cashRights(access(context),venue)).daily){liste.total=null;liste.reçus=null;}
     return { data: { ...liste, compteurs } };
   });
 

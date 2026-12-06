@@ -194,9 +194,9 @@ function createCircuitService({ pool, stock = null }) {
    * cours ; avec une date, on relit une journée passée. Aucune ligne n'est modifiée : c'est la
    * consultation de l'historique, conservé comme avant.
    */
-  async function servies({ venueId, jour = null, limite = 300 }) {
-    const filtreJour = `(r.received_at AT TIME ZONE 'Africa/Abidjan')::date = COALESCE($2::date,
-                (now() AT TIME ZONE 'Africa/Abidjan')::date)`;
+  async function servies({ venueId, jour = null, limite = 300, timezone = "Africa/Abidjan" }) {
+    const filtreJour = `(r.received_at AT TIME ZONE COALESCE((SELECT name FROM pg_timezone_names WHERE name=$4),'Africa/Abidjan'))::date = COALESCE($2::date,
+                (now() AT TIME ZONE COALESCE((SELECT name FROM pg_timezone_names WHERE name=$4),'Africa/Abidjan'))::date)`;
     const [{ rows }, { rows: totaux }] = await Promise.all([
       pool.query(
         `SELECT o.id, o.reference, o.order_number, o.status, o.total_xof, o.created_at, o.served_at,
@@ -212,12 +212,12 @@ function createCircuitService({ pool, stock = null }) {
            LEFT JOIN users us ON us.id = o.served_by
           WHERE r.venue_id = $1 AND o.status IN ('served','completed') AND ${filtreJour}
           ORDER BY r.received_at DESC
-          LIMIT $3`, [venueId, jour, Math.min(Number(limite) || 300, 500)]),
+          LIMIT $3`, [venueId, jour, Math.min(Number(limite) || 300, 500),timezone]),
       pool.query(
         `SELECT COALESCE(sum(r.amount_xof),0)::bigint AS total, count(*)::int AS recus
            FROM cash_receipts r JOIN orders o ON o.id=r.order_id
-          WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND ${filtreJour}`,
-        [venueId, jour]),
+          WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND ${filtreJour.replaceAll("$4","$3")}`,
+        [venueId, jour, timezone]),
     ]);
     for (const ligne of rows) ligne.table_label = libelleTable(ligne.table_label, ligne.table_number);
     return { jour: jour || null, commandes: rows, total: Number(totaux[0].total), reçus: totaux[0].recus };

@@ -8,7 +8,7 @@
 
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
-function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
+function registerAdminRoutes(app, { merchants, managers, settings, activity, stats, qrDirectory, audit, config,
   publicQr = null, stock = null, apparence = null }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
   // compte (et la déconnexion) reste possible. Le contrôle est ici, côté serveur : l'interface
@@ -220,71 +220,6 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     }
     return { data: await managers.setPermissions({ managerId: context.params.managerId, permissions: context.body?.permissions || [],
       actor: actor(context), requestId: context.requestId }) };
-  });
-
-  // ------------------------------------------------------------------ annonces et campagnes
-  app.get('/api/admin/announcement-campaigns', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.campagneList() };
-  });
-  app.post('/api/admin/announcement-campaigns', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.saveCampaign({ fields: context.body || {}, actor: actor(context), requestId: context.requestId }), status: 201 };
-  });
-  app.patch('/api/admin/announcement-campaigns/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.saveCampaign({ id: context.params.id, fields: context.body || {}, actor: actor(context), requestId: context.requestId }) };
-  });
-  app.get('/api/admin/announcement-campaigns/:id/stats', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.campaignStats(context.params.id) };
-  });
-  app.get('/api/admin/announcement-venues', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    const { rows } = await app.pool.query(
-      `SELECT id, name, city, status FROM venues WHERE deleted_at IS NULL ORDER BY name LIMIT 500`);
-    return { data: rows };
-  });
-  app.get('/api/admin/announcements', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.list({ status: context.query.get('status') || 'all',
-      search: context.query.get('search') || '', campaignId: context.query.get('campaignId') || '' }) };
-  });
-  app.get('/api/admin/announcements/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.detail(context.params.id) };
-  });
-  app.post('/api/admin/announcements', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.save({ fields: context.body || {}, actor: actor(context), requestId: context.requestId }), status: 201 };
-  });
-  app.patch('/api/admin/announcements/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.save({ id: context.params.id, fields: context.body || {}, actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/publish', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.publish(context.params.id, { actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/pause', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.pause(context.params.id, { actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/archive', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.archive(context.params.id, { actor: actor(context), requestId: context.requestId }) };
   });
 
   // ------------------------------------------------------------------ QR et scans
@@ -565,8 +500,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     const permissions = (await app.pool.query(
       `SELECT p.code, p.label, p.category FROM permissions p
         WHERE p.code = ANY($1::text[]) ORDER BY p.category, p.code`, [[...access.permissions]])).rows;
-    return { data: { ...rows[0], isPlatformAdmin: access.isPlatformAdmin, permissions,
-      announcements: await announcements.forUser(access.userId) } };
+    return { data: { ...rows[0], isPlatformAdmin: access.isPlatformAdmin, permissions } };
   });
 
   app.patch('/api/manager/me', async (context) => {
@@ -580,10 +514,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     return { data: resultat };
   });
 
-  app.post('/api/manager/announcements/:id/read', async (context) => {
-    if (!context.auth) throw unauthorized();
-    return { data: await announcements.markRead(context.params.id, context.auth.access.userId) };
-  });
+
 }
 
 module.exports = { registerAdminRoutes };

@@ -45,7 +45,7 @@ function createProcurementService({ pool }) {
               COALESCE(jsonb_agg(jsonb_build_object(
                 'id', poi.id, 'productId', poi.product_id, 'name', p.name,
                 'quantityOrdered', poi.quantity_ordered, 'quantityReceived', poi.quantity_received,
-                'unitCostXof', poi.unit_cost_xof
+                'unitCostXof', poi.unit_cost_xof, 'packSize',poi.pack_size,'packLabel',poi.pack_label
               ) ORDER BY p.name) FILTER (WHERE poi.id IS NOT NULL), '[]'::jsonb) AS items
          FROM purchase_orders po
          JOIN venue_suppliers s ON s.id = po.supplier_id AND s.venue_id = po.venue_id
@@ -166,7 +166,7 @@ function createProcurementService({ pool }) {
               COALESCE(jsonb_agg(jsonb_build_object(
                 'id', poi.id, 'productId', poi.product_id, 'name', p.name,
                 'quantityOrdered', poi.quantity_ordered, 'quantityReceived', poi.quantity_received,
-                'unitCostXof', poi.unit_cost_xof
+                'unitCostXof', poi.unit_cost_xof, 'packSize',poi.pack_size,'packLabel',poi.pack_label
               ) ORDER BY p.name) FILTER (WHERE poi.id IS NOT NULL), '[]'::jsonb) AS items
          FROM purchase_orders po
          JOIN venue_suppliers s ON s.id=po.supplier_id AND s.venue_id=po.venue_id
@@ -187,14 +187,17 @@ function createProcurementService({ pool }) {
     }
     const lignes = input.items.map((ligne) => {
       const productId = identifiant(ligne.productId, 'Produit');
-      const quantityOrdered = quantite(ligne.quantityOrdered ?? ligne.quantity, 'quantité commandée');
+      const packSize=quantite(ligne.packSize??1,'conversion du conditionnement');
+      const packLabel=texte(ligne.packLabel||'unité',40);
+      if(packSize>10000||!packLabel)throw badRequest('Conditionnement invalide.');
+      const quantityOrdered=quantite(quantite(ligne.quantityOrdered??ligne.quantity,'nombre de conditionnements')*packSize,'quantité en unités de vente');
       const brutCout = ligne.unitCostXof ?? ligne.unit_cost_xof ?? 0;
       const unitCostXof = typeof brutCout === 'number' ? brutCout
         : typeof brutCout === 'string' && /^\d+$/.test(brutCout.trim()) ? Number(brutCout) : NaN;
       if (!Number.isSafeInteger(unitCostXof) || unitCostXof < 0 || unitCostXof > 1000000000) {
         throw badRequest('Le coût unitaire doit être un montant entier entre 0 et 1 000 000 000 FCFA.', 'PURCHASE_COST');
       }
-      return { productId, quantityOrdered, unitCostXof };
+      return { productId, quantityOrdered, unitCostXof, packSize, packLabel };
     });
     if (new Set(lignes.map((ligne) => ligne.productId)).size !== lignes.length) {
       throw badRequest('Un produit ne peut apparaître qu’une fois sur le même bon.', 'PURCHASE_DUPLICATE_PRODUCT');
@@ -218,8 +221,8 @@ function createProcurementService({ pool }) {
         const orderId = rows[0].id;
         for (const ligne of lignes) {
           await db.query(
-            `INSERT INTO purchase_order_items (purchase_order_id,product_id,quantity_ordered,unit_cost_xof)
-             VALUES ($1,$2,$3,$4)`, [orderId, ligne.productId, ligne.quantityOrdered, ligne.unitCostXof]);
+            `INSERT INTO purchase_order_items (purchase_order_id,product_id,quantity_ordered,unit_cost_xof,pack_size,pack_label)
+             VALUES ($1,$2,$3,$4,$5,$6)`, [orderId, ligne.productId, ligne.quantityOrdered, ligne.unitCostXof,ligne.packSize,ligne.packLabel]);
         }
         await journaliser(db, { venueId, actor, action: 'purchase_order.created', entityType: 'purchase_order', entityId: orderId,
           summary: `Bon d’achat « ${reference} » créé auprès de « ${fournisseur.name} ».`,

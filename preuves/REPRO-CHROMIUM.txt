@@ -1,0 +1,61 @@
+[http] POST /api/auth/login → 200 (346 ms) aa7c71cbd15049af
+[http] POST /api/merchant/products → 201 (42 ms) c2e5ba6d98a1b8ab
+[http] POST /api/merchant/menu-popularity → 200 (31 ms) 1376884b42ad87e0
+[http] GET /api/public/settings → 200 (63 ms) cc891f66b2cca50b
+[http] GET /api/public/settings → 200 (61 ms) 335adaa93c9469a2
+[http] GET /api/public/qr/md79browserqr → 200 (74 ms) 6cd6e80f99f2a7d7
+OK menu QR 320 px
+[http] GET /api/public/settings → 200 (8 ms) 2b5d0b504c67cf58
+[http] GET /api/public/settings → 200 (12 ms) 7c8d33538c7bfcf7
+[http] GET /api/public/qr/md79browserqr → 200 (23 ms) 22eaf2df5a6cb9ea
+OK menu QR 390 px
+[http] GET /api/public/settings → 200 (8 ms) 8337e82457fc703a
+[http] GET /api/public/settings → 200 (6 ms) c54a276b9b8b6b75
+[http] GET /api/public/qr/md79browserqr → 200 (20 ms) d26408c96de9b820
+OK menu QR 1280 px
+[http] GET /api/public/settings → 200 (26 ms) a4afef25e1fb2e0e
+[http] GET /api/public/settings → 200 (32 ms) e435c612352f735f
+[http] GET /api/merchant/state → 200 (31 ms) 04d10bd1d2bc169b
+[http] GET /api/merchant/me → 200 (12 ms) da76baaad94fd953
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/order-notifications → 200 (21 ms) a02e1a6d4a8c783b
+[http] GET /api/maintenance/current → 200 (42 ms) 8f18abc82d17aaec
+[http] GET /api/public/settings → 200 (52 ms) 0fdb161b70d47f7d
+[http] GET /api/messages/unread → 200 (61 ms) 97a38b9945c723a6
+[http] GET /api/equipe/etat → 200 (29 ms) 3f6ffdc5e6ce0965
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/notifications → 200 (90 ms) 526c333db6c23fc8
+[http] GET /api/public/settings → 200 (98 ms) ec8fc279cea0dafd
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/circuit/compteurs → 200 (92 ms) 1856e1a1c39925a6
+[http] GET /api/messages/unread → 200 (29 ms) e066911665f69a3a
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/circuit → 200 (95 ms) dd2be2d1effb4067
+[http] GET /api/messages/unread → 200 (13 ms) 06b0dd2326984710
+[http] GET /api/merchant/venue → 200 (49 ms) 6c6bb2c169c57b08
+[http] GET /api/messages/unread → 200 (16 ms) d75d0fd9959e6c47
+[http] GET /api/merchant/cash-visibility → 200 (19 ms) 2310077330f446a5
+[http] GET /api/merchant/menu-popularity → 200 (16 ms) 1d478afe4d13af50
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/credits/permissions → 200 (8 ms) 41c1cf091147e9a9
+[http] GET /api/merchant/context-vocabulary → 200 (18 ms) de0bc1b7aef7125d
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/order-notifications → 200 (11 ms) 0c2d57f6555c6ad6
+[http] GET /api/order-push/config → 200 (12 ms) ac1e1575f81be15e
+[http] GET /api/public/settings → 200 (13 ms) 0effee1be100eb3d
+[http] GET /api/messages/unread → 200 (12 ms) dece25610f05cc99
+[http] GET /api/messages/unread → 200 (16 ms) a7638c03cf65db23
+OK paramètres Marchant et autorisations de crédit
+[http] GET /api/messages/unread → 200 (14 ms) 4a7a4eb765a71656
+[http] GET /api/maintenance/current → 200 (21 ms) 69ea2b62446b534f
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/credits/capabilities → 200 (12 ms) f45e2486804099f6
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/consignments/types → 200 (8 ms) 3ddea575277f55b8
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/consignments/transactions → 200 (16 ms) 79de6eb935d2d147
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/consignments/balances → 200 (16 ms) 41f52579d1af94f6
+[http] GET /api/messages/unread → 200 (8 ms) 95d99a5c43e68b29
+[http] GET /api/messages/unread → 200 (9 ms) 69c4f7021e714786
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/credits/catalog → 200 (6 ms) 00c0be92de3ade94
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/credits → 200 (33 ms) 0532879ea6b5c1d8
+OK sélection du parcours Crédit
+[http] GET /api/maintenance/current → 200 (4 ms) a3b688817800ac22
+[http] GET /api/messages/unread → 200 (17 ms) 4b4ec1bf2e6b341c
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/stocks → 200 (17 ms) 4dfaff6f36d8bf85
+[http] GET /api/merchant/venue → 200 (24 ms) ba69dfcb5cf62d79
+[http] GET /api/messages/unread → 200 (38 ms) 696c02e3b8036e71
+[http] GET /api/messages/unread → 200 (7 ms) d5d19afac05f7287
+OK module unifié Stocks et Dépenses
+[http] GET /api/venues/2c159c68-b6a3-4a68-a581-171630a18516/expenses → 200 (48 ms) dbf11958b872b208

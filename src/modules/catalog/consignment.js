@@ -291,7 +291,7 @@ function createConsignmentService({ pool }) {
     const itemsDescription=free && typeof input.itemsDescription==='string' ? input.itemsDescription.trim() : '';
     if(free && (!itemsDescription || itemsDescription.length>1000))throw badRequest('Décrivez les articles et leurs quantités (1 000 caractères maximum).');
     const itemType = (cash || free) ? null : identifiant(input.typeId ?? input.type_id, 'Type de consigne');
-    const quantity = cash ? quantite(input.amount, 'somme consignée', MAX_DEPOSIT_XOF) : free ? 1 : quantite(input.quantity);
+    const quantity = cash ? quantite(input.amount, 'somme consignée', MAX_DEPOSIT_XOF) : free ? quantite(input.quantity ?? 1) : quantite(input.quantity);
     const idempotencyKey = cleIdempotence(input.idempotencyKey ?? input.idempotency_key);
     const partyName = texte(input.partyName ?? input.party_name, 120);
     const partyPhone = texte(input.partyPhone ?? input.party_phone, 32);
