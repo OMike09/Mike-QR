@@ -40,7 +40,7 @@ test('11.1 — création d’un gestionnaire : mot de passe jamais renvoyé, cha
   await demarrerServeur();
   const r = await pdg.post('/api/admin/managers', {
     firstName: 'Koffi', lastName: 'Gestionnaire', username: 'koffi.g', phone: '+225 07',
-    email: 'koffi@t.ci', password: 'MotDePasse-Test-2026!', status: 'active', permissions: [],
+    email: 'koffi@t.ci', password: '681507', status: 'active', permissions: [],
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.data.display_name, 'Koffi Gestionnaire');
@@ -70,7 +70,7 @@ test('11.2 — mot de passe faible refusé, identifiant déjà pris refusé', as
   assert.equal(faible.body.code, 'WEAK_PASSWORD');
 
   const doublon = await pdg.post('/api/admin/managers', {
-    firstName: 'Koffi', lastName: 'Bis', username: 'koffi.g', password: 'MotDePasse-Test-2026!', status: 'active' });
+    firstName: 'Koffi', lastName: 'Bis', username: 'koffi.g', password: '681507', status: 'active' });
   assert.equal(doublon.status, 409);
   assert.equal(doublon.body.code, 'IDENTIFIER_TAKEN');
 });
@@ -112,7 +112,7 @@ test('11.5 — un gestionnaire ne peut pas créer un administrateur général', 
   await pdg.put(`/api/admin/managers/${rows[0].id}/permissions`, { permissions: ['merchants.view'] });
   const koffi = await connexion('koffi.g');
   const r = await koffi.post('/api/admin/users', {
-    displayName: 'Faux PDG', username: 'faux.pdg', password: 'MotDePasse-Test-2026!', roles: ['platform_admin'] });
+    displayName: 'Faux PDG', username: 'faux.pdg', password: '681507', roles: ['platform_admin'] });
   assert.equal(r.status, 403);
   assert.equal(r.body.code, 'MISSING_PERMISSION');
   const { rows: existe } = await pool.query("SELECT 1 FROM users WHERE username = 'faux.pdg'");
@@ -145,14 +145,14 @@ test('11.7 — un gestionnaire ne peut pas déléguer une permission qu’il ne 
   await demarrerServeur();
   const { rows } = await pool.query("SELECT id FROM users WHERE username = 'koffi.g'");
   const createur = await pdg.post('/api/admin/managers', {
-    firstName: 'Second', lastName: 'Gestionnaire', username: 'second.g', password: 'MotDePasse-Test-2026!', status: 'active' });
+    firstName: 'Second', lastName: 'Gestionnaire', username: 'second.g', password: '681507', status: 'active' });
   assert.equal(createur.status, 201);
   await leverChangementImpose('second.g');
   // Koffi détient managers.create ? Non. On lui ajoute managers.view + managers.create.
   await pdg.put(`/api/admin/managers/${rows[0].id}/permissions`, { permissions: ['managers.view', 'managers.create'] });
   const koffi = await connexion('koffi.g');
   const tentative = await koffi.post('/api/admin/managers', {
-    firstName: 'Troisieme', lastName: 'Test', username: 'troisieme.g', password: 'MotDePasse-Test-2026!',
+    firstName: 'Troisieme', lastName: 'Test', username: 'troisieme.g', password: '681507',
     status: 'active', permissions: ['audit.view'] });
   assert.equal(tentative.status, 403);
   assert.equal(tentative.body.code, 'PRIVILEGE_ESCALATION');
@@ -164,12 +164,12 @@ test('11.8 — réinitialisation d’accès : sessions fermées, changement impo
   const id = rows[0].id;
   const session = await connexion('koffi.g');
   assert.equal((await session.get('/api/auth/me')).status, 200);
-  const reset = await pdg.post(`/api/admin/managers/${id}/reset-access`, { password: 'Nouveau-MotDePasse-2026!' });
+  const reset = await pdg.post(`/api/admin/managers/${id}/reset-access`, { password: '726309' });
   assert.equal(reset.status, 200, JSON.stringify(reset.body));
   assert.equal((await session.get('/api/auth/me')).status, 401, 'la session est fermée');
   const { rows: u } = await pool.query('SELECT must_change_password FROM users WHERE id = $1', [id]);
   assert.equal(u[0].must_change_password, true);
-  const reconnexion = await client(base).post('/api/auth/login', { identifier: 'koffi.g', password: 'Nouveau-MotDePasse-2026!' });
+  const reconnexion = await client(base).post('/api/auth/login', { identifier: 'koffi.g', password: '726309' });
   assert.equal(reconnexion.status, 200);
   assert.equal(reconnexion.body.data.mustChangePassword, true);
 });
@@ -255,7 +255,7 @@ test('11.13 — le catalogue des permissions délégables est complet et cohére
 test('11.14 — changement de mot de passe imposé : l’accès est bloqué côté serveur jusqu’au changement', async () => {
   await demarrerServeur();
   const creation = await pdg.post('/api/admin/managers', {
-    firstName: 'Nouveau', lastName: 'Bloque', username: 'nouveau.bloque', password: 'MotDePasse-Test-2026!', status: 'active' });
+    firstName: 'Nouveau', lastName: 'Bloque', username: 'nouveau.bloque', password: '681507', status: 'active' });
   assert.equal(creation.status, 201, JSON.stringify(creation.body));
   const gestionnaire = await connexion('nouveau.bloque');
 
@@ -270,10 +270,10 @@ test('11.14 — changement de mot de passe imposé : l’accès est bloqué côt
 
   // Le changement effectué, l'accès redevient normal (les permissions, elles, restent à zéro).
   const changement = await gestionnaire.post('/api/auth/change-password', {
-    currentPassword: 'MotDePasse-Test-2026!', newPassword: 'Mon-Vrai-MotDePasse-2026!' });
+    currentPassword: '681507', newPassword: '549216' });
   assert.equal(changement.status, 200, JSON.stringify(changement.body));
   const apres = client(base);
-  assert.equal((await apres.post('/api/auth/login', { identifier: 'nouveau.bloque', password: 'Mon-Vrai-MotDePasse-2026!' })).status, 200);
+  assert.equal((await apres.post('/api/auth/login', { identifier: 'nouveau.bloque', password: '549216' })).status, 200);
   const acces = await apres.get('/api/admin/managers');
   assert.equal(acces.status, 403);
   assert.equal(acces.body.code, 'MISSING_PERMISSION', 'le blocage levé, il ne reste que le droit manquant');

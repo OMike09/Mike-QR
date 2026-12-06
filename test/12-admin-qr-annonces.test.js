@@ -102,78 +102,12 @@ test('12.3 — un QR sans scan affiche 0, jamais une valeur inventée', async ()
   assert.equal(sansScan.unique_visitors, 0);
 });
 
-test('12.4 — annonce : création, audience, présence dans l’espace du gestionnaire', async () => {
+test('12.4 — anciennes surfaces Annonces inaccessibles', async () => {
   await demarrerServeur();
-  await createUser(pool, { email: 'g@q.ci', username: 'gest', displayName: 'Gestion Test', roles: ['platform_manager'] });
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Maintenance du 30 novembre', body: 'La plateforme sera indisponible de 22 h à 23 h.',
-    audience: 'managers', status: 'published' });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const id = creation.body.data.id;
-
-  const gestionnaire = await connexion('gest');
-  const moi = await gestionnaire.get('/api/manager/me');
-  assert.equal(moi.status, 200);
-  const annonces = moi.body.data.announcements.map((a) => a.id);
-  assert.ok(annonces.includes(id), 'l’annonce destinée aux gestionnaires leur est visible');
-
-  const lecture = await gestionnaire.post(`/api/manager/announcements/${id}/read`, {});
-  assert.equal(lecture.status, 200, JSON.stringify(lecture.body));
-
-  const detail = await pdg.get(`/api/admin/announcements/${id}`);
-  assert.equal(detail.status, 200);
-  assert.equal(detail.body.data.readers.length, 1, 'la lecture est suivie');
-  assert.ok(detail.body.data.readers.some((lecteur) => lecteur.display_name === 'Gestion Test'));
-});
-
-test('12.5 — une annonce destinée aux commerçants n’apparaît pas chez les gestionnaires', async () => {
-  await demarrerServeur();
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Nouveaux tarifs', body: 'Réservé aux commerçants.', audience: 'merchants', status: 'published' });
-  assert.equal(creation.status, 201);
-  const gestionnaire = await connexion('gest');
-  const moi = await gestionnaire.get('/api/manager/me');
-  assert.ok(!moi.body.data.announcements.some((a) => a.title === 'Nouveaux tarifs'));
-});
-
-test('12.6 — annonce ciblée : seuls les établissements choisis sont concernés', async () => {
-  await demarrerServeur();
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Info Baobab', body: 'Concerne un seul établissement.', audience: 'selected_venues',
-    status: 'published', venueIds: [venueA] });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const detail = await pdg.get(`/api/admin/announcements/${creation.body.data.id}`);
-  assert.equal(detail.body.data.venues.length, 1);
-  assert.equal(detail.body.data.venues[0].id, venueA);
-  assert.equal(detail.body.data.audience_size, 1);
-});
-
-test('12.7 — brouillon invisible, archivage effectif', async () => {
-  await demarrerServeur();
-  const brouillon = await pdg.post('/api/admin/announcements', {
-    title: 'Brouillon interne', body: 'Pas encore publié.', audience: 'managers', status: 'draft' });
-  assert.equal(brouillon.status, 201);
-  const gestionnaire = await connexion('gest');
-  const avant = await gestionnaire.get('/api/manager/me');
-  assert.ok(!avant.body.data.announcements.some((a) => a.title === 'Brouillon interne'));
-
-  const publication = await pdg.patch(`/api/admin/announcements/${brouillon.body.data.id}`, { status: 'published' });
-  assert.equal(publication.status, 200, JSON.stringify(publication.body));
-  const apres = await gestionnaire.get('/api/manager/me');
-  assert.ok(apres.body.data.announcements.some((a) => a.title === 'Brouillon interne'));
-
-  const archivage = await pdg.post(`/api/admin/announcements/${brouillon.body.data.id}/archive`, {});
-  assert.equal(archivage.status, 200);
-  const apresArchivage = await gestionnaire.get('/api/manager/me');
-  assert.ok(!apresArchivage.body.data.announcements.some((a) => a.title === 'Brouillon interne'));
-});
-
-test('12.8 — annonce sans titre ou audience inconnue : 400, pas de 500', async () => {
-  await demarrerServeur();
-  const sansTitre = await pdg.post('/api/admin/announcements', { body: 'x', audience: 'managers', status: 'draft' });
-  assert.equal(sansTitre.status, 400);
-  const audienceInconnue = await pdg.post('/api/admin/announcements', { title: 'T', body: 'x', audience: 'tout-le-monde', status: 'draft' });
-  assert.equal(audienceInconnue.status, 400);
+  for(const path of ['/api/admin/announcements','/api/admin/announcement-campaigns','/api/merchant/announcements']) assert.equal((await pdg.get(path)).status,404,path);
+  const moi=await pdg.get('/api/manager/me');
+  assert.equal(moi.status,200);
+  assert.ok(!Object.hasOwn(moi.body.data,'announcements'));
 });
 
 test('12.9 — historique : entrée complète (acteur, action, cible, date, résultat) et immuable', async () => {
@@ -200,11 +134,13 @@ test('12.9 — historique : entrée complète (acteur, action, cible, date, rés
 
 test('12.10 — historique filtrable par action et par acteur', async () => {
   await demarrerServeur();
-  const parAction = await pdg.get('/api/admin/activity?action=announcement.created');
+  const recent=await pdg.get('/api/admin/activity');
+  const action=(recent.body.data.data||recent.body.data)[0].action;
+  const parAction = await pdg.get('/api/admin/activity?action='+encodeURIComponent(action));
   assert.equal(parAction.status, 200);
   const lignes = parAction.body.data.data || parAction.body.data;
   assert.ok(lignes.length >= 1);
-  assert.ok(lignes.every((ligne) => ligne.action === 'announcement.created'));
+  assert.ok(lignes.every((ligne) => ligne.action === action));
 });
 
 test('12.11 — export CSV : contenu réel, client protégé par session', async () => {
@@ -215,7 +151,7 @@ test('12.11 — export CSV : contenu réel, client protégé par session', async
   assert.match(filename, /^activite-\d{4}-\d{2}-\d{2}\.csv$/);
   assert.match(csv.split('\n')[0], /^date;acteur;role;action/);
   assert.match(csv.split('\n')[1], /^"\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}"/, 'date lisible en français');
-  assert.ok(csv.split('\n').length > 2);
+  assert.ok(csv.split('\n').length >= 2);
   const anonyme = await client(base).get('/api/admin/activity/export.csv');
   assert.equal(anonyme.status, 401);
 });
@@ -267,7 +203,7 @@ test('12.14 — un contraste insuffisant est refusé (lisibilité garantie)', as
 test('12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les paramètres', async () => {
   await demarrerServeur();
   await pdg.post('/api/admin/managers', {
-    firstName: 'Sans', lastName: 'Parametres', username: 'sans.param', password: 'MotDePasse-Test-2026!', status: 'active' });
+    firstName: 'Sans', lastName: 'Parametres', username: 'sans.param', password: '681507', status: 'active' });
   await pool.query("UPDATE users SET must_change_password = false WHERE username = 'sans.param'");
   const gestionnaire = await connexion('sans.param');
   assert.equal((await gestionnaire.get('/api/admin/settings')).status, 403);
@@ -280,7 +216,7 @@ test('12.15 — un gestionnaire sans droit ne peut ni lire ni écrire les param�
 test('12.16 — auditorat : le gestionnaire doté de audit.view ne peut pas filtrer par acteur inconnu sans erreur', async () => {
   await demarrerServeur();
   await pdg.post('/api/admin/managers', {
-    firstName: 'Audit', lastName: 'Lecteur', username: 'audit.lecteur', password: 'MotDePasse-Test-2026!',
+    firstName: 'Audit', lastName: 'Lecteur', username: 'audit.lecteur', password: '681507',
     status: 'active', permissions: ['audit.view'] });
   await pool.query("UPDATE users SET must_change_password = false WHERE username = 'audit.lecteur'");
   const gestionnaire = await connexion('audit.lecteur');

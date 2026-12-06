@@ -287,7 +287,7 @@ test.after(async () => {
 
 test('dépenses : cloisonnement, rejeu sans doublon et rapport de période', async () => {
   const url=`/api/venues/${venueA}/expenses`;
-  const data={category:'Transport',description:'Transport local',beneficiary:'Transporteur',documentReference:'Reçu T-014',documentImage:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1sAAAAASUVORK5CYII=',amount:1250,date:'2026-01-17',key:require('node:crypto').randomUUID()};
+  const data={kind:'exceptional',category:'Transport',description:'Transport local',beneficiary:'Transporteur',documentReference:'Reçu T-014',documentImage:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1sAAAAASUVORK5CYII=',amount:1250,date:'2026-01-17',key:require('node:crypto').randomUUID()};
   const first=await marchandA.post(url,data);
   assert.equal(first.status,201,JSON.stringify(first.body));
   assert.equal((await marchandA.post(url,data)).body.data.id,first.body.data.id);
@@ -296,6 +296,10 @@ test('dépenses : cloisonnement, rejeu sans doublon et rapport de période', asy
   const report=await marchandA.get(`${url}?from=2026-01-01&to=2026-01-31&category=Transport`);
   assert.equal(report.body.data.rows.length,1);
   assert.equal(report.body.data.rows[0].has_document,true);
+  assert.equal(report.body.data.rows[0].expense_kind,'exceptional');
+  const log=await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE action='expense.created' AND entity_id=$1`,[first.body.data.id]);
+  assert.equal(log.rows[0].n,1);
+  assert.equal((await marchandA.get(`${url}?from=2026-01-01&to=2026-01-31&kind=operating`)).body.data.rows.length,0);
   const document=`${base}${url}/${first.body.data.id}/document`;
   const photo=await fetch(document,{headers:{cookie:marchandA.cookie}});
   assert.equal(photo.status,200);
@@ -338,7 +342,7 @@ test('le portail fournisseur ne voit que les réceptions de sa fiche liée', asy
   assert.equal((await marchandA.put(`${path}/${account}/profile`,profile)).status,403);
   assert.equal((await pdg.put(`${path}/${account}/profile`,profile)).status,200);
   assert.equal((await supplier.get('/api/supplier/dashboard')).body.data.profile.company,profile.company);
-  const temp='AccesProvisoire!4823';
+  const temp='782416';
   assert.equal((await pdg.post(`${path}/${account}/reset-access`,{password:temp})).status,200);
   assert.equal((await supplier.get('/api/supplier/dashboard')).status,401);
   const relog=await supplier.post('/api/auth/login',{identifier:'supplier.38',password:temp});

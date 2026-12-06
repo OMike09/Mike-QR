@@ -461,13 +461,13 @@ test('15.18 — une table reçoit plusieurs commandes sans que les anciennes soi
   assert.equal(Number(apres.body.data.addition.montant), somme, 'montant de l’addition = somme réelle des commandes');
 });
 
-test('15.19 — fiche d’une table occupée : commandes, dette et statut réels', async () => {
+test('15.19 — fiche d’une table occupée : commandes et occupation, sans dette exposée', async () => {
   const liste = await marchandA.get(`/api/venues/${venueA}/tables`);
   const occupee = liste.body.data.find((t) => t.id === tableA2.id);
   assert.equal(occupee.statut, 'occupee');
   assert.ok(occupee.commande_reference, 'la table occupée porte une référence de commande');
-  assert.ok(Number(occupee.montant_actif) > 0);
-  assert.ok(Number(occupee.reste_du) >= 0);
+  assert.ok(!Object.hasOwn(occupee,'montant_actif'));
+  assert.ok(!Object.hasOwn(occupee,'reste_du'));
   const fiche = await marchandA.get(`/api/venues/${venueA}/tables/${tableA2.id}`);
   assert.equal(fiche.status, 200);
   assert.ok(fiche.body.data.historique.length >= 1, 'l’occupation en cours est dans l’historique');
@@ -476,7 +476,7 @@ test('15.19 — fiche d’une table occupée : commandes, dette et statut réels
 test('15.20 — libérer une table ne supprime ni commande ni paiement, et le QR reste valable', async () => {
   const avant = await marchandA.get(`/api/venues/${venueA}/tables/${tableA2.id}/orders`);
   const nombreCommandes = avant.body.data.commandes.length;
-  const liberation = await serveurA1.post(`/api/venues/${venueA}/tables/${tableA2.id}/release`, { force: true });
+  const liberation = await serveurA1.post(`/api/venues/${venueA}/tables/${tableA2.id}/release`, {});
   assert.equal(liberation.status, 200, JSON.stringify(liberation.body));
   const apres = await marchandA.get(`/api/venues/${venueA}/tables/${tableA2.id}/orders`);
   assert.equal(apres.body.data.commandes.length, nombreCommandes, 'aucune commande perdue');
@@ -581,12 +581,12 @@ test('15.23 — un gérant ne peut pas élever ses propres droits ni ceux d’un
 test('15.24 — création d’un compte de serveur : mot de passe initial, connexion réelle, changement imposé', async () => {
   const creation = await marchandA.post(`/api/venues/${venueA}/staff`, {
     displayName: 'Aya Koné', phone: '0708123456', username: 'aya.kone', role: 'waitress',
-    password: 'Aya-Serveuse-2026!', employeeCode: 'S-03' });
+    password: '621389', employeeCode: 'S-03' });
   assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  assert.equal(creation.body.data.mot_de_passe_initial, 'Aya-Serveuse-2026!', 'affiché une seule fois');
+  assert.equal(creation.body.data.mot_de_passe_initial, '621389', 'affiché une seule fois');
   assert.equal(creation.body.data.changement_impose, true);
 
-  const nouvelle = await connexion('aya.kone', 'Aya-Serveuse-2026!');
+  const nouvelle = await connexion('aya.kone', '621389');
   const etat = await nouvelle.get('/api/equipe/etat');
   assert.equal(etat.status, 200);
   assert.equal(etat.body.data.etablissement.id, venueA);
@@ -595,7 +595,7 @@ test('15.24 — création d’un compte de serveur : mot de passe initial, conne
 
   // Deux comptes avec le même identifiant : refusé (jamais de compte partagé).
   const doublon = await marchandA.post(`/api/venues/${venueA}/staff`, {
-    displayName: 'Autre Aya', phone: '0708123457', username: 'aya.kone', role: 'waiter', password: 'Autre-Serveur-2026!' });
+    displayName: 'Autre Aya', phone: '0708123457', username: 'aya.kone', role: 'waiter', password: '530617' });
   assert.equal(doublon.status, 409);
   assert.equal(doublon.body.code, 'IDENTIFIER_TAKEN');
 
@@ -617,13 +617,13 @@ test('15.25 — suspension : connexion refusée et sessions coupées ; réactiva
   // La session en cours est révoquée immédiatement.
   const apres = await connexion ? null : null;
   const session = client(base);
-  const refus = await session.post('/api/auth/login', { identifier: 'aya.kone', password: 'Aya-Serveuse-2026!' });
+  const refus = await session.post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
   assert.equal(refus.status, 403);
   assert.equal(refus.body.code, 'ACCOUNT_SUSPENDED');
   assert.equal(refus.body.details.motif, 'Absence prolongée');
 
   await marchandA.post(`/api/venues/${venueA}/staff/${id}/statut`, { statut: 'active' });
-  const retour = await session.post('/api/auth/login', { identifier: 'aya.kone', password: 'Aya-Serveuse-2026!' });
+  const retour = await session.post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
   assert.equal(retour.status, 200, 'réactivation : la connexion fonctionne de nouveau');
 });
 
@@ -631,18 +631,18 @@ test('15.26 — réinitialisation d’accès : nouveau mot de passe, anciennes s
   const { rows } = await pool.query(
     `SELECT vm.id FROM venue_members vm JOIN users u ON u.id = vm.user_id WHERE u.username = 'aya.kone'`);
   const id = rows[0].id;
-  const avant = await connexion('aya.kone', 'Aya-Serveuse-2026!');
+  const avant = await connexion('aya.kone', '621389');
   assert.equal((await avant.get('/api/equipe/etat')).status, 200);
 
   const reset = await marchandA.post(`/api/venues/${venueA}/staff/${id}/reinitialiser`,
-    { password: 'Nouveau-MotDePasse-2026!' });
+    { password: '726309' });
   assert.equal(reset.status, 200, JSON.stringify(reset.body));
   assert.ok(reset.body.data.sessions_revoquees >= 1, 'toutes les sessions du membre sont révoquées');
   assert.equal((await avant.get('/api/equipe/etat')).status, 401, 'ancienne session révoquée');
 
-  const ancien = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: 'Aya-Serveuse-2026!' });
+  const ancien = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
   assert.equal(ancien.status, 401, 'ancien mot de passe inutilisable');
-  const nouveau = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: 'Nouveau-MotDePasse-2026!' });
+  const nouveau = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: '726309' });
   assert.equal(nouveau.status, 200);
 });
 

@@ -12,7 +12,7 @@ const { migrate } = require('../src/db/migrate');
 const { createApplication, createHttpServer } = require('../src/server');
 const { hashPassword } = require('../src/modules/security/passwords');
 
-const TEST_PASSWORD = 'MotDePasse-Test-2026!';
+const TEST_PASSWORD = '681507';
 
 /** Base vide (aucune migration) : pour tester le moteur de migrations lui-même. */
 async function emptyDatabase() {

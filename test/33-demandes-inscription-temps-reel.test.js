@@ -9,7 +9,7 @@ const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = requir
 
 const DOSSIER = {
   venueName: 'Flux SSE inscription', venueType: 'maquis', ownerName: 'Aïcha Koné',
-  phone: '0707000091', city: 'Abidjan', password: 'Aicha-Choix#2026',
+  phone: '0707000091', city: 'Abidjan', password: '817426',
 };
 
 let pool; let serveur; let base; let pdg; let sansDroit;

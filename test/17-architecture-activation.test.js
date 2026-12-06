@@ -133,7 +133,7 @@ test('17.1 — le PDG crée un marchand, qui naît en attente d’activation', a
   const r = await comptes.pdg.post('/api/admin/merchants', {
     displayName: 'Fatou Kone', username: 'fatou.kone', email: 'fatou@test.ci',
     phone: '0700000001', city: 'Abidjan', venueName: 'Chez Fatou',
-    password: 'MotDePasse-Test-2026!',
+    password: '681507',
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.data.status, 'pending');
@@ -150,7 +150,7 @@ test('17.1 — le PDG crée un marchand, qui naît en attente d’activation', a
   // Un gestionnaire autorisé peut faire la même chose (contrôle 17.3, exigence explicite).
   const g = await comptes.gestionnaire.post('/api/admin/merchants', {
     displayName: 'Ibrahim Traore', username: 'ibrahim.traore', city: 'Bouaké', venueName: 'Maquis Ibrahim',
-    password: 'MotDePasse-Test-2026!',
+    password: '681507',
   });
   assert.equal(g.status, 201, JSON.stringify(g.body));
   etat.ibrahim = { id: g.body.data.id, venueId: g.body.data.venue.id, username: 'ibrahim.traore' };
@@ -241,7 +241,7 @@ test('17.5 — le QR SEUL ne suffit pas : il faut le code secret', async () => {
   assert.ok(!texte.includes('Chez Fatou'), 'le nom de l’établissement ne doit pas fuiter');
 
   const faux = await client(base).post(`/api/public/activation/${etat.codeFatou.publicCode}/verify`, {
-    secret: '00000000', password: 'MotDePasse-Test-2026!' });
+    secret: '00000000', password: '681507' });
   assert.equal(faux.status, 403, JSON.stringify(faux.body));
   assert.equal(faux.body.code, 'ACTIVATION_SECRET_INVALID');
 
@@ -255,7 +255,7 @@ test('17.5 — le QR SEUL ne suffit pas : il faut le code secret', async () => {
 // ------------------------------------------------------------------ 3. activation réelle
 test('17.6 — le marchand scanne le QR, saisit son code : l’espace est activé', async () => {
   const r = await client(base).post(`/api/public/activation/${etat.codeFatou.publicCode}/verify`, {
-    secret: etat.codeFatou.secours, password: 'MotDePasse-Test-2026!' });
+    secret: etat.codeFatou.secours, password: '681507' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.data.activated, true);
   assert.equal(r.body.data.venueId, etat.fatou.venueId);
@@ -281,7 +281,7 @@ test('17.6 — le marchand scanne le QR, saisit son code : l’espace est activ�
 
 test('17.7 — un même QR ne peut pas être réutilisé', async () => {
   const r = await client(base).post(`/api/public/activation/${etat.codeFatou.publicCode}/verify`, {
-    secret: etat.codeFatou.secours, password: 'MotDePasse-Test-2026!' });
+    secret: etat.codeFatou.secours, password: '681507' });
   assert.equal(r.status, 409);
   assert.equal(r.body.code, 'ACTIVATION_ALREADY_USED');
 });
@@ -434,7 +434,7 @@ test('17.16 — gérant et serveur : leurs droits réels, ni plus ni moins', asy
   // Aucun des deux ne peut toucher aux QR d'activation ni créer un compte marchand.
   assert.equal((await gerant.post(`/api/admin/merchants/${etat.fatou.id}/activation`, {})).status, 403);
   assert.equal((await serveur.post(`/api/admin/merchants`, {
-    displayName: 'Faux Marchand', username: 'faux.marchand', password: 'MotDePasse-Test-2026!' })).status, 403);
+    displayName: 'Faux Marchand', username: 'faux.marchand', password: '681507' })).status, 403);
 });
 
 test('17.17 — un dépendant ne peut pas s’approprier l’établissement ni ses QR', async () => {

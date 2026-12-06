@@ -47,117 +47,9 @@ test.before(async () => {
 
 test.after(async () => { await serveur.close(); await pool.end(); });
 
-test('34.1 — ciblage par rôle, lectures de comptes et décompte d’audience sans doublons', async () => {
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Consigne aux serveurs', body: 'Vérifier le numéro de table avant le service.',
-    audience: 'roles', roleCodes: ['waiter'], status: 'published', contentFormat: 'text',
-  });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const id = creation.body.data.id;
-
-  const pourServeur = await serveurCompte.get('/api/manager/me');
-  assert.equal(pourServeur.status, 200, JSON.stringify(pourServeur.body));
-  assert.ok(pourServeur.body.data.announcements.some((a) => a.id === id), 'le rôle ciblé reçoit l’annonce');
-  const pourGerant = await gerant.get('/api/manager/me');
-  assert.equal(pourGerant.status, 200);
-  assert.ok(!pourGerant.body.data.announcements.some((a) => a.id === id), 'un rôle non ciblé ne la reçoit pas');
-
-  const lecture1 = await serveurCompte.post(`/api/manager/announcements/${id}/read`, {});
-  const lecture2 = await serveurCompte.post(`/api/manager/announcements/${id}/read`, {});
-  assert.equal(lecture1.status, 200, JSON.stringify(lecture1.body));
-  assert.equal(lecture2.status, 200, 'un rejeu de lecture est sans effet secondaire');
-  const detail = await pdg.get(`/api/admin/announcements/${id}`);
-  assert.equal(detail.status, 200, JSON.stringify(detail.body));
-  assert.equal(detail.body.data.audience_size, 1);
-  assert.equal(detail.body.data.read_count, 1);
-  assert.equal(detail.body.data.read_rate, 100);
-});
-
-test('34.2 — campagne, programmation et pause bloquent bien la diffusion', async () => {
-  const campagne = await pdg.post('/api/admin/announcement-campaigns', {
-    name: 'Campagne Lot 34', description: 'Validation des annonces programmées.',
-  });
-  assert.equal(campagne.status, 201, JSON.stringify(campagne.body));
-  const campagneId = campagne.body.data.id;
-  const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  const expiration = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Annonce programmée', body: 'Publication à une date future.', audience: 'merchants',
-    status: 'published', publishedAt: future, expiresAt: expiration, campaignId: campagneId,
-  });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const annonceId = creation.body.data.id;
-
-  const filtrées = await pdg.get(`/api/admin/announcements?campaignId=${campagneId}`);
-  assert.equal(filtrées.status, 200, JSON.stringify(filtrées.body));
-  assert.equal(filtrées.body.data.length, 1);
-  assert.equal(filtrées.body.data[0].scheduled, true);
-  const statistiques = await pdg.get(`/api/admin/announcement-campaigns/${campagneId}/stats`);
-  assert.equal(statistiques.status, 200, JSON.stringify(statistiques.body));
-  assert.equal(statistiques.body.data.announcements, 1);
-  assert.equal(statistiques.body.data.live, 0);
-  assert.ok(!(await marchand.get('/api/manager/me')).body.data.announcements.some((a) => a.id === annonceId),
-    'une annonce future ne s’affiche pas avant sa date');
-
-  const miseEnPause = await pdg.patch(`/api/admin/announcement-campaigns/${campagneId}`, {
-    name: campagne.body.data.name, description: campagne.body.data.description, status: 'paused',
-  });
-  assert.equal(miseEnPause.status, 200, JSON.stringify(miseEnPause.body));
-  const dansLePassé = new Date(Date.now() - 60 * 1000).toISOString();
-  const publiée = await pdg.patch(`/api/admin/announcements/${annonceId}`, {
-    status: 'published', publishedAt: dansLePassé, expiresAt: expiration,
-  });
-  assert.equal(publiée.status, 200, JSON.stringify(publiée.body));
-  assert.ok(!(await marchand.get('/api/manager/me')).body.data.announcements.some((a) => a.id === annonceId),
-    'la campagne en pause suspend la diffusion sans supprimer l’annonce');
-
-  const reprise = await pdg.patch(`/api/admin/announcement-campaigns/${campagneId}`, {
-    name: campagne.body.data.name, description: campagne.body.data.description, status: 'active',
-  });
-  assert.equal(reprise.status, 200);
-  assert.ok((await marchand.get('/api/manager/me')).body.data.announcements.some((a) => a.id === annonceId),
-    'la reprise remet en ligne l’annonce encore valide');
-});
-
-test('34.3 — annonces du QR en SSE, reconnexion par instantané et lectures visiteur idempotentes', async () => {
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Information au menu', body: 'Nouveau plat disponible.', audience: 'selected_venues',
-    venueIds: [venueId], status: 'published', contentFormat: 'image', imageUrl: '/icons/icone.svg',
-  });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const id = creation.body.data.id;
-
-  const menu = await fetch(`${base}/api/public/qr/${codeQr}`);
-  assert.equal(menu.status, 200);
-  const contenu = await menu.json();
-  assert.ok(contenu.data.announcements.some((a) => a.id === id && a.contentFormat === 'image'),
-    'le format média est fourni au menu public');
-  const cookieVisiteur = (menu.headers.getSetCookie?.() || []).find((c) => c.startsWith('md_visitor='))?.split(';')[0];
-  assert.ok(cookieVisiteur, 'le visiteur anonyme reçoit une clé de déduplication');
-
-  const flux = await fetch(`${base}/api/public/qr/${codeQr}/announcements/events`);
-  assert.equal(flux.status, 200);
-  assert.match(flux.headers.get('content-type') || '', /text\/event-stream/);
-  const lecteur = flux.body.getReader();
-  const premier = await lecteur.read();
-  const evenement = new TextDecoder().decode(premier.value);
-  assert.match(evenement, /event: annonces/);
-  assert.ok(evenement.includes(id), 'le flux envoie l’instantané complet au branchement/rebranchement');
-  const charge = evenement.match(/^data: (.+)$/m);
-  assert.ok(charge, 'l’événement SSE porte un instantané JSON');
-  const annonceSse = JSON.parse(charge[1]).find((a) => a.id === id);
-  assert.equal(annonceSse.contentFormat, 'image');
-  assert.equal(annonceSse.imageUrl, '/icons/icone.svg', 'le flux reprend le contrat camelCase du menu QR');
-  await lecteur.cancel();
-
-  for (let i = 0; i < 2; i += 1) {
-    const lu = await fetch(`${base}/api/public/qr/${codeQr}/announcements/${id}/read`, {
-      method: 'POST', headers: { cookie: cookieVisiteur },
-    });
-    assert.equal(lu.status, 200, await lu.text());
-  }
-  const nombre = await pool.query('SELECT count(*)::int AS n FROM announcement_guest_reads WHERE announcement_id=$1', [id]);
-  assert.equal(nombre.rows[0].n, 1, 'une même visite ne compte qu’une seule fois');
+test('34.1 — le QR public ne renvoie plus d’annonces ni de flux', async()=>{
+ const main=await client(base).get(`/api/public/qr/${codeQr}`);assert.equal(main.status,200);assert.ok(!Object.hasOwn(main.body.data,'announcements'));
+ assert.equal((await client(base).get(`/api/public/qr/${codeQr}/announcements/events`)).status,404);
 });
 
 test('34.4 — « Servie » crée un reçu unique; le PDG peut masquer le total sans effacer la caisse', async () => {
@@ -218,7 +110,7 @@ test('34.4 — « Servie » crée un reçu unique; le PDG peut masquer le total 
   assert.equal(changement.status, 200, JSON.stringify(changement.body));
   tableau = await marchand.get('/api/merchant/dashboard');
   assert.equal(tableau.status, 200);
-  assert.equal(tableau.body.data.cashVisible, false);
+  assert.equal(tableau.body.data.cashVisible, true, 'le propriétaire conserve son accès');
   assert.equal(Number(tableau.body.data.encaisse), 7250, 'masquer le total ne supprime pas les reçus pour un rôle autorisé');
   assert.equal(tableau.body.data.cashColor, '#123ABC');
   assert.equal(tableau.body.data.cashSize, 'large');

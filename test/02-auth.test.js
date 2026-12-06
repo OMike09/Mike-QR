@@ -103,7 +103,7 @@ test('02.5 — changement de mot de passe : autres sessions révoquées, session
   assert.equal((await c.post('/api/auth/login', { identifier: 'changeur', password: TEST_PASSWORD })).status, 200);
   assert.equal((await second.post('/api/auth/login', { identifier: 'changeur', password: TEST_PASSWORD })).status, 200);
   const ancienCookie = c.cookie;
-  const change = await c.post('/api/auth/change-password', { currentPassword: TEST_PASSWORD, newPassword: 'Nouveau-Secret-2026!' });
+  const change = await c.post('/api/auth/change-password', { currentPassword: TEST_PASSWORD, newPassword: '675821' });
   assert.equal(change.status, 200, JSON.stringify(change.body));
   assert.equal(change.body.data.sessionConservee, true, 'la session d’origine du changement est conservée');
   assert.equal((await second.get('/api/auth/me')).status, 401, 'la seconde session est révoquée');
@@ -113,7 +113,7 @@ test('02.5 — changement de mot de passe : autres sessions révoquées, session
   rejoue.cookie = ancienCookie;
   assert.equal((await rejoue.get('/api/auth/me')).status, 401, 'l’ancien jeton de la session courante ne vaut plus rien');
   const relogin = client(base);
-  assert.equal((await relogin.post('/api/auth/login', { identifier: 'changeur', password: 'Nouveau-Secret-2026!' })).status, 200);
+  assert.equal((await relogin.post('/api/auth/login', { identifier: 'changeur', password: '675821' })).status, 200);
 });
 
 test('02.6 — mot de passe faible refusé par la politique', async () => {
@@ -132,12 +132,12 @@ test('02.7 — réinitialisation par jeton à usage unique', async () => {
   assert.equal(request.status, 200);
   assert.ok(request.body.data.resetLink, 'en développement, le lien est renvoyé pour la recette');
   const token = new URL(request.body.data.resetLink, base).searchParams.get('token');
-  const confirm = await client(base).post('/api/auth/password-reset/confirm', { token, password: 'Tout-Nouveau-Secret-2026!' });
+  const confirm = await client(base).post('/api/auth/password-reset/confirm', { token, password: '273801' });
   assert.equal(confirm.status, 200, JSON.stringify(confirm.body));
   // Le même jeton ne peut pas servir deux fois.
-  const replay = await client(base).post('/api/auth/password-reset/confirm', { token, password: 'Encore-Un-Autre-2026!' });
+  const replay = await client(base).post('/api/auth/password-reset/confirm', { token, password: '460287' });
   assert.equal(replay.status, 400);
-  const login = await client(base).post('/api/auth/login', { identifier: 'oublie', password: 'Tout-Nouveau-Secret-2026!' });
+  const login = await client(base).post('/api/auth/login', { identifier: 'oublie', password: '273801' });
   assert.equal(login.status, 200);
 });
 
@@ -163,7 +163,7 @@ test('Récupération du PDG bloqué via code opérateur, sans réutilisation',as
   await pool.query("UPDATE users SET status='blocked',status_reason='login_failures',failed_login_count=3 WHERE id=$1",[id]);
   const {emettre}=require('../tools/recuperer-pdg');
   const token=await emettre(pool,'pdg.recuperation');
-  const password='Nouveau!PDG98Securise';
+  const password='573028';
   const c=client(base);
   assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,200);
   assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,400);

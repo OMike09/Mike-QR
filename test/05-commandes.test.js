@@ -196,3 +196,17 @@ test('05.12 — commande publique par QR, sans compte, puis cloisonnement', asyn
   const chezLui = await koffi.get(`/api/venues/${other}/orders`);
   assert.equal(chezLui.body.data.length, 0);
 });
+
+test('Badge commandes : lecture personnelle, répétable et isolée',async()=>{
+ const path=`/api/venues/${venue}/order-notifications`;
+ const staff=client(base);assert.equal((await staff.post('/api/auth/login',{identifier:'serveuse',password:TEST_PASSWORD})).status,200);
+ const created=await awa.post(`/api/venues/${venue}/orders`,{idempotencyKey:'badge-md77-commande',items:[{productId:produit.id,quantity:1}]});
+ assert.equal(created.status,201,JSON.stringify(created.body));
+ const before=await awa.get(path);assert.equal(before.status,200);assert.ok(before.body.data.count>0);
+ const colleague=await staff.get(path);assert.equal(colleague.status,200,JSON.stringify(colleague.body));assert.ok(colleague.body.data.count>0);
+ for(let i=0;i<2;i++)assert.equal((await awa.post(path+'/read',{cutoff:new Date().toISOString()})).status,200);
+ assert.equal((await awa.get(path)).body.data.count,0);
+ assert.equal((await staff.get(path)).body.data.count,colleague.body.data.count);
+ assert.ok([403,404].includes((await koffi.get(path)).status));
+ const {rows:[order]}=await pool.query('SELECT status FROM orders WHERE id=$1',[created.body.data.order.id]);assert.equal(order.status,'pending');
+});

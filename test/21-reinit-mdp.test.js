@@ -19,7 +19,7 @@ const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = requir
 
 let pool; let serveur; let base; let venue;
 const MOT_PROVISOIRE = 'Provisoire-2026!';
-const MOT_FINAL = 'Choisi-Par-Moi#2026';
+const MOT_FINAL = '385172';
 
 async function connexion(identifiant, motDePasse) {
   const c = client(base);
@@ -138,7 +138,7 @@ test('21.6 — les AUTRES sessions sont révoquées, l’ancien jeton de la sess
   const b = await connexion('gest.mdp', TEST_PASSWORD);
   const ancienJeton = a.cookie;
   assert.equal((await a.post('/api/auth/change-password',
-    { currentPassword: TEST_PASSWORD, newPassword: 'Autre-Choix#2026' })).status, 200);
+    { currentPassword: TEST_PASSWORD, newPassword: '458102' })).status, 200);
   assert.equal((await b.get('/api/auth/me')).status, 401, 'l’autre appareil est déconnecté');
   assert.equal((await a.get('/api/auth/me')).status, 200, 'la session qui a changé reste ouverte');
   const rejoue = client(base);
@@ -161,7 +161,7 @@ test('21.8 — un mot de passe provisoire erroné est refusé (le changement n�
   await remettreEnProvisoire('gest.mdp');
   const c = await connexion('gest.mdp', TEST_PASSWORD);
   const faux = await c.post('/api/auth/change-password',
-    { currentPassword: 'Ce-N-est-Pas-Le-Bon#1', newPassword: 'Mon-Choix#2026x' });
+    { currentPassword: 'Ce-N-est-Pas-Le-Bon#1', newPassword: '591273' });
   assert.equal(faux.status, 401);
   assert.equal(faux.body.code, 'WRONG_CURRENT_PASSWORD');
 });

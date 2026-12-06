@@ -33,58 +33,9 @@ test.before(async () => {
 
 test.after(async () => { await serveur.close(); await pool.end(); });
 
-test('35.1 — un Marchand voit les annonces qui lui sont destinées dans son espace', async () => {
-  const creation = await pdg.post('/api/admin/announcements', {
-    title: 'Information plateforme', body: 'Une nouvelle communication est disponible.',
-    audience: 'merchants', status: 'published', contentFormat: 'text',
-  });
-  assert.equal(creation.status, 201, JSON.stringify(creation.body));
-  const id = creation.body.data.id;
-
-  const liste = await marchand.get('/api/merchant/announcements');
-  assert.equal(liste.status, 200, JSON.stringify(liste.body));
-  const annonce = liste.body.data.find((item) => item.id === id);
-  assert.ok(annonce, 'annonce visible dans le nouvel endpoint Marchand');
-  assert.equal(annonce.read, false);
-
-  const lue1 = await marchand.post(`/api/merchant/announcements/${id}/read`, {});
-  const lue2 = await marchand.post(`/api/merchant/announcements/${id}/read`, {});
-  assert.equal(lue1.status, 200, JSON.stringify(lue1.body));
-  assert.equal(lue2.status, 200, 'marquer deux fois comme lue reste idempotent');
-  const apres = await marchand.get('/api/merchant/announcements');
-  assert.equal(apres.body.data.find((item) => item.id === id).read, true);
-
-  const detail = await pdg.get(`/api/admin/announcements/${id}`);
-  assert.equal(detail.status, 200, JSON.stringify(detail.body));
-  assert.equal(detail.body.data.read_count, 1);
-  assert.equal(detail.body.data.readers[0].display_name, 'Marchand Annonces 35');
-});
-
-test('35.2 — le flux SSE Marchand envoie un instantané durable à la connexion', async () => {
-  await pdg.post('/api/admin/announcements', {
-    title: 'Message temps réel', body: 'Ce message arrive par SSE.',
-    audience: 'merchants', status: 'published', contentFormat: 'text',
-  });
-  const response = await fetch(`${base}/api/merchant/announcements/events`, {
-    headers: { cookie: marchand.cookie, accept: 'text/event-stream' },
-    signal: AbortSignal.timeout(10000),
-  });
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /text\/event-stream/);
-  const reader = response.body.getReader();
-  const { value } = await reader.read();
-  const texte = new TextDecoder().decode(value);
-  assert.match(texte, /event: annonces/);
-  const charge = texte.match(/data: (\[[^\n]*\])/);
-  assert.ok(charge, `instantané JSON absent : ${texte}`);
-  const annonces = JSON.parse(charge[1]);
-  assert.ok(annonces.some((item) => item.title === 'Message temps réel'));
-  await reader.cancel();
-});
-
-test('35.3 — les communications du Marchand restent protégées par la session', async () => {
-  const anonyme = client(base);
-  const lecture = await anonyme.get('/api/merchant/announcements');
-  assert.equal(lecture.status, 401);
-  assert.equal(lecture.body.code, 'UNAUTHENTICATED');
+test('35.1 — les routes Annonces ne sont plus exposées, avec ou sans session',async()=>{
+ for(const c of [client(base),marchand]){
+  assert.equal((await c.get('/api/merchant/announcements')).status,404);
+  assert.equal((await c.get('/api/merchant/announcements/events')).status,404);
+ }
 });

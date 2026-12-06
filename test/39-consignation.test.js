@@ -426,3 +426,13 @@ test('annulation motivée : dépôt conservé, code invalidé et sortie des sold
  assert.equal((await marchandA.get(`${root}/balances`)).body.data.some(x=>x.deposit_id===d.transaction.id),false);
  assert.equal((await pool.query('SELECT 1 FROM consignment_transactions WHERE id=$1',[d.transaction.id])).rowCount,1);
 });
+
+test('Consignation libre : description conservée, historique et retrait du lot avec code',async()=>{
+  const base=`/api/venues/${venueA}/consignments`, itemsDescription='2 tequilas et 1 Rhino';
+  const body={kind:'free_items',itemsDescription,secureWithdrawal:true,idempotencyKey:'depot-texte-libre'};
+  const d=await marchandA.post(base+'/deposits',body);assert.equal(d.status,201,JSON.stringify(d.body));
+  const {transaction,withdrawalCode}=d.body.data;assert.equal(transaction.items_description,itemsDescription);assert.equal(transaction.party_name,'');assert.match(withdrawalCode,/^[A-HJ-NP-Z2-9]{8}$/);
+  assert.equal((await marchandA.post(base+'/deposits',{...body,itemsDescription:'Autre dépôt'})).status,409);
+  const history=await marchandA.get(base+'/transactions?q=Rhino');assert.equal(history.status,200,JSON.stringify(history.body));assert.ok(history.body.data.some(x=>x.items_description===itemsDescription));
+  const r=await marchandA.post(base+`/deposits/${transaction.id}/returns`,{quantity:1,withdrawalCode,idempotencyKey:'retour-texte-libre'});assert.equal(r.status,201,JSON.stringify(r.body));assert.equal(r.body.data.transaction.items_description,itemsDescription);
+});

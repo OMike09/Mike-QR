@@ -1,0 +1,2 @@
+# Projet complet MD79
+Ce ZIP contient MD78 avec le correctif MD79 déjà appliqué. Aucun fichier diff à appliquer. Voir INSTALLATION-MD79.md pour les migrations et limites (ignorer uniquement l’étape git apply). Sauvegarder PostgreSQL et les médias avant migration. Installer les dépendances avec npm ci. Déployer d’abord en préproduction. Rapports de la reproduction : preuves/REPRO-POSTGRES.txt et preuves/REPRO-CHROMIUM.txt. Les 47 contrôles et les téléphones physiques ne sont pas tous validés. Aucun déploiement effectué.

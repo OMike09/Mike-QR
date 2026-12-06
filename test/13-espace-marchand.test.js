@@ -15,7 +15,7 @@ const { freshDatabase, startServer, client, createUser, activerProprietaire, TES
 let pool; let server; let base;
 let pdg;                       // administrateur général
 let gestionnaire;              // gestionnaire autorisé à valider
-const MDP = 'Marche-2026-Solide!';   // mot de passe des deux marchands
+const MDP = '493721';   // mot de passe des deux marchands
 let demandeA; let demandeB; let demandeC;
 
 // Une image PNG 1×1 valide : le serveur vérifie la signature binaire, pas l'extension.

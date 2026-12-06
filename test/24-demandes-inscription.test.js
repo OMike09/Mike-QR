@@ -21,7 +21,7 @@ let pool; let serveur; let base; let pdg; let sansDroit;
 
 const DOSSIER = {
   venueName: 'Maquis Test Inscription', venueType: 'maquis', ownerName: 'Aïcha Koné',
-  phone: '0707000011', city: 'Abidjan', address: 'Cocody', password: 'Aicha-Choix#2026',
+  phone: '0707000011', city: 'Abidjan', address: 'Cocody', password: '817426',
 };
 
 test.before(async () => {

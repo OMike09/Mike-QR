@@ -36,9 +36,9 @@ test('09.5 — l’environnement de test est distinct de la production', async (
   const { freshDatabase } = require('./helpers');
   const config = require('../src/config');
   assert.equal(config.env, 'test');
-  assert.match(config.databaseUrl, /mikedigital_test$/, 'les tests ne touchent jamais la base de développement');
+  assert.match(config.databaseUrl, /mikedigital_(?:test|md79_[a-z_]+)$/, 'les tests ne touchent jamais la base de développement');
   const pool = await freshDatabase();
   const { rows } = await pool.query('SELECT current_database() AS base');
-  assert.equal(rows[0].base, 'mikedigital_test');
+  assert.equal(rows[0].base, new URL(config.databaseUrl).pathname.slice(1));
   await pool.end();
 });

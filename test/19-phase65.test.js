@@ -144,7 +144,7 @@ test('19.5 — réinitialisation : mot de passe provisoire remis une fois, jamai
   const r = await pdg.post(`/api/admin/accounts/${gerantIdA}/reinitialiser`, { motif: 'Téléphone perdu' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const provisoire = r.body.data.motDePasseProvisoire;
-  assert.ok(provisoire && provisoire.length >= 12, 'un mot de passe provisoire est renvoyé');
+  assert.ok(provisoire && /^[0-9]{6}$/.test(provisoire), 'un mot de passe provisoire est renvoyé');
   assert.equal(r.body.data.changementImpose, true);
 
   const { rows } = await pool.query(
@@ -352,7 +352,7 @@ test('21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur', async
   // Marchand : création d'un second gérant → refus, avec le message attendu.
   const r = await marchandA.post(`/api/venues/${venueA}/staff`, {
     displayName: 'Deuxième Gérant', phone: '0709000021', username: 'gerant.deux65',
-    role: 'venue_manager', password: 'MotDePasse-Test-2026!' });
+    role: 'venue_manager', password: '681507' });
   assert.equal(r.status, 409, JSON.stringify(r.body));
   assert.equal(r.body.code, 'STAFF_QUOTA_REACHED');
   assert.match(r.body.error, /1 Gérants sur 1 autorisés|1 Gérant sur 1/);
@@ -364,14 +364,14 @@ test('21.1 — quota de gérants : 1 sur 1, blocage clair côté serveur', async
   assert.equal(releve.body.data.managers.restants, 1);
   const ok = await marchandA.post(`/api/venues/${venueA}/staff`, {
     displayName: 'Deuxième Gérant', phone: '0709000021', username: 'gerant.deux65',
-    role: 'venue_manager', password: 'MotDePasse-Test-2026!' });
+    role: 'venue_manager', password: '681507' });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
 });
 
 test('21.2 — quota de serveurs distinct du quota de gérants', async () => {
   const r = await marchandA.post(`/api/venues/${venueA}/staff`, {
     displayName: 'Serveur Deux', phone: '0709000022', username: 'serveur.deux65',
-    role: 'waiter', password: 'MotDePasse-Test-2026!' });
+    role: 'waiter', password: '681507' });
   assert.equal(r.status, 201, 'le quota de serveurs (3) n’est pas atteint');
   const etat = await pdg.get(`/api/admin/venues/${venueA}/quotas`);
   assert.equal(etat.body.data.servers.utilises, 2);
@@ -807,7 +807,7 @@ test('24.6 — un mot de passe provisoire est affiché une seule fois et impose 
     { motif: 'Recette : vérification du mot de passe provisoire' });
   assert.equal(creation.status, 200, JSON.stringify(creation.body));
   const provisoire = creation.body.data.motDePasseProvisoire;
-  assert.ok(provisoire && provisoire.length >= 12, 'un mot de passe provisoire est renvoyé');
+  assert.ok(provisoire && /^[0-9]{6}$/.test(provisoire), 'un mot de passe provisoire est renvoyé');
   // Il ne dépend pas de la fiche : une nouvelle lecture ne le révèle pas.
   const fiche = await pdg.get(`/api/admin/accounts/${cible[0].id}`);
   assert.ok(!JSON.stringify(fiche.body).includes(provisoire), 'le mot de passe n’est pas relisible depuis la fiche');
@@ -874,9 +874,9 @@ test('24.8 — mot de passe provisoire : l’espace marchand S’OUVRE, avec l�
     // neuve (comportement voulu : un mot de passe changé invalide les autres appareils) : on se
     // reconnecte donc avec le NOUVEAU mot de passe, comme le ferait le marchand.
     const change = await session.post('/api/auth/change-password', {
-      currentPassword: TEST_PASSWORD, newPassword: `${TEST_PASSWORD}-Nouveau1` });
+      currentPassword: TEST_PASSWORD, newPassword: "729416" });
     assert.equal(change.status, 200, JSON.stringify(change.body));
-    const reconnecte = await connexion('marchand.a65', `${TEST_PASSWORD}-Nouveau1`);
+    const reconnecte = await connexion('marchand.a65', "729416");
     const apres = await reconnecte.post(`/api/venues/${venueA}/qr-public`, {});
     assert.ok([200, 201, 409].includes(apres.status), `après changement : ${JSON.stringify(apres.body)}`);
   } finally {
@@ -911,7 +911,7 @@ test('19 — code administratif temporaire : anciens accès invalidés et code n
   assert.match(token,/^[A-Za-z0-9_-]{43}$/);
   assert.equal((await ancienne.get('/api/auth/me')).status,401);
   assert.equal((await client(base).post('/api/auth/login',{identifier:username,password:TEST_PASSWORD})).status,401);
-  const password='Nouveau65!MotDePasse';
+  const password='589734';
   const tentative=()=>client(base).post('/api/auth/password-reset/confirm',{token,password});
   assert.equal((await tentative()).status,200);
   assert.equal((await tentative()).status,400);
@@ -931,7 +931,7 @@ test('Déblocage hiérarchique : autre établissement refusé, gérant autorisé
   assert.ok([403,404].includes((await marchandB.post(chemin,{})).status));
   const issuance=await gerantA.post(chemin,{});
   assert.equal(issuance.status,200,JSON.stringify(issuance.body));
-  const password='Nouveau65!Serveuse';
+  const password='825963';
   assert.equal((await client(base).post('/api/auth/password-reset/confirm',{token:issuance.body.data.code,password})).status,200);
   await connexion(username,password);
   assert.equal((await pool.query('SELECT failed_login_count FROM users WHERE id=$1',[id])).rows[0].failed_login_count,0);

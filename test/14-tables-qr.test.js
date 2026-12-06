@@ -312,8 +312,7 @@ test('14.8 — une commande enregistrée occupe la table, avec les données rée
   assert.equal(table.statut, 'occupee');
   assert.equal(table.customer_name, 'Client QR');
   assert.equal(table.commande_reference, commande.body.data.reference);
-  assert.equal(Number(table.montant_actif), 9000, 'montant réel (2 × 4500)');
-  assert.equal(table.payment_status, 'unpaid');
+  for(const field of ['montant_actif','payment_status','reste_a_payer']) assert.ok(!Object.hasOwn(table,field),field);
   assert.equal(table.commandes_actives, 1);
   assert.ok(table.opened_at, 'heure de début enregistrée');
 
@@ -324,7 +323,7 @@ test('14.8 — une commande enregistrée occupe la table, avec les données rée
   assert.ok(detail.body.data.historique.length >= 1);
 });
 
-test('14.9 — libération : confirmation nécessaire si impayé, historique conservé, QR toujours valable', async () => {
+test('14.9 — libération : sans confirmation financière, historique conservé, QR toujours valable', async () => {
   const { rows } = await pool.query(
     `SELECT q.public_code, sp.id FROM qr_codes q JOIN service_points sp ON sp.id = q.service_point_id
       WHERE sp.venue_id = $1 AND q.is_active ORDER BY sp.number LIMIT 1`, [venueA]);
@@ -338,17 +337,13 @@ test('14.9 — libération : confirmation nécessaire si impayé, historique con
   const confirmation = await marchandA.post(`/api/venues/${venueA}/payments/${paiement.body.data.payment.id}/confirm`, {});
   assert.equal(confirmation.status, 200, JSON.stringify(confirmation.body));
 
-  // Sans confirmation explicite : le serveur refuse et annonce la dette (409 + détails).
-  const refuse = await marchandA.post(`/api/venues/${venueA}/tables/${id}/release`, {});
-  assert.equal(refuse.status, 409);
-  assert.equal(refuse.body.code, 'UNPAID_ORDERS');
-  assert.equal(Number(refuse.body.details.montantDu), 4000, 'le reste dû réel, pas le total');
-
-  // Avec confirmation : la table est libérée, mais la commande reste.
   const { rows: avant } = await pool.query('SELECT count(*)::int AS n FROM orders WHERE venue_id = $1', [venueA]);
-  const libere = await marchandA.post(`/api/venues/${venueA}/tables/${id}/release`, { force: true, reason: 'client_parti' });
+  const libere = await marchandA.post(`/api/venues/${venueA}/tables/${id}/release`, { reason: 'client_parti' });
   assert.equal(libere.status, 200, JSON.stringify(libere.body));
-  assert.equal(Number(libere.body.data.montantDu), 4000, 'la dette est annoncée, pas effacée');
+  assert.equal('montantDu' in libere.body.data, false);
+  assert.equal('commandesImpayees' in libere.body.data, false);
+  const retained=await pool.query('SELECT amount_xof,status FROM payments WHERE id=$1',[paiement.body.data.payment.id]);
+  assert.equal(Number(retained.rows[0].amount_xof),5000);assert.equal(retained.rows[0].status,'confirmed');
 
   const { rows: apres } = await pool.query('SELECT count(*)::int AS n FROM orders WHERE venue_id = $1', [venueA]);
   assert.equal(apres[0].n, avant[0].n, 'aucune commande supprimée');
