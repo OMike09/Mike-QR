@@ -32,8 +32,10 @@ window.APPROVISIONNEMENT = (() => {
       `<option value="${echapper(produit.product_id)}">${echapper(produit.name)} — vente : ${Number(produit.sales_quantity)} · réserve : ${Number(produit.reserve_quantity)}</option>`).join('');
     const ligneBon = () => `<div class="appro-ligne" data-ligne-bon>
       <label class="champ"><span>Produit suivi</span><select data-produit-bon required>${optionsProduits}</select></label>
-      <label class="champ"><span>Qté commandée</span><input data-quantite-bon type="number" min="1" max="100000" step="1" value="1" required></label>
-      <label class="champ"><span>Coût unitaire (FCFA)</span><input data-cout-bon type="number" min="0" max="1000000000" step="1" value="0" required></label>
+      <label class="champ"><span>Nombre de conditionnements</span><input data-quantite-bon type="number" min="1" max="100000" step="1" value="1" required></label>
+      <label class="champ"><span>Coût par unité de vente (FCFA)</span><input data-cout-bon type="number" min="0" max="1000000000" step="1" value="0" required></label>
+      <label class="champ"><span>Conditionnement (ex. casier)</span><input data-conditionnement maxlength="40" value="unité" required></label>
+      <label class="champ"><span>Unités par conditionnement</span><input data-conversion type="number" min="1" max="10000" value="1" required></label>
       <button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">Retirer</button>
     </div>`;
 
@@ -203,7 +205,7 @@ window.APPROVISIONNEMENT = (() => {
       try {
         const items = [...form.querySelectorAll('[data-ligne-bon]')].map((ligne) => ({
           productId: ligne.querySelector('[data-produit-bon]').value,
-          quantityOrdered: Number(ligne.querySelector('[data-quantite-bon]').value),
+          quantityOrdered: Number(ligne.querySelector('[data-quantite-bon]').value),packLabel:ligne.querySelector('[data-conditionnement]').value,packSize:Number(ligne.querySelector('[data-conversion]').value),
           unitCostXof: Number(ligne.querySelector('[data-cout-bon]').value),
         }));
         await API.post(chemin(venueId, 'purchase-orders'), {
@@ -307,7 +309,7 @@ window.APPROVISIONNEMENT = (() => {
     const endpoint=chemin(etat.etablissement.id,'expenses');
     host.innerHTML=`<section class="carte"><h1>Dépenses</h1><p class="petit-texte">Les achats de stock figurent automatiquement dans le rapport après réception, à leur coût enregistré. Saisissez ici uniquement les autres dépenses.</p>
       <form data-new class="formulaire">
-      <label class="champ">Catégorie<input name="category" list="categories-depenses" required maxlength="80"></label>
+      <label class="champ">Nature<select name="kind"><option value="operating">Fonctionnement</option><option value="exceptional">Exceptionnelle</option></select></label><label class="champ">Catégorie<input name="category" list="categories-depenses" required maxlength="80"></label>
       <datalist id="categories-depenses"><option value="Transport"><option value="Fournitures"><option value="Emballages"><option value="Autre"></datalist>
       <label class="champ">Motif<input name="description" required maxlength="500"></label>
       <label class="champ">Bénéficiaire<input name="beneficiary" maxlength="120"></label>
@@ -316,7 +318,7 @@ window.APPROVISIONNEMENT = (() => {
       <label class="champ">Montant (FCFA)<input name="amount" type="number" required min="1" max="1000000000" step="1"></label>
       <label class="champ">Date<input name="date" type="date" required></label>
       <button class="bouton" type="submit">Enregistrer la dépense</button></form><p role="status" data-status></p></section>
-      <section class="carte"><h2>Rapport par Période</h2><form data-filters class="filtres"><label>Du <input type="date" name="from"></label><label>Au <input type="date" name="to"></label><label>Catégorie <input name="category" maxlength="80"></label><button class="bouton secondaire">Filtrer</button></form><div data-result></div></section>`;
+      <section class="carte"><h2>Rapport par Période</h2><form data-filters class="filtres"><label>Du <input type="date" name="from"></label><label>Au <input type="date" name="to"></label><label>Catégorie <input name="category" maxlength="80"></label><label>Nature <select name="kind"><option value="">Toutes</option><option value="purchase">Achats</option><option value="operating">Fonctionnement</option><option value="exceptional">Exceptionnelle</option></select></label><button class="bouton secondaire">Filtrer</button></form><div data-result></div></section>`;
     const add=host.querySelector('[data-new]'),filter=host.querySelector('[data-filters]'),status=host.querySelector('[data-status]'),result=host.querySelector('[data-result]');
     const today=new Date().toISOString().slice(0,10); add.elements.date.value=today;
     filter.elements.from.value=`${today.slice(0,7)}-01`;filter.elements.to.value=today;
@@ -332,5 +334,11 @@ window.APPROVISIONNEMENT = (() => {
 
   // Les bons courants servent au formulaire de réception; l'API relit et verrouille leurs lignes
   // avant chaque mouvement, donc les données de la vue ne sont jamais une source d'autorité.
-  return { vue, brancherTransferts, depenses };
+  async function combined(host,etat){
+    const p=etat.compte?.peut||{},entries=[['Vente et ruptures',p.stocks,STOCKS.vue],['Achats et réserve',p.approvisionnement,vue],['Dépenses et justificatifs',p.acheterStock,depenses]].filter(x=>x[1]);
+    host.innerHTML='<h1>Stocks et Dépenses</h1><nav class="filtres" aria-label="Parcours Stocks et Dépenses"></nav><div data-stock-panel></div>';const nav=host.querySelector('nav'),wrap=host.querySelector('[data-stock-panel]');
+    async function show(index){for(const [i,b] of [...nav.children].entries())b.setAttribute('aria-pressed',String(i===index));const panel=document.createElement('div');wrap.replaceChildren(panel);try{await entries[index][2](panel,etat);}catch(err){panel.textContent=err.message;}}
+    entries.forEach(([label],i)=>{const b=document.createElement('button');b.type='button';b.className='bouton secondaire';b.textContent=label;b.onclick=()=>show(i);nav.append(b);});if(entries.length)await show(0);
+  }
+  return { vue, brancherTransferts, depenses, combined };
 })();

@@ -94,6 +94,7 @@ window.CONSIGNATION = (() => {
             <label class="champ"><span>Nature du dépôt</span><select name="kind"><option value="free_items">Articles</option><option value="cash">Monnaie (FCFA)</option></select></label>
             <label class="champ" data-cash hidden><span>Montant déposé (FCFA)</span><input name="amount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required disabled></label>
             <label class="champ" data-free_items><span>Nom(s) et Quantité Déposée</span><textarea name="itemsDescription" rows="3" maxlength="1000" placeholder="Ex. : 2 tequilas et 1 Rhino" required></textarea></label>
+            <label class="champ" data-free_items><span>Nombre d’unités à suivre</span><input name="quantity" type="number" min="1" step="1" value="1" required><small>Indiquez le nombre d’unités réellement déposé pour permettre un retrait partiel. Pour un lot indivisible, laissez 1.</small></label>
           </fieldset>
           <label class="champ"><span>Nom du client (facultatif)</span><input name="partyName" minlength="2" maxlength="120" autocomplete="name"></label>
           <label class="champ"><span>Numéro WhatsApp (facultatif)</span><input name="partyPhone" type="tel" maxlength="32" autocomplete="tel"></label>
@@ -132,7 +133,7 @@ window.CONSIGNATION = (() => {
             <td><span class="etiquette ${x.direction === 'deposit' ? 'info' : 'succes'}">${x.direction === 'deposit' ? 'Dépôt' : 'Restitution'}</span></td>
             <td><strong>${echapper(x.public_code || x.source_deposit_code || '—')}</strong></td>
             <td>${echapper(x.party_name || '—')}${x.party_phone ? `<div class="petit-texte">${echapper(x.party_phone)}</div>` : ''}</td>
-            <td>${echapper(x.items_description || x.type_name)}</td><td style="text-align:right">${x.items_description ? 'Lot' : `${Number(x.quantity)} ${echapper(x.unit_label)}`}</td>
+            <td>${echapper(x.items_description || x.type_name)}</td><td style="text-align:right">${x.items_description ? `${Number(x.quantity)} unité(s)` : `${Number(x.quantity)} ${echapper(x.unit_label)}`}</td>
             <td style="text-align:right">${fcfa(x.total_xof)}</td><td>${echapper(x.note || '—')}</td><td>${echapper(x.actor_name || '—')}</td>
           </tr>`).join('')}</tbody>
         </table></div>` : vide({ titre: 'Aucune opération enregistrée', texte: 'Les dépôts et restitutions apparaîtront ici avec leur date, leur auteur et leur valeur.' })}
@@ -301,7 +302,7 @@ window.CONSIGNATION = (() => {
       const corps = `<p>Client : <strong>${echapper(lot.party_name || '—')}</strong>${lot.party_phone ? ` · ${echapper(lot.party_phone)}` : ''}</p>
         <p>Code client : <strong>${echapper(lot.public_code)}</strong></p>
         <p>${echapper(lot.items_description || lot.type_name)} — solde : <strong>${max} ${echapper(lot.unit_label)}</strong> · valeur unitaire ${fcfa(lot.unit_deposit_xof)}</p>
-        ${lot.items_description ? '<input type="hidden" id="quantite-restitution" value="1">' : `<label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>`}
+        ${lot.items_description && max === 1 ? '<input type="hidden" id="quantite-restitution" value="1">' : `<label class="champ"><span>${lot.cash_xof?'Montant restitué en FCFA':'Quantité restituée'} *</span><input id="quantite-restitution" type="number" min="1" max="${max}" step="1" inputmode="numeric" value="${max}" required></label>`}
         <label class="champ"><span>Code de retrait (nouveaux dépôts)</span><input id="code-restitution" maxlength="32" autocomplete="off"></label>
         <label class="champ"><span>Note (facultatif)</span><textarea id="note-restitution" maxlength="1000" rows="2"></textarea></label>
         <p class="petit-texte">La valeur est inscrite comme restitution de consigne; tout remboursement ou crédit doit être traité séparément selon votre procédure de caisse.</p>

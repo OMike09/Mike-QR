@@ -49,7 +49,7 @@ window.Vues = (() => {
         <div class="detail">${echapper(detail)}</div>
       </a>`;
 
-    zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OgEvent</h2><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
+    zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OgEvent</h2><p><a href="#/ogevent?creation=1">Ouvrir un compte OgEvent</a></p><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Chaque indicateur ouvre la liste correspondante.</p>
 
       <div class="grille-indicateurs">
@@ -230,7 +230,7 @@ window.Vues = (() => {
         </div>
         <label class="champ"><span>Mot de passe initial *</span>
           <input name="password" type="password" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="new-password">
-          <small>6 chiffres exactement, avec au moins trois types de caractères. Le marchand devra le changer à sa première connexion.</small></label>
+          <small>6 chiffres exactement. Le marchand devra le changer à sa première connexion.</small></label>
         <p class="message" id="message-nouveau" role="alert"></p>
         <div class="modale-actions">
           <button type="button" class="secondaire" data-fermer>Annuler</button>
@@ -507,7 +507,6 @@ window.Vues = (() => {
       try {
         await API.put(`/api/admin/managers/${id}/permissions`, { permissions: cocheesMaintenant });
         message(document.getElementById('message-permissions'), `Permissions enregistrées (+${ajouts.length} / −${retraits.length}).`, 'succes');
-        Admin.rafraichirAnnonces();
         setTimeout(() => ficheGestionnaire(id, catalogue), 900);
       } catch (erreur) {
         message(document.getElementById('message-permissions'), erreur.message, 'erreur');
@@ -694,227 +693,6 @@ window.Vues = (() => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  async function annonces() {
-    const [liste, campagnes, etablissements] = await Promise.all([
-      API.get('/api/admin/announcements'),
-      API.get('/api/admin/announcement-campaigns'),
-      API.get('/api/admin/announcement-venues'),
-    ]);
-    const annoncesListe = Array.isArray(liste) ? liste : (liste?.data || []);
-    const campagnesListe = Array.isArray(campagnes) ? campagnes : (campagnes?.data || []);
-    const lieux = Array.isArray(etablissements) ? etablissements : (etablissements?.data || []);
-
-    zone().innerHTML = `
-      <section class="bloc" id="gestion-ticker"></section>
-      <div class="bloc">
-        <div class="bloc-entete"><h2>Annonces</h2>
-          <div class="a-droite"><button type="button" class="principal" id="nouvelle-annonce">+ Nouvelle annonce</button></div>
-        </div>
-        <p class="aide">Ciblez les comptes par rôle ou établissement. Une annonce programmée ne s’affiche qu’à sa date ; les pauses, expirations et lectures restent traçables.</p>
-        ${tableau([
-          { titre: 'Titre', cle: 'title', rendu: (l) => `<strong>${echapper(l.title)}</strong><br><span style="color:#94a3b8;font-size:.78rem">${echapper((l.body || '').slice(0, 70))}${(l.body || '').length > 70 ? '…' : ''}</span>` },
-          { titre: 'Public', cle: 'audience', rendu: (l) => echapper({
-            merchants: 'Tous les marchands', managers: 'Gestionnaires',
-            selected_venues: `Établissements (${l.venue_count})`, roles: `Rôles (${l.role_count})`,
-          }[l.audience] || l.audience) },
-          { titre: 'Campagne', cle: 'campaign_name', rendu: (l) => echapper(l.campaign_name || '—') },
-          { titre: 'Statut', cle: 'status', rendu: (l) => l.expired ? etat('expired', 'Expirée')
-            : l.scheduled ? etat('pending', 'Programmée') : etat(l.status) },
-          { titre: 'Publication', cle: 'published_at', rendu: (l) => (l.published_at ? dateHeure(l.published_at) : '—') },
-          { titre: 'Lues', cle: 'read_count', classe: 'nombre' },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-annonce="${l.id}">Ouvrir</button>` },
-        ], annoncesListe, { messageVide: 'Aucune annonce. Créez la première.' })}
-      </div>
-      <div class="bloc">
-        <div class="bloc-entete"><h2>Campagnes</h2></div>
-        <form class="formulaire" id="formulaire-campagne" style="margin-bottom:14px">
-          <div class="duo">
-            <label class="champ"><span>Nouvelle campagne</span><input name="name" required minlength="3" maxlength="160" placeholder="Ex. Promotions de décembre"></label>
-            <label class="champ"><span>Description (facultative)</span><input name="description" maxlength="1000" placeholder="Objectif ou période"></label>
-          </div>
-          <div><button class="secondaire petit" type="submit">Créer la campagne</button></div>
-          <p class="message" id="message-campagne" role="status"></p>
-        </form>
-        ${tableau([
-          { titre: 'Campagne', cle: 'name', rendu: (c) => `<strong>${echapper(c.name)}</strong><br><span class="petit-texte">${echapper(c.description || '')}</span>` },
-          { titre: 'Statut', cle: 'status', rendu: (c) => etat(c.status) },
-          { titre: 'Annonces', cle: 'announcement_count', classe: 'nombre' },
-          { titre: 'Lectures', cle: 'read_count', classe: 'nombre' },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (c) => c.status === 'archived' ? ''
-            : `<button type="button" class="petit" data-campagne="${c.id}" data-status="${c.status}">${c.status === 'active' ? 'Mettre en pause' : 'Réactiver'}</button>
-               <button type="button" class="petit" data-campagne-archive="${c.id}">Archiver</button>` },
-        ], campagnesListe, { messageVide: 'Aucune campagne créée.' })}
-      </div>
-      <div id="panneau-annonce"></div>`;
-
-    window.TickerAdmin?.mount(document.getElementById('gestion-ticker'));
-    document.getElementById('nouvelle-annonce').onclick = () => formulaireAnnonce(null, lieux, campagnesListe);
-    zone().querySelectorAll('[data-annonce]').forEach((bouton) => {
-      bouton.addEventListener('click', () => formulaireAnnonce(bouton.dataset.annonce, lieux, campagnesListe));
-    });
-    document.getElementById('formulaire-campagne').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const submit = form.querySelector('[type="submit"]');
-      submit.disabled = true;
-      try {
-        await API.post('/api/admin/announcement-campaigns', Object.fromEntries(new FormData(form).entries()));
-        await annonces();
-      } catch (error) { message(document.getElementById('message-campagne'), error.message, 'erreur'); }
-      finally { submit.disabled = false; }
-    });
-    zone().querySelectorAll('[data-campagne]').forEach((bouton) => bouton.addEventListener('click', async () => {
-      const campagne = campagnesListe.find((c) => c.id === bouton.dataset.campagne);
-      if (!campagne) return;
-      const status = bouton.dataset.status === 'active' ? 'paused' : 'active';
-      await API.patch(`/api/admin/announcement-campaigns/${campagne.id}`, { name: campagne.name, description: campagne.description, status });
-      await annonces();
-    }));
-    zone().querySelectorAll('[data-campagne-archive]').forEach((bouton) => bouton.addEventListener('click', async () => {
-      const accord = await confirmer({ titre: 'Archiver cette campagne ?', texte: 'Les annonces associées ne seront plus diffusées. Rien ne sera supprimé.', libelle: 'Archiver' });
-      if (!accord) return;
-      const campagne = campagnesListe.find((c) => c.id === bouton.dataset.campagneArchive);
-      if (!campagne) return;
-      await API.patch(`/api/admin/announcement-campaigns/${campagne.id}`, { name: campagne.name, description: campagne.description, status: 'archived' });
-      await annonces();
-    }));
-  }
-
-  async function formulaireAnnonce(id, etablissements, campagnes) {
-    const annonce = id ? await API.get(`/api/admin/announcements/${id}`) : null;
-    const panneau = document.getElementById('panneau-annonce');
-    const choisies = new Set((annonce?.venues || []).map((v) => v.id));
-    const rolesChoisis = new Set((annonce?.roles || []).map((r) => r.code));
-    const option = (value, label, selected) => `<option value="${value}" ${selected ? 'selected' : ''}>${label}</option>`;
-    panneau.innerHTML = `<div class="bloc">
-      <div class="bloc-entete"><h2>${annonce ? echapper(annonce.title) : 'Nouvelle annonce'}</h2>
-        ${annonce ? `<span class="badge-nombre">${annonce.read_count} lecture(s) / ${annonce.audience_size} destinataire(s) · ${annonce.guest_read_count} visite(s) menu</span>` : ''}
-        <div class="a-droite"><button type="button" class="secondaire petit" id="fermer-annonce">Fermer</button></div></div>
-      <form class="formulaire" id="formulaire-annonce">
-        <label class="champ"><span>Titre</span><input name="title" required maxlength="120" value="${annonce ? echapper(annonce.title) : ''}"></label>
-        <label class="champ"><span>Contenu</span><textarea name="body" rows="5" required>${annonce ? echapper(annonce.body) : ''}</textarea></label>
-        <div class="duo">
-          <label class="champ"><span>Format</span><select name="contentFormat" id="format-annonce">
-            ${option('text', 'Texte', !annonce || annonce.content_format === 'text')}
-            ${option('image', 'Image', annonce?.content_format === 'image')}
-            ${option('video', 'Vidéo (URL directe HTTPS)', annonce?.content_format === 'video')}
-            ${option('link', 'Lien avec bouton', annonce?.content_format === 'link')}
-          </select></label>
-          <label class="champ"><span>Campagne (facultatif)</span><select name="campaignId">
-            <option value="">Sans campagne</option>
-            ${campagnes.filter((c) => c.status !== 'archived').map((c) => option(c.id, echapper(c.name), annonce?.campaign_id === c.id)).join('')}
-          </select></label>
-        </div>
-        <label class="champ"><span>Image (facultative sauf format « Image »)</span><input name="imageUrl" id="image-annonce" placeholder="https://… ou /media/…" value="${annonce ? echapper(annonce.image_url || '') : ''}"></label>
-        <label class="champ"><span>URL vidéo HTTPS (format « Vidéo »)</span><input name="videoUrl" id="video-annonce" placeholder="https://…/video.mp4" value="${annonce ? echapper(annonce.video_url || '') : ''}"></label>
-        <div class="duo">
-          <label class="champ"><span>Lien cible (format « Lien »)</span><input name="linkUrl" id="lien-annonce" placeholder="https://… ou /page" value="${annonce ? echapper(annonce.link_url || '') : ''}"></label>
-          <label class="champ"><span>Texte du bouton</span><input name="ctaLabel" maxlength="160" placeholder="En savoir plus" value="${annonce ? echapper(annonce.cta_label || '') : ''}"></label>
-        </div>
-        <div class="duo">
-          <label class="champ"><span>Publier le (date future = programmation)</span><input name="publishedAt" type="datetime-local" value="${dateLocalePourChamp(annonce?.published_at)}"></label>
-          <label class="champ"><span>Expirer le (facultatif)</span><input name="expiresAt" type="datetime-local" value="${dateLocalePourChamp(annonce?.expires_at)}"></label>
-        </div>
-        <label class="champ"><span>Public concerné</span><select name="audience" id="audience">
-          ${option('merchants', 'Tous les marchands', !annonce || annonce.audience === 'merchants')}
-          ${option('managers', 'Gestionnaires de plateforme', annonce?.audience === 'managers')}
-          ${option('selected_venues', 'Établissements sélectionnés', annonce?.audience === 'selected_venues')}
-          ${option('roles', 'Rôles sélectionnés', annonce?.audience === 'roles')}
-        </select></label>
-        <div id="choix-etablissements" ${annonce?.audience === 'selected_venues' ? '' : 'hidden'}>
-          <span class="aide">Établissements destinataires</span>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-top:8px">
-            ${etablissements.map((v) => `<label style="display:flex;gap:8px;align-items:center;font-size:.88rem">
-              <input type="checkbox" name="venueIds" value="${v.id}" ${choisies.has(v.id) ? 'checked' : ''} style="width:17px;height:17px"> ${echapper(v.name)} · ${echapper(v.city || '')}</label>`).join('')}
-          </div>
-        </div>
-        <div id="choix-roles" ${annonce?.audience === 'roles' ? '' : 'hidden'}>
-          <span class="aide">Rôles destinataires</span>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-top:8px">
-            ${ROLES_ANNONCES.map(([code, label]) => `<label style="display:flex;gap:8px;align-items:center;font-size:.88rem">
-              <input type="checkbox" name="roleCodes" value="${code}" ${rolesChoisis.has(code) ? 'checked' : ''} style="width:17px;height:17px"> ${label}</label>`).join('')}
-          </div>
-        </div>
-        <label class="champ"><span>Statut</span><select name="status">
-          ${option('draft', 'Brouillon', !annonce || annonce.status === 'draft')}
-          ${option('published', 'Publiée / programmée', annonce?.status === 'published')}
-          ${option('paused', 'En pause', annonce?.status === 'paused')}
-          ${option('archived', 'Archivée', annonce?.status === 'archived')}
-        </select></label>
-        <div class="bloc" style="margin:8px 0;padding:12px" id="apercu-annonce" aria-live="polite"><strong>Aperçu</strong></div>
-        <p class="message" id="message-annonce" role="alert"></p>
-        <div class="modale-actions" style="justify-content:flex-start">
-          <button type="submit" class="principal">${annonce ? 'Enregistrer' : 'Créer l’annonce'}</button>
-          ${annonce && annonce.status !== 'paused' && annonce.status !== 'archived' ? '<button type="button" class="secondaire" id="pause-annonce">Mettre en pause</button>' : ''}
-          ${annonce && annonce.status !== 'archived' ? '<button type="button" class="secondaire" id="archiver-annonce">Archiver</button>' : ''}
-        </div>
-      </form>
-      ${annonce ? `<h3 style="font-size:.95rem;margin:20px 0 8px">Lectures des comptes (${annonce.readers.length} affichées sur ${annonce.read_count})</h3>
-        ${tableau([{ titre: 'Destinataire', cle: 'display_name' }, { titre: 'Lu le', cle: 'read_at', rendu: (l) => dateHeure(l.read_at) }],
-          annonce.readers, { messageVide: 'Aucun compte n’a encore consulté cette annonce.' })}` : ''}
-    </div>`;
-
-    document.getElementById('fermer-annonce').onclick = () => { panneau.innerHTML = ''; };
-    const audience = document.getElementById('audience');
-    const majCibles = () => {
-      document.getElementById('choix-etablissements').hidden = audience.value !== 'selected_venues';
-      document.getElementById('choix-roles').hidden = audience.value !== 'roles';
-    };
-    audience.addEventListener('change', majCibles);
-    const form = document.getElementById('formulaire-annonce');
-    const actualiserApercu = () => {
-      const valeurs = Object.fromEntries(new FormData(form).entries());
-      const preview = document.getElementById('apercu-annonce');
-      preview.replaceChildren();
-      const h = document.createElement('strong'); h.textContent = valeurs.title || 'Aperçu de l’annonce'; preview.appendChild(h);
-      const p = document.createElement('p'); p.textContent = valeurs.body || ''; preview.appendChild(p);
-      if (valeurs.imageUrl) { const img = document.createElement('img'); img.src = valeurs.imageUrl; img.alt = ''; img.style.maxWidth = '100%'; preview.appendChild(img); }
-      if (valeurs.contentFormat === 'video' && valeurs.videoUrl) { const video = document.createElement('video'); video.src = valeurs.videoUrl; video.controls = true; video.preload = 'none'; video.style.maxWidth = '100%'; preview.appendChild(video); }
-      if (valeurs.contentFormat === 'link' && valeurs.linkUrl) { const a = document.createElement('a'); a.href = valeurs.linkUrl; a.textContent = valeurs.ctaLabel || 'En savoir plus'; a.rel = 'noopener noreferrer'; preview.appendChild(a); }
-    };
-    form.addEventListener('input', actualiserApercu);
-    form.addEventListener('change', actualiserApercu);
-    actualiserApercu();
-
-    document.getElementById('pause-annonce')?.addEventListener('click', async () => {
-      const accord = await confirmer({ titre: 'Mettre cette annonce en pause ?', texte: 'Elle sera masquée sans supprimer son contenu ni ses lectures.', libelle: 'Mettre en pause' });
-      if (!accord) return;
-      await API.post(`/api/admin/announcements/${id}/pause`);
-      await annonces();
-    });
-    document.getElementById('archiver-annonce')?.addEventListener('click', async () => {
-      const accord = await confirmer({ titre: 'Archiver cette annonce ?', texte: 'Elle ne sera plus affichée. Les consultations déjà enregistrées sont conservées.', libelle: 'Archiver' });
-      if (!accord) return;
-      await API.post(`/api/admin/announcements/${id}/archive`);
-      await annonces();
-    });
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(form).entries());
-      const zoneMessage = document.getElementById('message-annonce');
-      const venueIds = [...form.querySelectorAll('input[name="venueIds"]:checked')].map((c) => c.value);
-      const roleCodes = [...form.querySelectorAll('input[name="roleCodes"]:checked')].map((c) => c.value);
-      const corps = {
-        title: values.title, body: values.body, imageUrl: values.imageUrl, videoUrl: values.videoUrl,
-        linkUrl: values.linkUrl, ctaLabel: values.ctaLabel, contentFormat: values.contentFormat,
-        campaignId: values.campaignId, audience: values.audience, status: values.status,
-        publishedAt: values.publishedAt ? new Date(values.publishedAt).toISOString() : null,
-        expiresAt: values.expiresAt ? new Date(values.expiresAt).toISOString() : null,
-        venueIds, roleCodes,
-      };
-      const bouton = form.querySelector('button[type=submit]');
-      bouton.disabled = true;
-      try {
-        if (annonce) await API.patch(`/api/admin/announcements/${id}`, corps);
-        else await API.post('/api/admin/announcements', corps);
-        await annonces();
-      } catch (error) {
-        message(zoneMessage, error.message, 'erreur');
-      } finally { bouton.disabled = false; }
-    });
-  }
-
-  // ================================================================ HISTORIQUE
   async function historique(parametres) {
     const requete = new URLSearchParams((parametres && parametres[0]) || '');
     const filtres = {
@@ -1437,7 +1215,6 @@ window.Vues = (() => {
       API.get('/api/auth/me'),
       API.get('/api/manager/me'),
     ]);
-    const annonces = donneesMoi.announcements || [];
     const doitChanger = moi.user.mustChangePassword;
 
     zone().innerHTML = `
@@ -1464,36 +1241,15 @@ window.Vues = (() => {
         <div class="bloc-entete"><h2>Changer mon mot de passe</h2></div>
         <form class="formulaire" id="formulaire-mdp">
           ${champMotDePasse({ id: 'mdp-actuel', label: 'Mot de passe actuel', autocomplete: 'current-password' })}
-          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '6 chiffres exactement, avec au moins trois types de caractères. Vous restez connecté.' })}
+          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '6 chiffres exactement. Vous restez connecté.' })}
           ${champMotDePasse({ id: 'mdp-confirmation', label: 'Confirmer le nouveau mot de passe' })}
           <p class="message" id="message-mdp" role="status"></p>
           <div><button type="submit" class="principal">Enregistrer mon mot de passe</button></div>
         </form>
       </div>
 
-      <div class="bloc">
-        <div class="bloc-entete"><h2>Annonces</h2><span class="badge-nombre">${annonces.filter((a) => !a.read).length} non lue(s)</span></div>
-        ${annonces.length ? annonces.map((a) => `
-          <article style="border:1px solid var(--bord);border-radius:12px;padding:14px;margin-bottom:10px;${a.read ? 'opacity:.75' : ''}">
-            <strong>${echapper(a.title)}</strong> ${a.read ? '' : '<span class="etat attente">Nouveau</span>'}
-            <p style="margin:6px 0 0;color:var(--texte-doux);font-size:.9rem;white-space:pre-line">${echapper(a.body)}</p>
-            ${a.image_url ? `<img src="${echapper(a.image_url)}" alt="" style="max-width:100%;border-radius:10px;margin-top:10px">` : ''}
-            <div class="ligne-info" style="margin-top:10px">
-              <small style="color:#94a3b8">Publiée le ${dateHeure(a.published_at)}</small>
-              ${a.read ? '' : `<button type="button" class="petit" data-lue="${a.id}">Marquer comme lue</button>`}
-            </div>
-          </article>`).join('') : vide('Aucune annonce pour le moment.')}
-      </div>`;
-
+      `;
     brancherOeils(document);
-
-    document.querySelectorAll('[data-lue]').forEach((bouton) => {
-      bouton.addEventListener('click', async () => {
-        await API.post(`/api/manager/announcements/${bouton.dataset.lue}/read`);
-        Admin.rafraichirAnnonces();
-        await monCompte();
-      });
-    });
 
     document.getElementById('formulaire-mdp').addEventListener('submit', async (evenement) => {
       evenement.preventDefault();
@@ -1647,5 +1403,5 @@ window.Vues = (() => {
     });
   }
 
-  return { tableauDeBord, marchands, ficheMarchand, demandes, gestionnaires, qr, annonces, historique, parametres, monCompte };
+  return { tableauDeBord, marchands, ficheMarchand, demandes, gestionnaires, qr, historique, parametres, monCompte };
 })();

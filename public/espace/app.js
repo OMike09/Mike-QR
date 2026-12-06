@@ -55,16 +55,10 @@ window.APP = (() => {
         si: () => peut.qrPublic },
       // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
-      { cle: 'stocks', titre: 'Stocks et Ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
-        si: () => peut.stocks },
-      { cle: 'depenses', titre: 'Dépenses', vue: () => APPROVISIONNEMENT.depenses, espaces: ['marchand','personnel'], si: () => peut.acheterStock },
-      { cle: 'approvisionnement', titre: 'Mon Fournisseur', vue: () => APPROVISIONNEMENT.vue,
-        espaces: ['marchand', 'personnel'], si: () => peut.approvisionnement },
-      { cle: 'consignations', titre: 'Consignations', vue: () => CONSIGNATION.vue,
+      { cle:'stocks', titre:'Stocks et Dépenses', vue:()=>APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>peut.stocks||peut.approvisionnement||peut.acheterStock },
+      { cle: 'consignations', titre: 'Consignations et Crédits', vue: () => CREDITS.combined,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
       { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe || peut.commandes },
-      { cle: 'annonces', titre: 'Annonces', vue: () => ANNONCES_MARCHAND.vue,
-        espaces: ['marchand', 'personnel'] },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
         espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
@@ -354,7 +348,6 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
-    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
@@ -423,7 +416,6 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
-    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis

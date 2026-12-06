@@ -30,12 +30,10 @@
     recherche: '',
     cleEnvoi: null,         // clé d'idempotence du panier en cours
     envoiEnCours: false,
-    annoncesLues: new Set(),
-    fluxAnnonces: null,
   };
 
   const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
-  const nombre = (valeur) => (valeur === 1 ? '1 article' : `${valeur} articles`);
+  const nombre = (valeur) => {const cats=etat.donnees?.categories.filter(c=>c.products.some(p=>etat.panier.has(p.id)))||[];const v=cats.length===1?cats[0].vocabulary:null;return `${valeur} ${valeur===1?(v?.singular||'article'):(v?.plural||'articles')}`;};
 
   const definirTexte = (sel, texte) => { const zone = $(sel); if (zone) zone.textContent = texte; };
   const definirMasque = (sel, masque) => { const zone = $(sel); if (zone) zone.hidden = masque; };
@@ -178,6 +176,9 @@
     photo.className = 'photo';
     if (produit.imageUrl) {
       const img = document.createElement('img');
+      img.addEventListener('load',()=>{ if(img.naturalHeight>img.naturalWidth)img.dataset.orientation='portrait'; });
+      img.addEventListener('error',()=>{const placeholder=document.createElement('span');placeholder.className='sans-photo';placeholder.textContent='Photo indisponible';img.replaceWith(placeholder);},{once:true});
+      const framing=produit.imageFraming;if(framing){if(framing.fit!=='auto')img.style.objectFit=framing.fit;img.style.objectPosition=`${Number(framing.x)}% ${Number(framing.y)}%`;}
       img.src = produit.imageUrl;
       img.alt = produit.name;
       img.loading = 'lazy';
@@ -200,6 +201,7 @@
     nom.className = 'nom';
     nom.textContent = produit.name;
     infos.appendChild(nom);
+    if(produit.popular){const tag=document.createElement('span');tag.className='produit-populaire';tag.textContent='Populaire';infos.appendChild(tag);}
     if (produit.description) {
       const desc = document.createElement('p');
       desc.className = 'desc';
@@ -309,71 +311,7 @@
     });
   }
 
-  // ------------------------------------------------------------------ annonces publiques
-  function afficherAnnonces(annonces = []) {
-    const zone = $('#annonces');
-    if (!zone) return;
-    zone.replaceChildren();
-    for (const annonce of annonces) {
-      const article = document.createElement('article');
-      article.className = 'annonce-client';
-      const titre = document.createElement('h2');
-      titre.textContent = annonce.title || 'Information';
-      article.appendChild(titre);
-      if (annonce.body) {
-        const texte = document.createElement('p');
-        texte.textContent = annonce.body;
-        article.appendChild(texte);
-      }
-      if (annonce.imageUrl) {
-        const image = document.createElement('img');
-        image.src = annonce.imageUrl;
-        image.alt = '';
-        image.loading = 'lazy';
-        article.appendChild(image);
-      }
-      if (annonce.contentFormat === 'video' && annonce.videoUrl) {
-        const video = document.createElement('video');
-        video.src = annonce.videoUrl;
-        video.controls = true;
-        video.playsInline = true;
-        video.preload = 'none';
-        article.appendChild(video);
-      }
-      if (annonce.contentFormat === 'link' && annonce.linkUrl) {
-        const lien = document.createElement('a');
-        lien.href = annonce.linkUrl;
-        lien.textContent = annonce.ctaLabel || 'En savoir plus';
-        lien.className = 'annonce-lien';
-        lien.rel = 'noopener noreferrer';
-        if (/^https:\/\//i.test(annonce.linkUrl)) lien.target = '_blank';
-        article.appendChild(lien);
-      }
-      zone.appendChild(article);
-      if (annonce.id && !etat.annoncesLues.has(annonce.id)) {
-        etat.annoncesLues.add(annonce.id);
-        api(`/api/public/qr/${encodeURIComponent(code)}/announcements/${encodeURIComponent(annonce.id)}/read`,
-          { method: 'POST', body: {} }).catch(() => {});
-      }
-    }
-  }
 
-  function connecterFluxAnnonces() {
-    if (etat.fluxAnnonces || typeof window.EventSource !== 'function') return;
-    const flux = new EventSource(`/api/public/qr/${encodeURIComponent(code)}/announcements/events`);
-    flux.addEventListener('annonces', (evenement) => {
-      try {
-        const liste = JSON.parse(evenement.data);
-        if (Array.isArray(liste)) {
-          if (etat.donnees) etat.donnees.announcements = liste;
-          afficherAnnonces(liste);
-        }
-      } catch (_) { /* un événement invalide n'empêche pas la reconnexion automatique */ }
-    });
-    // EventSource réessaie automatiquement après une coupure. Le serveur renvoie un instantané
-    // complet sur chaque connexion, donc les annonces publiées hors ligne sont récupérées.
-    etat.fluxAnnonces = flux;
-  }
 
   // ------------------------------------------------------------------ panier
   /** Plafond réel d'un produit : son stock s'il est suivi, sinon 99 (limite du panier). */
@@ -788,8 +726,6 @@
     const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
     etat.donnees = donnees;
     appliquerTheme(donnees);
-    afficherAnnonces(donnees.announcements || []);
-    connecterFluxAnnonces();
     $('#lieu').textContent = donnees.venue.name;
     $('#statut').textContent = donnees.venue.orderingEnabled
       ? 'Commandez directement depuis votre table.'

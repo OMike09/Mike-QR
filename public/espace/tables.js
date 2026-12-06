@@ -71,8 +71,6 @@ window.TABLES = (() => {
            <div><dt>Client</dt><dd>${table.customer_name ? echapper(table.customer_name) : 'Non communiqué'}</dd></div>
            <div><dt>Commande</dt><dd>${table.commande_reference ? echapper(table.commande_reference) : '—'}</dd></div>
            <div><dt>Début</dt><dd>${dateHeure(table.opened_at)}</dd></div>
-           <div><dt>Montant</dt><dd>${fcfa(table.montant_actif)}</dd></div>
-           <div><dt>Paiement</dt><dd>${libellePaiement(table.payment_status)}</dd></div>
            <div><dt>Commandes actives</dt><dd>${Number(table.commandes_actives) || 0}</dd></div>
          </dl>
          `
@@ -124,10 +122,7 @@ window.TABLES = (() => {
       </article>`;
   }
 
-  function libellePaiement(code) {
-    return ({ unpaid: 'Non payée', partial: 'Partiellement payée', paid: 'Payée', refunded: 'Remboursée' })[code]
-      || (code ? echapper(code) : '—');
-  }
+
 
   function resume(tables) {
     const compter = (statut) => tables.filter((table) => table.statut === statut).length;
@@ -288,7 +283,7 @@ window.TABLES = (() => {
       libelle: 'Oui, libérer la table',
     });
     if (!daccord) return;
-    await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine', force: true });
+    await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine' });
     message(`${nomTable(table)} est de nouveau disponible. L’historique est conservé.`, 'succes');
     await recharger(conteneur);
   }

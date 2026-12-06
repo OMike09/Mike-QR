@@ -16,7 +16,7 @@
 <script src="/familles.js" defer></script>
 <link rel="stylesheet" href="/messages.css?v=69">
 <script defer src="/ogevent/conversation.js"></script><script defer src="/logo-officiel.js?v=77"></script>
-</head>
+<script defer src="/admin/qr-gallery.js?v=79"></script><script defer src="/context-vocabulary.js?v=79"></script></head>
 <body class="admin">
 
 <div class="voile" id="voile" hidden></div>
@@ -38,13 +38,14 @@
     <a href="#/gestionnaires" data-vue="gestionnaires" data-famille="comptes"><span class="ico">👤</span> Gestionnaires</a>
     <a href="#/fournisseurs" data-vue="fournisseurs" data-admin="true" data-famille="comptes" hidden>Fournisseurs</a>
     <a href="#/consignations" data-vue="consignations" data-admin="true" data-famille="activites" hidden>Consignations</a>
-    <a href="#/ogevent" data-vue="ogevent" data-admin="true" data-famille="comptes" hidden><span class="ico">🎟</span> OrgEvent</a>
+    <a href="#/qr-gallery" data-vue="qr-gallery" data-admin="true" data-famille="comptes" hidden>QR Gallerie</a>
+    <a href="#/context-vocabulary" data-vue="context-vocabulary" data-admin="true" data-famille="comptes" hidden>Vocabulaire</a>
+    <a href="#/ogevent" data-vue="ogevent" data-admin="true" data-famille="comptes" hidden><span class="ico">🎟</span> OgEvent (Organisateur d’événements)</a>
     <a href="#/comptes" data-vue="comptes" data-perm="accounts.view" data-famille="comptes"><span class="ico">🗂</span> Tous les Comptes</a>
     <a href="#/qr-publics" data-vue="qr-publics" data-perm="accounts.view" data-famille="plateforme"><span class="ico">▤</span> QR publics</a>
     <a href="#/quotas" data-vue="quotas" data-perm="staff.quotas" data-famille="plateforme"><span class="ico">👥</span> Quotas de Personnel</a>
     <a href="#/maintenance" data-vue="maintenance" data-perm="maintenance.manage" data-famille="plateforme"><span class="ico">🛠</span> Maintenance</a>
     <a href="#/qr" data-vue="qr" data-perm="qr.view_all" data-famille="plateforme"><span class="ico">▣</span> Codes QR et Scans</a>
-    <a href="#/annonces" data-vue="annonces" data-perm="announcements.manage" data-famille="communication"><span class="ico">📣</span> Annonces</a>
     <a href="#/messages-ogevent" data-vue="messages-ogevent" data-admin="true" data-famille="communication" hidden>Messages OgEvent</a>
     <a href="#/messages" data-vue="messages" data-famille="communication"><span>Messages</span> <span data-badge-messages hidden style="background:#b91c1c;color:white"></span></a>
     <a href="#/historique" data-vue="historique" data-perm="audit.view" data-famille="activites"><span class="ico">🕘</span> Historique</a>
@@ -73,9 +74,7 @@
     <h1 id="titre-vue">Tableau de Bord</h1>
     <div class="barre-actions">
       <span class="etat-reseau" id="etat-reseau" title="État de la connexion">●</span>
-      <button type="button" class="lien-bouton" id="cloche" aria-label="Annonces non lues">
-        📣 <span class="pastille" id="pastille-annonces" hidden>0</span>
-      </button>
+
     </div>
   </header>
 
@@ -119,6 +118,6 @@
   <script src="/messages.js?v=67" defer></script>
 <script src="/admin/supplier-accounts.js" defer></script>
   <script src="/admin/consignments.js"></script>
-<script src="/admin/app.js?v=74" defer></script>
+<script src="/admin/app.js?v=79" defer></script>
 </body>
 </html>

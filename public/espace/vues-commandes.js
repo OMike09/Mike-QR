@@ -57,6 +57,10 @@ window.VUES_COMMANDES = (() => {
     // d'audit de la commande (actions sensibles). Les deux viennent de la base.
     const etapes = donnees.historique || [];
     const journal = donnees.journal || [];
+    const rules=await API.get('/api/merchant/context-vocabulary',{silencieux:true}).catch(()=>[]);
+    const activity=String(etat.etablissement?.venue_type||'').toLowerCase();
+    const vocabulary=rules.filter(r=>!r.category&&(!r.activity||r.activity===activity)&&(!r.task||r.task==='service')).sort((a,b)=>Number(b.scope!=='platform')-Number(a.scope!=='platform')+Number(!!b.activity)-Number(!!a.activity)+Number(!!b.task)-Number(!!a.task))[0];
+    const itemHeading=(commande.articles||[]).reduce((sum,x)=>sum+Number(x.quantity||0),0)===1?(vocabulary?.singular||'Article'):(vocabulary?.plural||'Articles');
     const paiements = commande.paiements || [];
     modale({
       titre: commande.reference_affichee || commande.reference,
@@ -71,7 +75,7 @@ window.VUES_COMMANDES = (() => {
           ${commande.customer_note ? `<div class="ligne-detail"><span>Observation</span><strong>${echapper(commande.customer_note)}</strong></div>` : ''}
           ${commande.refusal_reason ? `<div class="ligne-detail"><span>Motif du refus</span><strong>${echapper(commande.refusal_reason)}</strong></div>` : ''}
           ${commande.cancel_reason ? `<div class="ligne-detail"><span>Motif de l’annulation</span><strong>${echapper(commande.cancel_reason)}</strong></div>` : ''}
-          <h3>Articles</h3>
+          <h3>${echapper(itemHeading)}</h3>
           <ul class="articles-commande">${COMMANDES.articles(commande)}</ul>
           <div class="ligne-detail total md-commande-focus"><span>Total</span><strong>${fcfa(commande.total_xof)}</strong></div>
           ${paiements.length ? `<h3>Paiements</h3>

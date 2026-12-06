@@ -61,7 +61,7 @@ window.Comptes = (() => {
           <div><h2>${organ ? 'Comptes OrgEvent' : 'Tous les Comptes'}</h2>
             <p class="aide">${organ ? 'Comptes organisateurs uniquement. Les comptes agents ne figurent pas dans cette liste.' : 'Chaque action est enregistrée dans l’historique.'}</p></div>
         </div>
-        ${estAdministrateur()?`<details><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux" novalidate><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" autocapitalize="none" autocomplete="off" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><button type="submit">Créer et générer le code initial</button><div role="status" aria-live="polite"></div></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
+        ${estAdministrateur()?`<details ${location.hash.includes("creation=1")?"open":""}><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux" novalidate><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" autocapitalize="none" autocomplete="off" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><fieldset id="og-direct"><legend>Structure événementielle déjà validée par le PDG</legend><label>Nom de la structure<input name="orgName" maxlength="160"></label><label>Téléphone<input name="orgPhone" type="tel" maxlength="30"></label><label>Localisation<input name="orgLocation" maxlength="240"></label><label>Activité<input name="orgActivity" maxlength="240"></label></fieldset><button type="submit">Créer et générer le code initial</button><div role="status" aria-live="polite"></div></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
         <div class="barre-filtres">
           <input type="search" id="compte-recherche" placeholder="Nom, identifiant, e-mail ou téléphone…"
                  value="${echapper(selection.recherche)}" aria-label="Rechercher un compte">
@@ -89,11 +89,13 @@ window.Comptes = (() => {
         ], comptes, { messageVide: 'Aucun compte ne correspond à cette recherche.' })}
       </div>`;
 
+    const roleCreate=conteneur.querySelector('#create-ogevent [name=role]');if(roleCreate)roleCreate.onchange=()=>{conteneur.querySelector('#og-direct').hidden=roleCreate.value!=='ogevent';};
     conteneur.querySelector('#create-ogevent')?.addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget,b=form.querySelector('button'),status=form.querySelector('[role=status]');b.disabled=true;
       try{const data=Object.fromEntries(new FormData(form));data.username=data.username.trim().toLowerCase();data.name=data.name.trim();status.textContent='Création du compte en cours…';
         if(data.name.length<2)throw Error('Saisissez un nom d’au moins deux caractères.');
         if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(data.username))throw Error('Identifiant : 3 à 40 caractères, lettres, chiffres, points, tirets ou tirets bas.');
+        if(data.role==='ogevent'){const organization={name:data.orgName.trim(),phone:data.orgPhone.trim(),location:data.orgLocation.trim(),activity:data.orgActivity.trim()};if(Object.values(organization).some(v=>!v))throw Error('Complétez la structure pour ouvrir un compte directement opérationnel.');data.organization=organization;}
         const {code}=await API.post('/api/admin/ogevent/accounts',data);if(!code||(data.role==='ogevent'&&!/^[0-9]{6}$/.test(code)))throw Error('Aucun code reçu. Vérifiez le compte dans la liste avant de réessayer.');
         const label=document.createElement('label');label.textContent='Code initial (valable 30 minutes)';const input=document.createElement('input');input.readOnly=true;input.value=code;input.setAttribute('aria-label','Code initial');input.onclick=()=>input.select();label.append(input);
         const reset=document.createElement('a');reset.href=data.role==='ogevent'?'/?ogevent=initial':'/reinitialiser/';reset.textContent=data.role==='ogevent'?'Ouvrir Première connexion OgEvent':'Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}

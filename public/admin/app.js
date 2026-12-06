@@ -113,7 +113,6 @@ window.Admin = (() => {
     'fournisseurs': { titre: 'Comptes Fournisseurs', rendu: () => SupplierAccounts.vue(zone()) },
     consignations: { titre: "Consignations", rendu: () => AdminConsignments.vue(zone()) },
     'qr': { titre: 'Codes QR et Scans', rendu: () => Vues.qr() },
-    'annonces': { titre: 'Annonces', rendu: (parametres) => Vues.annonces(parametres) },
     'messages': { titre: 'Messages', rendu: () => MessagesInternes.vue(zone()) },
     'historique': { titre: 'Historique', rendu: (parametres) => Vues.historique(parametres) },
     // Point 3 : personnalisation par le PDG (couleurs et formes, par interface ou globalement).
@@ -121,8 +120,10 @@ window.Admin = (() => {
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
+    'qr-gallery': { titre: 'QR Gallerie', rendu: () => etat.isAdmin && AdminGallery.view(zone()) },
+    'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
     'messages-ogevent': { titre: 'Messages OgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
-    'ogevent': { titre: 'OrgEvent', rendu: () => Comptes.ogevent() },
+    'ogevent': { titre: 'OgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
     'comptes': { titre: 'Tous les Comptes', rendu: () => Comptes.vue() },
     'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
     'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
@@ -153,7 +154,6 @@ window.Admin = (() => {
     if (detient('stats.view_platform')) return null;
     if (detient('merchants.view')) return '#/marchands';
     if (detient('qr.view_all')) return '#/qr';
-    if (detient('announcements.manage')) return '#/annonces';
     if (detient('maintenance.manage')) return '#/maintenance';
     if (detient('audit.view')) return '#/historique';
     return '#/mon-compte';
@@ -240,18 +240,6 @@ window.Admin = (() => {
     // En cas de coupure, EventSource se reconnecte et reçoit à nouveau le compteur durable.
   }
 
-  // ---------------------------------------------------------------- annonces non lues
-  async function rafraichirAnnonces() {
-    try {
-      const donnees = await API.get('/api/manager/me');
-      const nonLues = (donnees.announcements || []).filter((a) => !a.read);
-      const pastille = $('#pastille-annonces');
-      pastille.textContent = String(nonLues.length);
-      pastille.hidden = nonLues.length === 0;
-      $('#cloche').title = nonLues.length ? `${nonLues.length} annonce(s) non lue(s)` : 'Aucune annonce non lue';
-    } catch (_) { /* la cloche est un confort */ }
-  }
-
   /** Écran unique tant que le changement de mot de passe imposé n'a pas eu lieu : aucune donnée
    *  d'administration n'est demandée ni affichée (le serveur la refuserait de toute façon). */
   async function afficherChangementImpose() {
@@ -305,7 +293,6 @@ window.Admin = (() => {
 
     window.MAINTENANCE_NOTICE?.demarrer();
     demarrerFluxDemandes();
-    rafraichirAnnonces();
     await rendre();
   }
 
@@ -316,7 +303,6 @@ window.Admin = (() => {
     $('#nav').addEventListener('click', e => {if(e.target.closest('a[data-vue]')) fermerMenu();});
     document.addEventListener('keydown', (evenement) => { if (evenement.key === 'Escape') fermerMenu(); });
     $('#deconnexion').addEventListener('click', e => NavigationRetour.logout(e.currentTarget));
-    $('#cloche').addEventListener('click', () => { window.location.hash = '#/mon-compte'; });
     const reseau = () => {
       const horsLigne = !navigator.onLine;
       $('#hors-ligne').classList.toggle('visible', horsLigne);
@@ -327,7 +313,7 @@ window.Admin = (() => {
     demarrer();
   });
 
-  return { etat, rendre, rafraichirAnnonces, zone: () => zone(), fermerMenu,
+  return { etat, rendre, zone: () => zone(), fermerMenu,
     // Utilisé par les vues pour décider d'un affichage : le serveur reste seul juge des droits.
     estAdministrateur: () => Boolean(etat.isAdmin) };
 })();

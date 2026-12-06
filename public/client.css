@@ -298,3 +298,8 @@ html[data-client-text-size="maximum"]:has(.page-client) {--forme-taille:clamp(20
 .produit .photo:has(.sans-photo){height:76px;aspect-ratio:auto}
 .produit .nom{font-size:1.35rem}
 .produit .prix{font-size:1.55rem}
+
+/* Les photos paysage occupent toute la carte ; le portrait garde son sujet centré. */
+.produit .photo img{object-fit:cover;object-position:50% 45%}
+.produit .photo img[data-orientation="portrait"]{object-fit:contain;object-position:center}
+.produit-populaire{display:inline-block;padding:.18em .62em;border-radius:999px;font-weight:700;background:#def1e8;color:#145442;margin-block:.35em}
