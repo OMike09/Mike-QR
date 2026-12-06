@@ -308,6 +308,7 @@ window.APP = (() => {
     etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif,
       peut: donnees.peut || {} };
     etat.etablissement = donnees.etablissement;
+    window.OrderPush?.track(etat.etablissement?.id);
     etat.acces = Boolean(donnees.acces);
     etat.activation = donnees.activation || null;
 
@@ -399,6 +400,7 @@ window.APP = (() => {
       return;
     }
     etat.etablissement = donnees.etablissement;
+    window.OrderPush?.track(etat.etablissement?.id);
     etat.droitsFrais = true;
     if (!etat.etablissement) {
       demarrage.innerHTML = `<div class="carte-publique"><h1>Aucun établissement</h1>

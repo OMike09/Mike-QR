@@ -7,9 +7,9 @@
 <meta name="description" content="MikeDigital : menu, commandes et encaissement par QR code pour les établissements de restauration.">
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/qria-192.png" type="image/svg+xml">
-<link rel="icon" href="/icons/qria-favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="/icons/qria-touch-180.png">
+<link rel="icon" href="/icons/qria-192.png?v=77" type="image/png">
+<link rel="icon" href="/icons/qria-favicon-32.png?v=77" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/qria-touch-180.png?v=77">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MikeDigital">
@@ -17,17 +17,18 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/palette.css">
 <script src="/charte.js"></script>
+<script defer src="/logo-officiel.js?v=77"></script>
 </head>
 <body>
 
 <!-- Écran de lancement iOS (l'OS l'affiche pendant le démarrage de la PWA) -->
 <picture aria-hidden="true" style="display:none">
-  <img src="/icons/qria-192.png" alt="">
+  <img data-logo-officiel src="/icons/qria-192.png?v=77" alt="">
 </picture>
 
 <main class="conteneur">
   <header class="entete">
-    <img class="logo" src="/icons/qria-192.png" width="76" height="76" alt="MikeDigital">
+    <img class="logo" data-logo-officiel src="/icons/qria-192.png?v=77" width="76" height="76" alt="MikeDigital">
     <h1>MikeDigital</h1>
     <p>Menu, commandes et encaissement par QR code.</p>
   </header>

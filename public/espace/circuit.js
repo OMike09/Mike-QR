@@ -110,7 +110,7 @@ window.CIRCUIT = (() => {
   /** Dessine le compteur rouge dans le menu, quelle que soit la rubrique ouverte. */
   function dessinerBadge(valeur) {
     const n = Math.max(0, Math.trunc(Number(valeur) || 0));
-    badgeNatif(n);
+    // Le badge de l’icône est synchronisé avec les lectures du compte par OrderPush.
     document.querySelectorAll('#menu a[data-cle="commandes"], #menu a[data-cle="circuit"]').forEach((lien) => {
       let puce = lien.querySelector('.puce-nombre');
       if (n <= 0) { puce?.remove(); return; }

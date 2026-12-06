@@ -19,6 +19,9 @@ function configPush(env=process.env){
 }
 function registerOrderPush(app,pool,venues,config=configPush()){
  const actor=c=>{if(!c.auth)throw unauthorized();c.res.setHeader('Cache-Control','no-store');return c.auth.access;};
+ async function scoped(c){const a=actor(c);if(a.mustChangePassword||!a.can('orders.view'))throw forbidden('Accès aux commandes requis.');const v=await venues.getVenueOr404(a,c.params.venueId,'orders.view');return {a,v};}
+ app.get('/api/venues/:venueId/order-notifications',async c=>{const {a,v}=await scoped(c);const {rows:[r]}=await pool.query(`SELECT count(*)::int AS count,clock_timestamp() AS cutoff FROM orders o WHERE o.venue_id=$1 AND o.status='pending' AND NOT EXISTS(SELECT 1 FROM order_notification_reads r WHERE r.user_id=$2 AND r.order_id=o.id)`,[v.id,a.userId]);return {data:r};});
+ app.post('/api/venues/:venueId/order-notifications/read',async c=>{const {a,v}=await scoped(c);const cutoff=c.body?.cutoff;if(typeof cutoff!=='string'||!Number.isFinite(Date.parse(cutoff)))throw badRequest('Repère de lecture invalide.');await pool.query(`INSERT INTO order_notification_reads(user_id,order_id) SELECT $2,id FROM orders WHERE venue_id=$1 AND status='pending' AND created_at<=least($3::timestamptz,now()) ON CONFLICT DO NOTHING`,[v.id,a.userId,cutoff]);return {data:{ok:true}};});
  app.get('/api/order-push/config',async c=>{actor(c);const active=config ? (await pool.query('SELECT venue_id FROM order_push_subscriptions WHERE session_id=$1 LIMIT 1',[c.auth.session.id])).rows[0] : null;return {data:{publicKey:config?.publicKey||null,venueId:active?.venue_id||null}};});
  app.post('/api/venues/:venueId/order-push',async c=>{
    const a=actor(c);if(!config)throw conflict('Notifications système non configurées.');
@@ -52,11 +55,11 @@ function démarrerPush(pool,config=configPush(),send=(subscription,payload,opts)
        if(!s||!endpointValide(p.endpoint))return;
        const a=await loadUserAccess(pool,s.user_id);
        if(!a||!['active','activated'].includes(a.status)||a.mustChangePassword||!a.can('orders.view'))return remove();
-       try{await venues.getVenueOr404(a,p.venue_id,'orders.view');}catch(e){if([403,404].includes(e.status))return remove();throw e;}
+       let venue;try{venue=await venues.getVenueOr404(a,p.venue_id,'orders.view');}catch(e){if([403,404].includes(e.status))return remove();throw e;}
        const blocked=!a.can('maintenance.manage')&&await maintenance.pourRequete({userId:a.userId,roles:a.roles,venueId:p.venue_id,blockingOnly:true});
-       const {rows:[q]}=blocked?{rows:[{count:0,latest:null,latest_at:null}]}:await pool.query(`SELECT (SELECT count(*)::int FROM orders WHERE venue_id=$1 AND status='pending') AS count,(SELECT id FROM orders WHERE venue_id=$1 AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1) AS latest,(SELECT max(created_at) FROM orders WHERE venue_id=$1 AND status='pending') AS latest_at`,[p.venue_id]);
+       const {rows:[q]}=blocked?{rows:[{count:0,latest:null,latest_at:null}]}:await pool.query(`SELECT count(*)::int AS count,(array_agg(o.id ORDER BY o.created_at DESC,o.id DESC))[1] AS latest,max(o.created_at) AS latest_at FROM orders o WHERE o.venue_id=$1 AND o.status='pending' AND NOT EXISTS(SELECT 1 FROM order_notification_reads r WHERE r.user_id=$2 AND r.order_id=o.id)`,[p.venue_id,s.user_id]);
        if(p.last_count===q.count&&p.last_order_id===q.latest)return;
-       try{await send({endpoint:p.endpoint,keys:p.keys},JSON.stringify({count:q.count,newOrder:!!q.latest_at&&(!p.last_order_at||q.latest_at>p.last_order_at)}),{vapidDetails:config,TTL:60,topic:'mikedigital-orders',timeout:5000});}
+       try{await send({endpoint:p.endpoint,keys:p.keys},JSON.stringify({count:q.count,venueName:venue.name,newOrder:!!q.latest_at&&(!p.last_order_at||q.latest_at>p.last_order_at)}),{vapidDetails:config,TTL:60,topic:'mikedigital-orders',timeout:5000});}
        catch(e){if([404,410].includes(e.statusCode))return remove();return;}
        await pool.query('UPDATE order_push_subscriptions SET last_count=$4,last_order_id=$5,last_order_at=GREATEST(last_order_at,$6::timestamptz) WHERE endpoint=$1 AND session_id=$2 AND venue_id=$3',[...params,q.count,q.latest,q.latest_at]);
      }));

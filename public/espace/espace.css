@@ -687,3 +687,12 @@ nav.menu a .puce-nombre {
 .consignation-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
 .consignation-actions .bouton { white-space:normal; }
 @media (max-width:520px) { .consignation-actions .bouton { flex:1 1 42%; } }
+@media (max-width:900px) {
+ .barre-mobile{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-inline-start:max(12px,env(safe-area-inset-left,0px));padding-inline-end:max(12px,env(safe-area-inset-right,0px));}
+ .barre-mobile #ouvrir-menu{display:inline-grid;place-items:center;flex:0 0 48px;width:48px;min-height:48px;padding:0;border:1px solid #0e5144;border-radius:12px;background:#0e5144!important;color:#fff!important;touch-action:manipulation;}
+ .barre-mobile #ouvrir-menu svg{width:27px;height:27px;stroke:#fff;stroke-width:2.6;stroke-linecap:round;}
+ .barre-mobile #ouvrir-menu[aria-expanded=true]{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:calc(min(84vw, 320px) - 57px);z-index:42;}
+ .coquille:has(#ouvrir-menu[aria-expanded=true]) .barre-mobile{z-index:41;pointer-events:none;}
+ .barre-mobile #ouvrir-menu{pointer-events:auto;}
+ .barre.ouverte{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);}
+}

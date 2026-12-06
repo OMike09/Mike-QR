@@ -1,10 +1,16 @@
 window.OrderPush=(()=>{
  const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+ let activeVenue='',seq=0;
+ async function refresh(venue=activeVenue){if(!venue)return;const revision=++seq;try{const d=await API.get(`/api/venues/${encodeURIComponent(venue)}/order-notifications`,{silencieux:true});if(revision!==seq)return;try{await(d.count?navigator.setAppBadge?.(d.count):navigator.clearAppBadge?.());}catch{}return d;}catch{}}
+ const track=venue=>{if(!venue)return;activeVenue=venue;void refresh();};
+ setInterval(()=>{if(!document.hidden)void refresh();},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
  async function mount(venue, host){
    // Le contrôle appartient à l’écran Commandes, pas au menu reconstruit dynamiquement.
    if(!host||!venue||host.querySelector('[data-order-push]'))return;
    const button=document.createElement('button');button.type='button';button.className='bouton secondaire';button.dataset.orderPush='';button.textContent='Activer les notifications système';button.disabled=true;
    const status=document.createElement('p');status.className='petit-texte';status.setAttribute('role','status');host.append(button,status);
+   track(venue);const read=document.createElement('button');read.type='button';read.className='bouton secondaire';read.textContent='Marquer les alertes de commandes comme lues';host.append(read);
+   read.onclick=async()=>{read.disabled=true;try{const d=await refresh(venue);if(!d)throw Error('Impossible de vérifier les alertes.');await API.post(`/api/venues/${encodeURIComponent(venue)}/order-notifications/read`,{cutoff:d.cutoff});await refresh(venue);status.textContent='Alertes marquées comme lues. Les commandes restent à traiter.';}catch(e){status.textContent=e.message;}finally{read.disabled=false;}};
    if(!('serviceWorker'in navigator)||!window.PushManager||!window.Notification){
      status.textContent='Notifications indisponibles ici. Sur iPhone, ouvrez MikeDigital depuis l’écran d’accueil (iOS 16.4 ou plus récent).';return;
    }
@@ -28,5 +34,5 @@ window.OrderPush=(()=>{
      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
    };
  }
- return {mount};
+ return {mount,track};
 })();
