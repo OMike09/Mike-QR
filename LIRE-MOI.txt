@@ -1,3 +1,11 @@
-QR Gallerie — 25 visuels WebP de travail
-Ce ZIP n’est pas un import automatique. Le module MD79 accepte des images individuelles. Dans le compte PDG, ouvrir QR Gallerie > Ajouter une image. Reporter le nom et la catégorie du CSV. Vérifier produit, format, conditionnement, étiquette et droits de republication avant de publier. Ne pas publier les références incertaines. Ne pas recréer une fiche existante. Ne pas associer un visuel à un autre volume.
-Les versions corrigées de Céleste et Malta Guinness figurent dans le colis. Aucun enregistrement en base n’a été effectué.
+IMPORT AUTOMATIQUE QR GALLERIE — MD79 / migration 067
+Décompresser ce colis dans un dossier privé sur le serveur. Ce colis n’est pas à envoyer au formulaire Ajouter une image. Il contient un script à exécuter une seule fois.
+
+Prérequis : Node.js et dépendances déjà installées dans le projet déployé (pg, sharp), DATABASE_URL chargée dans l’environnement de la commande, identifiant exact d’un PDG existant. Ne pas communiquer DATABASE_URL ni les secrets. Sauvegarder la base et valider en préproduction.
+
+1. Simulation sans écriture : node /chemin/colis/importer.cjs /chemin/projet IDENTIFIANT_PDG
+2. Après vérification des noms et des références provisoires dans inventaire.json, retirer du manifeste les lignes à ne pas publier. Puis lancer :
+   node /chemin/colis/importer.cjs /chemin/projet IDENTIFIANT_PDG --publier
+3. Recharger PDG > QR Gallerie > Bibliothèque officielle. Une fiche déjà présente, même en attente, est ignorée. Aucun produit Marchant n’est modifié. Pas de migration.
+
+Le script publie le lot en une transaction et ne remplace aucune fiche. Contrôles effectués ici : syntaxe et intégrité ZIP. Pas de test PostgreSQL du script ni de publication en production effectués ici.

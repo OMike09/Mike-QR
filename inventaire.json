@@ -1,0 +1,177 @@
+[
+  {
+    "name": "Beaufort Lager",
+    "category": "Bières",
+    "file": "bieres-authentiques-beaufort.webp",
+    "sha256": "e9eb943acea3749f6d6732442c7a905070d0c23e5275b09c3db1f4e2196e47d1",
+    "note": "Volume à confirmer"
+  },
+  {
+    "name": "Bock 100",
+    "category": "Bières",
+    "file": "bieres-cinq-bock100.webp",
+    "sha256": "a4d9e380f3c69fe15bcf6c3202f612f5306ca1d625a3a02b4f7eedf9d4b1ea05",
+    "note": "Fiche fabricant Bock 100"
+  },
+  {
+    "name": "Castel Beer",
+    "category": "Bières",
+    "file": "bieres-authentiques-castel.webp",
+    "sha256": "4c69b4b3ef9ce2755395d83f2e9a89433aa00a8c0dfa73e9ed07c52914ae819e",
+    "note": "Logo original visible ; volume à confirmer"
+  },
+  {
+    "name": "Chill by Bock",
+    "category": "Bières",
+    "file": "bieres-authentiques-chill.webp",
+    "sha256": "5d018c19ed33676d48ac4fbb73d996734d7ad4601a0236c433bde7759c97f7fa",
+    "note": "Volume à confirmer"
+  },
+  {
+    "name": "Doppel Munich",
+    "category": "Bières",
+    "file": "bieres-cinq-doppel-ci.webp",
+    "sha256": "c9bb4c7f31c9c7cc2a53aeac13a858075f32f8150a9a4e0a60d65652b27f7d7d",
+    "note": "Visuel Solibra ; volume à confirmer"
+  },
+  {
+    "name": "Heineken 33 cl",
+    "category": "Bières",
+    "file": "bieres-cinq-heineken33.webp",
+    "sha256": "5ad4f60b2a6f19829d09dab28957af2586ca36af8beb3a5d9bcf409d58d262fd",
+    "note": "Correspondance locale à confirmer"
+  },
+  {
+    "name": "Desperados Original 33 cl",
+    "category": "Bières",
+    "file": "bieres-cinq-desperados33.webp",
+    "sha256": "c2daa48ee7916d53c194179b1c57b287180db46f9d8b106023242376f273ffae",
+    "note": "Correspondance locale à confirmer"
+  },
+  {
+    "name": "Orangina 33 cl",
+    "category": "Sodas",
+    "file": "gros-plan-orangina33.webp",
+    "sha256": "4c07bd8415d8e704365c926ed619ccdc4b8c31477ec47f7990aaae5387e7ab0a",
+    "note": "Canette ; conditionnement local à confirmer"
+  },
+  {
+    "name": "Orangina 50 cl",
+    "category": "Sodas",
+    "file": "gros-plan-orangina50.webp",
+    "sha256": "9cd3f6aa3501da1ecdace9ca5731f02b02d34b69d93d0bff23a66016b86b0a67",
+    "note": "Bouteille"
+  },
+  {
+    "name": "Youki Orange 30 cl",
+    "category": "Sodas",
+    "file": "sodas-terrasse-youki-orange.webp",
+    "sha256": "2f328e727e6be02b937a1f0fd07bf707bb26b5d7339069b41db12dd5f00cf5cb",
+    "note": "Volume visible"
+  },
+  {
+    "name": "Youki Pomme 30 cl",
+    "category": "Sodas",
+    "file": "sodas-terrasse-youki-pomme.webp",
+    "sha256": "00354c9ed788993ebd835a6fb7fd9ccd9d5702c0a99df1d15fed117ebb265fd7",
+    "note": "Volume visible"
+  },
+  {
+    "name": "Youki Cocktail de fruits 30 cl",
+    "category": "Sodas",
+    "file": "sodas-terrasse-youki-cocktail.webp",
+    "sha256": "3066fbbc5fd0a664c9c4752c05806bed55a921838e09b378defe793d1ec2f661",
+    "note": "Correspondance avec « Cocktail » à confirmer"
+  },
+  {
+    "name": "World Cola",
+    "category": "Sodas",
+    "file": "sodas-terrasse-world-cola.webp",
+    "sha256": "3ea531df24fd083205c3eda2eb2b27af471a452a126176806486e1e4da0bf55f",
+    "note": "Volume à confirmer"
+  },
+  {
+    "name": "Kirène 1,5 L",
+    "category": "Eaux",
+    "file": "kirene-15l-bouteille-seule.webp",
+    "sha256": "490e8bce1893b7864cb7129425f232f2a049158c8de8ef56bf6517cb90e9880f",
+    "note": "Bouteille seule"
+  },
+  {
+    "name": "Céleste 1,5 L",
+    "category": "Eaux",
+    "file": "terrasse-celeste.webp",
+    "sha256": "8bb1f97aa3039855bfff1bb827c6bf0c8f8f78f721152535d134d154676e9f85",
+    "note": "Bouteille seule"
+  },
+  {
+    "name": "Malta Guinness 30 cl",
+    "category": "Maltées et énergisantes",
+    "file": "terrasse-malta.webp",
+    "sha256": "cdbdc3f15d9b49ccbef21e981ef946d4b717f13c9274bfa85e95793bb5e16e3d",
+    "note": "Étiquette locale à confirmer"
+  },
+  {
+    "name": "Cody’s Energy",
+    "category": "Maltées et énergisantes",
+    "file": "lot5-codys.webp",
+    "sha256": "4e8227976f3db01f9a2a507065081883430dd20ff76f9ba6886ec3eb2d052b0d",
+    "note": "Canette"
+  },
+  {
+    "name": "Rhino Energy",
+    "category": "Maltées et énergisantes",
+    "file": "lot5-rhino.webp",
+    "sha256": "95faf434b2d1a7c3642e2f8b8518eb0136b17159caf9b2b5de217d76b26c0aa3",
+    "note": "Variante locale à confirmer"
+  },
+  {
+    "name": "Ferox Energy",
+    "category": "Maltées et énergisantes",
+    "file": "ferox-contenant-individuel.webp",
+    "sha256": "9f869e4ea6f01224ff817c78abbdaec91a6511ae31dc67d52d9e2da2d8595ce5",
+    "note": "Canette individuelle fabricant"
+  },
+  {
+    "name": "Booster Racines 50 cl",
+    "category": "Autres boissons alcoolisées",
+    "file": "lot-suivant-racines.webp",
+    "sha256": "b52c6540a41b8c24c09d9c0c493ae0b982062763843bafcf0877ef38d80eaa45",
+    "note": "Bouteille seule"
+  },
+  {
+    "name": "Vody",
+    "category": "Autres boissons alcoolisées",
+    "file": "lot-suivant-vody.webp",
+    "sha256": "5fe7049a92a9b7b2e1f87d469c958baaedcbd955973ee8e02412a0520a9d49ed",
+    "note": "Variante et volume à confirmer"
+  },
+  {
+    "name": "Baron moelleux",
+    "category": "Vins et champagnes",
+    "file": "vins-terrasse-moelleux.webp",
+    "sha256": "20c202b6284c5b64b24c1cef94d8e809561a99729b5b0ef915e86fc9856c9c1c",
+    "note": "Attribution à confirmer"
+  },
+  {
+    "name": "Baron ½ sec",
+    "category": "Vins et champagnes",
+    "file": "vins-terrasse-demi-sec.webp",
+    "sha256": "efb6973d1ff91ab7df57b3dc8e6f5ffff9f81ff23b21fcabf5c812d48d338292",
+    "note": "Attribution à confirmer"
+  },
+  {
+    "name": "Champagne LP",
+    "category": "Vins et champagnes",
+    "file": "vins-terrasse-lp.webp",
+    "sha256": "2ebcd30651652207038a37db4742d47ff2620f8c3f6521966c6a1767902f4489",
+    "note": "Cuvée à confirmer"
+  },
+  {
+    "name": "Champagne Moët",
+    "category": "Vins et champagnes",
+    "file": "vins-terrasse-moet.webp",
+    "sha256": "b4ef29f2824a6ac6c5497ec28c2758d0a8ab97ebeea08b0f75cce4f3315b00cf",
+    "note": "Cuvée et volume à confirmer"
+  }
+]
