@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v83';
+const VERSION = 'md-v96';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -30,17 +30,17 @@ const PRECACHE = [
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/equipe/', '/espace/', '/espace/espace.css?v=78', '/espace/theme.js', '/espace/api.js', '/espace/ui.js?v=82',
-  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=83', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
-  '/espace/equipe.js?v=67', '/espace/app.js?v=79',
+  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=96', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
+  '/espace/equipe.js?v=67', '/espace/app.js?v=96',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
   '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=78',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
-  '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js',
-  '/espace/consignation.js?v=71', '/espace/credits.js?v=79', '/espace/gallery-picker.js?v=82', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=81', '/maintenance-notice.js',
+  '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
+  '/espace/consignation.js?v=96', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=96', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=96', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=76',
-  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=76', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=79', '/familles.js', '/palette.css',
+  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=76', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=79', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {

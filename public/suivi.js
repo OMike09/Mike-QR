@@ -190,21 +190,34 @@
     }
   }
 
+  let flux, lecture = false, aRelire = false, invalide = false;
+  function fermerFlux() { flux?.close(); flux = null; }
+  function ouvrirFlux() {
+    if (invalide || flux || document.hidden || navigator.onLine === false || typeof EventSource !== 'function') return;
+    flux = new EventSource(`/api/public/suivi/${encodeURIComponent(jeton)}/events`);
+    flux.addEventListener('menu', () => { if (lecture) aRelire = true; else void rafraichir(); });
+  }
   async function rafraichir() {
+    if (lecture || invalide) return;
+    lecture = true;
     try {
       const donnees = await api(`/api/public/suivi/${encodeURIComponent(jeton)}`);
       afficher(donnees);
+      ouvrirFlux();
       const termine = ['completed', 'cancelled', 'refused', 'served'].includes(donnees.order.status);
       // Une commande servie peut encore être clôturée : on ralentit, on ne coupe jamais.
       planifier(termine ? 20000 : INTERVALLE);
     } catch (erreur) {
       if (erreur.code === 'TRACKING_NOT_FOUND' || erreur.code === 'HTTP_404') {
         message('Ce lien de suivi n’est pas valable. Vérifiez l’adresse reçue après votre commande.');
-        planifier(null);
+        invalide = true; fermerFlux(); planifier(null);
         return;
       }
       message('Connexion interrompue : nouvelle tentative automatique…', 'info');
       planifier(INTERVALLE * 2);
+    } finally {
+      lecture = false;
+      if (aRelire) { aRelire = false; void rafraichir(); }
     }
   }
 
@@ -217,10 +230,12 @@
     const bandeau = $('#bandeau-reseau');
     const majReseau = () => { bandeau.hidden = navigator.onLine !== false; };
     window.addEventListener('online', () => { majReseau(); rafraichir(); });
-    window.addEventListener('offline', majReseau);
+    window.addEventListener('offline', () => { majReseau(); fermerFlux(); });
     majReseau();
     // Retour sur l'onglet : on relit tout de suite l'état réel.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) rafraichir(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) fermerFlux(); else rafraichir(); });
+    window.addEventListener('pagehide', fermerFlux);
+    window.addEventListener('pageshow', () => { if (!document.hidden) rafraichir(); });
     $('#annuler').addEventListener('click', annuler);
     rafraichir();
   });

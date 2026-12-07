@@ -170,6 +170,71 @@ window.APP = (() => {
     window.addEventListener('hashchange', fermer);
   }
 
+  function connecterTempsReel(){
+    if(typeof EventSource!=='function')return;
+    const sources=new Map(), attente=new Set();let timer,occupe=false;
+    const protege=()=>document.querySelector('dialog[open],#vue input:focus,#vue textarea:focus,#vue select:focus');
+    const planifier=(delai=180)=>{clearTimeout(timer);timer=setTimeout(actualiser,delai);};
+    async function actualiser(){
+      if(occupe||!attente.size||document.hidden)return;
+      occupe=true;
+      const ds=new Set(attente);attente.clear();
+      try{
+        if(ds.has('droits')){
+          const avant=new Set(etat.compte?.permissions||[]), ancien=etat.etablissement?.id;
+          const info=await rafraichirDroits();
+          if(info.compte?.motDePasseProvisoire||(ancien&&ancien!==info.etablissement?.id)){
+            document.getElementById('vue').replaceChildren();location.reload();return;
+          }
+          const perte=[...avant].some(p=>!info.permissions?.includes(p));
+          const gain=info.permissions?.some(p=>!avant.has(p));
+          if(perte||!RUBRIQUES.some(r=>r.cle===etat.vueCourante)||(gain&&!protege()))await afficherVue();
+          else marquerMenu(etat.vueCourante);
+          if(gain&&sources.get('credits')?.readyState===EventSource.CLOSED)sources.delete('credits');
+          reprendre();
+        }
+        const host=document.querySelector('#vue > .vue-interne'), cle=etat.vueCourante;
+        if(!host)return;
+        if(cle==='tableau-de-bord'&&(ds.has('caisse')||ds.has('droits-caisse'))){await host.actualiserCaisse?.();return;}
+        const appli=()=>host.isConnected&&etat.vueCourante===cle&&!protege();
+        const reporter=()=>{for(const d of ds)if(d!=='droits')attente.add(d);};
+        if(protege()){reporter();return;}
+        if(cle==='stocks')await host.actualiserStockVente?.(appli,reporter,ds);
+        else if(cle==='consignations')await host.actualiserConsignes?.(appli,reporter,ds);
+        else if(['produits','categories'].includes(cle)&&ds.has('interne')){
+          const copie=document.createElement('div');copie.className='vue-interne';await VUES[cle](copie,etat);
+          if(appli())host.replaceWith(copie);else if(host.isConnected)reporter();
+        }
+      }catch(e){if(e.status===401){document.getElementById('vue').replaceChildren();location.assign('/');}}
+      finally{occupe=false;if(attente.size)planifier(450);}
+    }
+    function fermer(){for(const f of sources.values())f.close();sources.clear();clearTimeout(timer);}
+    function reprendre(){
+      if(document.hidden){fermer();return;}
+      const id=etat.etablissement?.id;if(!id)return;
+      const cle=location.hash.replace(/^#\/?/,'').split('?')[0]||'tableau-de-bord';
+      const droits=etat.compte?.peut||{}, ds=['droits'];
+      if(['produits','categories'].includes(cle))ds.push('interne');
+      if(cle==='stocks'){
+        const d=document.querySelector('#vue>.vue-interne')?.dataset.domaineStock;
+        if(d==='depenses'&&droits.acheterStock)ds.push(d);else if(d==='achats'&&droits.approvisionnement)ds.push(d);else if(droits.stocks)ds.push('interne');
+      }
+      if(cle==='consignations'&&droits.consignations)ds.push('consignations','credits');
+      if(cle==='tableau-de-bord'&&ESPACE==='marchand')ds.push('caisse','droits-caisse');
+      for(const [d,f] of sources)if(!ds.includes(d)){f.close();sources.delete(d);}
+      for(const d of ds)if(!sources.has(d)){
+        const f=new EventSource(d==='droits'?'/api/account/permission-events':`/api/venues/${encodeURIComponent(id)}/catalogue-events?domaine=${d}`);
+        const signal=()=>{attente.add(d);planifier();};
+        f.addEventListener('menu',()=>{signal();if(d==='droits-caisse'&&sources.get('caisse')?.readyState===EventSource.CLOSED){sources.delete('caisse');reprendre();}});
+        if(d==='droits')f.addEventListener('error',signal);
+        sources.set(d,f);
+      }
+    }
+    window.addEventListener('hashchange',reprendre);window.addEventListener('md-onglet-stock',reprendre);
+    window.addEventListener('pageshow',reprendre);window.addEventListener('pagehide',fermer);
+    document.addEventListener('visibilitychange',reprendre);reprendre();
+  }
+
   async function afficherVue() {
     // Les droits doivent être chargés AVANT de résoudre une route directe (ex. #/commandes).
     // Sinon le premier rendu ne connaît que les permissions minimales de /api/merchant/state
@@ -209,6 +274,7 @@ window.APP = (() => {
       if (monRendu !== etat.rendu) return;
       conteneur.replaceChildren(cible);
       window.NavigationRetour?.rendered();
+      window.dispatchEvent(new Event('md-onglet-stock'));
       // La rubrique ouverte peut avoir changé le contenu du menu (compteurs, droits) : on le
       // reconstruit et on remet la marque « page courante », sinon deux entrées semblent actives.
       construireMenu();
@@ -364,6 +430,7 @@ window.APP = (() => {
     }
     await afficherVue();
     window.addEventListener('hashchange', afficherVue);
+    connecterTempsReel();
   }
 
   /** Démarrage de /equipe/ : l'état vient de /api/equipe/etat, qui ne demande aucun droit marchand. */
@@ -432,6 +499,7 @@ window.APP = (() => {
     }
     await afficherVue();
     window.addEventListener('hashchange', afficherVue);
+    connecterTempsReel();
   }
 
   function majEtablissement(modifications) {

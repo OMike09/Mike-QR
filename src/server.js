@@ -63,7 +63,8 @@ function createApplication({ pool }) {
     production: config.production,
     onRequest: (info) => {
       if (config.logLevel === 'debug' || info.status >= 400) {
-        console.log(`[http] ${info.method} ${info.path} → ${info.status} (${info.durationMs} ms) ${info.requestId}`);
+        const cheminJournal = info.path.replace(/^((?:\/api\/public)?\/suivi\/)[^/]+/, '$1[masqué]');
+        console.log(`[http] ${info.method} ${cheminJournal} → ${info.status} (${info.durationMs} ms) ${info.requestId}`);
       }
     },
   });
@@ -180,16 +181,16 @@ function createApplication({ pool }) {
 
   require('./routes/ticker.routes').registerTicker(app, pool);
   require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
-  require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues);
+  require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues, { auth, sessions });
   require("./routes/supplier-offers.routes").registerSupplierOffers(app, pool, venues);
   require("./routes/messages.routes").registerMessages(app, pool, { auth, sessions, maintenance });
   registerPublicRoutes(app, { settings, config, pool, apparence });
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
   registerAuthRoutes(app, { auth, sessions, audit, config });
-  require('./routes/ogevent.routes').registerOgEvent(app,{pool,config,sessions});
+  require('./routes/ogevent.routes').registerOgEvent(app,{pool,config,sessions,auth});
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings });
+  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, workspace, auth, sessions });
   registerProcurementRoutes(app, { venues, procurement });
   registerConsignmentRoutes(app, { venues, consignment });
   registerNotificationRoutes(app, { venues, notifications });
@@ -201,7 +202,7 @@ function createApplication({ pool }) {
   require("./routes/venue-credits.routes").registerVenueCredits(app,{pool,venues});
   require("./routes/menu-popularity.routes").registerMenuPopularity(app,{pool,workspace});
   require("./routes/vocabulary.routes").registerVocabulary(app,{pool,workspace});
-  require("./routes/qr-gallery.routes").registerQrGallery(app,{pool,workspace});
+  require("./routes/qr-gallery.routes").registerQrGallery(app,{pool,workspace,auth,sessions});
   // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
   registerServiceSettingsRoutes(app, { venues, settings });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.

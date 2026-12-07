@@ -60,17 +60,30 @@ window.VUES = (() => {
         </section>
       </div>`;
     const dashboard=conteneur.querySelector('.indicatifs');
-    const refresh=setInterval(async()=>{
-      if(!dashboard.isConnected){clearInterval(refresh);return;}if(document.hidden)return;
-      try{const d=await API.get('/api/merchant/dashboard',{silencieux:true});if(!dashboard.isConnected)return;
-        for(const [key,value] of [['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(!card)continue;card.hidden=value==null;card.querySelector('.valeur').textContent=value==null?'':key==='commandes-payees'?value:fcfa(value);}
-        const section=conteneur.querySelector('#totaux-journaliers');if(section&&d.encaisseJour==null){section.hidden=true;section.querySelector('[data-daily-list]').replaceChildren();}
-      }catch(_){/* le prochain rafraîchissement réessaie */}
-    },20000);
+    let accesJour=donnees.encaisseJour!=null, accesCumul=donnees.encaisse!=null, tourCaisse=0;
+    conteneur.actualiserCaisse=async()=>{
+      const ticket=++tourCaisse;
+      try{
+        const d=await API.get('/api/merchant/dashboard',{silencieux:true});
+        if(ticket!==tourCaisse||!dashboard.isConnected)return;
+        if(accesJour!==(d.encaisseJour!=null)||accesCumul!==(d.encaisse!=null)){
+          if(d.encaisseJour==null){conteneur.querySelector('#totaux-journaliers')?.remove();document.querySelector('dialog[data-detail-caisse]')?.close();}
+          if(d.encaisseJour==null)invalider('encaisse-jour');if(d.encaisse==null)invalider('encaisse');
+          await tableauDeBord(conteneur);return;
+        }
+        for(const [key,value] of [['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){
+          const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(card&&value!=null)card.querySelector('.valeur').textContent=key==='commandes-payees'?value:fcfa(value);
+        }
+        conteneur.actualiserHistoriqueCaisse?.();
+      }catch(e){if(e.status===401||e.status===403){invalider('encaisse-jour');invalider('encaisse');conteneur.querySelector('#totaux-journaliers')?.remove();document.querySelector('dialog[data-detail-caisse]')?.close();}}
+    };
+    const invalider=key=>dashboard.querySelector(`[data-indicateur="${key}"]`)?.remove();
+    const refresh=setInterval(()=>{if(!dashboard.isConnected){clearInterval(refresh);return;}if(!document.hidden)void conteneur.actualiserCaisse();},20000);
+    conteneur.actualiserHistoriqueCaisse=null;
     const daily=conteneur.querySelector('[data-daily-list]'),more=conteneur.querySelector('[data-daily-more]');
     if(daily&&more){let cursor='',loading=false;const endpoint='/api/merchant/daily-receipts',filter=conteneur.querySelector('[data-daily-filter]');
       const dayLabel=d=>d.split('-').reverse().join('/');
-      const load=async()=>{if(loading)return;loading=true;more.disabled=true;try{const {days}=await API.get(endpoint+'?limit=7&'+new URLSearchParams(new FormData(filter))+(cursor?'&before='+encodeURIComponent(cursor):''));for(const d of days){const row=document.createElement('p');row.textContent=`${dayLabel(d.day)} · ${d.served} commande(s) · ${d.quantity} unité(s) · ${fcfa(d.total)} `;const button=document.createElement('button');button.type='button';button.className='bouton petit secondaire';button.textContent='Voir détails';button.onclick=async()=>{try{const x=await API.get(endpoint+'?day='+encodeURIComponent(d.day));modale({titre:'Journée du '+dayLabel(x.day),corps:`<ul>${x.items.map(i=>`<li>${echapper(i.product_name)} · ${echapper(i.category||'Sans catégorie')} · ${Number(i.quantity)} × ${fcfa(i.unit_price_xof)} = ${fcfa(i.total)}</li>`).join('')}</ul><p>Remboursements de crédits : ${fcfa(x.credit_payments||0)}</p><p><strong>Total : ${fcfa(x.total)}</strong></p>`});}catch(e){message(e.message,'erreur');}};row.append(button);daily.append(row);}if(!days.length&&!cursor)daily.textContent='Aucun encaissement enregistré.';cursor=days.at(-1)?.day||cursor;more.hidden=days.length<7;}catch(e){message(e.message,'erreur');}finally{more.disabled=false;loading=false;}};more.onclick=load;filter.onsubmit=e=>{e.preventDefault();if(loading)return;cursor='';daily.replaceChildren();void load();};conteneur.querySelector('[data-indicateur="encaisse-jour"]')?.addEventListener('click',e=>{e.preventDefault();daily.closest('section').scrollIntoView({block:'start'});});void load();}
+      const load=async()=>{if(loading)return;loading=true;more.disabled=true;try{const {days}=await API.get(endpoint+'?limit=7&'+new URLSearchParams(new FormData(filter))+(cursor?'&before='+encodeURIComponent(cursor):''));for(const d of days){const row=document.createElement('p');row.textContent=`${dayLabel(d.day)} · ${d.served} commande(s) · ${d.quantity} unité(s) · ${fcfa(d.total)} `;const button=document.createElement('button');button.type='button';button.className='bouton petit secondaire';button.textContent='Voir détails';button.onclick=async()=>{try{const x=await API.get(endpoint+'?day='+encodeURIComponent(d.day));const detail=modale({titre:'Journée du '+dayLabel(x.day),corps:`<ul>${x.items.map(i=>`<li>${echapper(i.product_name)} · ${echapper(i.category||'Sans catégorie')} · ${Number(i.quantity)} × ${fcfa(i.unit_price_xof)} = ${fcfa(i.total)}</li>`).join('')}</ul><p>Remboursements de crédits : ${fcfa(x.credit_payments||0)}</p><p><strong>Total : ${fcfa(x.total)}</strong></p>`});detail.dialogue.dataset.detailCaisse='oui';}catch(e){message(e.message,'erreur');}};row.append(button);daily.append(row);}if(!days.length&&!cursor)daily.textContent='Aucun encaissement enregistré.';cursor=days.at(-1)?.day||cursor;more.hidden=days.length<7;}catch(e){message(e.message,'erreur');}finally{more.disabled=false;loading=false;}};conteneur.actualiserHistoriqueCaisse=()=>{if(loading)return;cursor='';daily.replaceChildren();void load();};more.onclick=load;filter.onsubmit=e=>{e.preventDefault();if(loading)return;cursor='';daily.replaceChildren();void load();};conteneur.querySelector('[data-indicateur="encaisse-jour"]')?.addEventListener('click',e=>{e.preventDefault();daily.closest('section').scrollIntoView({block:'start'});});void load();}
     const encaisse = conteneur.querySelector('[data-indicateur="encaisse"]');
     if (encaisse) {
       if (/^#[0-9a-f]{6}$/i.test(donnees.cashColor || '')) encaisse.style.setProperty('--cash-color', donnees.cashColor);

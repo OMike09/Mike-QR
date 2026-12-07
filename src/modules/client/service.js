@@ -531,7 +531,7 @@ function createClientService({ pool, orders, qr }) {
   }
 
   return {
-    parcours, suivi, annuler, choisirPaiement, politiqueAnnulation,
+    parcours, suivi, lienDepuisJeton, annuler, choisirPaiement, politiqueAnnulation,
     creerJeton, demandesEnAttente, deciderDemande, METHODES, ANNULATION,
   };
 }

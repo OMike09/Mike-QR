@@ -726,6 +726,7 @@
   let signatureMenu;
   let generationMenu = 0;
   let synchroMenu = false;
+  let signalMenuEnAttente = false;
 
   async function rechargerMenu({ garderPanier = false, automatique = false } = {}) {
     const generation = ++generationMenu;
@@ -799,7 +800,10 @@
     synchroMenu = true;
     try { await rechargerMenu({ garderPanier: true, automatique: true }); }
     catch (_) { /* Panne passagère : garder le menu et réessayer au prochain passage. */ }
-    finally { synchroMenu = false; }
+    finally {
+      synchroMenu = false;
+      if (signalMenuEnAttente) { signalMenuEnAttente = false; void actualiserMenuOuvert(); }
+    }
   }
 
   async function demarrer() {
@@ -807,6 +811,23 @@
     try {
       const donnees = await rechargerMenu();
       setInterval(actualiserMenuOuvert, 5000);
+      if (typeof EventSource === 'function') {
+        let flux;
+        const reprendre = () => {
+          if (document.hidden) { flux?.close(); flux = null; return; }
+          if (!flux) {
+            flux = new EventSource(`/api/public/qr/${encodeURIComponent(code)}/menu-events`);
+            flux.addEventListener('menu', () => {
+              if (synchroMenu) signalMenuEnAttente = true;
+              else void actualiserMenuOuvert();
+            });
+          }
+        };
+        document.addEventListener('visibilitychange', reprendre);
+        window.addEventListener('pagehide', () => { flux?.close(); flux = null; });
+        window.addEventListener('pageshow', reprendre);
+        reprendre();
+      }
       window.addEventListener('online', actualiserMenuOuvert);
       window.addEventListener('pageshow', actualiserMenuOuvert);
       document.addEventListener('visibilitychange', actualiserMenuOuvert);

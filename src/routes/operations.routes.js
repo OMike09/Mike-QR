@@ -10,6 +10,7 @@ const sharp = require('sharp');
 const zlib = require('node:zlib');
 const { rendreQr } = require('../modules/qr/logo');
 const { planchePdf } = require('../modules/qr/planche');
+const { menuEvents } = require('../modules/client/menu-events');
 const { createClientService } = require('../modules/client/service');
 const { libelleTable } = require('../modules/tables/libelle');
 
@@ -57,7 +58,7 @@ async function reglagePhoneRequis(pool, venueId = null) {
 }
 
 function registerOperationsRoutes(app, { venues, tables, tableAssignments = null, qr, orders, circuit = null, audit, config,
-  publicQr = null, stock = null, settings = null, announcements = null }) {
+  publicQr = null, stock = null, settings = null, announcements = null, workspace, auth, sessions }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
   const need = (context, permission) => {
     if (!context.auth) throw unauthorized();
@@ -319,10 +320,45 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   // identifiant accepté est le JETON de suivi, remis une fois à la création.
   const client = createClientService({ pool: app.pool, orders, qr });
 
+  const diffuser = menuEvents(app.pool);
+  app.get('/api/public/qr/:code/menu-events', async c => {
+    const lire = async () => {
+      const scan = await qr.resolve(c.params.code, null, { compter: false });
+      if (!['active','pending'].includes(scan.venue_status)) throw notFound();
+      return scan.venue_id;
+    };
+    const venue = await lire();
+    await diffuser('menu:' + venue,c.res,async()=>{if(await lire()!==venue)throw notFound();});
+    return { streamed: true };
+  });
+  async function identite(c){const a=(await auth.authenticate(c.cookies[sessions.COOKIE]))?.access;if(!a)throw unauthorized();return a;}
+  app.get('/api/account/permission-events',async c=>{
+    const a=await identite(c);
+    await diffuser('droits:'+a.userId,c.res,async()=>{if((await identite(c)).userId!==a.userId)throw unauthorized();});
+    return {streamed:true};
+  });
+  app.get('/api/venues/:venueId/catalogue-events', async c=>{
+    const d=c.query.get('domaine')||'interne';
+    if(!['interne','achats','depenses','consignations','credits','caisse','droits-caisse'].includes(d))throw notFound();
+    const verifier=async()=>{
+      const a=await identite(c);if(a.mustChangePassword)throw forbidden();
+      const v=await venues.getVenueOr404(a,c.params.venueId);
+      if(d==='credits'){
+        if(a.userId!==v.owner_id&&!a.isPlatformAdmin){const r=await app.pool.query(`SELECT 1 FROM venue_credit_permissions p JOIN venue_members m ON m.venue_id=p.venue_id AND m.user_id=p.user_id AND m.status='active' WHERE p.venue_id=$1 AND p.user_id=$2 AND p.view_allowed`,[v.id,a.userId]);if(!r.rowCount)throw forbidden();}
+      }else if(d==='interne'||d==='caisse'||d==='droits-caisse'){
+        if((d!=='interne'||!a.can('stock.view'))&&(await workspace.etablissementActif(a)).id!==v.id)throw notFound();
+        if(d==='caisse'){const droits=await workspace.cashRights(a,v);if(!droits.daily&&!droits.total)throw forbidden();}
+      }else{
+        const droits=d==='consignations'?['consignment.view']:d==='depenses'?['stock.purchase']:['stock.view','stock.purchase','stock.transfer'];
+        if(!droits.some(x=>a.can(x)))throw forbidden();
+        if(!a.isPlatformAdmin&&!(await app.pool.query("SELECT 1 FROM users WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated')",[v.owner_id])).rowCount)throw forbidden();
+      }
+      return v.id;
+    };
+    const v=await verifier();await diffuser(d+':'+v,c.res,verifier);return {streamed:true};
+  });
   app.get('/api/public/qr/:code', async (context) => {
-    if (context.query.get('actualisation') === '1') {
-      return { data: await client.parcours(context.params.code, null, { compter: false }) };
-    }
+    if (context.query.get('actualisation') === '1') return {data:await client.parcours(context.params.code,null,{compter:false})};
     // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
     let visiteur = context.cookies['md_visitor'];
     if (!visiteur || !/^[a-f0-9]{32}$/.test(visiteur)) {
@@ -462,6 +498,16 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   }
 
   // -------- suivi : le jeton remplace tout numéro de commande dans l'URL
+  app.get('/api/public/suivi/:token/events', async c => {
+    const lire = async () => {
+      const lien = await client.lienDepuisJeton(c.params.token);
+      if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+      return lien.order_id;
+    };
+    const id = await lire();
+    await diffuser('suivi:' + id,c.res,async()=>{if(await lire()!==id)throw notFound();});
+    return { streamed: true };
+  });
   app.get('/api/public/suivi/:token', async (context) => {
     return { data: await client.suivi(context.params.token) };
   });

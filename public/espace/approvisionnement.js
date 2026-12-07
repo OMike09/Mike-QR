@@ -16,6 +16,8 @@ window.APPROVISIONNEMENT = (() => {
   async function vue(conteneur, etat) {
     const venueId = etat.etablissement?.id;
     const peut = etat.compte?.peut || {};
+    conteneur.dataset.brouillonAppro = '';
+    conteneur.oninput = e => { if (e.target.closest('form')) conteneur.dataset.brouillonAppro = 'oui'; };
     const achat = Boolean(peut.acheterStock);
     const transfert = Boolean(peut.transfererReserve);
     if (!venueId) throw new Error('Aucun établissement actif n’est rattaché à ce compte.');
@@ -323,12 +325,13 @@ window.APPROVISIONNEMENT = (() => {
     const today=new Date().toISOString().slice(0,10); add.elements.date.value=today;
     filter.elements.from.value=`${today.slice(0,7)}-01`;filter.elements.to.value=today;
     let key=null,seq=0;
-    async function load(){const id=++seq;try{const {rows,totals}=await API.get(`${endpoint}?${new URLSearchParams(new FormData(filter))}`);if(id!==seq||!result.isConnected)return;
+    async function load(){const id=++seq;try{const {rows,totals}=await API.get(`${endpoint}?${new URLSearchParams(new FormData(filter))}`);if(id!==seq||!host.contains(result))return;
       result.innerHTML=`<h3>Totaux par Catégorie</h3>${totals.length?`<ul>${totals.map(t=>`<li>${echapper(t.category)} : ${fcfa(t.total_xof)} (${t.count})</li>`).join('')}</ul>`:'<p>Aucune dépense pour cette période.</p>'}
       <h3>Dernières Dépenses</h3><ul>${rows.map(r=>`<li>${echapper(r.incurred_on)} · ${echapper(r.category)} · ${echapper(r.description)}${r.beneficiary?` · ${echapper(r.beneficiary)}`:''} · ${fcfa(r.amount_xof)} · ${echapper(r.actor_name)}${r.document_reference?` · Justificatif : ${echapper(r.document_reference)}`:''}${r.has_document?` · <a href="${endpoint}/${encodeURIComponent(r.id)}/document" target="_blank" rel="noopener">Voir le Justificatif</a>`:''}</li>`).join('')}</ul>`;
     }catch(e){status.textContent=e.message;}}
     filter.onsubmit=e=>{e.preventDefault();load();};add.oninput=()=>{key=null;};
     add.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{key ||= crypto.randomUUID();const photo=add.querySelector('[data-document]').files[0];const data=Object.fromEntries(new FormData(add));if(photo)data.documentImage=await API.compresser(photo,{maxCote:800,qualite:.68});await API.post(endpoint,{...data,key});add.reset();add.elements.date.value=today;key=null;status.textContent='Dépense enregistrée.';await load();}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
+    host.actualiserDepenses=load;
     await load();
   }
 
@@ -337,7 +340,16 @@ window.APPROVISIONNEMENT = (() => {
   async function combined(host,etat){
     const p=etat.compte?.peut||{},entries=[['Vente et ruptures',p.stocks,STOCKS.vue],['Achats et réserve',p.approvisionnement,vue],['Dépenses et justificatifs',p.acheterStock,depenses]].filter(x=>x[1]);
     host.innerHTML='<h1>Stocks et Dépenses</h1><nav class="filtres" aria-label="Parcours Stocks et Dépenses"></nav><div data-stock-panel></div>';const nav=host.querySelector('nav'),wrap=host.querySelector('[data-stock-panel]');
-    async function show(index){for(const [i,b] of [...nav.children].entries())b.setAttribute('aria-pressed',String(i===index));const panel=document.createElement('div');wrap.replaceChildren(panel);try{await entries[index][2](panel,etat);}catch(err){panel.textContent=err.message;}}
+    async function show(index){host.dataset.domaineStock=entries[index][2]===depenses?'depenses':entries[index][2]===vue?'achats':'interne';window.dispatchEvent(new Event('md-onglet-stock'));for(const [i,b] of [...nav.children].entries())b.setAttribute('aria-pressed',String(i===index));const panel=document.createElement('div');wrap.replaceChildren(panel);try{await entries[index][2](panel,etat);}catch(err){panel.textContent=err.message;}}
+    host.actualiserStockVente=async(appliquer,reporter,ds)=>{
+      const i=[...nav.children].findIndex(b=>b.getAttribute('aria-pressed')==='true');const render=entries[i]?.[2],avant=wrap.firstElementChild;
+      if(render===depenses){if(ds.has('depenses'))await avant?.actualiserDepenses?.();return;}
+      if(!render||avant?.dataset.brouillonAppro==='oui'||!ds.has(host.dataset.domaineStock))return;
+      const copie=document.createElement('div');await render(copie,etat);
+      if(wrap.firstElementChild!==avant||avant?.dataset.brouillonAppro==='oui')return;
+      if(!appliquer()){if(host.isConnected)reporter();return;}
+      if(!copie.querySelector('.message.erreur'))wrap.replaceChildren(copie);
+    };
     entries.forEach(([label],i)=>{const b=document.createElement('button');b.type='button';b.className='bouton secondaire';b.textContent=label;b.onclick=()=>show(i);nav.append(b);});if(entries.length)await show(0);
   }
   return { vue, brancherTransferts, depenses, combined };
