@@ -21,26 +21,26 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v67';
+const VERSION = 'md-v79';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
   '/', '/styles.css', '/app.js', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
-  '/icons/qria-192.png', '/icons/qria-512.png', '/icons/qria-maskable-512.png', '/icons/qria-touch-180.png', '/icons/qria-favicon-32.png',
+  '/icons/qria-192.png?v=77', '/icons/qria-512.png?v=77', '/icons/qria-maskable-512.png?v=77', '/icons/qria-touch-180.png?v=77', '/icons/qria-favicon-32.png?v=77',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
-  '/equipe/', '/espace/', '/espace/espace.css?v=52', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
-  '/espace/notifications.js', '/espace/tables.js', '/espace/vues.js?v=66', '/espace/commandes.js', '/espace/vues-commandes.js',
-  '/espace/equipe.js?v=67', '/espace/app.js?v=64',
+  '/equipe/', '/espace/', '/espace/espace.css?v=78', '/espace/theme.js', '/espace/api.js', '/espace/ui.js',
+  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=79', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
+  '/espace/equipe.js?v=67', '/espace/app.js?v=79',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
-  '/espace/circuit.js', '/espace/vues-circuit.js?v=55',
+  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=78',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js',
-  '/espace/consignation.js?v=64', '/espace/annonces.js', '/maintenance-notice.js',
+  '/espace/consignation.js?v=71', '/espace/credits.js?v=79', '/espace/gallery-picker.js?v=79', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=81', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
-  '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js',
-  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=67', '/espace/order-push.js?v=55', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=65', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=64', '/familles.js', '/palette.css',
+  '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=76',
+  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=76', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=79', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {
@@ -124,7 +124,7 @@ self.addEventListener('push', event => {
     if(!data.count){for(const n of await self.registration.getNotifications({tag}))n.close();return;}
     const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(data.newOrder&&!clients.some(c=>c.visibilityState==='visible'&&/\/(espace|equipe)\//.test(new URL(c.url).pathname))){
-      await self.registration.showNotification('Nouvelles Commandes',{body:`${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png',data:{orderPush:true}});
+      await self.registration.showNotification((typeof data.venueName==='string'&&data.venueName.trim())?data.venueName.slice(0,100):'Mike Digital',{body:`Nouvelle commande reçue · ${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png?v=77',data:{orderPush:true}});
     }
   })());
 });
