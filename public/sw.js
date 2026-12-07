@@ -37,7 +37,7 @@ const PRECACHE = [
   '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=78',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js',
-  '/espace/consignation.js?v=71', '/espace/credits.js?v=79', '/espace/gallery-picker.js?v=79', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=80', '/maintenance-notice.js',
+  '/espace/consignation.js?v=71', '/espace/credits.js?v=79', '/espace/gallery-picker.js?v=79', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=81', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
   '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=76',
   '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=76', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=79', '/familles.js', '/palette.css',
