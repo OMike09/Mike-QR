@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v82';
+const VERSION = 'md-v83';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -30,7 +30,7 @@ const PRECACHE = [
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/equipe/', '/espace/', '/espace/espace.css?v=78', '/espace/theme.js', '/espace/api.js', '/espace/ui.js?v=82',
-  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=82', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
+  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=83', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
   '/espace/equipe.js?v=67', '/espace/app.js?v=79',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.

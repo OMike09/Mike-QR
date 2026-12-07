@@ -613,53 +613,78 @@ window.VUES = (() => {
     }));
 
     conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
-      let ligne = 1;
+      let ligne = 0;
       const ligneHtml = () => `
-        <div class="grille-serie" style="display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;margin-bottom:8px" data-ligne="${ligne}">
-          <input type="text" placeholder="Nom" data-nom maxlength="100">
-          <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
-          <select data-categorie><option value="">Sans catégorie</option>
+        <div class="grille-serie" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px" data-ligne="${++ligne}">
+          <input type="text" placeholder="Nom" aria-label="Nom du produit" style="flex:1 1 140px;min-width:0" data-nom maxlength="100">
+          <input type="number" placeholder="Prix" aria-label="Prix en francs CFA" style="width:100px;max-width:100%" data-prix min="0" step="1" inputmode="numeric">
+          <select data-categorie aria-label="Catégorie" style="max-width:100%"><option value="">Sans catégorie</option>
             ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
           <button type="button" data-series-gallery>QR Gallerie</button><button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
         </div>`;
+      let envoi = false;
+      let catalogueModifie = false;
       const { dialogue } = modale({
+        auFermer: () => { if (catalogueModifie) void rafraichir(); },
         titre: 'Ajouter plusieurs produits d’un coup',
         taille: 'min(760px, calc(100vw - 24px))',
         corps: `<p class="petit-texte">Saisissez jusqu’à 50 produits. Chaque ligne est enregistrée séparément : un refus n’empêche pas les autres.</p>
           <div id="lignes-serie">${ligneHtml()}${ligneHtml()}</div>
           <button class="bouton secondaire petit" type="button" id="ajouter-ligne">+ Ajouter une ligne</button>
-          <div id="bilan-serie" style="margin-top:12px"></div>`,
+          <div id="bilan-serie" aria-live="polite" style="margin-top:12px"></div>`,
         actions: [
-          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
+          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
           { cle: 'enregistrer', libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
-            const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
+            if (envoi) return;
+            const rangees = [...d.querySelectorAll('[data-ligne]')];
+            const candidates = rangees.map((rangee, index) => ({ rangee, numero: index + 1, donnees: {
               name: rangee.querySelector('[data-nom]').value.trim(),
               price: rangee.querySelector('[data-prix]').value,
-              categoryId: rangee.querySelector('[data-categorie]').value || null, galleryEntryId:rangee.dataset.galleryId||undefined,
-            })).filter((l) => l.name && l.price !== '');
-            if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
+              categoryId: rangee.querySelector('[data-categorie]').value || null,
+              galleryEntryId: rangee.dataset.galleryId || undefined,
+            }}));
+            const lignes = candidates.filter(({ donnees }) => donnees.name && donnees.price !== '');
+            const incompletes = candidates.filter(({ donnees }) => Boolean(donnees.name) !== (donnees.price !== ''));
+            const bilanZone = d.querySelector('#bilan-serie');
+            if (!lignes.length) { bilanZone.textContent = 'Aucune ligne complète à enregistrer.'; return; }
+            const verrou = [...d.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')];
+            envoi = true;
+            verrou.forEach(el => { el.disabled = true; });
+            bilanZone.textContent = 'Enregistrement en cours…';
             try {
-              const bilan = await API.post('/api/merchant/products', { produits: corps });
-              d.querySelector('#bilan-serie').innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
-                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map((r) => `Ligne ${r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '');
-              d.querySelectorAll('[data-ligne] input').forEach((entree) => { entree.value = ''; });
+              const bilan = await API.post('/api/merchant/products', { produits: lignes.map(l => l.donnees) });
+              catalogueModifie ||= bilan.crees.length > 0;
+              const refusees = new Set(bilan.refuses.map(r => r.ligne));
+              lignes.forEach(({ rangee }, i) => { if (!refusees.has(i + 1)) rangee.remove(); });
+              if (!d.querySelector('[data-ligne]')) d.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
+              bilanZone.innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
+                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map(r => `Ligne ${lignes[r.ligne - 1]?.numero ?? r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '')
+                + (incompletes.length ? '<div class="message info">Les lignes incomplètes ont été conservées sans être envoyées.</div>' : '');
+              if (!d.open && catalogueModifie) void rafraichir();
             } catch (erreur) {
-              d.querySelector('#bilan-serie').innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
+              bilanZone.innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
+            } finally {
+              envoi = false;
+              verrou.forEach(el => { el.disabled = false; });
+              majLimite();
             }
           } },
         ],
       });
       dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{parente:dialogue});});
-      dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
-        ligne += 1;
+      const ajouter = dialogue.querySelector('#ajouter-ligne');
+      const majLimite = () => { ajouter.disabled = dialogue.querySelectorAll('[data-ligne]').length >= 50; };
+      dialogue.addEventListener('cancel', e => { if (envoi) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+      ajouter.addEventListener('click', () => {
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
+        majLimite();
       });
-      dialogue.addEventListener('click', () => {});
       dialogue.addEventListener('click', (evenement) => {
         const bouton = evenement.target.closest('[data-retirer-ligne]');
         if (bouton) {
           const rangees = dialogue.querySelectorAll('[data-ligne]');
           if (rangees.length > 1) bouton.closest('[data-ligne]').remove();
+          majLimite();
         }
       });
     });
