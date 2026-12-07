@@ -454,7 +454,7 @@ window.VUES = (() => {
           </div>
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
-          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire petit" data-pick-gallery>Depuis QR Gallerie</button><span role="status" data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
           <div class="grille-deux">
             <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
               <select id="p-mode">
@@ -582,9 +582,15 @@ window.VUES = (() => {
         ],
       });
       brancherApercuStock(dialogue, produit);
-      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{name:dialogue.querySelector('#p-nom').value});
+      const selectionGalerie = dialogue.querySelector('[data-picked-gallery]');
+      dialogue.querySelector('[data-pick-gallery]').onclick = () => GalleryPicker.open(item => {
+        image.choisirGalerie(item.imageUrl);
+        dialogue.dataset.galleryId = item.id;
+        selectionGalerie.textContent = 'Image sélectionnée : ' + item.name;
+      }, { parente: dialogue });
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
-        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
+        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo',
+        auChangement: () => { delete dialogue.dataset.galleryId; selectionGalerie.textContent = ''; } });
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
     };
 
@@ -643,7 +649,7 @@ window.VUES = (() => {
           } },
         ],
       });
-      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{name:row.querySelector('[data-nom]').value});});
+      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{parente:dialogue});});
       dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
         ligne += 1;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());

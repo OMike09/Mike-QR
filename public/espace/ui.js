@@ -62,10 +62,10 @@ window.UI = (() => {
   }
 
   /** Modale construite sur <dialog> : fermeture au clavier (Échap) et focus rendu à l'appelant. */
-  function modale({ titre, corps, actions = [], taille = null, largeurMax = null, classe = '', auFermer = null }) {
+  function modale({ titre, corps, actions = [], taille = null, largeurMax = null, classe = '', auFermer = null, parente = null }) {
     // Une seule fenêtre à la fois : une nouvelle modale ferme la précédente, sinon deux fenêtres
     // se superposeraient (deux boutons identiques, clics ambigus).
-    document.querySelectorAll('dialog[data-modale]').forEach((ancienne) => ancienne.close());
+    if (!parente?.open) document.querySelectorAll('dialog[data-modale]').forEach((ancienne) => ancienne.close());
     const dialogue = document.createElement('dialog');
     dialogue.dataset.modale = 'oui';
     if (classe) dialogue.classList.add(classe);
@@ -77,12 +77,13 @@ window.UI = (() => {
         <button class="fermer" type="button" data-fermer aria-label="Fermer">✕</button></div>
       <div class="corps">${corps}</div>
       <div class="pied">${actions.map((a) => `<button type="button" class="bouton ${a.classe || ''}" data-action="${echapper(a.cle)}">${echapper(a.libelle)}</button>`).join('')}</div>`;
+    const retourFocus = parente?.open ? document.activeElement : null;
     document.body.appendChild(dialogue);
     // Nettoyage garanti : quelle que soit la façon de fermer (bouton, Échap, code appelant),
     // la boîte est retirée du document. Une modale laissée en place finirait par masquer les
     // champs des boîtes suivantes et fausserait les identifiants de formulaire.
     let clos = false;
-    const terminer = () => { if (clos) return; clos = true; if (dialogue.open) dialogue.close(); dialogue.remove(); if (auFermer) auFermer(); };
+    const terminer = () => { if (clos) return; clos = true; if (dialogue.open) dialogue.close(); dialogue.remove(); if (parente?.open) retourFocus?.focus({ preventScroll: true }); if (auFermer) auFermer(); };
     const fermer = () => { dialogue.close(); terminer(); };
     dialogue.querySelector('[data-fermer]').addEventListener('click', fermer);
     dialogue.addEventListener('cancel', (evenement) => { evenement.preventDefault(); fermer(); });
@@ -144,7 +145,7 @@ window.UI = (() => {
   }
 
   /** Choix d'une image avec aperçu immédiat, compression et possibilité de la retirer. */
-  function selecteurImage({ conteneur, urlActuelle = '', forme = 'carre', libelle = 'Choisir une photo' }) {
+  function selecteurImage({ conteneur, urlActuelle = '', forme = 'carre', libelle = 'Choisir une photo', auChangement = null }) {
     const identifiant = `img-${Math.random().toString(36).slice(2, 9)}`;
     conteneur.innerHTML = `
       <div class="zone-image">
@@ -171,8 +172,8 @@ window.UI = (() => {
         etat.fichier = dataUrl; etat.retirer = false;
         apercu.innerHTML = `<img src="${dataUrl}" alt="Aperçu de la nouvelle image">`;
         boutonRetirer.hidden = false;
+        auChangement?.();
       } catch (erreur) {
-        etat.fichier = null;
         message(erreur.message, 'erreur');
       } finally { entree.value = ''; }
     });
@@ -180,7 +181,15 @@ window.UI = (() => {
       etat.fichier = null; etat.retirer = true;
       apercu.innerHTML = '<span>Aucune image</span>';
       boutonRetirer.hidden = true;
+      auChangement?.();
     });
+    etat.choisirGalerie = (url) => {
+      etat.fichier = null; etat.retirer = false;
+      const img = document.createElement('img');
+      img.src = url; img.alt = 'Aperçu de l’image QR Gallerie';
+      apercu.replaceChildren(img);
+      boutonRetirer.hidden = false;
+    };
     return etat;
   }
 
