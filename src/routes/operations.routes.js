@@ -320,6 +320,9 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   const client = createClientService({ pool: app.pool, orders, qr });
 
   app.get('/api/public/qr/:code', async (context) => {
+    if (context.query.get('actualisation') === '1') {
+      return { data: await client.parcours(context.params.code, null, { compter: false }) };
+    }
     // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
     let visiteur = context.cookies['md_visitor'];
     if (!visiteur || !/^[a-f0-9]{32}$/.test(visiteur)) {

@@ -79,8 +79,8 @@ function createClientService({ pool, orders, qr }) {
     return l > 0.42 ? '#111827' : '#ffffff';
   }
 
-  async function parcours(code, visitorKey) {
-    const scan = await qr.resolve(code, visitorKey);
+  async function parcours(code, visitorKey, { compter = true } = {}) {
+    const scan = await qr.resolve(code, visitorKey, { compter });
     const charteDuJour = await charte();
     if (!['active', 'pending'].includes(scan.venue_status || 'active') || scan.venue_deleted_at) {
       throw forbidden('Cet établissement n’accepte pas de commandes pour le moment.', 'VENUE_UNAVAILABLE');

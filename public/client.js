@@ -53,6 +53,7 @@
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: options.signal,
     });
     let charge = null;
     try { charge = await reponse.json(); } catch (_) { charge = null; }
@@ -385,7 +386,7 @@
     let retire = 0;
     for (const [id, quantite] of [...etat.panier.entries()]) {
       const produit = etat.produits.get(id);
-      if (!produit) { etat.panier.delete(id); continue; }
+      if (!produit?.available) { etat.panier.delete(id); retire += 1; continue; }
       const limite = plafond(produit);
       if (limite === 0) { etat.panier.delete(id); retire += 1; continue; }
       if (quantite > limite) { etat.panier.set(id, limite); retire += 1; }
@@ -541,9 +542,9 @@
     return lignes;
   }
 
-  function afficherRecap() {
+  function afficherRecap({ automatique = false } = {}) {
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
-    message('');
+    if (!automatique) message('');
     // Un bouton désactivé sans explication est une impasse : le client croit à une panne.
     const ferme = !etat.donnees.venue.orderingEnabled;
     if (ferme) message('Les commandes en ligne sont fermées pour cet établissement : adressez-vous directement au personnel.', 'info');
@@ -567,7 +568,7 @@
       envoyer.title = ferme ? 'Les commandes en ligne sont fermées pour cet établissement.' : '';
       envoyer.textContent = ferme ? 'COMMANDES FERMÉES' : 'ENVOYER MA COMMANDE';
     }
-    afficher('ecran-recap');
+    if (!automatique) afficher('ecran-recap');
   }
 
   // ------------------------------------------------------------------ envoi
@@ -717,13 +718,26 @@
     if (erreur.code === 'PRODUCT_UNAVAILABLE' || erreur.code === 'INSUFFICIENT_STOCK' || erreur.code === 'PRICE_CHANGED') {
       // Le serveur fait foi : on recharge le menu puis on réaffiche le récapitulatif à confirmer.
       message(`${texte} Vérifiez le nouveau panier ci-dessous.`, 'info');
-      rechargerMenu({ garderPanier: true }).then(() => afficherRecap());
+      rechargerMenu({ garderPanier: true }).then(() => afficherRecap()).catch(() => {});
     }
   }
 
   // ------------------------------------------------------------------ chargement
-  async function rechargerMenu({ garderPanier = false } = {}) {
-    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
+  let signatureMenu;
+  let generationMenu = 0;
+  let synchroMenu = false;
+
+  async function rechargerMenu({ garderPanier = false, automatique = false } = {}) {
+    const generation = ++generationMenu;
+    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}${automatique ? '?actualisation=1' : ''}`, {
+      signal: automatique && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
+    });
+    if (generation !== generationMenu || (automatique && (etat.envoiEnCours || etat.cleEnvoi))) return etat.donnees;
+    const signature = JSON.stringify(donnees);
+    if (automatique && signature === signatureMenu) return etat.donnees;
+    signatureMenu = signature;
+    const recapOuvert = automatique && $('#ecran-recap').classList.contains('actif');
+    const tiroirOuvert = automatique && $('#tiroir') && !$('#tiroir').hidden;
     etat.donnees = donnees;
     appliquerTheme(donnees);
     $('#lieu').textContent = donnees.venue.name;
@@ -764,26 +778,38 @@
         etat.produits.set(produit.id, produit);
       });
     });
-    if (!garderPanier) etat.panier.clear();
-    // Un produit retiré de la carte disparaît aussi du panier, sans jamais bloquer la page.
-    for (const id of [...etat.panier.keys()]) {
-      const produit = etat.produits.get(id);
-      if (!produit || !produit.available) etat.panier.delete(id);
-    }
-    restaurerPanier();
+    if (!garderPanier) { etat.panier.clear(); restaurerPanier(); }
     // Le stock a pu changer depuis l'ouverture de la page (ou depuis hier, panier mémorisé) :
     // on recale le panier AVANT d'afficher, jamais après le refus du serveur.
     recalerPanierSurStock();
     afficherCategories();
     afficherMenu();
     afficherBarrePanier();
+    if (tiroirOuvert) afficherTiroir();
+    if (recapOuvert) {
+      if (etat.panier.size) afficherRecap({ automatique: true });
+      else afficher('ecran-menu');
+    }
     return donnees;
+  }
+
+  async function actualiserMenuOuvert() {
+    if (!etat.donnees || synchroMenu || document.hidden || navigator.onLine === false
+        || etat.envoiEnCours || etat.cleEnvoi) return;
+    synchroMenu = true;
+    try { await rechargerMenu({ garderPanier: true, automatique: true }); }
+    catch (_) { /* Panne passagère : garder le menu et réessayer au prochain passage. */ }
+    finally { synchroMenu = false; }
   }
 
   async function demarrer() {
     surveillerReseau();
     try {
       const donnees = await rechargerMenu();
+      setInterval(actualiserMenuOuvert, 5000);
+      window.addEventListener('online', actualiserMenuOuvert);
+      window.addEventListener('pageshow', actualiserMenuOuvert);
+      document.addEventListener('visibilitychange', actualiserMenuOuvert);
       if (!donnees.categories.length) message('La carte de cet établissement est vide pour le moment.', 'info');
     } catch (erreur) {
       const messages = {
