@@ -1,0 +1,3 @@
+QR Gallerie — 25 visuels WebP de travail
+Ce ZIP n’est pas un import automatique. Le module MD79 accepte des images individuelles. Dans le compte PDG, ouvrir QR Gallerie > Ajouter une image. Reporter le nom et la catégorie du CSV. Vérifier produit, format, conditionnement, étiquette et droits de republication avant de publier. Ne pas publier les références incertaines. Ne pas recréer une fiche existante. Ne pas associer un visuel à un autre volume.
+Les versions corrigées de Céleste et Malta Guinness figurent dans le colis. Aucun enregistrement en base n’a été effectué.

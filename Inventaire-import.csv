@@ -1,0 +1,26 @@
+﻿Catégorie;Produit;Fichier;Octets;SHA-256;Statut;Vérification
+Bières;Beaufort Lager;images/bieres-authentiques-beaufort.webp;49848;e9eb943acea3749f6d6732442c7a905070d0c23e5275b09c3db1f4e2196e47d1;À valider;Volume à confirmer
+Bières;Bock 100;images/bieres-cinq-bock100.webp;48852;a4d9e380f3c69fe15bcf6c3202f612f5306ca1d625a3a02b4f7eedf9d4b1ea05;À valider;Fiche fabricant Bock 100
+Bières;Castel Beer;images/bieres-authentiques-castel.webp;51108;4c69b4b3ef9ce2755395d83f2e9a89433aa00a8c0dfa73e9ed07c52914ae819e;À valider;"Logo original visible ; volume à confirmer"
+Bières;Chill by Bock;images/bieres-authentiques-chill.webp;47372;5d018c19ed33676d48ac4fbb73d996734d7ad4601a0236c433bde7759c97f7fa;À valider;Volume à confirmer
+Bières;Doppel Munich;images/bieres-cinq-doppel-ci.webp;47250;c9bb4c7f31c9c7cc2a53aeac13a858075f32f8150a9a4e0a60d65652b27f7d7d;À valider;"Visuel Solibra ; volume à confirmer"
+Bières;Heineken 33 cl;images/bieres-cinq-heineken33.webp;49858;5ad4f60b2a6f19829d09dab28957af2586ca36af8beb3a5d9bcf409d58d262fd;À valider;Correspondance locale à confirmer
+Bières;Desperados Original 33 cl;images/bieres-cinq-desperados33.webp;45638;c2daa48ee7916d53c194179b1c57b287180db46f9d8b106023242376f273ffae;À valider;Correspondance locale à confirmer
+Sodas;Orangina 33 cl;images/gros-plan-orangina33.webp;43446;4c07bd8415d8e704365c926ed619ccdc4b8c31477ec47f7990aaae5387e7ab0a;À valider;"Canette ; conditionnement local à confirmer"
+Sodas;Orangina 50 cl;images/gros-plan-orangina50.webp;35318;9cd3f6aa3501da1ecdace9ca5731f02b02d34b69d93d0bff23a66016b86b0a67;À valider;Bouteille
+Sodas;Youki Orange 30 cl;images/sodas-terrasse-youki-orange.webp;42924;2f328e727e6be02b937a1f0fd07bf707bb26b5d7339069b41db12dd5f00cf5cb;À valider;Volume visible
+Sodas;Youki Pomme 30 cl;images/sodas-terrasse-youki-pomme.webp;42188;00354c9ed788993ebd835a6fb7fd9ccd9d5702c0a99df1d15fed117ebb265fd7;À valider;Volume visible
+Sodas;Youki Cocktail de fruits 30 cl;images/sodas-terrasse-youki-cocktail.webp;43756;3066fbbc5fd0a664c9c4752c05806bed55a921838e09b378defe793d1ec2f661;À valider;Correspondance avec « Cocktail » à confirmer
+Sodas;World Cola;images/sodas-terrasse-world-cola.webp;45594;3ea531df24fd083205c3eda2eb2b27af471a452a126176806486e1e4da0bf55f;À valider;Volume à confirmer
+Eaux;Kirène 1,5 L;images/kirene-15l-bouteille-seule.webp;37286;490e8bce1893b7864cb7129425f232f2a049158c8de8ef56bf6517cb90e9880f;À valider;Bouteille seule
+Eaux;Céleste 1,5 L;images/terrasse-celeste.webp;43812;8bb1f97aa3039855bfff1bb827c6bf0c8f8f78f721152535d134d154676e9f85;À valider;Bouteille seule
+Maltées et énergisantes;Malta Guinness 30 cl;images/terrasse-malta.webp;48264;cdbdc3f15d9b49ccbef21e981ef946d4b717f13c9274bfa85e95793bb5e16e3d;À valider;Étiquette locale à confirmer
+Maltées et énergisantes;Cody’s Energy;images/lot5-codys.webp;37006;4e8227976f3db01f9a2a507065081883430dd20ff76f9ba6886ec3eb2d052b0d;À valider;Canette
+Maltées et énergisantes;Rhino Energy;images/lot5-rhino.webp;37996;95faf434b2d1a7c3642e2f8b8518eb0136b17159caf9b2b5de217d76b26c0aa3;À valider;Variante locale à confirmer
+Maltées et énergisantes;Ferox Energy;images/ferox-contenant-individuel.webp;48758;9f869e4ea6f01224ff817c78abbdaec91a6511ae31dc67d52d9e2da2d8595ce5;À valider;Canette individuelle fabricant
+Autres boissons alcoolisées;Booster Racines 50 cl;images/lot-suivant-racines.webp;39956;b52c6540a41b8c24c09d9c0c493ae0b982062763843bafcf0877ef38d80eaa45;À valider;Bouteille seule
+Autres boissons alcoolisées;Vody;images/lot-suivant-vody.webp;39290;5fe7049a92a9b7b2e1f87d469c958baaedcbd955973ee8e02412a0520a9d49ed;À valider;Variante et volume à confirmer
+Vins et champagnes;Baron moelleux;images/vins-terrasse-moelleux.webp;38262;20c202b6284c5b64b24c1cef94d8e809561a99729b5b0ef915e86fc9856c9c1c;À valider;Attribution à confirmer
+Vins et champagnes;Baron ½ sec;images/vins-terrasse-demi-sec.webp;38330;efb6973d1ff91ab7df57b3dc8e6f5ffff9f81ff23b21fcabf5c812d48d338292;À valider;Attribution à confirmer
+Vins et champagnes;Champagne LP;images/vins-terrasse-lp.webp;42320;2ebcd30651652207038a37db4742d47ff2620f8c3f6521966c6a1767902f4489;À valider;Cuvée à confirmer
+Vins et champagnes;Champagne Moët;images/vins-terrasse-moet.webp;42580;b4ef29f2824a6ac6c5497ec28c2758d0a8ab97ebeea08b0f75cce4f3315b00cf;À valider;Cuvée et volume à confirmer
