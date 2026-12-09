@@ -44,6 +44,10 @@ function registerPublicRoutes(app, { settings, config, pool, apparence = null })
   });
 
   // Ce que le navigateur peut afficher sans être connecté : nom, logo, couleurs, contact.
+  app.get('/api/public/navigation-palette', async context=>{
+    context.res.setHeader('Cache-Control','no-store');
+    return {data:await require('../modules/admin/navigation-palette').lire(pool||app.pool)};
+  });
   app.get('/api/public/settings', async () => {
     const données = await settings.publicSettings();
     // Point 3 : les surcharges par interface voyagent avec la charte, pour que chaque écran

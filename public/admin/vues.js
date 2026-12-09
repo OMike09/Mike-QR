@@ -772,6 +772,23 @@ window.Vues = (() => {
     if (onglet === 'client' && peutBranding) return window.VueApparence.vue('client');
 
     const section = {
+      navigation: Admin.etat.isAdmin ? `<form id="formulaire-navigation" class="formulaire">
+        <h3>Personnalisation des couleurs des espaces</h3>
+        <p class="aide">Les changements restent dans l’aperçu jusqu’à l’enregistrement. Ils s’appliquent ensuite à tous les menus.</p>
+        <div class="champs-navigation"></div>
+        <div class="nav-palette-apercu" data-navigation-mike aria-label="Aperçu du menu">
+          <strong>Mike Digital · Aperçu</strong>
+          <button type="button" aria-current="page"><span class="nav-icone" aria-hidden="true">▦</span> Tableau de bord</button>
+          <button type="button"><span class="nav-icone" aria-hidden="true">✉</span> Messages <span class="nav-exemple-badge">2</span></button>
+          <button type="button" class="nav-simule-survol"><span class="nav-icone" aria-hidden="true">↪</span> Survol : Se déconnecter</button>
+          <div class="separateur" style="height:1px"></div>
+        </div>
+        <p class="aide" data-contraste aria-live="polite"></p>
+        <p class="message" role="status"></p>
+        <div class="duo"><button type="submit" class="principal" disabled>Enregistrer les modifications</button>
+          <button type="button" class="secondaire" data-annuler>Annuler</button>
+          <button type="button" class="secondaire" data-restaurer>Restaurer les couleurs par défaut</button></div>
+      </form>` : '', 
       apparence: peutBranding ? `
         <form class="formulaire" id="formulaire-apparence">
           <div class="duo">
@@ -971,6 +988,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete"><h2>Paramètres de la plateforme</h2></div>
         <div class="onglets">
+          ${Admin.etat.isAdmin ? `<button type="button" data-onglet="navigation" class="${onglet==='navigation'?'actif':''}">Personnalisation des couleurs des espaces</button>` : ''}
           ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button><button type="button" data-onglet="client">Interface Client</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
           ${peutStock ? `<button type="button" data-onglet="dashboard" class="${onglet === 'dashboard' ? 'actif' : ''}">Tableau de bord marchand</button>` : ''}
@@ -983,6 +1001,8 @@ window.Vues = (() => {
     zone().querySelectorAll('[data-onglet]').forEach((bouton) => {
       bouton.addEventListener('click', () => { window.location.hash = `#/parametres/${bouton.dataset.onglet}`; });
     });
+
+    if(onglet==='navigation' && Admin.etat.isAdmin){await window.NavigationParametres.monter(zone());return;}
 
     const brancher = (identifiantFormulaire, identifiantMessage, listeChamps, succes) => {
       const formulaire = document.getElementById(identifiantFormulaire);

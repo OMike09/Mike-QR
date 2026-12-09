@@ -287,6 +287,11 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
   });
 
   // ------------------------------------------------------------------ paramètres
+  app.put('/api/admin/navigation-palette', async context=>{
+    changerMotDePasseDAbord(context);adminOnly(context);
+    return {data:await require('../modules/admin/navigation-palette').enregistrer(app.pool,context.body?.couleurs,actor(context),context.requestId)};
+  });
+
   app.get('/api/admin/settings', async (context) => {
     changerMotDePasseDAbord(context);
     if (!context.auth) throw unauthorized();
