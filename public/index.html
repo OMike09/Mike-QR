@@ -55,6 +55,11 @@
         <span id="aide-mdp" class="sr-only">Utilisez le bouton Afficher pour voir le mot de passe saisi.</span>
       </div>
 
+      <div id="renouvellement-gestionnaire" hidden>
+        <p>Choisissez un nouveau mot de passe personnel de 6 chiffres.</p>
+        <label for="nouveau-gestionnaire-mdp">Nouveau mot de passe</label><input id="nouveau-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <label for="confirmer-gestionnaire-mdp">Confirmer le mot de passe</label><input id="confirmer-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+      </div>
       <button type="submit" id="valider" class="principal">Se connecter</button>
 
       <p class="message" id="message" role="status" aria-live="polite"></p>
@@ -70,7 +75,6 @@
         </a>
       </div>
     </form>
-    <p><a class="lien" href="/reinitialiser/?gestionnaire=1">J’ai un code provisoire (gestionnaire)</a></p>
     <details id="ogevent-initial"><summary>Première connexion OgEvent</summary><form id="ogevent-initial-form"><label>Identifiant<input name="identifier" autocomplete="username" required></label><label>Code initial à 6 chiffres<input name="code" type="password" inputmode="numeric" maxlength="6" required></label><button type="button" id="ogevent-show-code">Afficher</button><button type="submit">Accéder à OgEvent</button><p role="status"></p></form></details>
   </section>
 
@@ -95,7 +99,7 @@
 </div>
 
 <script src="/pwa-install.js" defer></script>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=101" defer></script>
 <script src="/ogevent/initial.js?v=74" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>

@@ -109,7 +109,7 @@ window.Admin = (() => {
     'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
     'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
     'demandes': { titre: 'Demandes d’Inscription', rendu: () => Vues.demandes() },
-    'gestionnaires': { titre: 'Gestionnaires', rendu: () => Vues.gestionnaires() },
+    'gestionnaires': { titre: 'Gestionnaires', rendu: ([cible]) => Vues.gestionnaires(cible) },
     'fournisseurs': { titre: 'Comptes Fournisseurs', rendu: () => SupplierAccounts.vue(zone()) },
     consignations: { titre: "Consignations", rendu: () => AdminConsignments.vue(zone()) },
     'qr': { titre: 'Codes QR et Scans', rendu: () => Vues.qr() },

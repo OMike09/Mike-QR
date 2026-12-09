@@ -64,9 +64,9 @@ body.admin {
 .qui span { font-size: .74rem; color: rgba(255,255,255,.72); }
 .bouton-sortie {
   width: 100%; min-height: 42px; border-radius: 10px; cursor: pointer;
-  background: transparent; color: var(--texte-doux); border: 1px solid var(--bord); font-size: .86rem;
+  background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); font-size: .86rem;
 }
-.bouton-sortie:hover { color: var(--texte); border-color: #475569; }
+.bouton-sortie:hover,.bouton-sortie:focus-visible { color: #fff; border-color: #fff; background: #004c20; }
 
 /* ---------------------------------------------------------------- contenu */
 .contenu { margin-left: 248px; padding: 0 26px 48px; min-height: 100vh; }

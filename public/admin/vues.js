@@ -386,7 +386,7 @@ window.Vues = (() => {
   }[code] || code);
 
   // ================================================================ GESTIONNAIRES
-  async function gestionnaires() {
+  async function gestionnaires(cible) {
     if (!(Admin.etat.isAdmin || peut('managers.view'))) {
       zone().innerHTML = '<div class="bloc"><h2>Accès refusé</h2><p class="aide">Cette rubrique est réservée aux comptes disposant de la permission « Consulter les gestionnaires ».</p></div>';
       return;
@@ -417,6 +417,7 @@ window.Vues = (() => {
       </div>
       <div class="bloc" id="panneau-gestionnaire" hidden></div>`;
 
+    if(cible && Admin.etat.isAdmin){const g=await API.get(`/api/admin/managers/${encodeURIComponent(cible)}`);formulaireGestionnaire(g,catalogue);}
     document.getElementById('nouveau-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(null, catalogue));
     zone().querySelectorAll('[data-reset-gestionnaire]').forEach(b=>b.onclick=async()=>{
       try{await ficheGestionnaire(b.dataset.resetGestionnaire,catalogue);document.getElementById('reinitialiser-acces')?.click();}catch(e){alert(e.message);}
@@ -527,7 +528,7 @@ window.Vues = (() => {
         if(!accord)return;
         const r=await API.post(`/api/admin/managers/${id}/reset-access`,{});
         const d=document.createElement('dialog');
-        d.innerHTML=`<h2>Code provisoire</h2><p>${echapper(r.nom)} · ${echapper(r.identifiant)}</p><p><input aria-label="Code provisoire" readonly value="${echapper(r.code)}"></p><p>Valable ${r.validiteMinutes} minutes et utilisable une seule fois. Sur la page de connexion, choisir « J’ai un code provisoire » et définir un nouveau mot de passe personnel.</p><p role="status"></p><button type="button">Copier le code</button> <form method="dialog" style="display:inline"><button>Fermer</button></form>`;
+        d.innerHTML=`<h2>Code provisoire</h2><p>${echapper(r.nom)} · ${echapper(r.identifiant)}</p><p><input aria-label="Code provisoire" readonly value="${echapper(r.code)}"></p><p>Valable ${r.validiteMinutes} minutes et utilisable une seule fois. Sur la page de connexion habituelle, saisir ce code dans « Mot de passe » puis définir un nouveau mot de passe personnel.</p><p role="status"></p><button type="button">Copier le code</button> <form method="dialog" style="display:inline"><button>Fermer</button></form>`;
         d.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(r.code);d.querySelector('[role=status]').textContent='Code copié.';}catch{d.querySelector('input').select();d.querySelector('[role=status]').textContent='Code sélectionné. Copiez-le manuellement.';}};
         d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
       }catch(erreur){alert(erreur.message);}finally{bouton.disabled=false;}
@@ -549,11 +550,9 @@ window.Vues = (() => {
           <label class="champ"><span>Téléphone</span><input name="phone" inputmode="tel" maxlength="30" value="${creation ? '' : echapper(g.phone || '')}"></label>
           <div>
             <label class="champ"><span>Identifiant de connexion</span><input name="username" autocapitalize="none" spellcheck="false" ${creation ? 'required' : ''} value="${creation ? '' : echapper(g.username || '')}"></label>
-            ${!creation && Admin.etat.isAdmin && g.id !== Admin.etat.moi.id && !g.is_platform_admin ? `<section aria-labelledby="titre-acces-gestionnaire">
-        <h3 id="titre-acces-gestionnaire">Mot de passe</h3>
-        <p class="aide">Le mot de passe actuel n’est pas affiché. Vous pouvez générer un code provisoire sans modifier les autres informations du compte.</p>
-        <button type="button" class="secondaire" id="reset-depuis-modifier">Réinitialiser le mot de passe</button>
-      </section>` : ''}
+            ${!creation && Admin.etat.isAdmin && g.id !== Admin.etat.moi.id && !g.is_platform_admin ? `<fieldset><legend>Définir un mot de passe</legend>
+              ${champMotDePasse({id:'mdp-gestionnaire-manuel',label:'Nouveau mot de passe',aide:'Exactement 6 chiffres. Laissez vide pour conserver le mot de passe actuel.'})}
+              ${champMotDePasse({id:'mdp-gestionnaire-confirmation',label:'Confirmer le mot de passe'})}</fieldset>` : ''}
           </div>
         </div>
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
@@ -566,10 +565,11 @@ window.Vues = (() => {
           <button type="submit" class="principal">${creation ? 'Créer le gestionnaire' : 'Enregistrer'}</button>
         </div>
       </form>`;
-    panneau.querySelector('#reset-depuis-modifier')?.addEventListener('click', e => reinitialiserGestionnaire(g.id, e.currentTarget));
+    panneau.querySelectorAll('#mdp-gestionnaire-manuel,#mdp-gestionnaire-confirmation').forEach(i=>{i.inputMode='numeric';i.maxLength=6;});
     brancherOeils(panneau);
     document.getElementById('annuler-formulaire').onclick = () => { panneau.hidden = true; };
 
+    const origine=Object.fromEntries(new FormData(document.getElementById('formulaire-gestionnaire')));
     document.getElementById('formulaire-gestionnaire').addEventListener('submit', async (evenement) => {
       evenement.preventDefault();
       const formulaire = evenement.currentTarget;
@@ -591,11 +591,20 @@ window.Vues = (() => {
           await gestionnaires();
           alert('Gestionnaire créé. Aucune permission n’est accordée : ouvrez sa fiche pour les attribuer.');
         } else {
-          await API.patch(`/api/admin/managers/${g.id}`, {
-            displayName: `${valeurs.lastName} ${valeurs.firstName}`.trim(), phone: valeurs.phone,
-            username: valeurs.username, email: valeurs.email,
-          });
-          await gestionnaires();
+          const newPassword=panneau.querySelector('#mdp-gestionnaire-manuel')?.value||'', confirmPassword=panneau.querySelector('#mdp-gestionnaire-confirmation')?.value||'';
+          if(newPassword||confirmPassword){
+            if(!/^[0-9]{6}$/.test(newPassword)||newPassword!==confirmPassword){message(zoneMessage,'Saisissez deux fois le même mot de passe de 6 chiffres.');return;}
+            if(!await confirmer({titre:'Définir le mot de passe ?',texte:'Ce mot de passe sera immédiatement actif. Les anciennes sessions et codes provisoires seront invalidés.',libelle:'Confirmer et enregistrer'}))return;
+          }
+          const changements={};
+          for(const cle of ['phone','username','email'])if(valeurs[cle]!==origine[cle])changements[cle]=valeurs[cle];
+          if(valeurs.firstName!==origine.firstName||valeurs.lastName!==origine.lastName)changements.displayName=`${valeurs.lastName} ${valeurs.firstName}`.trim();
+          if(newPassword)Object.assign(changements,{newPassword,confirmPassword});
+          if(!Object.keys(changements).length){message(zoneMessage,'Aucune modification à enregistrer.');return;}
+          await API.patch(`/api/admin/managers/${g.id}`,changements);
+          Object.assign(origine,valeurs);
+          if(newPassword){panneau.querySelector('#mdp-gestionnaire-manuel').value='';panneau.querySelector('#mdp-gestionnaire-confirmation').value='';message(zoneMessage,'Mot de passe modifié avec succès.','succes');}
+          else await gestionnaires();
         }
       } catch (erreur) {
         message(zoneMessage, erreur.message);

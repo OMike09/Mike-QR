@@ -10,6 +10,10 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
 
   app.post('/api/auth/login', async (context) => {
     const { identifier, password } = context.body || {};
+    if(typeof identifier==='string' && identifier.trim() && identifier.length<=160 && typeof password==='string' && /^[0-9]{6}$/.test(password)){
+      const provisoire=await require('../modules/auth/manager-reset').confirm(app.pool,{identifier,code:password,verifyOnly:true,requestId:context.requestId});
+      if(provisoire){context.res.setHeader('Cache-Control','no-store');return {data:provisoire};}
+    }
     let result;
     try {
       result = await auth.login({

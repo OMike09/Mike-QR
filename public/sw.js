@@ -21,11 +21,11 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v100';
+const VERSION = 'md-v101';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
-  '/', '/styles.css', '/app.js', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
+  '/', '/styles.css', '/app.js?v=101', '/navigation-mike.css?v=101', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
   '/icons/qria-192.png?v=77', '/icons/qria-512.png?v=77', '/icons/qria-maskable-512.png?v=77', '/icons/qria-touch-180.png?v=77', '/icons/qria-favicon-32.png?v=77',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
@@ -39,8 +39,8 @@ const PRECACHE = [
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
   '/espace/consignation.js?v=96', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=96', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=96', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
-  '/admin/', '/admin/admin.css', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=100',
-  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=98', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=97', '/familles.js', '/palette.css',
+  '/admin/', '/admin/admin.css?v=101', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=101',
+  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=101', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=101', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {

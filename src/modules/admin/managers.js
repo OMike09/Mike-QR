@@ -100,6 +100,9 @@ function createManagerService({ pool }) {
   }
 
   async function update({ managerId, fields, actor, requestId = '' }) {
+    const definir=Object.hasOwn(fields,'newPassword')||Object.hasOwn(fields,'confirmPassword');
+    if(definir&&(!validatePassword(fields.newPassword).ok||fields.newPassword!==fields.confirmPassword))throw badRequest('Saisissez deux fois le même mot de passe de six chiffres.');
+    const hash=definir?await hashPassword(fields.newPassword):null;
     const allowed = ['display_name', 'email', 'username', 'phone', 'status'];
     const mapping = { displayName: 'display_name', lastName: null };
     const sets = []; const values = [managerId];
@@ -109,19 +112,19 @@ function createManagerService({ pool }) {
       values.push(raw === null ? null : String(raw).slice(0, 160));
       sets.push(`${column} = $${values.length}`);
     }
-    if (!sets.length) throw badRequest('Aucune modification fournie.');
+    if (!sets.length&&!definir) throw badRequest('Aucune modification fournie.');
     try {
-      const { rows } = await pool.query(
-        `UPDATE users SET ${sets.join(', ')} WHERE id = $1 AND deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = $1 AND r.role_code = 'platform_manager')
-         RETURNING id, display_name, email, username, phone, status`, values);
-      if (!rows.length) throw notFound('Gestionnaire introuvable.');
-      await pool.query(
-        `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
-         VALUES ($1,$2,$3,'manager.updated','user',$4,$5,$6)`,
-        [actor.userId, actor.displayName, (actor.roles || []).join(''), managerId,
-          `Informations du gestionnaire « ${rows[0].display_name} » modifiées.`, requestId]);
-      return rows[0];
+      return await withTransaction(pool,async db=>{
+        if(definir)await require('../auth/manager-reset').setPersonal(db,{id:managerId,hash,actor,requestId});
+        if(!sets.length)return {id:managerId,passwordChanged:true};
+        const {rows}=await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id=$1 AND deleted_at IS NULL
+          AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=$1 AND r.role_code='platform_manager')
+          RETURNING id,display_name,email,username,phone,status`,values);
+        if(!rows.length)throw notFound('Gestionnaire introuvable.');
+        await db.query(`INSERT INTO audit_log(actor_id,actor_label,actor_role,action,entity_type,entity_id,summary,request_id)
+          VALUES($1,$2,$3,'manager.updated','user',$4,'Informations du gestionnaire modifiées.',$5)`,[actor.userId,actor.displayName,(actor.roles||[]).join(''),managerId,requestId]);
+        return {...rows[0],passwordChanged:definir};
+      });
     } catch (error) {
       if (error.code === '23505') throw conflict('Cet identifiant ou cet e-mail est déjà utilisé.', 'IDENTIFIER_TAKEN');
       throw error;

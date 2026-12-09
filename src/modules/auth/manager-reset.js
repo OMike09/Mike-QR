@@ -33,13 +33,14 @@ async function issue(pool,{id,actor,requestId}){
   return {code,identifiant:u.username||u.email,nom:u.display_name,validiteMinutes:30};
  });
 }
-async function confirm(pool,{identifier,code,password,requestId}){
- if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||typeof code!=='string'||!/^\d{6}$/.test(code)||!validatePassword(password).ok)throw badRequest('Indiquez votre identifiant, le code et un nouveau mot de passe de six chiffres.');
+async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false}){
+ if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||typeof code!=='string'||!/^\d{6}$/.test(code)||(!verifyOnly&&!validatePassword(password).ok))throw badRequest('Indiquez votre identifiant, le code et un nouveau mot de passe de six chiffres.');
  const result=await withTransaction(pool,async db=>{
   const {rows:[u]}=await db.query(`SELECT id FROM users u WHERE deleted_at IS NULL AND NOT is_platform_admin AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures')) AND (lower(username)=lower($1) OR lower(email)=lower($1)) AND ${role} ORDER BY id LIMIT 1 FOR UPDATE`,[identifier.trim()]);
-  if(!u)return 'invalid';
+  if(!u)return verifyOnly?'normal':'invalid';
   const {rows:[r]}=await db.query(`SELECT *,blocked_until>now() AS blocked,expires_at<=now() AS expired FROM manager_password_resets WHERE user_id=$1`,[u.id]);
-  if(!r||r.used_at||r.expired)return 'invalid';
+  if(!r||r.used_at)return verifyOnly?'normal':'invalid';
+  if(r.expired)return 'invalid';
   if(r.blocked)return 'blocked';
   if(!await verifyPassword(code,r.code_hash)){
    const n=r.blocked_until?1:r.attempts+1;
@@ -47,6 +48,7 @@ async function confirm(pool,{identifier,code,password,requestId}){
    if(n>=5)await audit(db,null,u.id,'manager.reset_locked','Procédure temporairement bloquée après cinq échecs.',requestId);
    return n>=5?'blocked':'invalid';
   }
+  if(verifyOnly)return 'verified';
   if(code===password)return 'same';
   await db.query("UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=false,failed_login_count=0,locked_until=NULL,status=CASE WHEN status='blocked' AND status_reason='login_failures' THEN 'active' ELSE status END,status_reason=CASE WHEN status='blocked' AND status_reason='login_failures' THEN '' ELSE status_reason END WHERE id=$1",[u.id,await hashPassword(password)]);
   await db.query('UPDATE manager_password_resets SET used_at=now() WHERE user_id=$1',[u.id]);
@@ -54,9 +56,20 @@ async function confirm(pool,{identifier,code,password,requestId}){
   await audit(db,{userId:u.id},u.id,'manager.reset_completed','Code consommé ; nouveau mot de passe enregistré.',requestId);
   return 'ok';
  });
+ if(result==='normal')return null;
+ if(result==='verified')return {managerResetRequired:true};
  if(result==='blocked')throw tooMany('Trop de tentatives. Réessayez dans 15 minutes.');
  if(result==='same')throw badRequest('Choisissez un mot de passe différent du code provisoire.');
  if(result!=='ok')throw badRequest('Identifiant ou code incorrect, expiré ou déjà utilisé.');
  return {ok:true};
 }
-module.exports={issue,confirm};
+async function setPersonal(db,{id,hash,actor,requestId}){
+ const {rows:[u]}=await db.query(`SELECT u.id,u.is_platform_admin FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL AND ${role} FOR UPDATE`,[id]);
+ if(!u)throw notFound('Gestionnaire introuvable.');
+ if(u.is_platform_admin||actor.userId===id)throw forbidden('Compte principal protégé.');
+ await db.query("UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=false,failed_login_count=0,locked_until=NULL,status=CASE WHEN status='blocked' AND status_reason='login_failures' THEN 'active' ELSE status END,status_reason=CASE WHEN status='blocked' AND status_reason='login_failures' THEN '' ELSE status_reason END WHERE id=$1",[id,hash]);
+ await db.query('UPDATE manager_password_resets SET used_at=now() WHERE user_id=$1 AND used_at IS NULL',[id]);
+ await invalidate(db,id);
+ await audit(db,actor,id,'manager.password_set','Mot de passe personnel défini ; sessions et codes provisoires invalidés.',requestId);
+}
+module.exports={issue,confirm,setPersonal};

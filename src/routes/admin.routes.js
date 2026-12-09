@@ -194,9 +194,10 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
 
   app.patch('/api/admin/managers/:managerId', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'managers.edit');
-    return { data: await managers.update({ managerId: context.params.managerId, fields: context.body || {},
-      actor: actor(context), requestId: context.requestId }) };
+    const fields=context.body||{};
+    if(Object.hasOwn(fields,'newPassword')||Object.hasOwn(fields,'confirmPassword'))adminOnly(context);
+    else need(context,'managers.edit');
+    return {data:await managers.update({managerId:context.params.managerId,fields,actor:actor(context),requestId:context.requestId})};
   });
 
   app.post('/api/admin/managers/:managerId/status', async (context) => {

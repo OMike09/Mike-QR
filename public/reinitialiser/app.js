@@ -1,6 +1,7 @@
 (() => {
       'use strict';
       const $ = (id) => document.getElementById(id);
+      if(new URLSearchParams(location.search).get('gestionnaire')==='1'){location.replace('/');return;}
       const jeton = new URLSearchParams(window.location.search).get('token') || '';
       const formulaire = $('form-reinitialisation');
 
@@ -16,11 +17,6 @@
         $('force-mdp').textContent=!valeur?'':/^[0-9]{6}$/.test(valeur)?'Mot de passe conforme.':'Saisissez exactement 6 chiffres.';
       });
 
-      const gestionnaire = new URLSearchParams(location.search).get('gestionnaire') === '1';
-      if(gestionnaire){
-        $('identifiant-gestionnaire').hidden=false;$('identifiant-reset').required=true;
-        const code=$('code-acces');code.maxLength=6;code.inputMode='numeric';code.pattern='[0-9]{6}';
-      }
       $('code-acces').value = jeton;
       if (jeton) history.replaceState(null, '', location.pathname);
 
@@ -35,8 +31,7 @@
         bouton.disabled = true; bouton.textContent = 'Enregistrement…';
         try {
           const code=$('code-acces').value.trim(), password=$('mdp').value;
-          if(gestionnaire) await API.post('/api/auth/manager-reset/confirm',{identifier:$('identifiant-reset').value,code,password});
-          else await API.post('/api/auth/password-reset/confirm',{token:code,password});
+          await API.post('/api/auth/password-reset/confirm',{token:code,password});
           formulaire.hidden = true;
           $('bloc-reussi').hidden = false;
         } catch (e) {

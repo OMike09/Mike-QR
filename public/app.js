@@ -57,6 +57,10 @@
     afficherMessage('Mot de passe changé. Reconnectez-vous avec votre nouveau mot de passe.', 'succes');
   }
 
+  let renouvellement=null;
+  const blocRenouvellement=$('#renouvellement-gestionnaire');
+  const fermerRenouvellement=()=>{renouvellement=null;blocRenouvellement.hidden=true;boutonValider.textContent='Se connecter';$('#nouveau-gestionnaire-mdp').value='';$('#confirmer-gestionnaire-mdp').value='';};
+  [champIdentifiant,champMotDePasse].forEach(champ=>champ.addEventListener('input',fermerRenouvellement));
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
     effacerMessage();
@@ -77,6 +81,13 @@
     boutonValider.textContent = 'Connexion…';
 
     try {
+      if(renouvellement){
+        const password=$('#nouveau-gestionnaire-mdp').value;
+        if(!/^[0-9]{6}$/.test(password)||password!==$('#confirmer-gestionnaire-mdp').value){afficherMessage('Saisissez deux fois le même nouveau mot de passe de 6 chiffres.');return;}
+        const changement=await fetch('/api/auth/manager-reset/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:identifiant,code:motDePasse,password})});
+        if(!changement.ok){const erreur=await changement.json().catch(()=>({}));afficherMessage(erreur.error||'Réinitialisation impossible.');return;}
+        fermerRenouvellement();champMotDePasse.value='';afficherMessage('Mot de passe enregistré. Connectez-vous avec votre nouveau mot de passe.','succes');champMotDePasse.focus();return;
+      }
       const reponse = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,6 +110,7 @@
         return;
       }
 
+      if(donnees.data?.managerResetRequired){renouvellement=true;blocRenouvellement.hidden=false;$('#nouveau-gestionnaire-mdp').focus();return;}
       // Succès confirmé par le serveur uniquement.
       afficherMessage(`Bienvenue ${donnees.data?.user?.displayName || ''}.`.trim(), 'succes');
       window.location.assign(donnees.data?.redirectTo || '/espace/');
@@ -106,7 +118,7 @@
       afficherMessage('Le serveur n’a pas répondu. Vérifiez votre connexion : rien n’a été enregistré.', 'erreur');
     } finally {
       boutonValider.disabled = false;
-      boutonValider.textContent = 'Se connecter';
+      boutonValider.textContent = renouvellement?'Enregistrer le nouveau mot de passe':'Se connecter';
     }
   });
 

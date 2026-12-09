@@ -1,0 +1,42 @@
+/* Navigation commune. Les couleurs de la charte restent libres dans le contenu. */
+[data-navigation-mike] {
+  --nav-mike-fond: #006b2d;
+  --nav-mike-survol: #004d20;
+  --nav-mike-actif: #003b18;
+  --nav-mike-texte: #fff;
+  --nav-mike-bord: rgba(255,255,255,.45);
+  background: var(--nav-mike-fond);
+  color: var(--nav-mike-texte);
+  border-color: var(--nav-mike-bord);
+}
+[data-navigation-mike]:is(#barre,#lateral) { background: var(--nav-mike-fond); }
+[data-navigation-mike] :is(a,button,.marque,.type,.qui,.qui span,.famille-titre,.nom,.petit-texte,.puce-bientot) { color: var(--nav-mike-texte); }
+[data-navigation-mike] :is(.etab-carte,.qui-avatar) { background: var(--nav-mike-survol); color: white; }
+[data-navigation-mike] :is(.famille,.lateral-pied,.separateur) { border-color: var(--nav-mike-bord); }
+[data-navigation-mike] .separateur { background: var(--nav-mike-bord); }
+[data-navigation-mike] :is(a,button):not([hidden]) { overflow-wrap: anywhere; }
+[data-navigation-mike] :is(a,button):is(:hover,:focus-visible) { background: var(--nav-mike-survol); color: white; }
+[data-navigation-mike] :is(a,button)[aria-current="page"], [data-navigation-mike] :is(a,button).actif, [data-navigation-mike] :is(a,button)[aria-selected="true"], [data-navigation-mike] :is(a,button)[aria-pressed="true"] { background: var(--nav-mike-actif); color: white; border-color: white; }
+[data-navigation-mike] :is(a,button):focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#lateral[data-navigation-mike] #deconnexion { color: white; background: var(--nav-mike-fond); border-color: var(--nav-mike-bord); opacity: 1; }
+#lateral[data-navigation-mike] #deconnexion:is(:hover,:focus-visible,:active) { color: white; background: var(--nav-mike-survol); border-color: white; }
+nav[data-navigation-mike] { border-radius: .6rem; padding: .35rem; }
+nav[data-navigation-mike] :is(a,button) { background: transparent; }
+nav[data-navigation-mike] :is(a,button).active { background: var(--nav-mike-actif); color: white; }
+/* Les styles locaux de nav.menu et des onglets ne doivent pas reprendre la couleur du contenu. */
+#barre[data-navigation-mike] nav.menu :is(a,button),
+#lateral[data-navigation-mike] nav :is(a,button),
+#tabs[data-navigation-mike] :is(a,button) { color: var(--nav-mike-texte); }
+#barre[data-navigation-mike] nav.menu :is(a,button):is(:hover,:focus-visible),
+#lateral[data-navigation-mike] nav :is(a,button):is(:hover,:focus-visible),
+#tabs[data-navigation-mike] :is(a,button):is(:hover,:focus-visible) { background: var(--nav-mike-survol); }
+#barre[data-navigation-mike] nav.menu a[aria-current="page"],
+#lateral[data-navigation-mike] nav a.actif,
+#tabs[data-navigation-mike] button:is(.active,.actif,[aria-selected="true"],[aria-pressed="true"]) { background: var(--nav-mike-actif); }
+#lateral[data-navigation-mike] .avatar { background: var(--nav-mike-survol); color: white; }
+#tabs[data-navigation-mike] button[aria-current="true"],
+.fournisseur-shell:has(#messagerie:not([hidden])) .menu-fournisseur #messages,
+.fournisseur-shell:has(#messagerie[hidden]) .menu-fournisseur #supplier-home { background: var(--nav-mike-actif); color: white; }
+.fournisseur-shell > .menu-fournisseur[data-navigation-mike] { background: var(--nav-mike-fond); border-color: var(--nav-mike-bord); }
+.fournisseur-shell > .menu-fournisseur[data-navigation-mike] button { color: white; border-color: var(--nav-mike-bord); }
+.fournisseur-shell > .menu-fournisseur[data-navigation-mike] button:is(:hover,:focus-visible) { background: var(--nav-mike-survol); }
