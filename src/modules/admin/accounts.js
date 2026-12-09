@@ -209,6 +209,7 @@ function createAccountsService({ pool, audit }) {
    */
   async function reinitialiserAcces({ compteId, actor, reason = '', requestId = '', ip = '' }) {
     const cible = await verifierNonProtege(compteId, 'la réinitialisation du mot de passe');
+    if(cible.roles?.includes('platform_manager')) throw forbidden('Utilisez la rubrique Gestionnaires pour émettre un code provisoire.');
     const provisoire = motDePasseProvisoire();
     const controle = validatePassword(provisoire);
     if (!controle.ok) throw new Error(`Mot de passe provisoire invalide : ${controle.message}`); // ne doit jamais arriver
@@ -298,6 +299,7 @@ function createAccountsService({ pool, audit }) {
       if (!user) throw notFound('Compte introuvable.');
       if (user.is_platform_admin) throw forbidden('Le compte PDG est protégé.');
       const {rows} = await db.query('SELECT role_code FROM user_roles WHERE user_id=$1',[compteId]);
+      if(rows.some(row=>row.role_code==='platform_manager'))throw forbidden('Utilisez la rubrique Gestionnaires pour émettre un code provisoire.');
       verifierPortee(actor,{roles:rows.map(row=>row.role_code)});
       await db.query(`UPDATE users SET password_hash=$2, password_algo='bcrypt', must_change_password=true,last_admin_change_at=now(),last_admin_change_by=$3 WHERE id=$1`,[compteId,inaccessible,actor.userId]);
       if ((await db.query("SELECT to_regclass('user_password_extras') IS NOT NULL AS present")).rows[0].present)

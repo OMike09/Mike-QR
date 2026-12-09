@@ -33,7 +33,7 @@
   };
 
   const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
-  const nombre = (valeur) => {const cats=etat.donnees?.categories.filter(c=>c.products.some(p=>etat.panier.has(p.id)))||[];const v=cats.length===1?cats[0].vocabulary:null;return `${valeur} ${valeur===1?(v?.singular||'article'):(v?.plural||'articles')}`;};
+  const nombre = valeur => `${valeur} ${valeur===1?'produit':'produits'}`;
 
   const definirTexte = (sel, texte) => { const zone = $(sel); if (zone) zone.textContent = texte; };
   const definirMasque = (sel, masque) => { const zone = $(sel); if (zone) zone.hidden = masque; };
@@ -424,7 +424,7 @@
   function afficherBarrePanier() {
     let barre = $('#barre-panier');
     const compte = nombreArticles();
-    if (!compte) { if (barre) barre.remove(); return; }
+    if (!$('#ecran-menu')?.classList.contains('actif') || !compte) { if (barre) barre.remove(); return; }
     if (!barre) {
       barre = document.createElement('div');
       barre.id = 'barre-panier';

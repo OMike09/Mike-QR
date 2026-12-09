@@ -209,8 +209,9 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
   app.post('/api/admin/managers/:managerId/reset-access', async (context) => {
     changerMotDePasseDAbord(context);
     adminOnly(context, 'La réinitialisation d’accès est réservée à l’administrateur général.');
-    return { data: await managers.resetAccess({ managerId: context.params.managerId, newPassword: context.body?.password,
-      actor: actor(context), requestId: context.requestId }) };
+    context.res?.setHeader?.('Cache-Control','no-store');
+    return {data:await require('../modules/auth/manager-reset').issue(app.pool,{id:context.params.managerId,
+      actor:{...actor(context),isPlatformAdmin:true},requestId:context.requestId})};
   });
 
   app.put('/api/admin/managers/:managerId/permissions', async (context) => {

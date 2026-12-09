@@ -120,6 +120,11 @@ function createAuthService({ pool, sessions, config }) {
     if (!accepted.rowCount) throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
     await recordAttempt(identifier, true, 'password', ip, userAgent);
     const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip });
+    const encoreValide = await pool.query('SELECT 1 FROM users WHERE id=$1 AND password_hash IS NOT DISTINCT FROM $2',[user.id,user.password_hash]);
+    if(!encoreValide.rowCount){
+      await pool.query("UPDATE sessions SET revoked_at=now(),revoked_reason='password_reset' WHERE id=$1 AND revoked_at IS NULL",[session.id]);
+      throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
+    }
     // Redirection décidée ICI, côté serveur : un marchand ne doit jamais atterrir dans
     // l'administration de la plateforme, et inversement.
     const { rows: roles } = await pool.query(
@@ -178,7 +183,7 @@ function createAuthService({ pool, sessions, config }) {
   /** Demande de réinitialisation : crée un jeton à usage unique. La réponse est toujours identique. */
   async function requestPasswordReset(identifier, ip) {
     const user = await findByIdentifier(identifier);
-    if (!user) return { delivered: false };
+    if (!user || (await pool.query("SELECT 1 FROM user_roles WHERE user_id=$1 AND role_code='platform_manager'",[user.id])).rowCount) return { delivered: false };
     const token = crypto.randomBytes(32).toString('base64url');
     await pool.query(
       `INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at, metadata)
@@ -195,7 +200,7 @@ function createAuthService({ pool, sessions, config }) {
     try {
       await client.query('BEGIN');
       const tokenHash = sha256(token);
-      const target = await client.query(`SELECT u.id FROM users u JOIN one_time_tokens t ON t.user_id=u.id WHERE t.token_hash=$1 AND u.deleted_at IS NULL FOR UPDATE OF u`, [tokenHash]);
+      const target = await client.query(`SELECT u.id FROM users u JOIN one_time_tokens t ON t.user_id=u.id WHERE t.token_hash=$1 AND u.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager') FOR UPDATE OF u`, [tokenHash]);
       if (!target.rowCount) throw badRequest('Ce lien est invalide ou a expiré. Demandez-en un nouveau.', 'TOKEN_INVALID');
       const { rows } = await client.query(
         `UPDATE one_time_tokens SET used_at = now()

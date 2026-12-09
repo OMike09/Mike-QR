@@ -412,12 +412,15 @@ window.Vues = (() => {
               : `<strong>${Number(l.granted_count)}</strong>`) },
           { titre: 'Sessions', cle: 'active_sessions', classe: 'nombre' },
           { titre: 'Dernière connexion', cle: 'last_login_at', rendu: (l) => dateHeure(l.last_login_at) },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-ouvrir="${l.id}">Ouvrir</button>` },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-ouvrir="${l.id}">Ouvrir</button>${Admin.etat.isAdmin ? ` <button type="button" class="petit" data-reset-gestionnaire="${l.id}">Réinitialiser le mot de passe</button>` : ''}` },
         ], liste, { messageVide: 'Aucun gestionnaire pour le moment.' })}
       </div>
       <div class="bloc" id="panneau-gestionnaire" hidden></div>`;
 
     document.getElementById('nouveau-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(null, catalogue));
+    zone().querySelectorAll('[data-reset-gestionnaire]').forEach(b=>b.onclick=async()=>{
+      try{await ficheGestionnaire(b.dataset.resetGestionnaire,catalogue);document.getElementById('reinitialiser-acces')?.click();}catch(e){alert(e.message);}
+    });
     zone().querySelectorAll('[data-ouvrir]').forEach((bouton) => {
       bouton.addEventListener('click', () => ficheGestionnaire(bouton.dataset.ouvrir, catalogue));
     });
@@ -448,7 +451,7 @@ window.Vues = (() => {
         ${Admin.etat.isAdmin && peut('managers.edit') ? `<button type="button" class="secondaire" id="modifier-gestionnaire">Modifier ses informations</button>` : ''}
         ${peut('managers.suspend') && g.status === 'active' ? '<button type="button" class="danger" data-statut="suspended">Suspendre</button>' : ''}
         ${peut('managers.suspend') && g.status === 'suspended' ? '<button type="button" class="principal" data-statut="active">Réactiver</button>' : ''}
-        ${Admin.etat.isAdmin ? '<button type="button" class="secondaire" id="reinitialiser-acces">Réinitialiser son accès</button>' : ''}
+        ${Admin.etat.isAdmin ? '<button type="button" class="secondaire" id="reinitialiser-acces">Réinitialiser le mot de passe</button>' : ''}
       </div>
 
       <h3 style="font-size:.95rem;margin:0 0 4px">Permissions</h3>
@@ -512,21 +515,17 @@ window.Vues = (() => {
       };
     });
 
-    document.getElementById('reinitialiser-acces')?.addEventListener('click', async () => {
-      const accord = await confirmer({
-        titre: 'Réinitialiser l’accès ?',
-        texte: 'Un mot de passe temporaire est généré. Toutes ses sessions sont fermées et il devra choisir un nouveau mot de passe à la connexion.',
-        libelle: 'Réinitialiser', danger: true,
-      });
-      if (!accord) return;
-      const generateur = () => `Md-${Math.random().toString(36).slice(2, 8)}${Math.random().toString(36).slice(2, 6).toUpperCase()}!9`;
-      const motDePasse = generateur();
+    document.getElementById('reinitialiser-acces')?.addEventListener('click', async e => {
+      const bouton=e.currentTarget; bouton.disabled=true;
       try {
-        await API.post(`/api/admin/managers/${id}/reset-access`, { password: motDePasse });
-        alert(`Accès réinitialisé.\n\nMot de passe temporaire : ${motDePasse}\n\nCommuniquez-le au gestionnaire : il devra le changer à sa première connexion.`);
-        await gestionnaires();
-        setTimeout(() => ficheGestionnaire(id, catalogue), 300);
-      } catch (erreur) { alert(erreur.message); }
+        const accord=await confirmer({titre:'Réinitialiser le mot de passe ?',texte:'Les anciennes sessions seront fermées. Le code sera valable 30 minutes.',libelle:'Générer le code',danger:true});
+        if(!accord)return;
+        const r=await API.post(`/api/admin/managers/${id}/reset-access`,{});
+        const d=document.createElement('dialog');
+        d.innerHTML=`<h2>Code provisoire</h2><p>${echapper(r.nom)} · ${echapper(r.identifiant)}</p><p><input aria-label="Code provisoire" readonly value="${echapper(r.code)}"></p><p>Valable ${r.validiteMinutes} minutes et utilisable une seule fois. Sur la page de connexion, choisir « J’ai un code provisoire » et définir un nouveau mot de passe personnel.</p><p role="status"></p><button type="button">Copier le code</button> <form method="dialog" style="display:inline"><button>Fermer</button></form>`;
+        d.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(r.code);d.querySelector('[role=status]').textContent='Code copié.';}catch{d.querySelector('input').select();d.querySelector('[role=status]').textContent='Code sélectionné. Copiez-le manuellement.';}};
+        d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+      }catch(erreur){alert(erreur.message);}finally{bouton.disabled=false;}
     });
 
     document.getElementById('modifier-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(g, catalogue));
@@ -550,7 +549,7 @@ window.Vues = (() => {
         </div>
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
         ${creation ? champMotDePasse({ id: 'mot-de-passe-gestionnaire', label: 'Mot de passe initial',
-          aide: '6 chiffres exactement, avec majuscule, minuscule et chiffre. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
+          aide: 'Exactement 6 chiffres. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
         ${creation ? `<label class="champ"><span>Statut du compte</span>
           <select name="status"><option value="active">Actif</option><option value="pending">En attente</option><option value="suspended">Suspendu</option></select></label>` : ''}
         <p class="message" id="message-formulaire" role="alert"></p>

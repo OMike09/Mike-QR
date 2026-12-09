@@ -81,6 +81,11 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     return { data: { ok: true, revokedSessions: result.revokedSessions, sessionConservee: Boolean(result.nouveauJeton) } };
   });
 
+  app.post('/api/auth/manager-reset/confirm', async context=>{
+    const {identifier,code,password}=context.body||{};
+    return {data:await require('../modules/auth/manager-reset').confirm(app.pool,{identifier,code,password,requestId:context.requestId})};
+  });
+
   app.post('/api/auth/password-reset/request', async (context) => {
     const { identifier } = context.body || {};
     if (!identifier) throw badRequest('Indiquez votre identifiant ou votre e-mail.');

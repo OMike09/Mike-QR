@@ -150,29 +150,6 @@ function createManagerService({ pool }) {
     });
   }
 
-  /** Réinitialise l'accès : mot de passe temporaire + obligation de le changer + sessions fermées. */
-  async function resetAccess({ managerId, newPassword, actor, requestId = '' }) {
-    const check = validatePassword(newPassword);
-    if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
-    const hash = await hashPassword(newPassword);
-    return withTransaction(pool, async (client) => {
-      const { rows } = await client.query(
-        `UPDATE users SET password_hash = $2, password_updated_at = now(), must_change_password = true,
-                          failed_login_count = 0, locked_until = NULL
-          WHERE id = $1 AND deleted_at IS NULL
-            AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = $1 AND r.role_code = 'platform_manager')
-          RETURNING id, display_name`, [managerId, hash]);
-      if (!rows.length) throw notFound('Gestionnaire introuvable.');
-      await client.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'password_reset' WHERE user_id = $1 AND revoked_at IS NULL`, [managerId]);
-      await client.query(
-        `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
-         VALUES ($1,$2,$3,'manager.access_reset','user',$4,$5,$6)`,
-        [actor.userId, actor.displayName, (actor.roles || []).join(''), managerId,
-          `Accès du gestionnaire « ${rows[0].display_name} » réinitialisé (mot de passe temporaire, sessions fermées).`, requestId]);
-      return { id: managerId, mustChangePassword: true };
-    });
-  }
-
   /**
    * Attribution / retrait de permissions.
    * Refus explicites : agir sur ses propres droits, permission non délégable, cible non gestionnaire.
@@ -221,7 +198,7 @@ function createManagerService({ pool }) {
     return rows;
   }
 
-  return { list, detail, create, update, changeStatus, resetAccess, setPermissions, delegablePermissions, PERMISSIONS_GESTIONNAIRE };
+  return { list, detail, create, update, changeStatus, setPermissions, delegablePermissions, PERMISSIONS_GESTIONNAIRE };
 }
 
 module.exports = { createManagerService };

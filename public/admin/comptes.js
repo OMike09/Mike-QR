@@ -171,8 +171,7 @@ window.Comptes = (() => {
         <p class="aide">Le mot de passe n’est jamais visible : le serveur en génère un provisoire,
           affiché une seule fois, et impose son changement à la prochaine connexion.</p>
         <div class="actions-bloc">
-          <button type="button" class="secondaire" id="reinitialiser" ${protege ? 'disabled' : ''}>
-            Réinitialiser l’accès (mot de passe provisoire)</button>
+          ${compte.roles?.includes('platform_manager') ? (estAdministrateur() && !protege ? '<a class="bouton secondaire" href="#/gestionnaires">Réinitialiser depuis Gestionnaires</a>' : '') : `<button type="button" class="secondaire" id="reinitialiser" ${protege ? 'disabled' : ''}>Réinitialiser l’accès (mot de passe provisoire)</button>`}
           <button type="button" class="secondaire" id="fermer-sessions">Fermer les sessions ouvertes</button>
         </div>
         <div id="resultat-reinitialisation" hidden></div>

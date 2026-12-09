@@ -32,14 +32,15 @@
 
       <!-- Formulaire -->
       <form id="form-reinitialisation" novalidate>
+        <div class="champ" id="identifiant-gestionnaire" hidden><label for="identifiant-reset">Identifiant du gestionnaire</label><input id="identifiant-reset" autocomplete="username"></div>
         <div class="champ"><label for="code-acces">Code temporaire</label><input id="code-acces" required maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        <p class="petit-texte">Votre lien est valable 30 minutes et ne peut servir qu’une fois.</p>
+        <p class="petit-texte">Votre code ou lien est valable 30 minutes et ne peut servir qu’une fois.</p>
         <div class="champ"><label for="mdp">Nouveau mot de passe</label>
           <div class="champ-mot-de-passe">
             <input id="mdp" type="password" required inputmode="numeric" maxlength="6" autocomplete="new-password">
             <button type="button" class="voir-mdp" data-voir="mdp">Afficher</button>
           </div>
-          <span class="aide">12 caractères au minimum, avec au moins trois types de caractères.</span>
+          <span class="aide">Exactement 6 chiffres.</span>
           <div class="petit-texte" id="force-mdp" aria-live="polite"></div></div>
         <div class="champ"><label for="mdp2">Confirmer le mot de passe</label>
           <div class="champ-mot-de-passe">
@@ -65,47 +66,6 @@
   </main>
 
   <script src="/espace/api.js"></script>
-  <script>
-    (() => {
-      'use strict';
-      const $ = (id) => document.getElementById(id);
-      const jeton = new URLSearchParams(window.location.search).get('token') || '';
-      const formulaire = $('form-reinitialisation');
-
-      document.querySelectorAll('[data-voir]').forEach((bouton) => bouton.addEventListener('click', () => {
-        const entree = $(bouton.dataset.voir);
-        const visible = entree.type === 'text';
-        entree.type = visible ? 'password' : 'text';
-        bouton.textContent = visible ? 'Afficher' : 'Masquer';
-      }));
-
-      $('mdp').addEventListener('input', (evenement) => {
-        const valeur = evenement.target.value;
-        $('force-mdp').textContent=!valeur?'':/^[0-9]{6}$/.test(valeur)?'Mot de passe conforme.':'Saisissez exactement 6 chiffres.';
-      });
-
-      $('code-acces').value = jeton;
-      if (jeton) history.replaceState(null, '', location.pathname);
-
-      formulaire.addEventListener('submit', async (evenement) => {
-        evenement.preventDefault();
-        const erreur = $('erreur');
-        erreur.hidden = true;
-        if ($('mdp').value !== $('mdp2').value) {
-          erreur.textContent = 'Les deux mots de passe ne correspondent pas.'; erreur.hidden = false; return;
-        }
-        const bouton = $('valider');
-        bouton.disabled = true; bouton.textContent = 'Enregistrement…';
-        try {
-          await API.post('/api/auth/password-reset/confirm', { token: $('code-acces').value.trim(), password: $('mdp').value });
-          formulaire.hidden = true;
-          $('bloc-reussi').hidden = false;
-        } catch (e) {
-          erreur.textContent = e.message || 'Réinitialisation impossible. Le lien a peut-être expiré.';
-          erreur.hidden = false;
-        } finally { bouton.disabled = false; bouton.textContent = 'Enregistrer le nouveau mot de passe'; }
-      });
-    })();
-  </script>
+  <script src="/reinitialiser/app.js?v=98"></script>
 </body>
 </html>
