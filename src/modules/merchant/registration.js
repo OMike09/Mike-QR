@@ -29,6 +29,7 @@ function normaliserTelephone(valeur) {
   return /^0\d{9}$/.test(chiffres) || /^\d{8,10}$/.test(chiffres) ? chiffres : null;
 }
 
+const paysService=require('../countries/service');
 function createRegistrationService({ pool, media }) {
   /**
    * Crée un compte marchand + son établissement, en attente de validation.
@@ -38,7 +39,8 @@ function createRegistrationService({ pool, media }) {
     const nomEtablissement = String(donnees.venueName || '').trim().replace(/\s+/g, ' ');
     const type = String(donnees.venueType || 'maquis').trim();
     const responsable = String(donnees.ownerName || '').trim().replace(/\s+/g, ' ');
-    const telephone = normaliserTelephone(donnees.phone);
+    const multipays=paysService.modeRecette();const brut=String(donnees.phone||'').replace(/[\s.\-()]/g,'');
+    const telephone=multipays?(brut===''?'':/^\+?\d{8,15}$/.test(brut)?brut:null):normaliserTelephone(donnees.phone);
     const ville = String(donnees.city || 'Abidjan').trim();
     const adresse = String(donnees.address || '').trim();
     const email = String(donnees.email || '').trim().toLowerCase();
@@ -61,6 +63,8 @@ function createRegistrationService({ pool, media }) {
     const hash = await hashPassword(motDePasse);
 
     return withTransaction(pool, async (client) => {
+      const pays=multipays?await paysService.paysObligatoire(client,donnees.countryCode):null;
+      const responsablePays=pays?await paysService.responsableInscription(client,pays.code):null;
       const { rows: prisEmail } = await client.query(
         'SELECT 1 FROM users WHERE email = $1 AND deleted_at IS NULL', [email || null]);
       if (email && prisEmail.length) throw conflict('Un compte utilise déjà cette adresse e-mail.', 'EMAIL_TAKEN');
@@ -96,6 +100,7 @@ function createRegistrationService({ pool, media }) {
          VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id, name, slug, status`,
         [utilisateur.id, nomEtablissement, slug, type, ville.slice(0, 60), adresse.slice(0, 300), telephone]);
       const etablissement = creees[0];
+      if(pays){await client.query('UPDATE users SET country_code=$2,merchant_manager_id=$3 WHERE id=$1',[utilisateur.id,pays.code,responsablePays]);await client.query('UPDATE venues SET country_code=$2 WHERE id=$1',[etablissement.id,pays.code]);}
 
       for(const photo of photos)await client.query(`INSERT INTO registration_venue_photos(venue_id,slot,width,height,webp,checksum) VALUES($1,$2,$3,$4,$5,$6)`,[etablissement.id,photo.slot,photo.width,photo.height,photo.data,photo.checksum]);
 
@@ -114,7 +119,7 @@ function createRegistrationService({ pool, media }) {
           ip ? require('crypto').createHash('sha256').update(ip).digest('hex') : null, requestId]);
 
       return { id: utilisateur.id, username: utilisateur.username, venueId: etablissement.id,
-        slug: etablissement.slug, venueName: etablissement.name, status: 'pending' };
+        slug: etablissement.slug, venueName: etablissement.name, status: 'pending',...(pays?{countryCode:pays.code}:{}) };
     });
   }
 

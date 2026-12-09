@@ -22,7 +22,7 @@
 
 const crypto = require('crypto');
 const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
-const {manager,verifierMarchand}=require('./merchant-scope');
+const {manager,verifierMarchand,portefeuille}=require('./merchant-scope');
 const verrouillerPortee=(db,id,acteur)=>manager(acteur)?verifierMarchand(db,id,acteur,true):undefined;
 const { withTransaction } = require('../../db/pool');
 const { hashPassword, validatePassword } = require('../security/passwords');
@@ -66,7 +66,7 @@ function createAccountsService({ pool, audit }) {
                          WHERE m.user_id = u.id AND m.removed_at IS NULL), '{}') AS etablissement_ids
          FROM users u
         WHERE u.deleted_at IS NULL
-          AND ($6::uuid IS NULL OR (u.merchant_manager_id=$6 AND EXISTS(SELECT 1 FROM user_roles mr WHERE mr.user_id=u.id AND mr.role_code='merchant')))
+          AND ($6::uuid IS NULL OR (${portefeuille('u','$6')} AND EXISTS(SELECT 1 FROM user_roles mr WHERE mr.user_id=u.id AND mr.role_code='merchant')))
           AND ($1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.username ILIKE '%' || $1 || '%'
                OR COALESCE(u.email, '') ILIKE '%' || $1 || '%' OR COALESCE(u.phone, '') LIKE '%' || $1 || '%')
           AND ($2 = '' OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = $2))

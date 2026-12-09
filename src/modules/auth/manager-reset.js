@@ -13,11 +13,14 @@ async function invalidate(db,id){
  await db.query("UPDATE one_time_tokens SET used_at=now() WHERE user_id=$1 AND purpose='password_reset' AND used_at IS NULL",[id]);
  if((await db.query("SELECT to_regclass('user_password_extras') AS t")).rows[0].t)await db.query('DELETE FROM user_password_extras WHERE user_id=$1',[id]);
 }
-async function issue(pool,{id,actor,requestId}){
- if(!actor?.isPlatformAdmin || id===actor.userId)throw forbidden('Action réservée au PDG.');
+const modePays=require('../countries/service').modeRecette;
+const marchand="EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant')";
+async function issue(pool,{id,actor,requestId,merchant=false}){
+ if((merchant?!modePays()||!(actor?.isPlatformAdmin||actor?.roles?.includes('platform_manager')&&actor.can('merchants.reset_access')):!actor?.isPlatformAdmin) || id===actor.userId)throw forbidden('Action réservée au PDG.');
  return withTransaction(pool,async db=>{
-  const {rows:[u]}=await db.query(`SELECT id, username,email,display_name,is_platform_admin FROM users u WHERE id=$1 AND deleted_at IS NULL AND ${role} FOR UPDATE`,[id]);
-  if(!u)throw notFound('Gestionnaire introuvable.');
+  if(merchant)await require('../admin/merchant-scope').verifierMarchand(db,id,actor,true);
+  const {rows:[u]}=await db.query(`SELECT id, username,email,display_name,is_platform_admin FROM users u WHERE id=$1 AND deleted_at IS NULL AND ${merchant?marchand+" AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures'))":role} FOR UPDATE`,[id]);
+  if(!u)throw notFound(merchant?'Marchand actif introuvable.':'Gestionnaire introuvable.');
   if(u.is_platform_admin)throw forbidden('Le compte principal est protégé.');
   await db.query('SELECT pg_advisory_xact_lock(69098)');
   let code,fingerprint;
@@ -29,14 +32,14 @@ async function issue(pool,{id,actor,requestId}){
   await db.query("UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=true,failed_login_count=0,locked_until=NULL WHERE id=$1",[id,inaccessible]);
   await invalidate(db,id);
   await db.query("INSERT INTO manager_password_resets(user_id,code_hash,fingerprint,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes') ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,fingerprint=excluded.fingerprint,expires_at=excluded.expires_at,used_at=NULL,attempts=0,blocked_until=NULL",[id,hash,fingerprint]);
-  await audit(db,actor,id,'manager.access_reset','Code provisoire émis, anciennes sessions révoquées.',requestId);
+  await audit(db,actor,id,merchant?'merchant.access_reset':'manager.access_reset','Code provisoire émis, anciennes sessions révoquées.',requestId);
   return {code,identifiant:u.username||u.email,nom:u.display_name,validiteMinutes:30};
  });
 }
 async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false}){
  if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||typeof code!=='string'||!/^\d{6}$/.test(code)||(!verifyOnly&&!validatePassword(password).ok))throw badRequest('Indiquez votre identifiant, le code et un nouveau mot de passe de six chiffres.');
  const result=await withTransaction(pool,async db=>{
-  const {rows:[u]}=await db.query(`SELECT id FROM users u WHERE deleted_at IS NULL AND NOT is_platform_admin AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures')) AND (lower(username)=lower($1) OR lower(email)=lower($1)) AND ${role} ORDER BY id LIMIT 1 FOR UPDATE`,[identifier.trim()]);
+  const {rows:[u]}=await db.query(`SELECT id, ${marchand} AS merchant FROM users u WHERE deleted_at IS NULL AND NOT is_platform_admin AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures')) AND (lower(username)=lower($1) OR lower(email)=lower($1)) AND (${role}${modePays()?` OR (${marchand} AND EXISTS(SELECT 1 FROM manager_password_resets t WHERE t.user_id=u.id AND t.used_at IS NULL))`: ''}) ORDER BY id LIMIT 1 FOR UPDATE`,[identifier.trim()]);
   if(!u)return verifyOnly?'normal':'invalid';
   const {rows:[r]}=await db.query(`SELECT *,blocked_until>now() AS blocked,expires_at<=now() AS expired FROM manager_password_resets WHERE user_id=$1`,[u.id]);
   if(!r||r.used_at)return verifyOnly?'normal':'invalid';
@@ -53,7 +56,7 @@ async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false
   await db.query("UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=false,failed_login_count=0,locked_until=NULL,status=CASE WHEN status='blocked' AND status_reason='login_failures' THEN 'active' ELSE status END,status_reason=CASE WHEN status='blocked' AND status_reason='login_failures' THEN '' ELSE status_reason END WHERE id=$1",[u.id,await hashPassword(password)]);
   await db.query('UPDATE manager_password_resets SET used_at=now() WHERE user_id=$1',[u.id]);
   await invalidate(db,u.id);
-  await audit(db,{userId:u.id},u.id,'manager.reset_completed','Code consommé ; nouveau mot de passe enregistré.',requestId);
+  await audit(db,{userId:u.id},u.id,u.merchant&&modePays()?'merchant.reset_completed':'manager.reset_completed','Code consommé ; nouveau mot de passe enregistré.',requestId);
   return 'ok';
  });
  if(result==='normal')return null;

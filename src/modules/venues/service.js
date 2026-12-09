@@ -5,7 +5,7 @@
 
 const { notFound, forbidden, unauthorized } = require('../../http/http');
 
-const {manager,lieux}=require('../admin/merchant-scope');
+const {manager,lieux,portefeuille,memePaysLieu}=require('../admin/merchant-scope');
 
 function createVenueService({ pool }) {
   /**
@@ -31,7 +31,7 @@ function createVenueService({ pool }) {
          FROM venues v
          JOIN users u ON u.id = v.owner_id
          LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $2 AND vm.status = 'active'
-        WHERE v.id = $1 AND v.deleted_at IS NULL AND ($3::uuid IS NULL OR u.merchant_manager_id=$3)`, [venueId, access.userId,manager(access)]);
+        WHERE v.id = $1 AND v.deleted_at IS NULL AND ($3::uuid IS NULL OR (${portefeuille('u','$3')} ${memePaysLieu('v','u')}))`, [venueId, access.userId,manager(access)]);
     if (!rows.length) return null;
     const venue = rows[0];
     const allowed = access.isPlatformAdmin || Boolean(manager(access)) || venue.is_owner || Boolean(venue.member_role) || venue.is_merchant_member;

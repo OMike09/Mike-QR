@@ -41,10 +41,16 @@
   // ------------------------------------------------------------ logo
   const logo = UI.selecteurImage({ conteneur: el('zone-logo'), libelle: 'Choisir un logo' });
 
+  const optionsPays=API.get('/api/public/registration/options').then(o=>{
+    if(o.countryRequired){const champ=el('countryCode');for(const p of o.countries)champ.add(new Option(p.name,p.code));champ.required=true;el('bloc-pays-inscription').style.display='';el('city').value='';}
+    return o.countryRequired;
+  }).catch(()=>null);
+
   // ------------------------------------------------------------ envoi du formulaire
   el('form-inscription').addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
-    ['venueName', 'city', 'ownerName', 'phone', 'email', 'password', 'password2'].forEach((champ) => erreur(champ, ''));
+    const requis=await optionsPays;if(requis===null){message('Les options ne sont pas disponibles. Rechargez la page.', 'erreur');return;}
+    ['countryCode','venueName', 'city', 'ownerName', 'phone', 'email', 'password', 'password2'].forEach((champ) => erreur(champ, ''));
     const valeurs = {
       venueName: el('venueName').value.trim(),
       venueType: el('venueType').value,
@@ -55,7 +61,9 @@
       email: el('email').value.trim(),
       password: el('password').value,
     };
+    if(requis)valeurs.countryCode=el('countryCode').value;
     let valide = true;
+    if(requis&&!valeurs.countryCode){erreur('countryCode','Sélectionnez votre pays.');valide=false;}
     if (valeurs.venueName.length < 2) { erreur('venueName', 'Indiquez le nom de votre établissement.'); valide = false; }
     if (!valeurs.city) { erreur('city', 'Indiquez votre ville.'); valide = false; }
     if (valeurs.ownerName.length < 3) { erreur('ownerName', 'Indiquez le nom et prénom du responsable.'); valide = false; }

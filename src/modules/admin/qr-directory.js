@@ -8,7 +8,7 @@
 //   • taux              : visiteurs uniques / scans bruts.
 // Les établissements sont classés sur les visiteurs uniques, pas sur les scans bruts.
 
-const {lieux}=require('./merchant-scope');
+const {lieux,portefeuille}=require('./merchant-scope');
 
 function createQrDirectory({ pool }) {
   async function list({ venueId = null, status = 'all', search = '', limit = 100, offset = 0,responsable=null } = {}) {
@@ -21,7 +21,7 @@ function createQrDirectory({ pool }) {
          FROM qr_codes q
          JOIN venues v ON v.id = q.venue_id
          JOIN users u ON u.id = v.owner_id
-        WHERE q.deleted_at IS NULL AND v.deleted_at IS NULL AND ($6::uuid IS NULL OR u.merchant_manager_id=$6)
+        WHERE q.deleted_at IS NULL AND v.deleted_at IS NULL AND ($6::uuid IS NULL OR ${portefeuille('u','$6')})
           AND ($1::uuid IS NULL OR q.venue_id = $1)
           AND ($2 = 'all' OR ($2 = 'active') = q.is_active)
           AND ($3 = '' OR q.public_code ILIKE '%' || $3 || '%' OR q.label ILIKE '%' || $3 || '%' OR v.name ILIKE '%' || $3 || '%')
@@ -46,7 +46,7 @@ function createQrDirectory({ pool }) {
          FROM venues v
          JOIN users u ON u.id = v.owner_id
          LEFT JOIN qr_scans s ON s.venue_id = v.id
-        WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR u.merchant_manager_id=$1)
+        WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR ${portefeuille('u','$1')})
         GROUP BY v.id, u.display_name
         ORDER BY visiteurs_uniques DESC, scans_bruts DESC LIMIT 10`,[responsable]);
 

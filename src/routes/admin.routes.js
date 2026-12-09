@@ -8,7 +8,7 @@
 
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
-const {manager,lieux,verifierLieu}=require('../modules/admin/merchant-scope');
+const {manager,lieux,verifierLieu,portefeuille}=require('../modules/admin/merchant-scope');
 const {withTransaction}=require('../db/pool');
 const { EN_ATTENTE, VALIDEE_PAYEE, MONTANT } = require('../modules/admin/stats');
 
@@ -33,12 +33,31 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     if (!context.auth.access.isPlatformAdmin) throw forbidden(message, 'ADMIN_ONLY');
   };
 
+  const paysAdmin=require('../modules/countries/admin');
+  const modePays=require('../modules/countries/service').modeRecette;
+  const gardePays=c=>{changerMotDePasseDAbord(c);adminOnly(c);if(!modePays())throw notFound();c.res.setHeader('Cache-Control','no-store');};
+  app.get('/api/admin/countries',async c=>{gardePays(c);return {data:await paysAdmin.liste(app.pool)};});
+  app.get('/api/admin/countries/managers',async c=>{gardePays(c);return {data:await paysAdmin.gestionnaires(app.pool)};});
+  app.put('/api/admin/countries/:countryCode/routing',async c=>{gardePays(c);return {data:await paysAdmin.reglerRoutage(app.pool,{countryCode:c.params.countryCode,managerId:c.body?.managerId,actor:actor(c)})};});
+  app.put('/api/admin/managers/:managerId/country',async c=>{gardePays(c);return {data:await paysAdmin.affecterPays(app.pool,{managerId:c.params.managerId,countryCode:c.body?.countryCode,actor:actor(c)})};});
+
   // ------------------------------------------------------------------ tableau de bord
   app.get('/api/admin/dashboard', async (context) => {
     changerMotDePasseDAbord(context);
-    const responsable=manager(need(context,'stats.view_platform'));
-    const [tableau, serie] = await Promise.all([stats.dashboard(responsable), stats.dailySeries(Number(context.query.get('days') || 7),responsable)]);
-    return { data: { ...tableau, series: serie } };
+    const access=need(context,'stats.view_platform'),responsable=manager(access);
+    const multi=modePays();let range=multi?{multi}:null;const from=context.query.get('from'),to=context.query.get('to');
+    if(multi&&(from!==null||to!==null)){
+      const jour=x=>{if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return NaN;const t=Date.parse(x+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===x?t:NaN;};
+      const a=jour(from),b=jour(to);if(!Number.isFinite(a)||!Number.isFinite(b)||b<a||b-a>=90*86400000)throw badRequest('Indiquez une période valide de 90 jours maximum.','DASHBOARD_INVALID_PERIOD');range={multi,from,to};
+    }
+    const [tableau,serie]=await Promise.all([stats.dashboard(responsable),stats.dailySeries(Number(context.query.get('days')||7),responsable,range)]);
+    if(!multi)return {data:{...tableau,series:serie}};
+    const droits={orders:access.isPlatformAdmin||access.can('orders.view'),payments:access.isPlatformAdmin||access.can('payments.view'),audit:access.isPlatformAdmin||access.can('audit.view')};
+    if(!droits.orders){tableau.orders=null;for(const j of serie)j.commandes=0;}
+    else if(!droits.payments){delete tableau.orders.revenue;delete tableau.orders.paid;}
+    if(!droits.audit)tableau.recentActivity=[];
+    const periodMetrics=await stats.indicateursPeriode(responsable,serie,droits);
+    return {data:{...tableau,series:serie,periodControls:true,periodMetrics}};
   });
 
   // ------------------------------------------------------------------ détail d'un indicateur
@@ -47,26 +66,30 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     changerMotDePasseDAbord(context);
     const access = need(context, 'stats.view_platform');
     const { metric } = context.params;
+    if(modePays()&&!access.isPlatformAdmin){
+      if(metric.startsWith('orders')&&!access.can('orders.view'))throw forbidden();
+      if(metric==='orders-paid'&&!access.can('payments.view'))throw forbidden();
+    }
     const limite = Math.max(1, Math.min(200, Math.trunc(Number(context.query.get('limit')) || 50)));
-    const commandes = (filtre = 'TRUE') => `SELECT o.id, o.reference, o.status, o.payment_status,
-      (${VALIDEE_PAYEE}) AS validated_paid, o.total_xof, ${MONTANT} AS dashboard_amount_xof, o.created_at, v.name AS venue_name
+    const commandes = (filtre = 'TRUE') => `SELECT o.id, o.reference, o.status, ${!modePays()||access.isPlatformAdmin||access.can('payments.view')?'o.payment_status,':''}
+      ${!modePays()||access.isPlatformAdmin||access.can('payments.view')?`(${VALIDEE_PAYEE}) AS validated_paid, o.total_xof, ${MONTANT} AS dashboard_amount_xof,`:''} o.created_at, v.name AS venue_name
       FROM orders o JOIN venues v ON v.id=o.venue_id LEFT JOIN cash_receipts r ON r.order_id=o.id AND r.venue_id=o.venue_id
       WHERE ${filtre} AND ${lieux('o.venue_id','$2')} ORDER BY o.created_at DESC, o.id DESC LIMIT $1`;
     const requetes = {
       'merchants': `SELECT u.id, u.display_name, u.email, u.username, u.phone, u.status, u.created_at, u.last_login_at
-                      FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
+                      FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.created_at DESC LIMIT $1`,
       'merchants-pending': `SELECT u.id, u.display_name, u.email, u.phone, u.created_at FROM users u
                       WHERE u.status = 'pending' AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.created_at LIMIT $1`,
       'merchants-active': `SELECT u.id, u.display_name, u.email, u.phone, u.last_login_at FROM users u
                       WHERE u.status IN ('active','activated') AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.display_name LIMIT $1`,
       'merchants-suspended': `SELECT u.id, u.display_name, u.email, u.status_reason, u.updated_at FROM users u
                       WHERE u.status = 'suspended' AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.updated_at DESC LIMIT $1`,
       'managers': `SELECT u.id, u.display_name, u.username, u.status, u.last_login_at FROM users u
                       WHERE u.deleted_at IS NULL
@@ -121,7 +144,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     if (!controle.ok) throw badRequest(controle.message, 'WEAK_PASSWORD');
     try {
       const resultat = await merchants.create({
-        displayName: nom, email, username, phone: String(corps.phone || '').slice(0, 30),
+        displayName: nom, email, username, countryCode:corps.countryCode, phone: String(corps.phone || '').slice(0, 30),
         passwordHash: await hashPassword(mdp), city: String(corps.city || 'Abidjan').slice(0, 60),
         venueName: String(corps.venueName || '').trim().slice(0, 120),
         actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
@@ -132,6 +155,15 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       if (erreur.code === '23505') throw conflict('Cet identifiant ou cet e-mail est déjà utilisé.', 'IDENTIFIER_TAKEN');
       throw erreur;
     }
+  });
+
+  app.post('/api/admin/merchants/:merchantId/reset-access',async c=>{
+    if(!modePays())throw notFound();changerMotDePasseDAbord(c);
+    const access=need(c,'merchants.reset_access'),id=c.params.merchantId;
+    if(c.body?.confirm!==true)throw badRequest('Confirmez la réinitialisation.','RESET_CONFIRMATION_REQUIRED');
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))throw notFound();
+    c.res.setHeader('Cache-Control','no-store');
+    return {data:await require('../modules/auth/manager-reset').issue(app.pool,{id,actor:access,requestId:c.requestId,merchant:true})};
   });
 
   app.get('/api/admin/merchants/:merchantId', async (context) => {
@@ -145,9 +177,12 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     const cible=context.params.merchantId, responsable=context.body?.managerId;
     if(responsable!==null&&(typeof responsable!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(responsable)))throw badRequest('Gestionnaire invalide.');
     return {data:await withTransaction(app.pool,async db=>{
-      if(responsable&&!(await db.query(`SELECT 1 FROM users g WHERE g.id=$1 AND NOT g.is_platform_admin AND g.deleted_at IS NULL AND g.status='active' AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=g.id AND r.role_code='platform_manager') FOR SHARE`,[responsable])).rowCount)throw notFound('Gestionnaire actif introuvable.');
-      const {rows:[avant]}=await db.query(`SELECT merchant_manager_id FROM users u WHERE id=$1 AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant') FOR UPDATE`,[cible]);
+      const multi=modePays();
+      const g=responsable?(await db.query(`SELECT g.id${multi?',g.country_code':''} FROM users g WHERE g.id=$1 AND NOT g.is_platform_admin AND g.deleted_at IS NULL AND g.status='active' AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=g.id AND r.role_code='platform_manager') FOR SHARE`,[responsable])).rows[0]:null;
+      if(responsable&&!g)throw notFound('Gestionnaire actif introuvable.');
+      const {rows:[avant]}=await db.query(`SELECT merchant_manager_id${multi?',country_code':''} FROM users u WHERE id=$1 AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant') FOR UPDATE`,[cible]);
       if(!avant)throw notFound('Marchand introuvable.');
+      if(multi&&g&&(!avant.country_code||avant.country_code!==g.country_code))throw conflict('Le Gestionnaire et le Marchand doivent être du même pays.','COUNTRY_ASSIGNMENT_MISMATCH');
       if(avant.merchant_manager_id!==responsable){
        await db.query('UPDATE users SET merchant_manager_id=$2 WHERE id=$1',[cible,responsable]);
        await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,before_data,after_data,request_id) VALUES($1,$2,'merchant.manager_assigned','user',$3,'Responsable du marchand modifié.',$4,$5,$6)`,[actor(context).userId,actor(context).displayName,cible,JSON.stringify(avant),JSON.stringify({merchant_manager_id:responsable}),context.requestId]);
@@ -158,12 +193,12 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
 
   app.get('/api/admin/merchants/:merchantId/photos', async context=>{
     changerMotDePasseDAbord(context);const access=need(context,'merchants.view');
-    const {rows}=await app.pool.query(`SELECT v.id AS venue_id,p.slot,p.width,p.height FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($2::uuid IS NULL OR u.merchant_manager_id=$2) ORDER BY p.slot`,[context.params.merchantId,manager(access)]);
+    const {rows}=await app.pool.query(`SELECT v.id AS venue_id,p.slot,p.width,p.height FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($2::uuid IS NULL OR ${portefeuille('u','$2')}) ORDER BY p.slot`,[context.params.merchantId,manager(access)]);
     return {data:rows};
   });
   app.get('/api/admin/merchants/:merchantId/photos/:venueId/:slot', async context=>{
     changerMotDePasseDAbord(context);const access=need(context,'merchants.view');
-    const {rows:[p]}=await app.pool.query(`SELECT p.webp FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND v.id=$2 AND p.slot=$3 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($4::uuid IS NULL OR u.merchant_manager_id=$4)`,[context.params.merchantId,context.params.venueId,context.params.slot,manager(access)]);
+    const {rows:[p]}=await app.pool.query(`SELECT p.webp FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND v.id=$2 AND p.slot=$3 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($4::uuid IS NULL OR ${portefeuille('u','$4')})`,[context.params.merchantId,context.params.venueId,context.params.slot,manager(access)]);
     if(!p)throw notFound('Photo introuvable.');return {raw:p.webp,contentType:'image/webp'};
   });
 
@@ -216,12 +251,13 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
   app.post('/api/admin/managers', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'managers.create');
+    const countryRequired=modePays();if(countryRequired)adminOnly(context);
     // Créer un gestionnaire avec des droits que l'on n'a pas soi-même serait une élévation
     // de privilèges : chaque permission demandée doit être détenue par le créateur.
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas déléguer ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }
-    return { data: await managers.create({ ...(context.body || {}), actor: actor(context), requestId: context.requestId }), status: 201 };
+    return { data: await managers.create({ ...(context.body || {}), countryRequired, actor: actor(context), requestId: context.requestId }), status: 201 };
   });
 
   app.patch('/api/admin/managers/:managerId', async (context) => {
@@ -247,9 +283,26 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       actor:{...actor(context),isPlatformAdmin:true},requestId:context.requestId})};
   });
 
+  app.get('/api/admin/manager-profiles',async c=>{
+    gardePays(c);return {data:(await app.pool.query('SELECT code,label,permissions FROM manager_permission_profiles ORDER BY label,code')).rows};
+  });
+  app.put('/api/admin/manager-profiles/:code',async c=>{
+    gardePays(c);const {code}=c.params,{label,permissions}=c.body||{},a=actor(c);
+    if(!/^[a-z][a-z0-9_]{2,39}$/.test(code)||typeof label!=='string'||label.trim().length<3||label.trim().length>80||!Array.isArray(permissions)||permissions.length>100)throw badRequest('Profil de permissions invalide.');
+    const droits=[...new Set(permissions)].sort();if(droits.some(p=>!managers.permissionsDisponibles().includes(p)))throw badRequest('Le profil contient une permission non délégable.','PERMISSION_NOT_DELEGABLE');
+    return withTransaction(app.pool,async db=>{
+      await db.query(`SELECT pg_advisory_xact_lock(hashtext($1))`,['manager-profile:'+code]);
+      const {rows:[avant]}=await db.query('SELECT code,label,permissions FROM manager_permission_profiles WHERE code=$1',[code]);
+      const {rows:[apres]}=await db.query(`INSERT INTO manager_permission_profiles(code,label,permissions,updated_by) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO UPDATE SET label=EXCLUDED.label,permissions=EXCLUDED.permissions,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING code,label,permissions`,[code,label.trim(),droits,a.userId]);
+      await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,before_data,after_data) VALUES($1,$2,'manager.profile_saved','permission_profile',$3,'Modification du modèle de permissions',$4,$5)`,[a.userId,a.displayName||'',code,JSON.stringify(avant||null),JSON.stringify(apres)]);
+      return {data:apres};
+    });
+  });
+
   app.put('/api/admin/managers/:managerId/permissions', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'managers.permissions');
+    if(modePays())adminOnly(context);
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas accorder ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }
@@ -416,7 +469,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       `SELECT u.id, u.display_name, u.email, u.username, u.phone, u.status, u.is_platform_admin, u.created_at, u.last_login_at,
               ARRAY(SELECT DISTINCT ur.role_code::text FROM user_roles ur WHERE ur.user_id = u.id) AS roles
          FROM users u
-        WHERE u.deleted_at IS NULL AND ($2::uuid IS NULL OR u.merchant_manager_id=$2) AND ($1 = '' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%')
+        WHERE u.deleted_at IS NULL AND ($2::uuid IS NULL OR ${portefeuille('u','$2')}) AND ($1 = '' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%')
         ORDER BY u.created_at DESC LIMIT 200`, [search,manager(access)]);
     return { data: rows };
   });
@@ -460,7 +513,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,
               u.display_name AS owner_name, u.email AS owner_email
          FROM venues v JOIN users u ON u.id = v.owner_id
-        WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR u.merchant_manager_id=$1) ORDER BY v.created_at DESC`,[manager(access)]);
+        WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR ${portefeuille('u','$1')}) ORDER BY v.created_at DESC`,[manager(access)]);
     return { data: rows };
   });
 

@@ -386,3 +386,14 @@ body.modale-ouverte { overflow: hidden; }
 }
 
 /* La casse française est définie dans les libellés, sans transformation automatique. */
+
+/* Annuler doit rester lisible quelle que soit la palette du menu latéral. */
+#modale-nouveau-marchand .modale-actions [data-fermer] {
+  color: #1f2937;
+  background: #f8fafc;
+  border: 1px solid #64748b;
+}
+#modale-nouveau-marchand .modale-actions [data-fermer]:focus-visible {
+  outline: 2px solid #1f2937;
+  outline-offset: 2px;
+}

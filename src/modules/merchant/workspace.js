@@ -417,7 +417,11 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if(![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=100)||!['auto','cover','contain'].includes(fit))throw badRequest('Cadrage invalide.');
     return {x,y,fit};
   }
-  async function officialImage(entryId){if(typeof entryId!=='string'||! /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entryId))throw badRequest('Image QR Gallerie invalide.');const {rows:[r]}=await pool.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state='published'`,[entryId]);if(!r)throw badRequest('Cette image n’est plus disponible.');return '/api/qr-gallery/image/'+r.blob_id;}
+  async function officialImage(entryId,venueId,access){if(typeof entryId!=='string'||! /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entryId))throw badRequest('Image QR Gallerie invalide.');if(require('../countries/service').modeRecette()){
+   const {rows:[r]}=await pool.query(`SELECT b.image FROM qr_gallery_entries e JOIN qr_gallery_blobs b ON b.id=e.blob_id JOIN venues v ON v.id=$2 AND v.country_code=e.country_code AND v.deleted_at IS NULL JOIN users u ON u.id=v.owner_id AND u.country_code=e.country_code AND u.deleted_at IS NULL JOIN platform_countries p ON p.code=e.country_code AND p.is_active WHERE e.id=$1 AND e.state='published'`,[entryId,venueId]);
+   if(!r)throw badRequest('Cette image n’est pas disponible pour cet établissement.','GALLERY_OUT_OF_SCOPE');
+   return (await media.enregistrer({venueId,ownerId:access.userId,kind:'product',dataUrl:'data:image/webp;base64,'+r.image.toString('base64')})).url;
+ }const {rows:[r]}=await pool.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state='published'`,[entryId]);if(!r)throw badRequest('Cette image n’est plus disponible.');return '/api/qr-gallery/image/'+r.blob_id;}
 
   async function preparerProduit(access, venueId, donnees) {
     const nom = String(donnees.name || '').trim().replace(/\s+/g, ' ');
@@ -433,7 +437,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       if (!rowCount) throw badRequest('La catégorie indiquée n’appartient pas à cet établissement.', 'CATEGORY_FOREIGN');
     } else categorieId = null;
     let imageUrl = null;
-    if(donnees.galleryEntryId) imageUrl=await officialImage(donnees.galleryEntryId);
+    if(donnees.galleryEntryId) imageUrl=await officialImage(donnees.galleryEntryId,venueId,access);
     else if (donnees.image) {
       const image = await media.enregistrer({ venueId, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       imageUrl = image.url;
@@ -565,7 +569,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       throw badRequest('La quantité corrigée doit être un entier entre 0 et 1 000 000.', 'STOCK_CORRECTION');
     }
     if(donnees.imageFraming!==undefined){const {x,y,fit}=imageFraming(donnees.imageFraming);ajouter('image_focus_x',x);ajouter('image_focus_y',y);ajouter('image_fit',fit);}
-    if(donnees.galleryEntryId) ajouter('image_url',await officialImage(donnees.galleryEntryId));
+    if(donnees.galleryEntryId) ajouter('image_url',await officialImage(donnees.galleryEntryId,venue.id,access));
     else if (donnees.image) {
       const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       ajouter('image_url', image.url);

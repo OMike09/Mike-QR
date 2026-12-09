@@ -664,7 +664,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre apparence…');
     const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
     const style = `
-      <div class="entete-page"><div><div class="fil">Mike Digital</div><h1>Paramètres</h1>
+      <div class="entete-page"><div><div class="fil">Klean Services</div><h1>Paramètres</h1>
         <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
       ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
       ${etat.compte?.peut?.commandes ? '<section class="carte"><h2>Notifications des Nouvelles Commandes</h2><label class="interrupteur"><input type="checkbox" data-son-commandes> <span>Alerte sonore</span></label> <button type="button" class="bouton secondaire" data-tester-son-commandes>Tester le son</button><p role="status" data-etat-son-commandes></p><div data-order-push-panel></div></section>' : ''}

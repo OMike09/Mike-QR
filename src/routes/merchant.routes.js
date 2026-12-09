@@ -29,10 +29,12 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
   });
 
   // ------------------------------------------------------------------ inscription publique
-  app.get('/api/public/registration/options', async () => ({
-    data: { types: registration.TYPES_ETABLISSEMENT, villes: registration.VILLES,
-      maxImageBytes: MAX_BYTES, passwordMinLength: 6 },
-  }));
+  app.get('/api/public/registration/options',async context=>{
+    context.res.setHeader('Cache-Control','no-store');
+    const pays=require('../modules/countries/service'),requis=pays.modeRecette();
+    return {data:{types:registration.TYPES_ETABLISSEMENT,villes:registration.VILLES,maxImageBytes:MAX_BYTES,passwordMinLength:6,
+     countryRequired:requis,countries:requis?await pays.paysActifs(app.pool):[]}};
+  });
 
   app.post('/api/public/registration', async (context) => {
     const resultat = await registration.inscrire({

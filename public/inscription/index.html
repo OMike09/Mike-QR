@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Inscription d’un établissement — Mike Digital</title>
+  <title>Inscription d’un établissement — Klean Services</title>
   <link rel="icon" href="/icons/qria-192.png?v=77" sizes="192x192">
   <link rel="stylesheet" href="/espace/espace.css">
 <link rel="stylesheet" href="/palette.css">
@@ -18,7 +18,7 @@
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
         <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>
-      Mike Digital · Espace marchand
+      Klean Services · Espace marchand
     </div>
 
     <!-- Formulaire d'inscription -->
@@ -42,7 +42,8 @@
             <select id="venueType" name="venueType">
               <option value="maquis">Maquis</option><option value="bar">Bar</option><option value="restaurant">Restaurant</option>
             </select></div>
-          <div class="champ"><label for="city">Ville</label>
+          <div class="champ"><div id="bloc-pays-inscription" style="display:none"><label for="countryCode">Pays *</label><select id="countryCode" name="countryCode"><option value="">Choisir le pays</option></select><small data-erreur="countryCode" hidden></small></div>
+          <label for="city">Ville</label>
             <input id="city" name="city" type="text" required maxlength="60" value="Abidjan" autocomplete="address-level2">
             <span class="erreur-champ" data-erreur="city" hidden></span></div>
         </div>
@@ -140,7 +141,7 @@
     </section>
 
     <p class="petit-texte" style="text-align:center;margin-top:18px">
-      Mike Digital — un espace marchand simple, sans engagement.
+      Klean Services — un espace marchand simple, sans engagement.
     </p>
   </main>
 
@@ -148,7 +149,7 @@
   <script src="/espace/api.js"></script>
   <script src="/espace/ui.js"></script>
   <script src="/inscription/photos.js?v=103"></script>
-  <script src="/inscription/inscription.js?v=103"></script>
+  <script src="/inscription/inscription.js?v=klean4"></script>
   <script src="/inscription/ogevent.js" defer></script>
 </body>
 </html>

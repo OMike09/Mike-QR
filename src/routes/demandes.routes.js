@@ -17,7 +17,7 @@
 
 const { unauthorized, forbidden, badRequest, notFound } = require('../http/http');
 
-const {manager}=require('../modules/admin/merchant-scope');
+const {manager,portefeuille}=require('../modules/admin/merchant-scope');
 
 function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
   const besoin = (context, permission) => {
@@ -35,7 +35,7 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
     const { rows } = await app.pool.query(
       `SELECT count(*)::int AS n FROM users u
         WHERE u.status = 'pending' AND u.deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($1::uuid IS NULL OR u.merchant_manager_id=$1)`,[responsable]);
+          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($1::uuid IS NULL OR ${portefeuille('u','$1')})`,[responsable]);
     return Number(rows[0]?.n || 0);
   }
 
@@ -120,12 +120,16 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
    * aucune table parallèle, donc aucune divergence possible entre les deux.
    */
   app.get('/api/admin/inscriptions', async (context) => {
-    const responsable=manager(besoin(context, 'merchants.view'));
+    const access=besoin(context,'merchants.view'),responsable=manager(access),pays=require('../modules/countries/service');
+    const file=pays.modeRecette()&&access.isPlatformAdmin;
+    const unassigned=file&&context.query.get('unassigned')==='1';
+    const country=file&&context.query.get('country')?(await pays.paysObligatoire(app.pool,context.query.get('country'))).code:null;
+    const filtreFile=(a,b)=>file?`AND (${a}::text IS NULL OR u.country_code=${a}) AND (NOT ${b}::boolean OR (u.merchant_manager_id IS NULL AND u.status='pending'))`:'';
     const statut=context.query.get('statut')||'all';
     const filtre = ['pending', 'correction', 'refused'].includes(statut) ? statut : null;
     const { rows } = await app.pool.query(
       `SELECT u.id AS user_id, u.display_name, u.username, u.email, u.phone,
-              u.status AS compte_statut, u.status_reason AS motif, u.created_at,
+              ${file?'u.country_code,':''} u.status AS compte_statut, u.status_reason AS motif, u.created_at,
               v.name AS venue_name, v.venue_type, v.city, v.status AS etablissement_statut
          FROM users u
          LEFT JOIN LATERAL (
@@ -133,14 +137,15 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
             WHERE owner_id = u.id AND deleted_at IS NULL ORDER BY created_at LIMIT 1) v ON true
         WHERE u.deleted_at IS NULL
           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
-          AND ($1::text IS NULL OR u.status = $1) AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
+          AND ($1::text IS NULL OR u.status = $1) AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
+          ${filtreFile('$3','$4')}
         ORDER BY CASE u.status WHEN 'pending' THEN 0 WHEN 'correction' THEN 1 ELSE 2 END, u.created_at ASC
-        LIMIT 200`, [filtre,responsable]);
+        LIMIT 200`, file?[filtre,responsable,country,unassigned]:[filtre,responsable]);
     const { rows: compteurs } = await app.pool.query(
       `SELECT u.status, count(*)::int AS n FROM users u
         WHERE u.deleted_at IS NULL
           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
-          AND ($1::uuid IS NULL OR u.merchant_manager_id=$1) GROUP BY u.status`,[responsable]);
+          AND ($1::uuid IS NULL OR ${portefeuille('u','$1')}) ${filtreFile('$2','$3')} GROUP BY u.status`,file?[responsable,country,unassigned]:[responsable]);
     const par = Object.fromEntries(compteurs.map((l) => [l.status, l.n]));
     return {
       data: {
@@ -148,7 +153,7 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
           id: l.user_id, user_id: l.user_id, display_name: l.display_name, username: l.username,
           email: l.email, phone: l.phone, venue_name: l.venue_name || '—',
           venue_type: l.venue_type || '—', city: l.city || '—',
-          demande_statut: l.compte_statut, motif: l.motif || '', created_at: l.created_at,
+          ...(file?{countryCode:l.country_code}:{}), demande_statut: l.compte_statut, motif: l.motif || '', created_at: l.created_at,
         })),
         compteurs: {
           pending: par.pending || 0, correction: par.correction || 0,

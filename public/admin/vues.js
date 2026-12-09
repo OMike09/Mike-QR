@@ -37,9 +37,11 @@ window.Vues = (() => {
   }
 
   // ================================================================ TABLEAU DE BORD
-  async function tableauDeBord() {
-    const donnees = await API.get('/api/admin/dashboard?days=7');
+  async function tableauDeBord(periode) {
+    const hash=window.location.hash;
+    const donnees = await API.get('/api/admin/dashboard?'+(periode instanceof URLSearchParams?periode:'days=7'));
     const demandesOg=Admin.etat.isAdmin?await API.get('/api/admin/ogevent/applications').catch(()=>null):null;
+    if(window.location.hash!==hash)return;
     const d = donnees;
     const carte = (libelle, valeur, detail, lien, classe = '') => `
       ${lien ? `<a class="indicateur ${classe}" href="${lien}">` : `<div class="indicateur ${classe}">`}
@@ -60,15 +62,23 @@ window.Vues = (() => {
         ${carte('Gestionnaires', d.managers.total, `${d.managers.active} actif(s)`, peut('managers.view') ? '#/gestionnaires' : null)}
         ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, peut('qr.view_all') ? '#/qr' : null)}
         ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, peut('qr.view_all') ? '#/qr' : null, 'accent')}
-        ${carte('Commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes')}
-        ${carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'alerte')}
-        ${carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees')}
+        ${d.orders?carte('Commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes'):''}
+        ${d.orders?carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'alerte'):''}
+        ${d.orders?.paid!==undefined?carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees'):''}
       </div>
 
       <div class="bloc">
-        <div class="bloc-entete"><h2>7 derniers jours</h2>
+        <div class="bloc-entete"><h2>${d.periodControls?'Tendances sur la période':'7 derniers jours'}</h2>
           <div class="a-droite"><span class="badge-nombre">${d.venues.total} établissement(s)</span></div>
         </div>
+        ${d.periodControls?`<form id="periode-tendances" class="formulaire"><label class="champ">Période des tendances<select name="days"><option value="1">Aujourd’hui</option><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="custom">Personnalisée</option></select></label><div data-dates hidden><label>Du <input type="date" name="from"></label> <label>au <input type="date" name="to"></label></div><button>Appliquer</button><p role="alert"></p></form>`:''}
+        ${d.periodMetrics?`<div class="grille-indicateurs">
+          ${carte('Nouveaux comptes Marchands',d.periodMetrics.merchants,'Créés sur la période')}
+          ${d.periodMetrics.decisions?carte('Créations assistées',d.periodMetrics.decisions.assisted,'Actions administratives')+carte('Validations',d.periodMetrics.decisions.validated,'Décisions enregistrées')+carte('Refus',d.periodMetrics.decisions.refused,'Décisions enregistrées'):''}
+          ${d.periodMetrics.orders?carte('Commandes reçues',d.periodMetrics.orders.total,'Créées sur la période')+carte('Encore en attente',d.periodMetrics.orders.pending,'Parmi les commandes reçues')+carte('Servies ou clôturées',d.periodMetrics.orders.served,'Parmi les commandes reçues'):''}
+          ${d.periodMetrics.orders?.revenue!==undefined?carte('Montant des commandes validées et payées',argent(d.periodMetrics.orders.revenue),'Commandes reçues sur la période'):''}</div>`:''}
+        ${d.periodMetrics?.alerts?.retard?`<p role="status"><strong>${d.periodMetrics.alerts.retard} commande(s)</strong> reçue(s) sur la période restent en attente depuis au moins 24 h.</p>`:''}
+        ${d.periodMetrics?.ranking?`<h3>Établissements par nombre de commandes</h3>${tableau([{titre:'Établissement',cle:'name'},{titre:'Commandes reçues',cle:'commandes'},{titre:'Servies ou clôturées',cle:'servies'}],d.periodMetrics.ranking,{messageVide:'Aucune commande sur cette période.'})}`:''}
         ${graphique(d.series, 'commandes', 'scans')}
         <div class="legende"><span><i style="background:rgba(245,158,11,.55)"></i>Commandes</span>
           <span><i style="background:rgba(96,165,250,.5)"></i>Visiteurs uniques (scans)</span></div>
@@ -85,6 +95,12 @@ window.Vues = (() => {
           { titre: 'Détail', cle: 'summary' },
         ], d.recentActivity, { messageVide: 'Aucune activité enregistrée pour le moment.' })}
       </div>`;
+
+    const f=document.getElementById('periode-tendances');if(f){
+      const p=periode instanceof URLSearchParams?periode:new URLSearchParams('days=7');f.elements.days.value=p.has('from')?'custom':p.get('days');f.elements.from.value=p.get('from')||'';f.elements.to.value=p.get('to')||'';
+      const toggle=()=>{const perso=f.elements.days.value==='custom';f.querySelector('[data-dates]').hidden=!perso;f.elements.from.required=perso;f.elements.to.required=perso;};f.elements.days.onchange=toggle;toggle();
+      f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;try{const q=f.elements.days.value==='custom'?{from:f.elements.from.value,to:f.elements.to.value}:{days:f.elements.days.value};await tableauDeBord(new URLSearchParams(q));}catch(err){f.querySelector('[role=alert]').textContent=err.message;}finally{b.disabled=false;}};
+    }
 
   }
 
@@ -197,7 +213,8 @@ window.Vues = (() => {
    * créé avec un mot de passe provisoire que le marchand devra changer : plus aucun QR.
    * Le gestionnaire doit détenir merchants.validate ; le serveur le vérifie de toute façon.
    */
-  function formulaireNouveauMarchand() {
+  async function formulaireNouveauMarchand() {
+    let pays=[];if(Admin.etat.isAdmin){try{const r=await API.get('/api/public/registration/options');if(r.countryRequired)pays=r.countries;}catch(e){window.alert(e.message);return;}}
     const existante = document.getElementById('modale-nouveau-marchand');
     if (existante) existante.remove();
     const boite = document.createElement('dialog');
@@ -219,6 +236,7 @@ window.Vues = (() => {
           <label class="champ"><span>Nom de l’établissement</span><input name="venueName" maxlength="120" placeholder="Maquis Le Baobab"></label>
           <label class="champ"><span>Ville</span><input name="city" maxlength="60" value="Abidjan"></label>
         </div>
+        ${pays.length?`<label class="champ"><span>Pays *</span><select name="countryCode" required><option value="">Choisir le pays</option>${pays.map(p=>`<option value="${echapper(p.code)}">${echapper(p.name)}</option>`).join('')}</select></label>`:''}
         <label class="champ"><span>Mot de passe initial *</span>
           <input name="password" type="password" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="new-password">
           <small>6 chiffres exactement. Le marchand devra le changer à sa première connexion.</small></label>
@@ -259,8 +277,10 @@ window.Vues = (() => {
   };
 
   async function ficheMarchand(id) {
+    const navigation=window.location.hash;
     const f = await API.get(`/api/admin/merchants/${id}`);
-    const [photos,gestionnaires] = await Promise.all([API.get(`/api/admin/merchants/${id}/photos`),Admin.etat.isAdmin?API.get('/api/admin/managers'):null]);
+    const [photos,gestionnaires,options] = await Promise.all([API.get(`/api/admin/merchants/${id}/photos`),Admin.etat.isAdmin?API.get('/api/admin/managers'):null,peut('merchants.reset_access')?API.get('/api/public/registration/options').catch(()=>null):null]);
+    if(window.location.hash!==navigation)return;
     const actions = [];
     if (peut('merchants.validate') && f.status==='pending') actions.push('<button type="button" class="principal" data-action="active">Valider l’inscription</button>');
     if (peut('merchants.validate') && f.status==='refused') actions.push('<button type="button" class="principal" data-action="pending">Remettre en attente</button>');
@@ -298,7 +318,7 @@ window.Vues = (() => {
            déjà activés restent activés : leur code historique est conservé en base avec sa trace.
            Aucun nouvel accès ne passe plus par un QR. -->
       <div class="bloc" id="bloc-acces-marchand">
-        <div class="bloc-entete"><h2>Accès du marchand</h2></div>
+        <div class="bloc-entete"><h2>Accès du marchand</h2>${options?.countryRequired&&['active','activated','blocked'].includes(f.status)?'<button type="button" id="reset-marchand">Réinitialiser le mot de passe</button>':''}</div>
         <p class="aide">Le marchand accède à son espace avec son identifiant et son mot de passe, une fois
           son inscription validée. Aucun QR code n’est nécessaire ni délivré.</p>
         <dl class="detail-liste">
@@ -373,6 +393,7 @@ window.Vues = (() => {
     // en base, intacte, pour les comptes déjà activés et pour l'historique — rien n'a été supprimé.
     await chargerActivation().catch(() => {});
 
+    document.getElementById('reset-marchand')?.addEventListener('click',e=>reinitialiserGestionnaire(id,e.currentTarget,'merchants'));
     zone().querySelectorAll('button[data-action]').forEach((bouton) => {
       bouton.addEventListener('click', async () => {
         const action = bouton.dataset.action;
@@ -433,7 +454,9 @@ window.Vues = (() => {
           { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-ouvrir="${l.id}">Ouvrir</button>${Admin.etat.isAdmin ? ` <button type="button" class="petit" data-reset-gestionnaire="${l.id}">Réinitialiser le mot de passe</button>` : ''}` },
         ], liste, { messageVide: 'Aucun gestionnaire pour le moment.' })}
       </div>
+      <div class="bloc" id="pays-admin" hidden></div>
       <div class="bloc" id="panneau-gestionnaire" hidden></div>`;
+    if(Admin.etat.isAdmin)void panneauPays();
 
     if(cible && Admin.etat.isAdmin){const g=await API.get(`/api/admin/managers/${encodeURIComponent(cible)}`);formulaireGestionnaire(g,catalogue);}
     document.getElementById('nouveau-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(null, catalogue));
@@ -443,6 +466,22 @@ window.Vues = (() => {
     zone().querySelectorAll('[data-ouvrir]').forEach((bouton) => {
       bouton.addEventListener('click', () => ficheGestionnaire(bouton.dataset.ouvrir, catalogue));
     });
+  }
+
+  async function panneauPays(){
+    const bloc=document.getElementById('pays-admin');if(!bloc)return;
+    try{
+      const options=await API.get('/api/public/registration/options');if(!options.countryRequired||!bloc.isConnected)return;
+      const [pays,gestionnaires]=await Promise.all([API.get('/api/admin/countries'),API.get('/api/admin/countries/managers')]);if(!bloc.isConnected)return;
+      const opt=(v,l,sel=false)=>`<option value="${echapper(v)}"${sel?' selected':''}>${echapper(l)}</option>`;
+      bloc.hidden=false;bloc.innerHTML=`<h2>Pays et affectation</h2><p role="status" id="pays-message"></p>
+       <form class="formulaire" id="pays-compte"><label class="champ">Gestionnaire<select name="managerId" required>${opt('','Choisir')}${gestionnaires.map(g=>opt(g.id,g.name+' — '+(g.countryCode||'pays non renseigné'))).join('')}</select></label>
+       <label class="champ">Pays<select name="countryCode" required>${opt('','Choisir')}${pays.map(p=>opt(p.code,p.name)).join('')}</select></label><button>Enregistrer le pays</button></form>
+       ${pays.map(p=>`<form class="formulaire" data-routage-pays="${echapper(p.code)}"><label class="champ">${echapper(p.name)} (${p.pendingUnassigned} demande(s) non attribuée(s))<select name="managerId">${opt('','File PDG',!p.managerId)}${gestionnaires.filter(g=>g.countryCode===p.code&&(g.status==='active'||g.status==='activated'||g.id===p.managerId)).map(g=>opt(g.id,g.name,g.id===p.managerId)).join('')}</select></label><button>Enregistrer le destinataire</button></form>`).join('')}`;
+      const lier=(f,url,corps)=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;try{await API.put(url(),corps());await panneauPays();bloc.querySelector('#pays-message').textContent='Enregistré.';}catch(err){const t=bloc.querySelector('#pays-message');if(t)t.textContent=err.message;}finally{b.disabled=false;}};
+      const f=bloc.querySelector('#pays-compte');lier(f,()=>`/api/admin/managers/${encodeURIComponent(f.elements.managerId.value)}/country`,()=>({countryCode:f.elements.countryCode.value}));
+      bloc.querySelectorAll('[data-routage-pays]').forEach(r=>lier(r,()=>`/api/admin/countries/${encodeURIComponent(r.dataset.routagePays)}/routing`,()=>({managerId:r.elements.managerId.value||null})));
+    }catch(err){if(bloc.isConnected){bloc.hidden=false;bloc.textContent=err.message;}}
   }
 
   async function ficheGestionnaire(id, catalogue) {
@@ -500,6 +539,7 @@ window.Vues = (() => {
       ], g.history, { messageVide: 'Aucune activité enregistrée.' })}
     `;
 
+    if(Admin.etat.isAdmin&&!moiMeme)void brancherProfilsGestionnaire(panneau.querySelector('#formulaire-permissions'));
     document.getElementById('fermer-panneau').onclick = () => { panneau.hidden = true; };
     document.getElementById('formulaire-permissions')?.addEventListener('submit', async (evenement) => {
       evenement.preventDefault();
@@ -539,12 +579,12 @@ window.Vues = (() => {
     document.getElementById('modifier-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(g, catalogue));
   }
 
-  async function reinitialiserGestionnaire(id, bouton) {
+  async function reinitialiserGestionnaire(id, bouton,type='managers') {
       bouton.disabled=true;
       try {
         const accord=await confirmer({titre:'Réinitialiser le mot de passe ?',texte:'Les anciennes sessions seront fermées. Le code sera valable 30 minutes.',libelle:'Générer le code',danger:true});
         if(!accord)return;
-        const r=await API.post(`/api/admin/managers/${id}/reset-access`,{});
+        const r=await API.post(`/api/admin/${type}/${id}/reset-access`,type==='merchants'?{confirm:true}:{});
         const d=document.createElement('dialog');
         d.innerHTML=`<h2>Code provisoire</h2><p>${echapper(r.nom)} · ${echapper(r.identifiant)}</p><p><input aria-label="Code provisoire" readonly value="${echapper(r.code)}"></p><p>Valable ${r.validiteMinutes} minutes et utilisable une seule fois. Sur la page de connexion habituelle, saisir ce code dans « Mot de passe » puis définir un nouveau mot de passe personnel.</p><p role="status"></p><button type="button">Copier le code</button> <form method="dialog" style="display:inline"><button>Fermer</button></form>`;
         d.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(r.code);d.querySelector('[role=status]').textContent='Code copié.';}catch{d.querySelector('input').select();d.querySelector('[role=status]').textContent='Code sélectionné. Copiez-le manuellement.';}};
@@ -552,7 +592,20 @@ window.Vues = (() => {
       }catch(erreur){alert(erreur.message);}finally{bouton.disabled=false;}
   }
 
-  function formulaireGestionnaire(g, catalogue) {
+  async function brancherProfilsGestionnaire(form){
+    try{
+      const cfg=await API.get('/api/public/registration/options');if(!cfg.countryRequired||!form?.isConnected)return;
+      const profils=await API.get('/api/admin/manager-profiles');if(!form.isConnected)return;
+      const bloc=document.createElement('fieldset');bloc.innerHTML=`<legend>Modèles de permissions</legend><p class="aide">Charger un modèle prépare les cases. Aucun droit ne change avant l’enregistrement individuel. Modifier un modèle ne modifie pas les comptes existants.</p><label class="champ">Modèle<select><option value="">Choisir un modèle</option>${profils.map(p=>`<option value="${echapper(p.code)}">${echapper(p.label)}</option>`).join('')}</select></label><label class="champ">Nom du modèle<input maxlength="80"></label><button type="button" data-charger>Charger le modèle</button> <button type="button" data-sauver>Enregistrer le modèle avec les cases cochées</button><p role="status"></p>`;
+      form.prepend(bloc);const sel=bloc.querySelector('select'),nom=bloc.querySelector('input'),statut=bloc.querySelector('[role=status]');const courant=()=>profils.find(p=>p.code===sel.value);
+      sel.onchange=()=>{nom.value=courant()?.label||'';};
+      bloc.querySelector('[data-charger]').onclick=()=>{const p=courant();if(!p){statut.textContent='Choisissez un modèle.';return;}for(const c of form.querySelectorAll('[name=permission]'))c.checked=p.permissions.includes(c.value);statut.textContent='Cases préparées. Vérifiez les droits avant de les enregistrer.';};
+      bloc.querySelector('[data-sauver]').onclick=async(e)=>{const b=e.currentTarget,p=courant();if(!p){statut.textContent='Choisissez un modèle à modifier.';return;}b.disabled=true;try{Object.assign(p,await API.put('/api/admin/manager-profiles/'+encodeURIComponent(p.code),{label:nom.value,permissions:[...form.querySelectorAll('[name=permission]:checked')].map(x=>x.value)}));sel.selectedOptions[0].textContent=p.label;statut.textContent='Modèle enregistré. Aucun compte modifié.';}catch(err){statut.textContent=err.message;}finally{b.disabled=false;}};
+    }catch(err){if(form?.isConnected){const message=document.createElement('p');message.setAttribute('role','status');message.textContent='Modèles indisponibles : '+err.message;form.prepend(message);}}
+  }
+
+  async function formulaireGestionnaire(g, catalogue) {
+    let pays=[];if(!g){try{const r=await API.get('/api/public/registration/options');if(r.countryRequired)pays=r.countries;}catch(e){window.alert(e.message);return;}}
     const panneau = document.getElementById('panneau-gestionnaire');
     const creation = !g;
     panneau.hidden = false;
@@ -576,6 +629,7 @@ window.Vues = (() => {
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
         ${creation ? champMotDePasse({ id: 'mot-de-passe-gestionnaire', label: 'Mot de passe initial',
           aide: 'Exactement 6 chiffres. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
+        ${pays.length?`<label class="champ"><span>Pays *</span><select name="countryCode" required><option value="">Choisir le pays</option>${pays.map(p=>`<option value="${echapper(p.code)}">${echapper(p.name)}</option>`).join('')}</select></label>`:''}
         ${creation ? `<label class="champ"><span>Statut du compte</span>
           <select name="status"><option value="active">Actif</option><option value="pending">En attente</option><option value="suspended">Suspendu</option></select></label>` : ''}
         <p class="message" id="message-formulaire" role="alert"></p>
@@ -584,6 +638,7 @@ window.Vues = (() => {
         </div>
       </form>`;
     panneau.querySelectorAll('#mdp-gestionnaire-manuel,#mdp-gestionnaire-confirmation').forEach(i=>{i.inputMode='numeric';i.maxLength=6;});
+    if(creation)panneau.querySelector('#mot-de-passe-gestionnaire').name='password';
     brancherOeils(panneau);
     document.getElementById('annuler-formulaire').onclick = () => { panneau.hidden = true; };
 
@@ -604,7 +659,7 @@ window.Vues = (() => {
           await API.post('/api/admin/managers', {
             firstName: valeurs.firstName, lastName: valeurs.lastName, phone: valeurs.phone,
             username: valeurs.username, email: valeurs.email, password: valeurs.password,
-            status: valeurs.status, permissions: [],
+            status: valeurs.status, countryCode:valeurs.countryCode, permissions: [],
           });
           await gestionnaires();
           alert('Gestionnaire créé. Aucune permission n’est accordée : ouvrez sa fiche pour les attribuer.');
@@ -795,7 +850,7 @@ window.Vues = (() => {
         <p class="aide">Les changements restent dans l’aperçu jusqu’à l’enregistrement. Ils s’appliquent ensuite à tous les menus.</p>
         <div class="champs-navigation"></div>
         <div class="nav-palette-apercu" data-navigation-mike aria-label="Aperçu du menu">
-          <strong>Mike Digital · Aperçu</strong>
+          <strong>Klean Services · Aperçu</strong>
           <button type="button" aria-current="page"><span class="nav-icone" aria-hidden="true">▦</span> Tableau de bord</button>
           <button type="button"><span class="nav-icone" aria-hidden="true">✉</span> Messages <span class="nav-exemple-badge">2</span></button>
           <button type="button" class="nav-simule-survol"><span class="nav-icone" aria-hidden="true">↪</span> Survol : Se déconnecter</button>
@@ -1352,8 +1407,9 @@ window.Vues = (() => {
     bandeau.textContent = texte;
   }
 
-  async function demandes() {
-    const donnees = await API.get('/api/admin/inscriptions');
+  async function demandes(filtres=new URLSearchParams()) {
+    if(!(filtres instanceof URLSearchParams))filtres=new URLSearchParams();
+    const [donnees,options]=await Promise.all([API.get('/api/admin/inscriptions?'+filtres),Admin.etat.isAdmin?API.get('/api/public/registration/options'):null]);
     const { demandes: liste, compteurs } = donnees;
     const peutValider = peut('merchants.validate');
     const peutRefuser = peut('merchants.refuse');
@@ -1369,6 +1425,7 @@ window.Vues = (() => {
         </div>
         <p class="aide">Un marchand dépose son dossier depuis la page d’inscription. Aucun QR code n’est
           nécessaire : une fois validé, il accède à son espace avec son identifiant et son mot de passe.</p>
+        ${options?.countryRequired?`<form id="file-pdg" class="formulaire"><label class="champ">Pays<select name="country"><option value="">Tous les pays</option>${options.countries.map(p=>`<option value="${echapper(p.code)}"${filtres.get('country')===p.code?' selected':''}>${echapper(p.name)}</option>`).join('')}</select></label><label><input type="checkbox" name="unassigned" value="1"${filtres.has('unassigned')?' checked':''}> En attente, sans Gestionnaire</label><button type="submit">Filtrer les demandes</button></form>`:''}
         <div class="grille-indicateurs" style="margin:14px 0">
           <div class="indicateur ${compteurs.pending ? 'accent' : ''}">
             <div class="libelle">En attente</div><div class="valeur">${compteurs.pending}</div>
@@ -1392,7 +1449,7 @@ window.Vues = (() => {
             const [libelle, classe] = LIBELLES_DEMANDE[d.demande_statut] || [d.demande_statut, ''];
             const enAttente = d.demande_statut === 'pending';
             return `<tr>
-              <td><strong>${echapper(d.venue_name)}</strong><br><span class="aide">${echapper(d.venue_type)} · ${echapper(d.city)}</span></td>
+              <td><strong>${echapper(d.venue_name)}</strong><br><span class="aide">${echapper(d.venue_type)} · ${echapper(d.city)}${d.countryCode?' · '+echapper(d.countryCode):''}</span></td>
               <td>${echapper(d.display_name)}<br><span class="mono aide">${echapper(d.username || '')}</span></td>
               <td>${echapper(d.phone || '—')}<br><span class="aide">${echapper(d.email || '—')}</span></td>
               <td>${dateHeure(d.created_at)}</td>
@@ -1443,6 +1500,7 @@ window.Vues = (() => {
         }
       });
     });
+    const file=document.getElementById('file-pdg');if(file)file.onsubmit=e=>{e.preventDefault();void demandes(new URLSearchParams(new FormData(file))).catch(err=>titreBandeau(err.message,true));};
   }
 
   return { tableauDeBord, listeIndicateur, marchands, ficheMarchand, demandes, gestionnaires, qr, historique, parametres, monCompte };

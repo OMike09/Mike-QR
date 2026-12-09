@@ -120,7 +120,7 @@ window.Admin = (() => {
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
-    'qr-gallery': { titre: 'QR Gallerie', rendu: () => etat.isAdmin && AdminGallery.view(zone()) },
+    'qr-gallery': { titre: 'QR Gallerie', rendu: () => AdminGallery.view(zone()) },
     'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
     'messages-ogevent': { titre: 'Messages OgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
     'ogevent': { titre: 'OgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
@@ -159,7 +159,9 @@ window.Admin = (() => {
     return '#/mon-compte';
   }
 
+  let renduVersion=0;
   async function rendre() {
+    const version=++renduVersion,hash=window.location.hash;
     let { nom, parametres } = lireRoute();
     if (nom === 'tableau-de-bord') {
       const ailleurs = accueilSelonDroits();
@@ -176,8 +178,9 @@ window.Admin = (() => {
     zone().innerHTML = '<p class="chargement">Chargement…</p>';
     try {
       await route.rendu(parametres);
-      window.NavigationRetour?.rendered();
+      if(version===renduVersion&&hash===window.location.hash)window.NavigationRetour?.rendered();
     } catch (erreur) {
+      if(version!==renduVersion||hash!==window.location.hash)return;
       if (erreur?.code === 'PASSWORD_CHANGE_REQUIRED') {
         // Le serveur vient de refuser la requête : on affiche l'écran de changement, sans insister.
         afficherChangementImpose();

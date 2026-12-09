@@ -7,7 +7,7 @@ window.CONSIGNATION = (() => {
     || `consign-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
 
   function montrerCode(etat, code, transaction, { telephone = '', article = '', quantite = '', reste = false, expiresAt = null } = {}) {
-    const etablissement = etat.etablissement?.name || 'Mike Digital';
+    const etablissement = etat.etablissement?.name || 'Klean Services';
     const texte = [etablissement, reste ? 'Nouveau code pour le solde restant' : 'Reçu de consignation',
       `${quantite} ${article}`.trim(), `Code de retrait : ${code}`, dateHeure(transaction.created_at),
       expiresAt ? `Valable jusqu’au ${dateHeure(expiresAt)}` : '',

@@ -1,4 +1,4 @@
-/* Service worker MikeDigital.
+/* Service worker Klean Services.
    Règles non négociables :
    1. Une requête /api/ ne passe JAMAIS par le cache : une opération sensible (commande, paiement,
       permission) ne peut pas être « réussie » hors ligne. Sans réseau, on répond une erreur claire.
@@ -21,26 +21,26 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v103.2';
+const VERSION = 'md-v104.15';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
-  '/', '/styles.css', '/app.js?v=101', '/navigation-mike.css?v=102', '/navigation-palette.js?v=102', '/admin/navigation-parametres.js?v=102', '/charte.js', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
-  '/icons/qria-192.png?v=77', '/icons/qria-512.png?v=77', '/icons/qria-maskable-512.png?v=77', '/icons/qria-touch-180.png?v=77', '/icons/qria-favicon-32.png?v=77',
+  '/', '/styles.css', '/app.js?v=101', '/navigation-mike.css?v=klean2', '/navigation-palette.js?v=klean2', '/admin/navigation-parametres.js?v=102', '/charte.js', '/logo-officiel.js?v=klean2', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
+  '/icons/qria-192.png?v=klean2', '/icons/qria-512.png?v=klean2', '/icons/qria-maskable-512.png?v=klean2', '/icons/qria-touch-180.png?v=klean2', '/icons/qria-favicon-32.png?v=klean2',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/equipe/', '/espace/', '/espace/espace.css?v=78', '/espace/theme.js', '/espace/api.js', '/espace/ui.js?v=82',
-  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=96', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
-  '/espace/equipe.js?v=67', '/espace/app.js?v=96',
+  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=106', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
+  '/espace/equipe.js?v=67', '/espace/app.js?v=106',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
   '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=78',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=66', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
-  '/espace/consignation.js?v=96', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=96', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=96', '/maintenance-notice.js',
+  '/espace/consignation.js?v=106', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=96', '/context-vocabulary.js?v=79', '/admin/qr-gallery.js?v=klean9', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
-  '/admin/', '/admin/admin.css?v=101', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=103.2',
-  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=101', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=101', '/familles.js', '/palette.css',
+  '/admin/', '/admin/admin.css?v=klean3', '/admin/api.js', '/admin/ui.js', '/admin/vues.js?v=107',
+  '/navigation-retour.js?v=64', '/messages.js?v=67', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=101', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=105', '/familles.js', '/palette.css',
 ];
 
 self.addEventListener('install', (event) => {
@@ -124,7 +124,7 @@ self.addEventListener('push', event => {
     if(!data.count){for(const n of await self.registration.getNotifications({tag}))n.close();return;}
     const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(data.newOrder&&!clients.some(c=>c.visibilityState==='visible'&&/\/(espace|equipe)\//.test(new URL(c.url).pathname))){
-      await self.registration.showNotification((typeof data.venueName==='string'&&data.venueName.trim())?data.venueName.slice(0,100):'Mike Digital',{body:`Nouvelle commande reçue · ${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png?v=77',data:{orderPush:true}});
+      await self.registration.showNotification((typeof data.venueName==='string'&&data.venueName.trim())?data.venueName.slice(0,100):'Klean Services',{body:`Nouvelle commande reçue · ${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png?v=klean2',data:{orderPush:true}});
     }
   })());
 });

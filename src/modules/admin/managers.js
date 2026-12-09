@@ -18,6 +18,8 @@ const PERMISSIONS_GESTIONNAIRE = [
   'settings.branding', 'settings.general',
 ];
 
+const permissionsDisponibles=()=> require('../countries/service').modeRecette()? [...PERMISSIONS_GESTIONNAIRE,'gallery.publish_country','orders.view','payments.view','merchants.reset_access']:PERMISSIONS_GESTIONNAIRE;
+
 function createManagerService({ pool }) {
   /**
    * Liste des gestionnaires. Un appelant qui n'a pas `managers.view` mais qui a
@@ -58,20 +60,22 @@ function createManagerService({ pool }) {
     return { ...rows[0], permissions: granted, sessions, history: activites };
   }
 
-  async function create({ firstName, lastName, email, username, phone, password, status = 'active', permissions = [], actor, requestId = '' }) {
+  async function create({ firstName, lastName, email, username, phone, password, status = 'active', permissions = [], actor, requestId = '', countryRequired=false,countryCode }) {
     const displayName = `${String(firstName || '').trim()} ${String(lastName || '').trim()}`.trim();
     if (displayName.length < 3) throw badRequest('Nom et prénom sont obligatoires.');
     if (!username && !email) throw badRequest('Un identifiant de connexion ou un e-mail est obligatoire.');
     const check = validatePassword(password);
     if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
     if (!['active', 'pending', 'suspended'].includes(status)) throw badRequest('Statut invalide à la création.');
+    permissions=[...new Set(permissions)];
     for (const permission of permissions) {
-      if (!PERMISSIONS_GESTIONNAIRE.includes(permission)) {
+      if (!permissionsDisponibles().includes(permission)) {
         throw badRequest(`Permission non délégable : ${permission}.`, 'PERMISSION_NOT_DELEGABLE');
       }
     }
     const hash = await hashPassword(password);
     return withTransaction(pool, async (client) => {
+      const pays=countryRequired?await require('../countries/service').paysObligatoire(client,countryCode):null;
       let user;
       try {
         user = (await client.query(
@@ -82,6 +86,7 @@ function createManagerService({ pool }) {
         if (error.code === '23505') throw conflict('Cet identifiant ou cet e-mail est déjà utilisé.', 'IDENTIFIER_TAKEN');
         throw error;
       }
+      if(pays){await client.query('UPDATE users SET country_code=$2 WHERE id=$1',[user.id,pays.code]);user.countryCode=pays.code;}
       await client.query(`INSERT INTO user_roles (user_id, role_code, granted_by) VALUES ($1,'platform_manager',$2)`, [user.id, actor.userId]);
       for (const permission of permissions) {
         await client.query(
@@ -94,7 +99,7 @@ function createManagerService({ pool }) {
          VALUES ($1,$2,$3,'manager.created','user',$4,$5,$6,$7)`,
         [actor.userId, actor.displayName, (actor.roles || []).join(''), user.id,
           `Gestionnaire « ${displayName} » créé avec ${permissions.length} permission(s).`,
-          JSON.stringify({ permissions }), requestId]);
+          JSON.stringify({ permissions,...(pays?{countryCode:pays.code}:{}) }), requestId]);
       return user;
     });
   }
@@ -163,14 +168,14 @@ function createManagerService({ pool }) {
     }
     if (!Array.isArray(permissions)) throw badRequest('Liste de permissions attendue.');
     for (const permission of permissions) {
-      if (!PERMISSIONS_GESTIONNAIRE.includes(permission)) {
+      if (!permissionsDisponibles().includes(permission)) {
         throw badRequest(`Permission non délégable : ${permission}.`, 'PERMISSION_NOT_DELEGABLE');
       }
     }
     return withTransaction(pool, async (client) => {
       const cible = await client.query(
         `SELECT u.id, u.display_name FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL
-           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'platform_manager')`, [managerId]);
+           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'platform_manager') FOR UPDATE OF u`, [managerId]);
       if (!cible.rowCount) throw notFound('Gestionnaire introuvable.');
       const avant = (await client.query(
         `SELECT permission_code FROM user_permissions WHERE user_id = $1 AND allowed`, [managerId])).rows.map((r) => r.permission_code);
@@ -197,11 +202,11 @@ function createManagerService({ pool }) {
   async function delegablePermissions() {
     const { rows } = await pool.query(
       `SELECT code, label, category, description FROM permissions
-        WHERE code = ANY($1::text[]) ORDER BY category, code`, [PERMISSIONS_GESTIONNAIRE]);
+        WHERE code = ANY($1::text[]) ORDER BY category, code`, [permissionsDisponibles()]);
     return rows;
   }
 
-  return { list, detail, create, update, changeStatus, setPermissions, delegablePermissions, PERMISSIONS_GESTIONNAIRE };
+  return { list, detail, create, update, changeStatus, setPermissions, delegablePermissions, permissionsDisponibles, PERMISSIONS_GESTIONNAIRE };
 }
 
 module.exports = { createManagerService };

@@ -34,6 +34,8 @@ function chargerFichierEnv() {
 chargerFichierEnv();
 
 const env = process.env;
+// Refuser un déploiement mal configuré avant la connexion ou les migrations.
+require('./modules/countries/mode').preproduction(env);
 const NODE_ENV = env.NODE_ENV || 'development';
 const PRODUCTION = NODE_ENV === 'production';
 

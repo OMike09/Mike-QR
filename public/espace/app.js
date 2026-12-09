@@ -143,7 +143,7 @@ window.APP = (() => {
     carte.innerHTML = `${logo}<div style="min-width:0"><div class="nom">${echapper(etab.name || 'Établissement')}</div>
       <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
     document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
-    document.title = `${etab.name || 'Espace marchand'} — Mike Digital`;
+    document.title = `${etab.name || 'Espace marchand'} — Klean Services`;
     if (etat.compte) {
       document.getElementById('pied-barre').textContent = `${etat.compte.displayName || ''}`;
     }
@@ -255,7 +255,7 @@ window.APP = (() => {
     const texte = textes[statut] || textes.pending;
     const sansEtablissement = ['active', 'activated'].includes(statut) && !etat.etablissement;
     document.getElementById('demarrage').innerHTML = `
-      <div class="marque" style="margin-bottom:20px">${ICONE} Mike Digital · Espace marchand</div>
+      <div class="marque" style="margin-bottom:20px">${ICONE} Klean Services · Espace marchand</div>
       <div class="carte-publique">
         <h1>${echapper(texte.titre)}</h1>
         <div class="message ${texte.classe}">${echapper(texte.texte)}</div>

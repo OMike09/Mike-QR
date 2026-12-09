@@ -85,7 +85,7 @@
         const choix = await action.userChoice;
         if (aide) {
           aide.textContent = choix?.outcome === 'accepted'
-            ? 'Mike Digital a été ajouté à vos applications.'
+            ? 'Klean Services a été ajouté à vos applications.'
             : 'Installation annulée. Vous pourrez réessayer depuis ce bouton ou le menu du navigateur.';
           aide.hidden = false;
         }
