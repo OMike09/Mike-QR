@@ -105,7 +105,7 @@ window.Admin = (() => {
 
   // ---------------------------------------------------------------- navigation
   const ROUTES = {
-    'tableau-de-bord': { titre: 'Tableau de Bord', rendu: () => Vues.tableauDeBord() },
+    'tableau-de-bord': { titre: 'Tableau de Bord', rendu: ([indicateur]) => indicateur ? Vues.listeIndicateur(indicateur) : Vues.tableauDeBord() },
     'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
     'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
     'demandes': { titre: 'Demandes d’Inscription', rendu: () => Vues.demandes() },

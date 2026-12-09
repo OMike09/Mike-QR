@@ -8,6 +8,8 @@
 
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
+const { EN_ATTENTE, VALIDEE_PAYEE, MONTANT } = require('../modules/admin/stats');
+
 function registerAdminRoutes(app, { merchants, managers, settings, activity, stats, qrDirectory, audit, config,
   publicQr = null, stock = null, apparence = null }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
@@ -43,7 +45,11 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     changerMotDePasseDAbord(context);
     const access = need(context, 'stats.view_platform');
     const { metric } = context.params;
-    const limite = Math.min(200, Number(context.query.get('limit') || 50));
+    const limite = Math.max(1, Math.min(200, Math.trunc(Number(context.query.get('limit')) || 50)));
+    const commandes = (filtre = 'TRUE') => `SELECT o.id, o.reference, o.status, o.payment_status,
+      (${VALIDEE_PAYEE}) AS validated_paid, o.total_xof, ${MONTANT} AS dashboard_amount_xof, o.created_at, v.name AS venue_name
+      FROM orders o JOIN venues v ON v.id=o.venue_id LEFT JOIN cash_receipts r ON r.order_id=o.id AND r.venue_id=o.venue_id
+      WHERE ${filtre} ORDER BY o.created_at DESC, o.id DESC LIMIT $1`;
     const requetes = {
       'merchants': `SELECT u.id, u.display_name, u.email, u.username, u.phone, u.status, u.created_at, u.last_login_at
                       FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
@@ -53,7 +59,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
                         AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
                      ORDER BY u.created_at LIMIT $1`,
       'merchants-active': `SELECT u.id, u.display_name, u.email, u.phone, u.last_login_at FROM users u
-                      WHERE u.status = 'active' AND u.deleted_at IS NULL
+                      WHERE u.status IN ('active','activated') AND u.deleted_at IS NULL
                         AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
                      ORDER BY u.display_name LIMIT $1`,
       'merchants-suspended': `SELECT u.id, u.display_name, u.email, u.status_reason, u.updated_at FROM users u
@@ -67,14 +73,9 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       'qr': `SELECT q.id, q.public_code, q.label, q.is_active, q.scan_count, v.name AS venue_name
                FROM qr_codes q JOIN venues v ON v.id = q.venue_id
               WHERE q.deleted_at IS NULL ORDER BY q.created_at DESC LIMIT $1`,
-      'orders': `SELECT o.id, o.reference, o.status, o.payment_status, o.total_xof, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id ORDER BY o.created_at DESC LIMIT $1`,
-      'orders-open': `SELECT o.id, o.reference, o.status, o.total_xof, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id
-                  WHERE o.status NOT IN ('completed','cancelled') ORDER BY o.created_at DESC LIMIT $1`,
-      'orders-paid': `SELECT o.id, o.reference, o.total_xof, o.payment_status, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id
-                  WHERE o.payment_status = 'paid' AND o.status <> 'cancelled' ORDER BY o.created_at DESC LIMIT $1`,
+      'orders': commandes(),
+      'orders-open': commandes(EN_ATTENTE),
+      'orders-paid': commandes(VALIDEE_PAYEE),
     };
     const sql = requetes[metric];
     if (!sql) throw notFound('Indicateur inconnu.');

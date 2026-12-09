@@ -42,26 +42,26 @@ window.Vues = (() => {
     const demandesOg=Admin.etat.isAdmin?await API.get('/api/admin/ogevent/applications').catch(()=>null):null;
     const d = donnees;
     const carte = (libelle, valeur, detail, lien, classe = '') => `
-      <a class="indicateur ${classe}" href="${lien}">
-        <span class="fleche">→</span>
+      ${lien ? `<a class="indicateur ${classe}" href="${lien}">` : `<div class="indicateur ${classe}">`}
+        ${lien ? '<span class="fleche" aria-hidden="true">→</span>' : ''}
         <div class="libelle">${echapper(libelle)}</div>
         <div class="valeur">${valeur}</div>
         <div class="detail">${echapper(detail)}</div>
-      </a>`;
+      ${lien ? '</a>' : '</div>'}`;
 
     zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OgEvent</h2><p><a href="#/ogevent?creation=1">Ouvrir un compte OgEvent</a></p><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
-      <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Chaque indicateur ouvre la liste correspondante.</p>
+      <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Les indicateurs avec une flèche ouvrent la liste correspondante.</p>
 
       <div class="grille-indicateurs">
-        ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, '#/marchands')}
-        ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', '#/marchands?statut=pending', 'alerte')}
-        ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', '#/marchands?statut=active')}
-        ${carte('Marchands suspendus', d.merchants.suspended, 'Accès coupés', '#/marchands?statut=suspended', d.merchants.suspended ? 'danger' : '')}
-        ${carte('Gestionnaires', d.managers.total, `${d.managers.active} actif(s)`, '#/gestionnaires')}
-        ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, '#/qr')}
-        ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, '#/qr', 'accent')}
+        ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, peut('merchants.view') ? '#/marchands' : null)}
+        ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', peut('merchants.view') ? '#/marchands?statut=pending' : null, 'alerte')}
+        ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', peut('merchants.view') ? '#/marchands?statut=active' : null)}
+        ${carte('Marchands suspendus', d.merchants.suspended, 'Accès coupés', peut('merchants.view') ? '#/marchands?statut=suspended' : null, d.merchants.suspended ? 'danger' : '')}
+        ${carte('Gestionnaires', d.managers.total, `${d.managers.active} actif(s)`, peut('managers.view') ? '#/gestionnaires' : null)}
+        ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, peut('qr.view_all') ? '#/qr' : null)}
+        ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, peut('qr.view_all') ? '#/qr' : null, 'accent')}
         ${carte('Commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes')}
-        ${carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} depuis 24 h`, '#/tableau-de-bord/commandes-en-attente', 'alerte')}
+        ${carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'alerte')}
         ${carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees')}
       </div>
 
@@ -76,7 +76,7 @@ window.Vues = (() => {
 
       <div class="bloc">
         <div class="bloc-entete"><h2>Activités récentes</h2>
-          <div class="a-droite"><a class="bouton petit" href="#/historique">Voir tout l'historique</a></div>
+          <div class="a-droite">${peut('audit.view') ? `<a class="bouton petit" href="#/historique">Voir tout l'historique</a>` : ''}</div>
         </div>
         ${tableau([
           { titre: 'Date', cle: 'occurred_at', rendu: (l) => echapper(dateHeure(l.occurred_at)) },
@@ -86,22 +86,6 @@ window.Vues = (() => {
         ], d.recentActivity, { messageVide: 'Aucune activité enregistrée pour le moment.' })}
       </div>`;
 
-    // Les cartes « commandes » ouvrent une liste détaillée réelle.
-    zone().querySelectorAll('a[href^="#/tableau-de-bord/"]').forEach((lien) => {
-      lien.addEventListener('click', (evenement) => {
-        evenement.preventDefault();
-        const metric = lien.getAttribute('href').replace('#/tableau-de-bord/', '');
-        listeIndicateur(metric);
-      });
-    });
-    // Les cartes « marchands » passent le filtre à la rubrique.
-    zone().querySelectorAll('a[href^="#/marchands?"]').forEach((lien) => {
-      lien.addEventListener('click', (evenement) => {
-        evenement.preventDefault();
-        const statut = new URLSearchParams(lien.getAttribute('href').split('?')[1]).get('statut');
-        window.location.hash = `#/marchands?statut=${statut}`;
-      });
-    });
   }
 
   const TITRES_INDICATEURS = {
@@ -110,13 +94,15 @@ window.Vues = (() => {
   };
 
   async function listeIndicateur(metric) {
-    const lignes = await API.get(`/api/admin/dashboard/${metric}?limit=200`);
-    const colonnes = metric.startsWith('orders')
+    const endpoint = ({commandes:'orders','commandes-en-attente':'orders-open','commandes-payees':'orders-paid'})[metric];
+    if (!Object.hasOwn(TITRES_INDICATEURS,metric)) throw new Error('Indicateur inconnu.');
+    const lignes = await API.get(`/api/admin/dashboard/${endpoint}?limit=200`);
+    const colonnes = endpoint.startsWith('orders')
       ? [{ titre: 'Référence', cle: 'reference', rendu: (l) => `<span class="mono">${echapper(l.reference)}</span>` },
         { titre: 'Établissement', cle: 'venue_name' },
         { titre: 'Statut', cle: 'status', rendu: (l) => etat(l.status) },
-        { titre: 'Paiement', cle: 'payment_status', rendu: (l) => etat(l.payment_status) },
-        { titre: 'Montant', cle: 'total_xof', classe: 'nombre', rendu: (l) => argent(l.total_xof) },
+        { titre: 'Paiement', cle: 'payment_status', rendu: (l) => l.payment_status === 'refunded' ? etat('refunded','Remboursée') : l.validated_paid ? etat('paid','Payée') : etat(l.payment_status) },
+        { titre: 'Montant', cle: 'total_xof', classe: 'nombre', rendu: (l) => argent(endpoint === 'orders-paid' ? l.dashboard_amount_xof : l.total_xof) },
         { titre: 'Date', cle: 'created_at', rendu: (l) => dateHeure(l.created_at) }]
       : Object.keys(lignes[0] || {}).slice(0, 6).map((cle) => ({ titre: cle, cle }));
     zone().innerHTML = `<div class="bloc">
@@ -1403,5 +1389,5 @@ window.Vues = (() => {
     });
   }
 
-  return { tableauDeBord, marchands, ficheMarchand, demandes, gestionnaires, qr, historique, parametres, monCompte };
+  return { tableauDeBord, listeIndicateur, marchands, ficheMarchand, demandes, gestionnaires, qr, historique, parametres, monCompte };
 })();

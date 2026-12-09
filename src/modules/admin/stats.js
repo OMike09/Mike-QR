@@ -3,10 +3,14 @@
 // Statistiques de la plateforme. Toutes les valeurs viennent de la base, aucune n'est simulée.
 // Définitions explicites (affichées telles quelles dans l'interface) :
 //   • marchand      : utilisateur portant le rôle « merchant », non supprimé ;
-//   • commande en attente : tout statut sauf « completed » et « cancelled » ;
-//   • commande validée et payée : payment_status = 'paid' et statut <> 'cancelled' ;
+//   • commande en attente : non acceptée (pending) ;
+//   • commande validée et payée : servie/clôturée, ou déjà acceptée et explicitement payée.
 //   • scan            : ouverture de menu par un visiteur distinct (les rechargements ne comptent pas) ;
 //   • scan brut       : toutes les ouvertures enregistrées, y compris répétées.
+
+const EN_ATTENTE = "o.status = 'pending'";
+const VALIDEE_PAYEE = "(o.status IN ('served','completed') OR (o.payment_status = 'paid' AND o.status IN ('confirmed','preparing','ready')))";
+const MONTANT = "CASE WHEN o.payment_status = 'refunded' THEN 0 ELSE COALESCE(r.amount_xof,o.total_xof) END";
 
 function createStatsService({ pool }) {
   async function dashboard() {
@@ -14,7 +18,7 @@ function createStatsService({ pool }) {
       pool.query(`SELECT
           count(*)::int AS total,
           count(*) FILTER (WHERE u.status = 'pending')::int AS pending,
-          count(*) FILTER (WHERE u.status = 'active')::int AS active,
+          count(*) FILTER (WHERE u.status IN ('active','activated'))::int AS active,
           count(*) FILTER (WHERE u.status = 'suspended')::int AS suspended,
           count(*) FILTER (WHERE u.status = 'refused')::int AS refused
         FROM users u
@@ -28,11 +32,11 @@ function createStatsService({ pool }) {
         FROM qr_scans`),
       pool.query(`SELECT
           count(*)::int AS total,
-          count(*) FILTER (WHERE status NOT IN ('completed','cancelled'))::int AS pending,
-          count(*) FILTER (WHERE status NOT IN ('completed','cancelled') AND created_at > now() - interval '24 hours')::int AS pending_24h,
-          count(*) FILTER (WHERE payment_status = 'paid' AND status <> 'cancelled')::int AS paid,
-          COALESCE(sum(total_xof) FILTER (WHERE payment_status = 'paid' AND status <> 'cancelled'), 0)::bigint AS revenue
-        FROM orders`),
+          count(*) FILTER (WHERE ${EN_ATTENTE})::int AS pending,
+          count(*) FILTER (WHERE ${EN_ATTENTE} AND o.created_at > now() - interval '24 hours')::int AS pending_24h,
+          count(*) FILTER (WHERE ${VALIDEE_PAYEE})::int AS paid,
+          COALESCE(sum(${MONTANT}) FILTER (WHERE ${VALIDEE_PAYEE}), 0)::bigint AS revenue
+        FROM orders o LEFT JOIN cash_receipts r ON r.order_id=o.id AND r.venue_id=o.venue_id`),
       pool.query(`SELECT count(*)::int AS total,
           count(*) FILTER (WHERE status = 'pending')::int AS pending
         FROM venues WHERE deleted_at IS NULL`),
@@ -72,4 +76,4 @@ function createStatsService({ pool }) {
   return { dashboard, dailySeries };
 }
 
-module.exports = { createStatsService };
+module.exports = { createStatsService, EN_ATTENTE, VALIDEE_PAYEE, MONTANT };
