@@ -515,8 +515,13 @@ window.Vues = (() => {
       };
     });
 
-    document.getElementById('reinitialiser-acces')?.addEventListener('click', async e => {
-      const bouton=e.currentTarget; bouton.disabled=true;
+    document.getElementById('reinitialiser-acces')?.addEventListener('click', e => reinitialiserGestionnaire(id, e.currentTarget));
+
+    document.getElementById('modifier-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(g, catalogue));
+  }
+
+  async function reinitialiserGestionnaire(id, bouton) {
+      bouton.disabled=true;
       try {
         const accord=await confirmer({titre:'Réinitialiser le mot de passe ?',texte:'Les anciennes sessions seront fermées. Le code sera valable 30 minutes.',libelle:'Générer le code',danger:true});
         if(!accord)return;
@@ -526,9 +531,6 @@ window.Vues = (() => {
         d.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(r.code);d.querySelector('[role=status]').textContent='Code copié.';}catch{d.querySelector('input').select();d.querySelector('[role=status]').textContent='Code sélectionné. Copiez-le manuellement.';}};
         d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
       }catch(erreur){alert(erreur.message);}finally{bouton.disabled=false;}
-    });
-
-    document.getElementById('modifier-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(g, catalogue));
   }
 
   function formulaireGestionnaire(g, catalogue) {
@@ -545,7 +547,14 @@ window.Vues = (() => {
         </div>
         <div class="duo">
           <label class="champ"><span>Téléphone</span><input name="phone" inputmode="tel" maxlength="30" value="${creation ? '' : echapper(g.phone || '')}"></label>
-          <label class="champ"><span>Identifiant de connexion</span><input name="username" autocapitalize="none" spellcheck="false" ${creation ? 'required' : ''} value="${creation ? '' : echapper(g.username || '')}"></label>
+          <div>
+            <label class="champ"><span>Identifiant de connexion</span><input name="username" autocapitalize="none" spellcheck="false" ${creation ? 'required' : ''} value="${creation ? '' : echapper(g.username || '')}"></label>
+            ${!creation && Admin.etat.isAdmin && g.id !== Admin.etat.moi.id && !g.is_platform_admin ? `<section aria-labelledby="titre-acces-gestionnaire">
+        <h3 id="titre-acces-gestionnaire">Mot de passe</h3>
+        <p class="aide">Le mot de passe actuel n’est pas affiché. Vous pouvez générer un code provisoire sans modifier les autres informations du compte.</p>
+        <button type="button" class="secondaire" id="reset-depuis-modifier">Réinitialiser le mot de passe</button>
+      </section>` : ''}
+          </div>
         </div>
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
         ${creation ? champMotDePasse({ id: 'mot-de-passe-gestionnaire', label: 'Mot de passe initial',
@@ -557,6 +566,7 @@ window.Vues = (() => {
           <button type="submit" class="principal">${creation ? 'Créer le gestionnaire' : 'Enregistrer'}</button>
         </div>
       </form>`;
+    panneau.querySelector('#reset-depuis-modifier')?.addEventListener('click', e => reinitialiserGestionnaire(g.id, e.currentTarget));
     brancherOeils(panneau);
     document.getElementById('annuler-formulaire').onclick = () => { panneau.hidden = true; };
 
