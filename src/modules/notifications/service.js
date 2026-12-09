@@ -25,9 +25,14 @@ function createNotificationService({ pool }) {
            FROM venues v
           WHERE v.id = $1
          UNION
+         SELECT u.merchant_manager_id FROM venues v JOIN users u ON u.id=v.owner_id
+          WHERE v.id=$1 AND u.deleted_at IS NULL AND u.merchant_manager_id IS NOT NULL
+         UNION
          SELECT vm.user_id
            FROM venue_members vm
           WHERE vm.venue_id = $1 AND vm.status = 'active'
+            AND (NOT EXISTS(SELECT 1 FROM user_roles g WHERE g.user_id=vm.user_id AND g.role_code='platform_manager')
+                 OR EXISTS(SELECT 1 FROM venues v JOIN users o ON o.id=v.owner_id WHERE v.id=$1 AND o.merchant_manager_id=vm.user_id AND o.deleted_at IS NULL))
        ), destinataires AS (
          SELECT u.id AS user_id
            FROM candidats c

@@ -19,6 +19,8 @@ const { unauthorized, forbidden, badRequest } = require('../http/http');
 const { encoder } = require('../modules/qr/encodeur');
 const { versSvg } = require('../modules/qr/rendu');
 
+const {manager,verifierMarchand}=require('../modules/admin/merchant-scope');
+
 function registerActivationRoutes(app, { activation, config }) {
   const acteur = (context) => ({
     userId: context.auth.access.userId,
@@ -38,12 +40,14 @@ function registerActivationRoutes(app, { activation, config }) {
 
   // ------------------------------------------------------------------ administration
   app.get('/api/admin/merchants/:merchantId/activation', async (context) => {
-    besoin(context);
+    const access=besoin(context);
+    if(manager(access))await verifierMarchand(app.pool,context.params.merchantId,access);
     return { data: await activation.fiche({ merchantId: context.params.merchantId }) };
   });
 
   app.post('/api/admin/merchants/:merchantId/activation', async (context) => {
     const access = besoin(context);
+    if(manager(access))await verifierMarchand(app.pool,context.params.merchantId,access);
     const resultat = await activation.generer({
       merchantId: context.params.merchantId,
       venueId: (context.body || {}).venueId || null,
@@ -54,7 +58,8 @@ function registerActivationRoutes(app, { activation, config }) {
   });
 
   app.post('/api/admin/merchants/:merchantId/activation/revoke', async (context) => {
-    besoin(context);
+    const access=besoin(context);
+    if(manager(access))await verifierMarchand(app.pool,context.params.merchantId,access);
     return { data: await activation.revoquer({
       merchantId: context.params.merchantId,
       codeId: (context.body || {}).codeId || null,
@@ -63,7 +68,8 @@ function registerActivationRoutes(app, { activation, config }) {
   });
 
   app.post('/api/admin/merchants/:merchantId/activation/suspend', async (context) => {
-    besoin(context);
+    const access=besoin(context);
+    if(manager(access))await verifierMarchand(app.pool,context.params.merchantId,access);
     return { data: await activation.suspendre({
       merchantId: context.params.merchantId, motif: (context.body || {}).motif || '',
       actor: acteur(context), ip: context.ip, requestId: context.requestId }) };
@@ -74,7 +80,8 @@ function registerActivationRoutes(app, { activation, config }) {
    * jamais dans l'image. Aucun droit supplémentaire n'est nécessaire au-delà de la vue.
    */
   app.get('/api/admin/merchants/:merchantId/activation/qr.svg', async (context) => {
-    besoin(context);
+    const access=besoin(context);
+    if(manager(access))await verifierMarchand(app.pool,context.params.merchantId,access);
     const { courant } = await activation.fiche({ merchantId: context.params.merchantId });
     if (!courant) throw badRequest('Aucun code d’activation à afficher pour ce marchand.', 'NO_ACTIVE_CODE');
     return { data: { svg: svg(courant.public_code), code: courant.public_code,

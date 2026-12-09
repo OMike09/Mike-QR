@@ -216,11 +216,8 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
         // Le droit est relu EN BASE : une suspension ou un droit retiré coupe le flux au
         // battement suivant, sans attendre que le navigateur se reconnecte.
         const { access: frais } = await auth.authenticate(context.cookies[sessions.COOKIE]) || {};
-        const { rows } = await app.pool.query(
-          `SELECT 1 FROM venue_members vm WHERE vm.venue_id = $2 AND vm.user_id = $1 AND vm.status = 'active'`,
-          [userId, venue.id]);
-        const autorise = Boolean(frais) && frais.userId === userId && frais.can('orders.view')
-          && (frais.isPlatformAdmin || rows.length > 0 || venue.is_owner);
+        const autorise = frais && frais.userId===userId && !frais.mustChangePassword
+          && frais.can('orders.view') && await venues.venueAccess(frais,venue.id);
         if (!autorise) {
           res.write('event: ferme\ndata: {"raison":"permission"}\n\n');
           clearInterval(boucle); res.end(); return;
@@ -264,13 +261,15 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
 
   // -------- quotas de personnel (PDG ou gestionnaire disposant de staff.quotas)
   app.get('/api/admin/venues/:venueId/quotas', async (context) => {
-    besoin(context, 'staff.quotas');
+    const access=besoin(context, 'staff.quotas');
+    await require('../modules/admin/merchant-scope').verifierLieu(app.pool,context.params.venueId,access);
     if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
     return { data: await quotas.etat(context.params.venueId) };
   });
 
   app.put('/api/admin/venues/:venueId/quotas', async (context) => {
-    besoin(context, 'staff.quotas');
+    const access=besoin(context, 'staff.quotas');
+    await require('../modules/admin/merchant-scope').verifierLieu(app.pool,context.params.venueId,access);
     const corps = context.body || {};
     return { data: await quotas.definir(context.params.venueId, {
       maxManagers: corps.maxManagers === undefined ? undefined : corps.maxManagers,
@@ -281,22 +280,27 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
   });
 
   app.get('/api/admin/venues/:venueId/merchant-accounts', async (context) => {
-    besoin(context, 'staff.quotas');
+    const access=besoin(context, 'staff.quotas');
+    await require('../modules/admin/merchant-scope').verifierLieu(app.pool,context.params.venueId,access);
     if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
     await quotas.etat(context.params.venueId);
     return { data: await quotas.listerMarchands(context.params.venueId) };
   });
 
   app.post('/api/admin/venues/:venueId/merchant-accounts', async (context) => {
-    besoin(context, 'staff.quotas');
+    const access=besoin(context, 'staff.quotas');
+    await require('../modules/admin/merchant-scope').verifierLieu(app.pool,context.params.venueId,access);
     if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    if(require('../modules/admin/merchant-scope').manager(access))await require('../modules/admin/merchant-scope').verifierMarchand(app.pool,context.body?.userId,access);
     return { data: await quotas.attacherMarchand(context.params.venueId, context.body?.userId,
       { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName } }), status: 201 };
   });
 
   app.post('/api/admin/venues/:venueId/merchant-accounts/:userId/status', async (context) => {
-    besoin(context, 'staff.quotas');
+    const access=besoin(context, 'staff.quotas');
+    await require('../modules/admin/merchant-scope').verifierLieu(app.pool,context.params.venueId,access);
     if (!quotas) throw forbidden('Quotas indisponibles.', 'QUOTAS_UNAVAILABLE');
+    if(require('../modules/admin/merchant-scope').manager(access))await require('../modules/admin/merchant-scope').verifierMarchand(app.pool,context.params.userId,access);
     return { data: await quotas.statutMarchand(context.params.venueId, context.params.userId, context.body?.status,
       { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName } }) };
   });

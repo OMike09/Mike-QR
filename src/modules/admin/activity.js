@@ -6,15 +6,17 @@
 
 const { badRequest } = require('../../http/http');
 
+const scope=require('./merchant-scope');
+
 function createActivityService({ pool }) {
-  async function list({ actorId = null, action = '', venueId = null, search = '', from = null, to = null, result = '', limit = 100, offset = 0 } = {}) {
+  async function list({ actorId = null, action = '', venueId = null, search = '', from = null, to = null, result = '', limit = 100, offset = 0, responsable=null } = {}) {
     const { rows } = await pool.query(
       `SELECT a.id, a.occurred_at, a.actor_id, a.actor_label, a.actor_role, a.action, a.entity_type,
               a.entity_id, a.summary, a.venue_id, v.name AS venue_name, a.request_id,
               CASE WHEN a.action LIKE '%.refused' OR a.action LIKE '%failed%' OR a.action = 'auth.login_failed'
                    THEN 'refus' ELSE 'succes' END AS resultat
          FROM audit_log a LEFT JOIN venues v ON v.id = a.venue_id
-        WHERE ($1::uuid IS NULL OR a.actor_id = $1)
+        WHERE ${scope.audit('a','$10')} AND ($1::uuid IS NULL OR a.actor_id = $1)
           AND ($2 = '' OR a.action = $2)
           AND ($3::uuid IS NULL OR a.venue_id = $3)
           AND ($4 = '' OR a.summary ILIKE '%' || $4 || '%' OR a.actor_label ILIKE '%' || $4 || '%')
@@ -22,12 +24,12 @@ function createActivityService({ pool }) {
           AND ($6::timestamptz IS NULL OR a.occurred_at <= $6)
           AND ($7 = '' OR ($7 = 'refus') = (a.action LIKE '%.refused' OR a.action LIKE '%failed%' OR a.action = 'auth.login_failed'))
         ORDER BY a.occurred_at DESC LIMIT $8 OFFSET $9`,
-      [actorId, action, venueId, search.trim(), from, to, result, Math.min(500, Number(limit) || 100), Math.max(0, Number(offset) || 0)]);
+      [actorId, action, venueId, search.trim(), from, to, result, Math.min(500, Number(limit) || 100), Math.max(0, Number(offset) || 0),responsable]);
 
     const { rows: actions } = await pool.query(
-      `SELECT action, count(*)::int AS n FROM audit_log GROUP BY action ORDER BY n DESC LIMIT 40`);
+      `SELECT action, count(*)::int AS n FROM audit_log a WHERE ${scope.audit('a','$1')} GROUP BY action ORDER BY n DESC LIMIT 40`,[responsable]);
     const { rows: acteurs } = await pool.query(
-      `SELECT DISTINCT actor_id, actor_label FROM audit_log WHERE actor_id IS NOT NULL ORDER BY actor_label LIMIT 200`);
+      `SELECT DISTINCT actor_id, actor_label FROM audit_log a WHERE actor_id IS NOT NULL AND ${scope.audit('a','$1')} ORDER BY actor_label LIMIT 200`,[responsable]);
     return { data: rows, filters: { actions, actors: acteurs } };
   }
 

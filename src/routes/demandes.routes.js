@@ -17,6 +17,8 @@
 
 const { unauthorized, forbidden, badRequest, notFound } = require('../http/http');
 
+const {manager}=require('../modules/admin/merchant-scope');
+
 function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
   const besoin = (context, permission) => {
     if (!context.auth) throw unauthorized();
@@ -29,11 +31,11 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
     return context.auth.access;
   };
 
-  async function compterEnAttente() {
+  async function compterEnAttente(responsable) {
     const { rows } = await app.pool.query(
       `SELECT count(*)::int AS n FROM users u
         WHERE u.status = 'pending' AND u.deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')`);
+          AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($1::uuid IS NULL OR u.merchant_manager_id=$1)`,[responsable]);
     return Number(rows[0]?.n || 0);
   }
 
@@ -47,7 +49,7 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
     if (!auth || !sessions) throw forbidden('Flux de notifications indisponible.', 'EVENTS_UNAVAILABLE');
 
     const { res } = context;
-    let dernier = await compterEnAttente();
+    let dernier = await compterEnAttente(manager(access));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -56,6 +58,7 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
     res.write(`event: compteur\ndata: ${JSON.stringify({ pending: dernier })}\n\n`);
     res.flushHeaders?.();
 
+    let accessCourant=access;
     let ferme = false;
     let occupe = false;
     let battements = 0;
@@ -84,8 +87,9 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
             fermer();
             return;
           }
+          accessCourant=courant.access;
         }
-        const nombre = await compterEnAttente();
+        const nombre = await compterEnAttente(manager(accessCourant));
         if (nombre !== dernier) {
           dernier = nombre;
           res.write(`event: compteur\ndata: ${JSON.stringify({ pending: nombre })}\n\n`);
@@ -116,8 +120,8 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
    * aucune table parallèle, donc aucune divergence possible entre les deux.
    */
   app.get('/api/admin/inscriptions', async (context) => {
-    besoin(context, 'merchants.view');
-    const { statut = 'all' } = context.query || {};
+    const responsable=manager(besoin(context, 'merchants.view'));
+    const statut=context.query.get('statut')||'all';
     const filtre = ['pending', 'correction', 'refused'].includes(statut) ? statut : null;
     const { rows } = await app.pool.query(
       `SELECT u.id AS user_id, u.display_name, u.username, u.email, u.phone,
@@ -129,14 +133,14 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
             WHERE owner_id = u.id AND deleted_at IS NULL ORDER BY created_at LIMIT 1) v ON true
         WHERE u.deleted_at IS NULL
           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
-          AND ($1::text IS NULL OR u.status = $1)
+          AND ($1::text IS NULL OR u.status = $1) AND ($2::uuid IS NULL OR u.merchant_manager_id=$2)
         ORDER BY CASE u.status WHEN 'pending' THEN 0 WHEN 'correction' THEN 1 ELSE 2 END, u.created_at ASC
-        LIMIT 200`, [filtre]);
+        LIMIT 200`, [filtre,responsable]);
     const { rows: compteurs } = await app.pool.query(
       `SELECT u.status, count(*)::int AS n FROM users u
         WHERE u.deleted_at IS NULL
           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
-        GROUP BY u.status`);
+          AND ($1::uuid IS NULL OR u.merchant_manager_id=$1) GROUP BY u.status`,[responsable]);
     const par = Object.fromEntries(compteurs.map((l) => [l.status, l.n]));
     return {
       data: {
@@ -160,11 +164,11 @@ function registerDemandesRoutes(app, { merchants, audit, auth, sessions }) {
     const { motif = '' } = context.body || {};
     const resultat = await merchants.changeStatus({
       merchantId: context.params.id, status: cible, reason: motif,
-      actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles] },
+      actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
       requestId: context.requestId, ip: context.ip,
     });
     await audit.record({
-      actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles] },
+      actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
       action: `merchant.application_${action}`, entityType: 'user', entityId: context.params.id,
       summary: `Demande d'inscription ${action === 'validated' ? 'validée' : action === 'refused' ? 'refusée' : 'mise en correction'}${motif ? ` : ${motif}` : ''}.`,
       ip: context.ip, requestId: context.requestId,

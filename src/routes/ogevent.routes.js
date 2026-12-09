@@ -6,11 +6,10 @@ const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const TOKEN=/^OG1\.[A-Za-z0-9_-]{32}$/;
 const POSTS=['entry','exit','meal','drink'];
 const hash=token=>crypto.createHash('sha256').update(token).digest();
-const {menuEvents}=require('../modules/client/menu-events');
-function registerOgEvent(app,{pool,config,sessions,auth}){
+function registerOgEvent(app,{pool,config,sessions}){
  const key=crypto.scryptSync(config.tokenSecret,'mikedigital:ogevent:qr:v1',32);
  function seal(token){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv);return Buffer.concat([iv,cipher.update(token,'utf8'),cipher.final(),cipher.getAuthTag()]);}
- function actor(c){const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden('Changez votre mot de passe.');if(!c.res.headersSent)c.res.setHeader('Cache-Control','no-store');return a;}
+ function actor(c){const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden('Changez votre mot de passe.');c.res.setHeader('Cache-Control','no-store');return a;}
  async function scope(db,c,manage=false){const a=actor(c), id=c.params.eventId;if(!UUID.test(id))throw badRequest('Événement invalide.');
   const {rows:[e]}=await db.query(`SELECT e.*,g.posts FROM og_events e LEFT JOIN og_agents g ON g.event_id=e.id AND g.user_id=$2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>now()) JOIN users u ON u.id=e.owner_id AND u.deleted_at IS NULL AND u.status IN ('active','activated') WHERE e.id=$1 AND (e.owner_id=$2 OR g.user_id=$2 OR $3)`,[id,a.userId,a.isPlatformAdmin]);
   if(!e)throw notFound('Événement inaccessible.');const owner=e.owner_id===a.userId;if(manage&&!owner)throw forbidden('Action réservée à l’organisateur.');return {e,a,owner,posts:owner?POSTS:e.posts||[]};}
@@ -131,18 +130,6 @@ function registerOgEvent(app,{pool,config,sessions,auth}){
   let code;if(u.status==='pending'){await db.query(`UPDATE users SET status='active' WHERE id=$1`,[id]);code=await issueInitial(db,id);}
   await db.query(`INSERT INTO audit_log(actor_id,action,entity_type,entity_id,summary) VALUES($1,'ogevent.organization_approved','user',$2,'Structure événementielle approuvée.')`,[a.userId,id]);return {data:{ok:true,code}};
  }));
- const diffuser=menuEvents(pool);
- const identite=async c=>{const a=(await auth.authenticate(c.cookies[sessions.COOKIE]))?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden();return a;};
- app.get('/api/ogevent/assignments/live',async c=>{
-   const a=await identite(c);
-   if(!a.roles.some(r=>r==='ogevent'||r==='ogevent_agent'))throw forbidden();
-   await diffuser('ogagent:'+a.userId,c.res,async()=>{if((await identite(c)).userId!==a.userId)throw unauthorized();});
-   return {streamed:true};
- });
- app.get('/api/ogevent/events/:eventId/live',async c=>{
-   const autoriser=async()=>{const s=await scope(pool,{...c,auth:{access:await identite(c)}});if(!s.owner&&!s.a.isPlatformAdmin)throw forbidden();return s.e.id;};
-   const id=await autoriser();await diffuser('ogevent:'+id,c.res,autoriser);return {streamed:true};
- });
  app.get('/api/ogevent/events',async c=>{const a=actor(c);return {data:(await pool.query(`SELECT e.id,e.name,e.kind,e.starts_at,e.ends_at,e.location,(e.owner_id=$1) AS owner FROM og_events e JOIN users u ON u.id=e.owner_id AND u.deleted_at IS NULL AND u.status IN ('active','activated') WHERE $2 OR e.owner_id=$1 OR EXISTS(SELECT 1 FROM og_agents g WHERE g.event_id=e.id AND g.user_id=$1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>now())) ORDER BY e.starts_at DESC`,[a.userId,a.isPlatformAdmin])).rows};});
  app.post('/api/ogevent/events',async c=>{const a=actor(c);if(!a.roles.includes('ogevent'))throw forbidden('Rôle OgEvent requis.');const ready=await pool.query(`SELECT 1 FROM og_organizations WHERE owner_id=$1 AND status='approved' UNION ALL SELECT 1 FROM og_events WHERE owner_id=$1 LIMIT 1`,[a.userId]);if(!ready.rowCount)throw forbidden('Créez votre structure OgEvent et attendez sa validation.','OGEVENT_ORGANIZATION_REQUIRED');const {name,kind,startsAt,endsAt,location,guests,meals,drinks,mode}=c.body||{};if(typeof name!=='string'||name.trim().length<2||name.length>160||typeof location!=='string'||!location.trim()||location.length>240||!['match','soiree','concert','mariage','conference','ceremonie','reception','autre'].includes(kind)||!['single','reentry','no_reentry'].includes(mode)||![guests,meals,drinks].every(n=>Number.isInteger(n)&&n>=0&&n<=1000000)||!Number.isFinite(Date.parse(startsAt))||!(Date.parse(endsAt)>Date.parse(startsAt)))throw badRequest('Vérifiez le nom, le lieu, les horaires et les quantités.');return withTransaction(pool,async db=>{const {rows:[e]}=await db.query(`INSERT INTO og_events(owner_id,name,kind,starts_at,ends_at,location,planned_guests,planned_meals,planned_drinks,access_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,[a.userId,name.trim(),kind,startsAt,endsAt,location.trim(),guests,meals,drinks,mode]);await audit(db,{e,a},null,'event.created','ok');return {status:201,data:e};});});
  app.post('/api/ogevent/events/:eventId/services',async c=>withTransaction(pool,async db=>{const s=await scope(db,c,true),{label,kind}=c.body||{};if(typeof label!=='string'||!label.trim()||label.length>100||!['meal','drink'].includes(kind))throw badRequest('Prestation invalide.');const {rows:[v]}=await db.query(`INSERT INTO og_services(event_id,label,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING *`,[s.e.id,label.trim(),kind]);if(!v)throw badRequest('Ce nom de prestation existe déjà.');await audit(db,s,null,'service.created','ok',{serviceId:v.id});return {status:201,data:v};}));

@@ -57,6 +57,7 @@ function createRegistrationService({ pool, media }) {
 
     // Le slug doit être unique : on ajoute un suffixe numérique tant qu'il est pris.
     const base = slugifier(nomEtablissement) || 'etablissement';
+    const photos=await require('./registration-photos').optimiser(donnees.photos);
     const hash = await hashPassword(motDePasse);
 
     return withTransaction(pool, async (client) => {
@@ -95,6 +96,8 @@ function createRegistrationService({ pool, media }) {
          VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id, name, slug, status`,
         [utilisateur.id, nomEtablissement, slug, type, ville.slice(0, 60), adresse.slice(0, 300), telephone]);
       const etablissement = creees[0];
+
+      for(const photo of photos)await client.query(`INSERT INTO registration_venue_photos(venue_id,slot,width,height,webp,checksum) VALUES($1,$2,$3,$4,$5,$6)`,[etablissement.id,photo.slot,photo.width,photo.height,photo.data,photo.checksum]);
 
       // Logo facultatif : enregistré dans la même transaction (aucune image orpheline).
       if (donnees.logo) {

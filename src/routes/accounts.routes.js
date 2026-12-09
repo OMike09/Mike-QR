@@ -8,6 +8,7 @@
 // est faite dans le service, pas seulement ici.
 // ============================================================================================
 
+const {manager,verifierMarchand}=require('../modules/admin/merchant-scope');
 const { forbidden } = require('../http/http');
 
 function registerAccountsRoutes(app, { accounts }) {
@@ -29,11 +30,11 @@ function registerAccountsRoutes(app, { accounts }) {
 
   // ------------------------------------------------------------------ lecture
   app.get('/api/admin/accounts', async (context) => {
-    need(context, 'accounts.view');
+    const access=need(context, 'accounts.view');
     const q = context.query;
     return {
       data: {
-        comptes: await accounts.lister({
+        comptes: await accounts.lister({responsable:manager(access),
           recherche: q.get('recherche') || q.get('search') || '',
           role: q.get('role') || '',
           statut: q.get('statut') || q.get('status') || '',
@@ -45,13 +46,18 @@ function registerAccountsRoutes(app, { accounts }) {
     };
   });
 
+  const verifierPortee=async(context,permission)=>{
+    const access=need(context,permission);
+    if(manager(access))await verifierMarchand(app.pool,context.params.id,access);
+  };
+
   app.get('/api/admin/accounts/:id', async (context) => {
-    need(context, 'accounts.view');
+    await verifierPortee(context, 'accounts.view');
     return { data: await accounts.detail(context.params.id) };
   });
 
   app.get('/api/admin/accounts/:id/historique', async (context) => {
-    need(context, 'accounts.view');
+    await verifierPortee(context, 'accounts.view');
     return { data: await accounts.historique(context.params.id, { limite: context.query.get('limit') || 100 }) };
   });
 
@@ -62,7 +68,7 @@ function registerAccountsRoutes(app, { accounts }) {
   });
 
   app.patch('/api/admin/accounts/:id', async (context) => {
-    need(context, 'accounts.edit');
+    await verifierPortee(context, 'accounts.edit');
     return {
       data: await accounts.modifier({
         compteId: context.params.id,
@@ -75,13 +81,13 @@ function registerAccountsRoutes(app, { accounts }) {
   });
 
   app.post('/api/admin/accounts/:id/code-acces', async context => {
-    need(context,'accounts.reset_password');
+    await verifierPortee(context,'accounts.reset_password');
     context.res?.setHeader?.('Cache-Control','no-store');
     return {data:await accounts.emettreCodeAcces({compteId:context.params.id,actor:acteur(context),motif:context.body?.motif})};
   });
 
   app.post('/api/admin/accounts/:id/reinitialiser', async (context) => {
-    need(context, 'accounts.reset_password');
+    await verifierPortee(context, 'accounts.reset_password');
     // Le mot de passe provisoire n'est jamais mis en cache par un intermédiaire.
     context.res?.setHeader?.('Cache-Control', 'no-store');
     return {
@@ -96,13 +102,13 @@ function registerAccountsRoutes(app, { accounts }) {
   });
 
   app.post('/api/admin/accounts/:id/sessions/revoquer', async (context) => {
-    need(context, 'accounts.edit');
+    await verifierPortee(context, 'accounts.edit');
     return { data: await accounts.revoquerSessions({ compteId: context.params.id, actor: acteur(context),
       motif: context.body?.motif || '' }) };
   });
 
   app.post('/api/admin/accounts/:id/statut', async (context) => {
-    need(context, 'accounts.suspend');
+    await verifierPortee(context, 'accounts.suspend');
     return {
       data: await accounts.changerStatut({
         compteId: context.params.id,

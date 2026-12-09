@@ -2,8 +2,7 @@
 const { unauthorized, forbidden, badRequest, notFound, conflict } = require('../http/http');
 const { withTransaction } = require('../db/pool');
 const { hashPassword, validatePassword } = require('../modules/security/passwords');
-const {menuEvents}=require('../modules/client/menu-events');
-function registerSupplierAccounts(app,pool,venues,{auth,sessions}){
+function registerSupplierAccounts(app,pool,venues){
  const text=(x,n)=>String(x??'').trim().slice(0,n);
  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  const access=c=>{if(!c.auth)throw unauthorized();return c.auth.access;};
@@ -83,11 +82,6 @@ function registerSupplierAccounts(app,pool,venues,{auth,sessions}){
      if(!r)throw notFound('Fiche fournisseur liée introuvable.');
      await audit(db,a,supplierId,enabled?'supplier.reserve_shared':'supplier.reserve_hidden');return r;
    })};
- });
- const diffuser=menuEvents(pool);
- app.get('/api/supplier/events',async c=>{
-  const verifier=async()=>{const a=(await auth.authenticate(c.cookies[sessions.COOKIE]))?.access;if(!a)throw unauthorized();if(a.mustChangePassword||!a.roles.includes('supplier'))throw forbidden();return a.userId;};
-  const id=await verifier();await diffuser('fournisseur:'+id,c.res,async()=>{if(await verifier()!==id)throw unauthorized();});return {streamed:true};
  });
  app.get('/api/supplier/dashboard',async c=>{
    const a=access(c);if(!a.roles.includes('supplier'))throw forbidden('Compte fournisseur requis.');

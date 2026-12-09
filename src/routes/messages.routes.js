@@ -2,15 +2,17 @@
 const { unauthorized, badRequest, notFound, conflict } = require('../http/http');
 const { smallImage } = require('../modules/media/small-image');
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-// Aucune autorisation implicite « gestionnaire global » : il faut un rattachement actif.
-const eligible = (user, venue) => `EXISTS(SELECT 1 FROM users mu WHERE mu.id=${user} AND mu.deleted_at IS NULL AND mu.status IN ('active','activated') AND (mu.is_platform_admin OR ${venue}.owner_id=mu.id OR EXISTS(SELECT 1 FROM venue_merchant_accounts ma WHERE ma.venue_id=${venue}.id AND ma.user_id=mu.id AND ma.status='active') OR EXISTS(SELECT 1 FROM venue_members vm WHERE vm.venue_id=${venue}.id AND vm.user_id=mu.id AND vm.status='active' AND vm.role_code IN ('venue_manager','platform_manager'))))`;
+// Un gestionnaire de plateforme est borné au propriétaire qui lui est attribué,
+// même si un ancien rattachement comme membre subsiste ailleurs.
+const scope = (user,v) => `(NOT EXISTS(SELECT 1 FROM user_roles g WHERE g.user_id=${user} AND g.role_code='platform_manager') OR EXISTS(SELECT 1 FROM users g WHERE g.id=${user} AND g.is_platform_admin) OR EXISTS(SELECT 1 FROM users o WHERE o.id=${v}.owner_id AND o.merchant_manager_id=${user} AND o.deleted_at IS NULL))`;
+const eligible = (user, venue) => `EXISTS(SELECT 1 FROM users mu WHERE mu.id=${user} AND mu.deleted_at IS NULL AND mu.status IN ('active','activated') AND ${scope(user,venue)} AND (mu.is_platform_admin OR ${venue}.owner_id=mu.id OR EXISTS(SELECT 1 FROM users o JOIN user_roles g ON g.user_id=mu.id AND g.role_code='platform_manager' WHERE o.id=${venue}.owner_id AND o.merchant_manager_id=mu.id AND o.deleted_at IS NULL) OR EXISTS(SELECT 1 FROM venue_merchant_accounts ma WHERE ma.venue_id=${venue}.id AND ma.user_id=mu.id AND ma.status='active') OR EXISTS(SELECT 1 FROM venue_members vm WHERE vm.venue_id=${venue}.id AND vm.user_id=mu.id AND vm.status='active' AND vm.role_code IN ('venue_manager','platform_manager'))))`;
 const supplierRole = user => `EXISTS(SELECT 1 FROM user_roles mr WHERE mr.user_id=${user} AND mr.role_code='supplier')`;
 const supplierLinked = (user,v) => `EXISTS(SELECT 1 FROM supplier_account_links ml JOIN venue_suppliers ms ON ms.id=ml.supplier_id JOIN users su ON su.id=ml.user_id WHERE ml.user_id=${user} AND ms.venue_id=${v}.id AND ms.status='active' AND su.deleted_at IS NULL AND su.status='active')`;
 const merchant = (user,v) => `(${eligible(user,v)} AND (${v}.owner_id=${user} OR EXISTS(SELECT 1 FROM venue_merchant_accounts mm WHERE mm.user_id=${user} AND mm.venue_id=${v}.id AND mm.status='active'))) `;
 const staff = (user,v) => `EXISTS(SELECT 1 FROM venue_members st JOIN users su ON su.id=st.user_id WHERE st.venue_id=${v}.id AND st.user_id=${user} AND st.status='active' AND st.role_code IN ('waiter','waitress') AND su.deleted_at IS NULL AND su.status IN ('active','activated'))`;
 const pdg = user => `EXISTS(SELECT 1 FROM users u WHERE u.id=${user} AND u.is_platform_admin AND u.deleted_at IS NULL AND u.status IN ('active','activated'))`;
 const supplierPartner = (user,v) => `(${merchant(user,v)} OR ${pdg(user)})`;
-const pair = (a,b,v) => `((NOT ${supplierRole(a)} AND NOT ${supplierRole(b)} AND ((${eligible(a,v)} AND (${eligible(b,v)} OR ${staff(b,v)})) OR (${staff(a,v)} AND ${eligible(b,v)}))) OR (${supplierRole(a)} AND NOT ${supplierRole(b)} AND ${supplierLinked(a,v)} AND ${supplierPartner(b,v)}) OR (${supplierRole(b)} AND NOT ${supplierRole(a)} AND ${supplierLinked(b,v)} AND ${supplierPartner(a,v)}))`;
+const pair = (a,b,v) => `(${scope(a,v)} AND ${scope(b,v)} AND ((NOT ${supplierRole(a)} AND NOT ${supplierRole(b)} AND ((${eligible(a,v)} AND (${eligible(b,v)} OR ${staff(b,v)})) OR (${staff(a,v)} AND ${eligible(b,v)}))) OR (${supplierRole(a)} AND NOT ${supplierRole(b)} AND ${supplierLinked(a,v)} AND ${supplierPartner(b,v)}) OR (${supplierRole(b)} AND NOT ${supplierRole(a)} AND ${supplierLinked(b,v)} AND ${supplierPartner(a,v)})))`;
 
 function registerMessages(app,pool,{auth,sessions,maintenance}){
  const actor=c=>{if(!c.auth)throw unauthorized();c.res.setHeader('Cache-Control','no-store');return c.auth.access.userId;};
@@ -18,7 +20,7 @@ function registerMessages(app,pool,{auth,sessions,maintenance}){
  app.get('/api/messages/contacts',async c=>{
    const id=actor(c); const venue=c.query.get('venue');
    if(venue && !uuid.test(venue)) throw badRequest('Établissement invalide.');
-   const {rows}=await pool.query(`SELECT v.id,v.name FROM venues v WHERE v.deleted_at IS NULL AND ((${supplierRole('$1')} AND ${supplierLinked('$1','v')}) OR (NOT ${supplierRole('$1')} AND (${eligible('$1','v')} OR ${staff('$1','v')}))) ORDER BY v.name LIMIT 200`,[id]);
+   const {rows}=await pool.query(`SELECT v.id,v.name FROM venues v WHERE v.deleted_at IS NULL AND ${scope('$1','v')} AND ((${supplierRole('$1')} AND ${supplierLinked('$1','v')}) OR (NOT ${supplierRole('$1')} AND (${eligible('$1','v')} OR ${staff('$1','v')}))) ORDER BY v.name LIMIT 200`,[id]);
    if(!venue)return {data:{venues:rows,contacts:[]}};
    if(!rows.some(v=>v.id===venue))throw notFound('Établissement introuvable.');
    const contacts=await pool.query(`SELECT u.id,u.display_name FROM venues v JOIN users u ON u.id<>$1 WHERE v.id=$2 AND v.deleted_at IS NULL AND ${pair('$1','u.id','v')} ORDER BY u.display_name LIMIT 200`,[id,venue]);

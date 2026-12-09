@@ -22,6 +22,8 @@
 
 const crypto = require('crypto');
 const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
+const {manager,verifierMarchand}=require('./merchant-scope');
+const verrouillerPortee=(db,id,acteur)=>manager(acteur)?verifierMarchand(db,id,acteur,true):undefined;
 const { withTransaction } = require('../../db/pool');
 const { hashPassword, validatePassword } = require('../security/passwords');
 
@@ -47,7 +49,7 @@ function motDePasseProvisoire() {
 function createAccountsService({ pool, audit }) {
   // ------------------------------------------------------------------ lecture
   /** Tous les comptes, quel que soit leur rôle. Aucun hash, aucun jeton. */
-  async function lister({ recherche = '', role = '', statut = '', limite = 200, decalage = 0 } = {}) {
+  async function lister({ recherche = '', role = '', statut = '', limite = 200, decalage = 0,responsable=null } = {}) {
     const { rows } = await pool.query(
       `SELECT u.id, u.display_name, u.username, u.email, u.phone, u.status, u.status_reason,
               u.created_at, u.last_login_at, u.must_change_password, u.is_platform_admin,
@@ -64,13 +66,14 @@ function createAccountsService({ pool, audit }) {
                          WHERE m.user_id = u.id AND m.removed_at IS NULL), '{}') AS etablissement_ids
          FROM users u
         WHERE u.deleted_at IS NULL
+          AND ($6::uuid IS NULL OR (u.merchant_manager_id=$6 AND EXISTS(SELECT 1 FROM user_roles mr WHERE mr.user_id=u.id AND mr.role_code='merchant')))
           AND ($1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.username ILIKE '%' || $1 || '%'
                OR COALESCE(u.email, '') ILIKE '%' || $1 || '%' OR COALESCE(u.phone, '') LIKE '%' || $1 || '%')
           AND ($2 = '' OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = $2))
           AND ($3 = '' OR u.status = $3)
         ORDER BY u.is_platform_admin DESC, u.created_at DESC
         LIMIT $4 OFFSET $5`,
-      [String(recherche).trim(), role, statut, Math.min(500, Number(limite) || 200), Math.max(0, Number(decalage) || 0)]);
+      [String(recherche).trim(), role, statut, Math.min(500, Number(limite) || 200), Math.max(0, Number(decalage) || 0),responsable]);
     // Le compte principal est signalé comme protégé : l'interface n'a pas à deviner la règle.
     return rows.map((ligne) => ({
       ...ligne,
@@ -172,6 +175,7 @@ function createAccountsService({ pool, audit }) {
     if (!maj.length) throw badRequest('Aucune modification fournie.', 'NOTHING_TO_CHANGE');
 
     return withTransaction(pool, async (client) => {
+      await verrouillerPortee(client,compteId,actor);
       valeurs.push(compteId, actor?.userId || null);
       const { rows } = await client.query(
         `UPDATE users SET ${maj.join(', ')}, last_admin_change_at = now(),
@@ -216,6 +220,7 @@ function createAccountsService({ pool, audit }) {
     const hash = await hashPassword(provisoire);
 
     await withTransaction(pool, async (client) => {
+      await verrouillerPortee(client,compteId,actor);
       await client.query(
         `UPDATE users SET password_hash = $2, password_algo = 'bcrypt', must_change_password = true,
                 failed_login_count = 0, locked_until = NULL, last_admin_change_at = now(),
@@ -252,6 +257,7 @@ function createAccountsService({ pool, audit }) {
     if (cible.status === statut) return cible;
 
     await withTransaction(pool, async (client) => {
+      await verrouillerPortee(client,compteId,actor);
       const {rows:[current]}=await client.query('SELECT status,status_reason FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[compteId]);
       if(!current)throw notFound('Compte introuvable.');
       if(current.status==='blocked'&&current.status_reason==='login_failures')throw conflict('Réinitialisez les accès avec un code temporaire pour débloquer ce compte.', 'RESET_REQUIRED');
@@ -277,14 +283,17 @@ function createAccountsService({ pool, audit }) {
    */
   async function revoquerSessions({ compteId, actor, motif = '' }) {
     const cible = await detail(compteId);
-    const { rowCount } = await pool.query(
+    return withTransaction(pool,async db=>{
+    await verrouillerPortee(db,compteId,actor);
+    const { rowCount } = await db.query(
       `UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [compteId]);
-    await pool.query(
+    await db.query(
       `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
        VALUES ($1,$2,$3,'account.sessions_revoked','user',$4,$5,'')`,
       [actor?.userId || null, actor?.displayName || '', (actor?.roles || []).join(','), compteId,
         `${rowCount} session(s) de ${cible.display_name} fermée(s)${motif ? ` : ${String(motif).slice(0, 120)}` : ''}.`]);
     return { compteId, sessionsFermees: rowCount };
+    });
   }
 
   // ------------------------------------------------------------------ historique
@@ -295,6 +304,7 @@ function createAccountsService({ pool, audit }) {
     const hash = crypto.createHash('sha256').update(token).digest('hex');
     const inaccessible = await hashPassword(crypto.randomBytes(32).toString('hex'));
     await withTransaction(pool, async db => {
+      await verrouillerPortee(db,compteId,actor);
       const {rows:[user]} = await db.query('SELECT id,is_platform_admin,status FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[compteId]);
       if (!user) throw notFound('Compte introuvable.');
       if (user.is_platform_admin) throw forbidden('Le compte PDG est protégé.');

@@ -31,7 +31,7 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
   // ------------------------------------------------------------------ inscription publique
   app.get('/api/public/registration/options', async () => ({
     data: { types: registration.TYPES_ETABLISSEMENT, villes: registration.VILLES,
-      maxImageBytes: MAX_BYTES, passwordMinLength: 12 },
+      maxImageBytes: MAX_BYTES, passwordMinLength: 6 },
   }));
 
   app.post('/api/public/registration', async (context) => {

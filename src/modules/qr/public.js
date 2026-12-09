@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const { conflict, forbidden, notFound } = require('../../http/http');
+const {verifierLieu}=require('../admin/merchant-scope');
 const { withTransaction } = require('../../db/pool');
 
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';   // sans caractères ambigus
@@ -123,16 +124,17 @@ function createPublicQrService({ pool, config, audit }) {
 
   /** Révocation : le QR cesse immédiatement de fonctionner. Aucune ligne n'est supprimée. */
   async function revoquer({ venueId, qrId = null, motif = '', by = 'merchant', actor, requestId = '' }) {
-    const { rows } = await pool.query(
+    return withTransaction(pool, async client=>{
+      await verifierLieu(client,venueId,actor,true);
+    const { rows } = await client.query(
       `SELECT q.id, q.public_code, q.is_active, v.name
          FROM qr_codes q JOIN venues v ON v.id = q.venue_id
         WHERE q.venue_id = $1 AND q.kind = 'venue' AND q.deleted_at IS NULL
           AND ($2::uuid IS NULL OR q.id = $2)
-        ORDER BY q.is_active DESC, q.created_at DESC LIMIT 1`, [venueId, qrId]);
+        ORDER BY q.is_active DESC, q.created_at DESC LIMIT 1 FOR UPDATE OF q`, [venueId, qrId]);
     if (!rows.length) throw notFound('Aucun QR public à révoquer pour cet établissement.', 'PUBLIC_QR_NOT_FOUND');
     const qr = rows[0];
     if (!qr.is_active) return { id: qr.id, dejaRevoque: true };
-    await withTransaction(pool, async (client) => {
       await client.query('UPDATE qr_codes SET is_active = false, revoked_at = now() WHERE id = $1', [qr.id]);
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
@@ -140,24 +142,24 @@ function createPublicQrService({ pool, config, audit }) {
         [venueId, actor?.userId || null, actor?.displayName || '', (actor?.roles || []).join(','), String(qr.id),
           `QR public de ${qr.name} révoqué (${by === 'admin' ? 'administration' : 'marchand'})`
           + `${motif ? ` : ${String(motif).slice(0, 120)}` : ''}.`, requestId]);
-    });
     return { id: qr.id, revoque: true };
+    });
   }
 
   /** Vue d'administration : tous les QR publics, pour consulter, contrôler ou révoquer. */
-  async function listerPourAdministration({ recherche = '', statut = 'all', limite = 100 } = {}) {
+  async function listerPourAdministration({ recherche = '', statut = 'all', limite = 100,responsable=null } = {}) {
     const { rows } = await pool.query(
       `SELECT q.id, q.public_code, q.is_active, q.created_at, q.revoked_at,
               v.id AS venue_id, v.name AS venue_name, v.slug, v.city, v.status AS venue_status,
               u.display_name AS marchand,
               (SELECT count(*)::int FROM qr_scans s WHERE s.qr_code_id = q.id) AS scans
          FROM qr_codes q JOIN venues v ON v.id = q.venue_id JOIN users u ON u.id = v.owner_id
-        WHERE q.kind = 'venue' AND q.deleted_at IS NULL
+        WHERE q.kind = 'venue' AND q.deleted_at IS NULL AND ($4::uuid IS NULL OR u.merchant_manager_id=$4)
           AND ($1 = '' OR v.name ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%'
                OR q.public_code ILIKE '%' || $1 || '%')
           AND ($2 = 'all' OR ($2 = 'actif' AND q.is_active) OR ($2 = 'revoque' AND NOT q.is_active))
         ORDER BY q.created_at DESC LIMIT $3`,
-      [String(recherche).trim(), statut, Math.min(300, Number(limite) || 100)]);
+      [String(recherche).trim(), statut, Math.min(300, Number(limite) || 100),responsable]);
     return rows.map((ligne) => ({ ...ligne, url: url(ligne.public_code) }));
   }
 

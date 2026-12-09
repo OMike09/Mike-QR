@@ -4,6 +4,7 @@ const {loadUserAccess}=require('../permissions/service');
 const {createVenueService}=require('../venues/service');
 const {createMaintenanceService}=require('../admin/maintenance');
 const {badRequest,unauthorized,forbidden,conflict}=require('../../http/http');
+const {manager,lieux}=require('../admin/merchant-scope');
 const {withTransaction}=require('../../db/pool');
 const exact=new Set(['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com','wns2-par02p.notify.windows.com']);
 function endpointValide(value){
@@ -22,7 +23,7 @@ function registerOrderPush(app,pool,venues,config=configPush()){
  async function scoped(c){const a=actor(c);if(a.mustChangePassword||!a.can('orders.view'))throw forbidden('Accès aux commandes requis.');const v=await venues.getVenueOr404(a,c.params.venueId,'orders.view');return {a,v};}
  app.get('/api/venues/:venueId/order-notifications',async c=>{const {a,v}=await scoped(c);const {rows:[r]}=await pool.query(`SELECT count(*)::int AS count,clock_timestamp() AS cutoff FROM orders o WHERE o.venue_id=$1 AND o.status='pending' AND NOT EXISTS(SELECT 1 FROM order_notification_reads r WHERE r.user_id=$2 AND r.order_id=o.id)`,[v.id,a.userId]);return {data:r};});
  app.post('/api/venues/:venueId/order-notifications/read',async c=>{const {a,v}=await scoped(c);const cutoff=c.body?.cutoff;if(typeof cutoff!=='string'||!Number.isFinite(Date.parse(cutoff)))throw badRequest('Repère de lecture invalide.');await pool.query(`INSERT INTO order_notification_reads(user_id,order_id) SELECT $2,id FROM orders WHERE venue_id=$1 AND status='pending' AND created_at<=least($3::timestamptz,now()) ON CONFLICT DO NOTHING`,[v.id,a.userId,cutoff]);return {data:{ok:true}};});
- app.get('/api/order-push/config',async c=>{actor(c);const active=config ? (await pool.query('SELECT venue_id FROM order_push_subscriptions WHERE session_id=$1 LIMIT 1',[c.auth.session.id])).rows[0] : null;return {data:{publicKey:config?.publicKey||null,venueId:active?.venue_id||null}};});
+ app.get('/api/order-push/config',async c=>{const a=actor(c);const active=config ? (await pool.query(`SELECT p.venue_id FROM order_push_subscriptions p WHERE p.session_id=$1 AND ${lieux('p.venue_id','$2')} LIMIT 1`,[c.auth.session.id,manager(a)])).rows[0] : null;return {data:{publicKey:config?.publicKey||null,venueId:active?.venue_id||null}};});
  app.post('/api/venues/:venueId/order-push',async c=>{
    const a=actor(c);if(!config)throw conflict('Notifications système non configurées.');
    const venue=await venues.getVenueOr404(a,c.params.venueId,'orders.view');if(!a.can('orders.view'))throw forbidden('Accès aux commandes requis.');
