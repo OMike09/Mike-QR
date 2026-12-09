@@ -36,8 +36,6 @@ window.CONSIGNATION = (() => {
   }
 
   async function vue(conteneur, etat) {
-    conteneur.dataset.brouillonConsigne='';
-    conteneur.oninput=e=>{if(e.target.closest('#form-depot-consigne,#form-type-consigne'))conteneur.dataset.brouillonConsigne='oui';};
     const venueId = etat.etablissement?.id;
     const peut = etat.compte?.peut || {};
     const creer = Boolean(peut.creerConsignation);

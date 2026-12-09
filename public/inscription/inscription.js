@@ -65,8 +65,12 @@
     if (el('password2').value !== valeurs.password) { erreur('password2', 'Les deux mots de passe ne correspondent pas.'); valide = false; }
     if (!valide) { message('Vérifiez les champs signalés.', 'erreur'); return; }
 
+    if(window.PhotosInscription?.occupe()){message('Attendez la préparation des photos.', 'erreur');return;}
+    const photos=window.PhotosInscription?.valeurs()||[];
+    if(photos.length)valeurs.photos=photos;
     if (logo.fichier) valeurs.logo = logo.fichier;
     const bouton = el('bouton-inscription');
+    if(bouton.disabled)return;
     bouton.disabled = true; bouton.textContent = 'Envoi en cours…';
     try {
       const resultat = await API.post('/api/public/registration', valeurs);

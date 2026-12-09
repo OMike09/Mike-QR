@@ -116,7 +116,9 @@ window.Vues = (() => {
   // ================================================================ MARCHANDS
   async function marchands(parametres) {
     const requete = new URLSearchParams((parametres && parametres[0]) || '');
+    const gerants=Admin.etat.isAdmin?await API.get('/api/admin/managers'):[];
     const filtres = {
+      managerId:requete.get('managerId')||'',from:requete.get('from')||'',to:requete.get('to')||'',
       search: requete.get('recherche') || '', status: requete.get('statut') || 'all',
       city: requete.get('ville') || '', venueId: requete.get('etablissement') || '',
     };
@@ -151,6 +153,9 @@ window.Vues = (() => {
             <select name="etablissement"><option value="">Tous</option>
               ${donnees.filters.venues.map((v) => `<option value="${v.id}" ${filtres.venueId === v.id ? 'selected' : ''}>${echapper(v.name)}</option>`).join('')}
             </select></label>
+          ${Admin.etat.isAdmin?`<label class="champ"><span>Gestionnaire responsable</span><select name="managerId"><option value="">Tous</option>${(gerants||[]).map(g=>`<option value="${echapper(g.id)}" ${g.id===filtres.managerId?'selected':''}>${echapper(g.display_name)}</option>`).join('')}</select></label>`:''}
+          <label class="champ"><span>Inscrit depuis</span><input type="date" name="from" value="${echapper(filtres.from)}"></label>
+          <label class="champ"><span>Inscrit jusqu’au</span><input type="date" name="to" value="${echapper(filtres.to)}"></label>
           <button type="submit" class="principal">Filtrer</button>
           <button type="button" class="secondaire" id="reinitialiser">Réinitialiser</button>
         </form>
@@ -158,6 +163,7 @@ window.Vues = (() => {
         ${tableau([
           { titre: 'Marchand', cle: 'display_name', rendu: (l) => `<strong>${echapper(l.display_name)}</strong><br>
               <span class="mono" style="color:#94a3b8">${echapper(l.username || l.email || '')}</span>` },
+          ...(Admin.etat.isAdmin ? [{titre:'Responsable',cle:'responsable',rendu:l=>echapper(l.responsable||'Non attribué')},{titre:'Créateur',cle:'createur',rendu:l=>echapper(l.createur||'Non renseigné dans l’historique')}] : []),
           { titre: 'Établissements', cle: 'venue_names', rendu: (l) => liste(l.venue_names).length ? echapper(liste(l.venue_names).join(', ')) : '<span style="color:#94a3b8">aucun</span>' },
           { titre: 'Ville(s)', cle: 'cities', rendu: (l) => echapper(liste(l.cities).join(', ')) },
           { titre: 'Statut', cle: 'status', rendu: (l) => etat(l.status) },
@@ -200,8 +206,7 @@ window.Vues = (() => {
     boite.innerHTML = `
       <form class="modale-corps" id="form-nouveau-marchand">
         <h2>Nouveau marchand</h2>
-        <p class="aide">Le compte est créé immédiatement utilisable. Vous remettez le mot de passe
-          provisoire au marchand : il devra en choisir un nouveau à sa première connexion.</p>
+        <p class="aide">Le compte est créé en attente de validation. Après validation, le marchand pourra se connecter avec son mot de passe provisoire et devra le changer.</p>
         <div class="duo">
           <label class="champ"><span>Nom du responsable *</span><input name="displayName" required minlength="3" maxlength="80" autocomplete="name"></label>
           <label class="champ"><span>Téléphone</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="07 07 00 00 00"></label>
@@ -229,6 +234,7 @@ window.Vues = (() => {
       evenement.preventDefault();
       const formulaire = evenement.currentTarget;
       const bouton = formulaire.querySelector('button[type="submit"]');
+      if(bouton.disabled)return;
       const donnees = Object.fromEntries(new FormData(formulaire).entries());
       bouton.disabled = true;
       bouton.textContent = 'Création…';
@@ -254,13 +260,13 @@ window.Vues = (() => {
 
   async function ficheMarchand(id) {
     const f = await API.get(`/api/admin/merchants/${id}`);
+    const [photos,gestionnaires] = await Promise.all([API.get(`/api/admin/merchants/${id}/photos`),Admin.etat.isAdmin?API.get('/api/admin/managers'):null]);
     const actions = [];
-    if (peut('merchants.validate') && ['pending', 'refused'].includes(f.status)) {
-      actions.push(`<button type="button" class="principal" data-action="active">${f.status === 'refused' ? 'Revalider l’inscription' : 'Valider l’inscription'}</button>`);
-    }
+    if (peut('merchants.validate') && f.status==='pending') actions.push('<button type="button" class="principal" data-action="active">Valider l’inscription</button>');
+    if (peut('merchants.validate') && f.status==='refused') actions.push('<button type="button" class="principal" data-action="pending">Remettre en attente</button>');
     if (peut('merchants.refuse') && f.status !== 'refused') actions.push('<button type="button" class="danger" data-action="refused">Refuser</button>');
     if (peut('merchants.suspend') && f.status === 'active') actions.push('<button type="button" class="danger" data-action="suspended">Suspendre</button>');
-    if (peut('merchants.suspend') && f.status === 'suspended') actions.push('<button type="button" class="principal" data-action="active">Réactiver</button>');
+    if (peut('merchants.suspend') && peut('merchants.validate') && f.status === 'suspended') actions.push('<button type="button" class="principal" data-action="active">Réactiver</button>');
     if (peut('merchants.archive') && f.status !== 'archived') actions.push('<button type="button" class="danger" data-action="archive">Supprimer (archivage)</button>');
 
     const totalQr = f.venues.reduce((somme, v) => somme + v.qr_count, 0);
@@ -279,9 +285,12 @@ window.Vues = (() => {
           <div><dt>E-mail</dt><dd>${echapper(f.email || '—')}</dd></div>
           <div><dt>Téléphone</dt><dd>${echapper(f.phone || '—')}</dd></div>
           <div><dt>Inscription</dt><dd>${dateHeure(f.created_at)}</dd></div>
+          ${Admin.etat.isAdmin?`<div><dt>Créateur</dt><dd>${echapper(f.createur||'Non renseigné dans l’historique')}</dd></div>`:''}
           <div><dt>Dernière connexion</dt><dd>${dateHeure(f.last_login_at)}</dd></div>
           <div><dt>Motif du statut</dt><dd>${echapper(f.status_reason || '—')}</dd></div>
         </dl>
+        ${Admin.etat.isAdmin?`<form id="rattacher-marchand" class="formulaire"><label class="champ"><span>Gestionnaire responsable</span><select name="managerId"><option value="">PDG / non attribué</option>${(gestionnaires||[]).filter(g=>g.status==='active'||g.id===f.merchant_manager_id).map(g=>`<option value="${echapper(g.id)}" ${g.id===f.merchant_manager_id?'selected':''}>${echapper(g.display_name)}</option>`).join('')}</select></label><button type="submit" class="secondaire">Enregistrer le rattachement</button><p class="message" role="status"></p></form>`:''}
+        ${photos.length?`<section><h3>Photos de l’établissement</h3><div class="duo">${photos.map(photo=>`<img loading="lazy" style="width:100%;max-width:360px;height:auto" alt="Photo ${photo.slot} de l’établissement" src="/api/admin/merchants/${encodeURIComponent(id)}/photos/${encodeURIComponent(photo.venue_id)}/${photo.slot}">`).join('')}</div></section>`:''}
         ${actions.length ? `<div class="actions-fiche">${actions.join('')}</div>` : ''}
       </div>
 
@@ -299,10 +308,7 @@ window.Vues = (() => {
             : 'Choisi par le marchand'}</dd></div>
           <div><dt>Identifiant</dt><dd class="mono">${echapper(f.username || '—')}</dd></div>
         </dl>
-        ${['pending', 'refused'].includes(f.status) ? `<div class="actions-fiche">
-          <button type="button" class="principal" data-action="active">Valider l’inscription</button>
-          <button type="button" class="danger" data-action="refused">Refuser</button>
-        </div>` : ''}
+
       </div>
 
       <div class="grille-indicateurs">
@@ -345,6 +351,16 @@ window.Vues = (() => {
         </div>
       </div>`;
 
+    const rattachement=zone().querySelector('#rattacher-marchand');
+    if(rattachement)rattachement.onsubmit=async e=>{
+      e.preventDefault();const bouton=rattachement.querySelector('button');bouton.disabled=true;
+      try{
+        if(!await confirmer({titre:'Changer le responsable ?',texte:'Le périmètre du précédent gestionnaire sera mis à jour.',libelle:'Enregistrer'}))return;
+        await API.put(`/api/admin/merchants/${id}/responsable`,{managerId:rattachement.elements.managerId.value||null});
+        message(rattachement.querySelector('[role=status]'),'Rattachement enregistré.','succes');
+      }catch(e){message(rattachement.querySelector('[role=status]'),e.message);}finally{bouton.disabled=false;}
+    };
+
     // ---------------------------------------------------------------- accès du marchand
     // Le QR d'activation n'est plus proposé : plus d'appel à l'API d'activation, plus de bouton
     // « Générer », plus de modale de code. Le code existant reste en base, pour la trace.
@@ -364,6 +380,7 @@ window.Vues = (() => {
           active: f.status === 'suspended'
             ? { titre: 'Réactiver ce compte ?', texte: 'Le marchand pourra à nouveau se connecter immédiatement.', libelle: 'Réactiver', motif: false, danger: false }
             : { titre: 'Valider cette inscription ?', texte: 'Le compte passera en « actif » et pourra se connecter.', libelle: 'Valider', motif: false, danger: false },
+          pending: { titre: 'Remettre cette inscription en attente ?', texte: 'Le compte restera fermé jusqu’à sa validation.', libelle: 'Remettre en attente', motif: false, danger: false },
           refused: { titre: 'Refuser cette inscription ?', texte: 'Le compte passera en « refusé » et ne pourra plus se connecter. Le motif est conservé.', libelle: 'Refuser', motif: true, danger: true },
           suspended: { titre: 'Suspendre ce compte ?', texte: 'Toutes les sessions ouvertes seront fermées immédiatement. Les commandes et l’historique sont conservés.', libelle: 'Suspendre', motif: true, danger: true },
           archive: { titre: 'Supprimer ce marchand ?', texte: 'Archivage sécurisé : le compte est fermé, mais aucune commande, aucun paiement et aucun historique n’est supprimé. Les données restent consultables.', libelle: 'Supprimer', motif: true, danger: true },
@@ -371,11 +388,12 @@ window.Vues = (() => {
         const accord = await confirmer(configuration);
         if (!accord) return;
         if (action === 'archive') {
-          await executer(bouton, () => API.del(`/api/admin/merchants/${id}`, { reason: accord.motif }), { succes: 'Archivé' });
+          const resultat=await executer(bouton, () => API.del(`/api/admin/merchants/${id}`, { reason: accord.motif }), { succes: 'Archivé' });
+          if(resultat.ok)window.location.hash='#/marchands';
         } else {
-          await executer(bouton, () => API.post(`/api/admin/merchants/${id}/status`, { status: action, reason: accord.motif || '' }));
+          const resultat=await executer(bouton, () => API.post(`/api/admin/merchants/${id}/status`, { status: action, reason: accord.motif || '' }));
+          if(resultat.ok)await ficheMarchand(id);
         }
-        await ficheMarchand(id);
       });
     });
   }

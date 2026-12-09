@@ -70,8 +70,7 @@
             <input id="password" name="password" type="password" required autocomplete="new-password">
             <button type="button" class="voir-mdp" data-voir="password">Afficher</button>
           </div>
-          <span class="aide">12 caractères au minimum, avec au moins trois types de caractères
-            (minuscules, majuscules, chiffres, symboles).</span>
+          <span class="aide">Exactement 6 chiffres.</span>
           <div class="petit-texte" id="force-mdp" aria-live="polite"></div>
           <span class="erreur-champ" data-erreur="password" hidden></span></div>
         <div class="champ"><label for="password2">Confirmer le mot de passe</label>
@@ -83,6 +82,11 @@
 
         <h2 style="margin-top:22px">Votre logo <span class="aide" style="display:inline">(facultatif)</span></h2>
         <div id="zone-logo"></div>
+        <fieldset id="photos-etablissement">
+          <legend>Photos de l’établissement</legend>
+          <p class="discret">Deux photos facultatives au maximum, JPEG, PNG ou WebP, jusqu’à 8 Mo chacune avant optimisation.</p>
+          <div id="emplacements-photos"></div><p id="etat-photos" role="status"></p>
+        </fieldset>
 
         <div class="separation"></div>
         <div class="message info">Votre établissement sera créé <strong>en attente de validation</strong>.
@@ -143,7 +147,8 @@
   <script src="/espace/theme.js"></script>
   <script src="/espace/api.js"></script>
   <script src="/espace/ui.js"></script>
-  <script src="/inscription/inscription.js"></script>
+  <script src="/inscription/photos.js?v=103"></script>
+  <script src="/inscription/inscription.js?v=103"></script>
   <script src="/inscription/ogevent.js" defer></script>
 </body>
 </html>

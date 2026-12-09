@@ -60,30 +60,17 @@ window.VUES = (() => {
         </section>
       </div>`;
     const dashboard=conteneur.querySelector('.indicatifs');
-    let accesJour=donnees.encaisseJour!=null, accesCumul=donnees.encaisse!=null, tourCaisse=0;
-    conteneur.actualiserCaisse=async()=>{
-      const ticket=++tourCaisse;
-      try{
-        const d=await API.get('/api/merchant/dashboard',{silencieux:true});
-        if(ticket!==tourCaisse||!dashboard.isConnected)return;
-        if(accesJour!==(d.encaisseJour!=null)||accesCumul!==(d.encaisse!=null)){
-          if(d.encaisseJour==null){conteneur.querySelector('#totaux-journaliers')?.remove();document.querySelector('dialog[data-detail-caisse]')?.close();}
-          if(d.encaisseJour==null)invalider('encaisse-jour');if(d.encaisse==null)invalider('encaisse');
-          await tableauDeBord(conteneur);return;
-        }
-        for(const [key,value] of [['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){
-          const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(card&&value!=null)card.querySelector('.valeur').textContent=key==='commandes-payees'?value:fcfa(value);
-        }
-        conteneur.actualiserHistoriqueCaisse?.();
-      }catch(e){if(e.status===401||e.status===403){invalider('encaisse-jour');invalider('encaisse');conteneur.querySelector('#totaux-journaliers')?.remove();document.querySelector('dialog[data-detail-caisse]')?.close();}}
-    };
-    const invalider=key=>dashboard.querySelector(`[data-indicateur="${key}"]`)?.remove();
-    const refresh=setInterval(()=>{if(!dashboard.isConnected){clearInterval(refresh);return;}if(!document.hidden)void conteneur.actualiserCaisse();},20000);
-    conteneur.actualiserHistoriqueCaisse=null;
+    const refresh=setInterval(async()=>{
+      if(!dashboard.isConnected){clearInterval(refresh);return;}if(document.hidden)return;
+      try{const d=await API.get('/api/merchant/dashboard',{silencieux:true});if(!dashboard.isConnected)return;
+        for(const [key,value] of [['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(!card)continue;card.hidden=value==null;card.querySelector('.valeur').textContent=value==null?'':key==='commandes-payees'?value:fcfa(value);}
+        const section=conteneur.querySelector('#totaux-journaliers');if(section&&d.encaisseJour==null){section.hidden=true;section.querySelector('[data-daily-list]').replaceChildren();}
+      }catch(_){/* le prochain rafraîchissement réessaie */}
+    },20000);
     const daily=conteneur.querySelector('[data-daily-list]'),more=conteneur.querySelector('[data-daily-more]');
     if(daily&&more){let cursor='',loading=false;const endpoint='/api/merchant/daily-receipts',filter=conteneur.querySelector('[data-daily-filter]');
       const dayLabel=d=>d.split('-').reverse().join('/');
-      const load=async()=>{if(loading)return;loading=true;more.disabled=true;try{const {days}=await API.get(endpoint+'?limit=7&'+new URLSearchParams(new FormData(filter))+(cursor?'&before='+encodeURIComponent(cursor):''));for(const d of days){const row=document.createElement('p');row.textContent=`${dayLabel(d.day)} · ${d.served} commande(s) · ${d.quantity} unité(s) · ${fcfa(d.total)} `;const button=document.createElement('button');button.type='button';button.className='bouton petit secondaire';button.textContent='Voir détails';button.onclick=async()=>{try{const x=await API.get(endpoint+'?day='+encodeURIComponent(d.day));const detail=modale({titre:'Journée du '+dayLabel(x.day),corps:`<ul>${x.items.map(i=>`<li>${echapper(i.product_name)} · ${echapper(i.category||'Sans catégorie')} · ${Number(i.quantity)} × ${fcfa(i.unit_price_xof)} = ${fcfa(i.total)}</li>`).join('')}</ul><p>Remboursements de crédits : ${fcfa(x.credit_payments||0)}</p><p><strong>Total : ${fcfa(x.total)}</strong></p>`});detail.dialogue.dataset.detailCaisse='oui';}catch(e){message(e.message,'erreur');}};row.append(button);daily.append(row);}if(!days.length&&!cursor)daily.textContent='Aucun encaissement enregistré.';cursor=days.at(-1)?.day||cursor;more.hidden=days.length<7;}catch(e){message(e.message,'erreur');}finally{more.disabled=false;loading=false;}};conteneur.actualiserHistoriqueCaisse=()=>{if(loading)return;cursor='';daily.replaceChildren();void load();};more.onclick=load;filter.onsubmit=e=>{e.preventDefault();if(loading)return;cursor='';daily.replaceChildren();void load();};conteneur.querySelector('[data-indicateur="encaisse-jour"]')?.addEventListener('click',e=>{e.preventDefault();daily.closest('section').scrollIntoView({block:'start'});});void load();}
+      const load=async()=>{if(loading)return;loading=true;more.disabled=true;try{const {days}=await API.get(endpoint+'?limit=7&'+new URLSearchParams(new FormData(filter))+(cursor?'&before='+encodeURIComponent(cursor):''));for(const d of days){const row=document.createElement('p');row.textContent=`${dayLabel(d.day)} · ${d.served} commande(s) · ${d.quantity} unité(s) · ${fcfa(d.total)} `;const button=document.createElement('button');button.type='button';button.className='bouton petit secondaire';button.textContent='Voir détails';button.onclick=async()=>{try{const x=await API.get(endpoint+'?day='+encodeURIComponent(d.day));modale({titre:'Journée du '+dayLabel(x.day),corps:`<ul>${x.items.map(i=>`<li>${echapper(i.product_name)} · ${echapper(i.category||'Sans catégorie')} · ${Number(i.quantity)} × ${fcfa(i.unit_price_xof)} = ${fcfa(i.total)}</li>`).join('')}</ul><p>Remboursements de crédits : ${fcfa(x.credit_payments||0)}</p><p><strong>Total : ${fcfa(x.total)}</strong></p>`});}catch(e){message(e.message,'erreur');}};row.append(button);daily.append(row);}if(!days.length&&!cursor)daily.textContent='Aucun encaissement enregistré.';cursor=days.at(-1)?.day||cursor;more.hidden=days.length<7;}catch(e){message(e.message,'erreur');}finally{more.disabled=false;loading=false;}};more.onclick=load;filter.onsubmit=e=>{e.preventDefault();if(loading)return;cursor='';daily.replaceChildren();void load();};conteneur.querySelector('[data-indicateur="encaisse-jour"]')?.addEventListener('click',e=>{e.preventDefault();daily.closest('section').scrollIntoView({block:'start'});});void load();}
     const encaisse = conteneur.querySelector('[data-indicateur="encaisse"]');
     if (encaisse) {
       if (/^#[0-9a-f]{6}$/i.test(donnees.cashColor || '')) encaisse.style.setProperty('--cash-color', donnees.cashColor);
@@ -467,7 +454,7 @@ window.VUES = (() => {
           </div>
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
-          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire petit" data-pick-gallery>Depuis QR Gallerie</button><span role="status" data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
           <div class="grille-deux">
             <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
               <select id="p-mode">
@@ -595,15 +582,9 @@ window.VUES = (() => {
         ],
       });
       brancherApercuStock(dialogue, produit);
-      const selectionGalerie = dialogue.querySelector('[data-picked-gallery]');
-      dialogue.querySelector('[data-pick-gallery]').onclick = () => GalleryPicker.open(item => {
-        image.choisirGalerie(item.imageUrl);
-        dialogue.dataset.galleryId = item.id;
-        selectionGalerie.textContent = 'Image sélectionnée : ' + item.name;
-      }, { parente: dialogue });
+      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{name:dialogue.querySelector('#p-nom').value});
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
-        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo',
-        auChangement: () => { delete dialogue.dataset.galleryId; selectionGalerie.textContent = ''; } });
+        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
     };
 
@@ -626,78 +607,53 @@ window.VUES = (() => {
     }));
 
     conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
-      let ligne = 0;
+      let ligne = 1;
       const ligneHtml = () => `
-        <div class="grille-serie" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px" data-ligne="${++ligne}">
-          <input type="text" placeholder="Nom" aria-label="Nom du produit" style="flex:1 1 140px;min-width:0" data-nom maxlength="100">
-          <input type="number" placeholder="Prix" aria-label="Prix en francs CFA" style="width:100px;max-width:100%" data-prix min="0" step="1" inputmode="numeric">
-          <select data-categorie aria-label="Catégorie" style="max-width:100%"><option value="">Sans catégorie</option>
+        <div class="grille-serie" style="display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;margin-bottom:8px" data-ligne="${ligne}">
+          <input type="text" placeholder="Nom" data-nom maxlength="100">
+          <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
+          <select data-categorie><option value="">Sans catégorie</option>
             ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
           <button type="button" data-series-gallery>QR Gallerie</button><button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
         </div>`;
-      let envoi = false;
-      let catalogueModifie = false;
       const { dialogue } = modale({
-        auFermer: () => { if (catalogueModifie) void rafraichir(); },
         titre: 'Ajouter plusieurs produits d’un coup',
         taille: 'min(760px, calc(100vw - 24px))',
         corps: `<p class="petit-texte">Saisissez jusqu’à 50 produits. Chaque ligne est enregistrée séparément : un refus n’empêche pas les autres.</p>
           <div id="lignes-serie">${ligneHtml()}${ligneHtml()}</div>
           <button class="bouton secondaire petit" type="button" id="ajouter-ligne">+ Ajouter une ligne</button>
-          <div id="bilan-serie" aria-live="polite" style="margin-top:12px"></div>`,
+          <div id="bilan-serie" style="margin-top:12px"></div>`,
         actions: [
-          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
+          { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
           { cle: 'enregistrer', libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
-            if (envoi) return;
-            const rangees = [...d.querySelectorAll('[data-ligne]')];
-            const candidates = rangees.map((rangee, index) => ({ rangee, numero: index + 1, donnees: {
+            const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
               name: rangee.querySelector('[data-nom]').value.trim(),
               price: rangee.querySelector('[data-prix]').value,
-              categoryId: rangee.querySelector('[data-categorie]').value || null,
-              galleryEntryId: rangee.dataset.galleryId || undefined,
-            }}));
-            const lignes = candidates.filter(({ donnees }) => donnees.name && donnees.price !== '');
-            const incompletes = candidates.filter(({ donnees }) => Boolean(donnees.name) !== (donnees.price !== ''));
-            const bilanZone = d.querySelector('#bilan-serie');
-            if (!lignes.length) { bilanZone.textContent = 'Aucune ligne complète à enregistrer.'; return; }
-            const verrou = [...d.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')];
-            envoi = true;
-            verrou.forEach(el => { el.disabled = true; });
-            bilanZone.textContent = 'Enregistrement en cours…';
+              categoryId: rangee.querySelector('[data-categorie]').value || null, galleryEntryId:rangee.dataset.galleryId||undefined,
+            })).filter((l) => l.name && l.price !== '');
+            if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
             try {
-              const bilan = await API.post('/api/merchant/products', { produits: lignes.map(l => l.donnees) });
-              catalogueModifie ||= bilan.crees.length > 0;
-              const refusees = new Set(bilan.refuses.map(r => r.ligne));
-              lignes.forEach(({ rangee }, i) => { if (!refusees.has(i + 1)) rangee.remove(); });
-              if (!d.querySelector('[data-ligne]')) d.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
-              bilanZone.innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
-                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map(r => `Ligne ${lignes[r.ligne - 1]?.numero ?? r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '')
-                + (incompletes.length ? '<div class="message info">Les lignes incomplètes ont été conservées sans être envoyées.</div>' : '');
-              if (!d.open && catalogueModifie) void rafraichir();
+              const bilan = await API.post('/api/merchant/products', { produits: corps });
+              d.querySelector('#bilan-serie').innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
+                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map((r) => `Ligne ${r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '');
+              d.querySelectorAll('[data-ligne] input').forEach((entree) => { entree.value = ''; });
             } catch (erreur) {
-              bilanZone.innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
-            } finally {
-              envoi = false;
-              verrou.forEach(el => { el.disabled = false; });
-              majLimite();
+              d.querySelector('#bilan-serie').innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
             }
           } },
         ],
       });
-      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{parente:dialogue});});
-      const ajouter = dialogue.querySelector('#ajouter-ligne');
-      const majLimite = () => { ajouter.disabled = dialogue.querySelectorAll('[data-ligne]').length >= 50; };
-      dialogue.addEventListener('cancel', e => { if (envoi) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-      ajouter.addEventListener('click', () => {
+      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{name:row.querySelector('[data-nom]').value});});
+      dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
+        ligne += 1;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
-        majLimite();
       });
+      dialogue.addEventListener('click', () => {});
       dialogue.addEventListener('click', (evenement) => {
         const bouton = evenement.target.closest('[data-retirer-ligne]');
         if (bouton) {
           const rangees = dialogue.querySelectorAll('[data-ligne]');
           if (rangees.length > 1) bouton.closest('[data-ligne]').remove();
-          majLimite();
         }
       });
     });

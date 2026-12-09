@@ -5,7 +5,7 @@
  const prefix='/api/ogevent/events';let isOrganizer=false,eventId='',meta,tab='',camera,epoch=0,busy=false,audio;
  const ref=n=>'OG-'+String(n).padStart(3,'0');
  const labels={dashboard:'Tableau de Bord',events:'Mes Événements',cards:'Générer les QR Codes',meal:'Contrôle des Repas',drink:'Contrôle des Boissons',gate:'Entrées et Sorties',agents:'Mes Agents',activity:'Activités des Agents',messages:'Messages',history:'Historique',settings:'Paramètres'};
- let vocabulary=[], fluxVue, timerVue;
+ let vocabulary=[];
  function term(category,task,n){const v=vocabulary.find(x=>x.category===category&&(!x.task||x.task===task));return v?(n===1?v.singular:v.plural):category==='meal'?'repas':n===1?'boisson':'boissons';}
  async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});if(r.status===401){location.replace('/');throw Error('Session expirée');}const result=await r.json();if(!r.ok)throw Error(result.data?.error||result.error||'Action refusée');return result.data;}
  function sound(ok){try{if(!audio)return;const tone=audio.createOscillator(),gain=audio.createGain();gain.gain.value=.05;tone.frequency.value=ok?780:230;tone.connect(gain).connect(audio.destination);tone.start();tone.stop(audio.currentTime+.17);}catch{}}
@@ -16,7 +16,7 @@
  async function select(){stop();eventId=events.value;meta=eventId?await api(url()):null;await render(meta?(meta.owner||meta.participants?'dashboard':meta.posts.includes('meal')?'meal':meta.posts.includes('drink')?'drink':'gate'):'events');}
  function run(fn){return async e=>{e?.preventDefault();try{await fn(e);}catch(error){say(error.message,false);}};}
  function bind(id,fn){$(id).addEventListener('submit',run(fn));}
- async function render(next){stop();fermerVueDirecte();const turn=++epoch;tab=next;say();tabs.replaceChildren();const available=['events'];if(meta?.participants)available.push('dashboard','history');if(isOrganizer)available.push('messages');if(meta?.owner)available.push('cards','agents','activity','settings');if(meta?.posts.includes('meal'))available.push('meal');if(meta?.posts.includes('drink'))available.push('drink');if(meta?.posts.some(x=>x==='entry'||x==='exit'))available.push('gate');for(const k of available){const b=document.createElement('button');b.textContent=labels[k];if(k==='messages'){const badge=document.createElement('strong');badge.dataset.messageCount='';badge.hidden=true;badge.className='og-message-badge';b.append(badge);}b.setAttribute('aria-current',String(k===tab));b.onclick=run(()=>render(k));tabs.append(b);}panel.innerHTML=`<h2>${esc(labels[next])}</h2>`;
+ async function render(next){stop();const turn=++epoch;tab=next;say();tabs.replaceChildren();const available=['events'];if(meta?.participants)available.push('dashboard','history');if(isOrganizer)available.push('messages');if(meta?.owner)available.push('cards','agents','activity','settings');if(meta?.posts.includes('meal'))available.push('meal');if(meta?.posts.includes('drink'))available.push('drink');if(meta?.posts.some(x=>x==='entry'||x==='exit'))available.push('gate');for(const k of available){const b=document.createElement('button');b.textContent=labels[k];if(k==='messages'){const badge=document.createElement('strong');badge.dataset.messageCount='';badge.hidden=true;badge.className='og-message-badge';b.append(badge);}b.setAttribute('aria-current',String(k===tab));b.onclick=run(()=>render(k));tabs.append(b);}panel.innerHTML=`<h2>${esc(labels[next])}</h2>`;
   if(next==='events'){
    const me=await api('/api/auth/me');if(turn!==epoch)return;
    panel.insertAdjacentHTML('beforeend','<p>Choisissez un événement dans la liste ci-dessus.</p>');if(!me.user?.roles?.includes('ogevent')&&!me.roles?.includes('ogevent'))return;
@@ -49,48 +49,11 @@
    panel.insertAdjacentHTML('beforeend','<p>Actualisation automatique toutes les quatre secondes.</p><div id="agent-activity" class="grid"></div>');
    const update=async()=>{const list=await api(url('/agent-activity'));if(turn!==epoch)return;$('agent-activity').innerHTML=list.length?list.map(a=>`<article><h3>${esc(a.display_name)}</h3><p>${esc(a.username)} · ${esc({active:'Session active',inactive:'Inactif',disconnected:'Déconnecté'}[a.state])}</p><p>Postes : ${esc(a.posts.join(', '))}</p><p>${a.scans} scan(s) · ${a.validations} validation(s)</p><p>Dernière activité : ${a.last_activity?esc(new Date(a.last_activity).toLocaleString('fr')):'—'}</p></article>`).join(''):'<p>Aucun agent affecté.</p>';};await update();poll(turn,update);
   }else if(next==='history'){
-   panel.insertAdjacentHTML('beforeend','<button id="export">Exporter CSV</button><ol id="log"></ol><button id="older">Afficher les opérations précédentes</button>');let before='';const connus=new Set();const actualiser=async()=>{const items=await api(url('/history'));if(turn!==epoch)return;const nouveaux=items.filter(x=>!connus.has(x.id));for(const x of nouveaux)connus.add(x.id);$('log').insertAdjacentHTML('afterbegin',nouveaux.map(line).join(''));if(!before&&nouveaux.length){before=nouveaux.at(-1).id;$('older').disabled=nouveaux.length<200;}};const add=async()=>{const items=await api(url('/history'+(before?'?before='+before:'')));if(turn!==epoch)return;const uniques=items.filter(x=>!connus.has(x.id));for(const x of uniques)connus.add(x.id);$('log').insertAdjacentHTML('beforeend',uniques.map(line).join(''));if(items.length)before=items.at(-1).id;$('older').disabled=items.length<200;};$('older').onclick=run(add);await add();poll(turn,actualiser);$('export').onclick=run(async()=>{const rows=[];let cursor='';do{const b=await api(url('/history'+(cursor?'?before='+cursor:'')));rows.push(...b);if(b.length<200)break;cursor=b.at(-1).id;}while(true);const csv=v=>{v=String(v??'');return '"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';};const blob=new Blob(['\ufeffdate;agent;participant;action;résultat\n'+rows.map(r=>[r.at,r.agent,r.reference?ref(r.reference):'',r.action,r.outcome].map(csv).join(';')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ogevent-historique.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+   panel.insertAdjacentHTML('beforeend','<button id="export">Exporter CSV</button><ol id="log"></ol><button id="older">Afficher les opérations précédentes</button>');let before='';const add=async()=>{const items=await api(url('/history'+(before?'?before='+before:'')));if(turn!==epoch)return;$('log').insertAdjacentHTML('beforeend',items.map(line).join(''));if(items.length)before=items.at(-1).id;$('older').disabled=items.length<200;};$('older').onclick=run(add);await add();$('export').onclick=run(async()=>{const rows=[];let cursor='';do{const b=await api(url('/history'+(cursor?'?before='+cursor:'')));rows.push(...b);if(b.length<200)break;cursor=b.at(-1).id;}while(true);const csv=v=>{v=String(v??'');return '"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';};const blob=new Blob(['\ufeffdate;agent;participant;action;résultat\n'+rows.map(r=>[r.at,r.agent,r.reference?ref(r.reference):'',r.action,r.outcome].map(csv).join(';')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ogevent-historique.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
   }else{station(turn);}
  }
  function line(r){return `<li>${esc(new Date(r.at).toLocaleString('fr'))} · ${esc(r.agent)} · ${r.reference?ref(r.reference)+' · ':''}${esc(r.action)} · ${esc(r.outcome)}</li>`;}
- function fermerVueDirecte(){fluxVue?.close();fluxVue=null;clearTimeout(timerVue);}
- function poll(turn,fn){
-  if(turn!==epoch)return;
-  if(typeof EventSource==='function'){
-   fluxVue=new EventSource(url('/live'));
-   fluxVue.addEventListener('menu',()=>{clearTimeout(timerVue);timerVue=setTimeout(()=>{if(turn===epoch&&!document.hidden)void fn().catch(()=>{});},120);});
-  }
-  const secours=async()=>{if(turn!==epoch)return;try{if(!document.hidden)await fn();}catch{}if(turn===epoch)setTimeout(secours,4000);};
-  setTimeout(secours,4000);
- }
-
- let fluxAffectation, affectationEnCours=false, affectationEnAttente=false;
- async function actualiserAffectation(){
-  if(affectationEnCours){affectationEnAttente=true;return;}
-  affectationEnCours=true;
-  const id=eventId, turn=epoch;
-  try{
-   const liste=await api(prefix);if(turn!==epoch)return;
-   if(id&&!liste.some(e=>e.id===id)){
-    stop();eventId='';meta=null;await refreshList();await render('events');say('Votre affectation à cet événement a été retirée.');return;
-   }
-   events.replaceChildren(new Option('Choisir un événement',''),...liste.map(e=>new Option(e.name,e.id)));events.value=id;
-   if(!id||!meta)return;
-   const actualise=await api(url());if(turn!==epoch||id!==eventId)return;
-   const change=JSON.stringify(meta.posts)!==JSON.stringify(actualise.posts);meta=actualise;
-   if(change&&!meta.owner){const cible=meta.posts.includes('meal')?'meal':meta.posts.includes('drink')?'drink':meta.posts.some(p=>p==='entry'||p==='exit')?'gate':'events';await render(cible);say('Vos postes ont été mis à jour.');}
-  }catch(_){}finally{affectationEnCours=false;if(affectationEnAttente){affectationEnAttente=false;void actualiserAffectation();}}
- }
- function surveillerAffectation(){
-  if(document.hidden){fluxAffectation?.close();fluxAffectation=null;return;}
-  if(fluxAffectation||typeof EventSource!=='function')return;
-  fluxAffectation=new EventSource('/api/ogevent/assignments/live');
-  fluxAffectation.addEventListener('menu',actualiserAffectation);
-  fluxAffectation.addEventListener('error',actualiserAffectation);
- }
- document.addEventListener('visibilitychange',surveillerAffectation);
- window.addEventListener('pageshow',surveillerAffectation);
- window.addEventListener('pagehide',()=>{fluxAffectation?.close();fluxAffectation=null;fermerVueDirecte();});
+ function poll(turn,fn){setTimeout(async()=>{if(turn!==epoch)return;try{await fn();}catch{}if(turn===epoch)poll(turn,fn);},4000);}
  function station(turn){
   panel.insertAdjacentHTML('beforeend',`<button id="camera">Ouvrir le Scanner</button><video id="video" playsinline muted hidden></video><form id="scan"><label>Code QR<input name="token" autocomplete="off" required></label><button>Vérifier le QR</button></form><form id="search"><label>Nom ou référence<input name="q" required maxlength="160"></label><button>Rechercher</button></form><div id="matches"></div><div id="participant"></div>`);
   let current;
@@ -113,5 +76,5 @@
    const tick=()=>{if(camera!==stream||turn!==epoch)return;if(v.readyState>=2&&v.videoWidth){const scale=Math.min(1,640/v.videoWidth);canvas.width=Math.round(v.videoWidth*scale);canvas.height=Math.round(v.videoHeight*scale);ctx.drawImage(v,0,0,canvas.width,canvas.height);const qr=window.jsQR?.(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{inversionAttempts:'dontInvert'});if(qr){void lookup(qr.data).catch(err=>say(err.message,false));return;}}setTimeout(tick,140);};tick();
   });
  }
- events.onchange=run(select);$('logout').onclick=e=>{stop();NavigationRetour.logout(e.currentTarget);};window.addEventListener('pagehide',stop);run(async()=>{const me=await api('/api/auth/me');isOrganizer=Boolean(me.user?.roles?.includes('ogevent'));vocabulary=await api('/api/ogevent/context-vocabulary').catch(()=>[]);labels.meal='Contrôle : '+term('meal','service',2);labels.drink='Contrôle : '+term('drink','service',2);await refreshList();await render('events');surveillerAffectation();const badges=async()=>{if(!isOrganizer)return;try{const r=await api('/api/ogevent/messages/inbox');const b=tabs.querySelector('[data-message-count]');if(b){b.textContent=r.unread||'';b.hidden=!r.unread;}}catch{}};void badges();setInterval(badges,4000);})();
+ events.onchange=run(select);$('logout').onclick=e=>{stop();NavigationRetour.logout(e.currentTarget);};window.addEventListener('pagehide',stop);run(async()=>{const me=await api('/api/auth/me');isOrganizer=Boolean(me.user?.roles?.includes('ogevent'));vocabulary=await api('/api/ogevent/context-vocabulary').catch(()=>[]);labels.meal='Contrôle : '+term('meal','service',2);labels.drink='Contrôle : '+term('drink','service',2);await refreshList();await render('events');const badges=async()=>{if(!isOrganizer)return;try{const r=await api('/api/ogevent/messages/inbox');const b=tabs.querySelector('[data-message-count]');if(b){b.textContent=r.unread||'';b.hidden=!r.unread;}}catch{}};void badges();setInterval(badges,4000);})();
 })();
