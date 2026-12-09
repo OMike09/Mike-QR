@@ -1,0 +1,187 @@
+TAP version 13
+# Subtest: 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 1 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+  ---
+  duration_ms: 685.145506
+  ...
+# Subtest: 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 2 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+  ---
+  duration_ms: 0.578863
+  ...
+# Subtest: 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 3 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+  ---
+  duration_ms: 0.564624
+  ...
+# Subtest: 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 4 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+  ---
+  duration_ms: 24.30619
+  ...
+# Subtest: 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 5 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+  ---
+  duration_ms: 18.04565
+  ...
+# Subtest: 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 6 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+  ---
+  duration_ms: 6.007406
+  ...
+# Subtest: 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 7 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+  ---
+  duration_ms: 13.4387
+  ...
+# Subtest: 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 8 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+  ---
+  duration_ms: 11.323979
+  ...
+# Subtest: 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 9 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+  ---
+  duration_ms: 5.803532
+  ...
+# Subtest: 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 10 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+  ---
+  duration_ms: 6.440844
+  ...
+# [http] POST /api/auth/login → 200 (364 ms) cf7acb1ccf200163
+# [http] GET /api/admin/merchants → 200 (12 ms) 42d04d76722d3d1f
+# Subtest: 10.1 — la liste des commerçants ne contient que des commerçants, avec compteurs réels
+ok 11 - 10.1 — la liste des commerçants ne contient que des commerçants, avec compteurs réels
+  ---
+  duration_ms: 2507.194619
+  ...
+# [http] GET /api/admin/merchants → 200 (9 ms) 45049c6c9e875f43
+# [http] GET /api/admin/merchants → 200 (6 ms) 5407b037109e0a4a
+# [http] GET /api/admin/merchants → 200 (7 ms) 96095843ca79cc07
+# [http] GET /api/admin/merchants → 200 (6 ms) 01f53081ab64b1ca
+# [http] GET /api/admin/merchants → 200 (7 ms) bc1b2cbdcf97f544
+# [http] GET /api/admin/merchants → 200 (7 ms) aca417b06a92b8f2
+# Subtest: 10.2 — filtres par statut, par ville et par établissement
+ok 12 - 10.2 — filtres par statut, par ville et par établissement
+  ---
+  duration_ms: 58.680423
+  ...
+# [http] POST /api/admin/merchants/c134f8aa-9c9b-460a-945a-0d54a4f6208c/status → 200 (17 ms) 6fbcf41e9e838203
+# Subtest: 10.3 — validation d’une inscription : statut actif + trace nominative
+ok 13 - 10.3 — validation d’une inscription : statut actif + trace nominative
+  ---
+  duration_ms: 26.255188
+  ...
+# [http] POST /api/auth/login → 200 (349 ms) 313a15a4f1c0c87d
+# [http] GET /api/auth/me → 200 (3 ms) c564daa244d07c94
+# [http] POST /api/admin/merchants/9f5f232b-0cf7-4ed5-acb9-c6f39564a4e2/status → 200 (7 ms) e7be57cb308fc0e1
+# Subtest: 10.4 — refus : motif obligatoire, sessions fermées, compte verrouillé
+ok 14 - 10.4 — refus : motif obligatoire, sessions fermées, compte verrouillé
+  ---
+  duration_ms: 1068.753894
+  ...
+# [http] POST /api/auth/login → 200 (384 ms) c824d80976e5b312
+# [http] POST /api/admin/merchants/3ce2780f-d10d-4f1b-ad40-de37cf0166f8/status → 200 (6 ms) 48165f727124250f
+# [http] POST /api/admin/merchants/3ce2780f-d10d-4f1b-ad40-de37cf0166f8/status → 200 (8 ms) 08bcdc21a9a1e5c6
+# [http] POST /api/auth/login → 200 (354 ms) 1646712366bf52df
+# Subtest: 10.5 — suspension : session coupée immédiatement, puis réactivation
+ok 15 - 10.5 — suspension : session coupée immédiatement, puis réactivation
+  ---
+  duration_ms: 1437.237249
+  ...
+# [http] DELETE /api/admin/merchants/dde9a36b-d597-4258-91e4-29652647e748 → 200 (9 ms) 65957b981407d2de
+# Subtest: 10.6 — supprimer, c’est archiver : aucune commande ni historique effacé
+ok 16 - 10.6 — supprimer, c’est archiver : aucune commande ni historique effacé
+  ---
+  duration_ms: 380.799198
+  ...
+# Subtest: 10.7 — une suppression est refusée s’il reste des commandes ouvertes
+ok 17 - 10.7 — une suppression est refusée s’il reste des commandes ouvertes
+  ---
+  duration_ms: 381.511273
+  ...
+# [http] GET /api/admin/merchants/e5630a7c-61a6-46ba-b147-a47a1708be6b → 200 (7 ms) 6c7ef99d0d9e9648
+# Subtest: 10.8 — la fiche détaillée agrège établissements, personnel, QR et historique
+ok 18 - 10.8 — la fiche détaillée agrège établissements, personnel, QR et historique
+  ---
+  duration_ms: 402.119374
+  ...
+# [http] POST /api/auth/login → 200 (345 ms) 65f621303921300c
+# Subtest: 10.9 — un gestionnaire sans permission ne voit pas les commerçants
+ok 19 - 10.9 — un gestionnaire sans permission ne voit pas les commerçants
+  ---
+  duration_ms: 719.835804
+  ...
+# Subtest: 10.10 — commerçant inexistant : 404 explicite, jamais 500
+ok 20 - 10.10 — commerçant inexistant : 404 explicite, jamais 500
+  ---
+  duration_ms: 16.554776
+  ...
+# [http] POST /api/auth/login → 200 (350 ms) 59744dbf8a4b5645
+# [http] POST /api/auth/login → 200 (344 ms) c30fc4fa8794349b
+# [http] POST /api/auth/login → 200 (376 ms) 7b72357c7b3a165c
+# [http] POST /api/admin/merchants → 201 (359 ms) 99c22486d10873c9
+# [http] POST /api/admin/merchants → 201 (335 ms) 904884e27671c125
+# [http] POST /api/admin/merchants → 201 (338 ms) c143defd9a6fff55
+# [http] GET /api/admin/merchants → 200 (10 ms) 3af993c68c26a909
+# [http] GET /api/admin/merchants → 200 (8 ms) f39aa0b4614b6f3b
+# [http] GET /api/admin/merchants → 200 (7 ms) 683f0a4c53db1ea1
+# [http] GET /api/admin/dashboard → 200 (577 ms) 2ffbc9bf54083773
+# [http] GET /api/admin/dashboard → 200 (524 ms) 110b980afa8afa31
+# [http] GET /api/admin/dashboard → 200 (10 ms) 86db6fa4c745f694
+# [http] GET /api/admin/inscriptions → 200 (7 ms) 3cbad3f537d70a3a
+# [http] GET /api/admin/activity → 200 (7 ms) 70a2a0d06f4ca88f
+# [http] GET /api/admin/merchants → 200 (7 ms) 401ba60979f9b3f2
+# [http] GET /api/admin/merchants → 200 (6 ms) 31b697cf860f24ec
+# [http] GET /api/admin/activity/export.csv → 200 (6 ms) 4dfbb40c680725ff
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/orders → 200 (6 ms) d3057fce6c73bbcd
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/notifications → 200 (5 ms) e8a7e47d63c29ef3
+# [http] GET /api/admin/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/stocks → 200 (6 ms) e49dd29575b61f6c
+# [http] GET /api/admin/accounts/4b8b8b06-0a7f-4594-a182-6b9deb610793 → 200 (5 ms) 9fdd3f927f0883f4
+# [http] GET /api/messages/contacts → 200 (6 ms) 43ee204ada466bcd
+# [http] GET /api/messages/contacts → 200 (6 ms) a09adfe788665537
+# [http] GET /api/admin/qr → 200 (8 ms) 8ab9343e9a24dd37
+# [http] GET /api/admin/qr → 200 (7 ms) fc1bce11552532a8
+# [http] POST /api/messages → 200 (14 ms) 7b7e64075eeaeca4
+# [http] GET /api/messages → 200 (15 ms) ddba0a303a08f68f
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/notifications → 200 (6 ms) 0ad712245ca1f2ed
+# [http] PUT /api/admin/merchants/4b8b8b06-0a7f-4594-a182-6b9deb610793/responsable → 200 (7 ms) 40a97c6eeaecda75
+# [http] GET /api/admin/merchants → 200 (12 ms) 87d9b42a64efe8d0
+# [http] GET /api/admin/merchants → 200 (8 ms) 5695ceab4fae63a9
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/orders → 200 (6 ms) 97b5617df0f688a7
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/notifications → 200 (7 ms) 5f9ea8194c557002
+# [http] GET /api/admin/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/stocks → 200 (9 ms) 716d2e8df1e077f0
+# [http] GET /api/admin/accounts/4b8b8b06-0a7f-4594-a182-6b9deb610793 → 200 (6 ms) 68819ec7375dfb71
+# [http] GET /api/messages/contacts → 200 (7 ms) 0352f08a4b521b5b
+# [http] GET /api/messages/contacts → 200 (7 ms) c8c55c7b04d4d422
+# [http] GET /api/admin/qr → 200 (12 ms) 5c36a9904f1c38cb
+# [http] GET /api/admin/qr → 200 (9 ms) becdd3b72fe53b74
+# [http] GET /api/messages → 200 (13 ms) 67ff9cfa776568f7
+# [http] POST /api/messages → 200 (10 ms) 94da2bb190f358b1
+# [http] GET /api/venues/5fd6a282-71ea-4019-9ad7-571a23d55cad/notifications → 200 (6 ms) a30e5eb896da0d31
+# [http] POST /api/admin/qr-publics/c81a9439-4c25-488c-8fa0-1bc9c16d4f3b/revoquer → 200 (7 ms) 5e88c74065011709
+# [http] POST /api/public/registration → 201 (332 ms) 1c391dba05a2b5c2
+# [http] POST /api/public/registration → 201 (359 ms) 4d2959f95457f68b
+# [http] POST /api/public/registration → 201 (363 ms) ff837be35874a0f7
+# [http] POST /api/public/registration → 201 (714 ms) ffa2e17186a61c03
+# [http] PUT /api/admin/merchants/b9cc77fe-3f67-41fc-981a-12867b67cd36/responsable → 200 (5 ms) 124b71244cf972c1
+# Subtest: Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+ok 21 - Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+  ---
+  duration_ms: 8823.518854
+  ...
+# Subtest: Migration 070 : seules les créations historiques corroborées sont reprises
+ok 22 - Migration 070 : seules les créations historiques corroborées sont reprises
+  ---
+  duration_ms: 2668.816772
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19916.599737

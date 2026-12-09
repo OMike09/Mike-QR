@@ -1,0 +1,7 @@
+# MD103.2 — Code de création des marchands et actions de fiche
+
+Archive complète de préproduction, qui remplace le précédent colis de code MD103. Si vous avez déjà appliqué **ce précédent colis en préproduction**, la mise à jour MD103.2 de l’application concerne seulement `public/admin/index.html`, `public/admin/vues.js` et `public/sw.js`. Sauvegardez et comparez les trois fichiers avant de les remplacer ; conservez votre configuration. Aucune nouvelle migration par rapport à MD103. Pour une installation n’ayant pas encore MD103, suivez `LISEZ-MOI-AVANT-APPLICATION.md` et n’appliquez pas seulement ces trois fichiers.
+
+Après mise à jour, actualisez l’administration et vérifiez que le cache de service worker est `md-v103.2`. Ouvrez Marchands → Nouveau marchand, complétez le formulaire avec des données fictives, créez le compte, vérifiez qu’il est en attente, puis validez depuis la fiche si votre profil le permet. Le compte conserve la règle du changement de mot de passe provisoire à la première connexion.
+
+Cette version inclut aussi la remise en attente d’une inscription refusée, la suppression de boutons en double et le retour à la liste après archivage. Preuves : parcours Chromium avec vérification PostgreSQL, et 22/22 tests ciblés PWA, marchands et périmètres. Le 430/430 correspond à l’état antérieur aux derniers changements d’interface et ne doit pas être présenté comme issu de cette version. Préproduction uniquement ; pas de déploiement réalisé, pas de validation exhaustive de tous les boutons.

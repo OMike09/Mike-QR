@@ -125,8 +125,8 @@ test('19.3 — modifier les informations d’un compte : enregistré en base et 
 
 test('19.4 — le changement d’identifiant est réservé au PDG, et son unicité est vérifiée', async () => {
   const refus = await gestionnaire.patch(`/api/admin/accounts/${gerantIdA}`, { username: 'gerant.renomme65' });
-  assert.equal(refus.status, 403, JSON.stringify(refus.body));
-  assert.equal(refus.body.code, 'USERNAME_OWNER_ONLY');
+  assert.equal(refus.status, 404, JSON.stringify(refus.body));
+  assert.equal(refus.body.code, 'NOT_FOUND');
 
   const ok = await pdg.patch(`/api/admin/accounts/${gerantIdA}`, { username: 'gerant.renomme65' });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));

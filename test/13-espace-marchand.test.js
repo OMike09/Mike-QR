@@ -125,6 +125,8 @@ test('13.4 — suivi public de la demande : statut et motif lisibles sans sessio
 });
 
 test('13.5 — validation par un gestionnaire autorisé ; refus motivé enregistré et communiqué', async () => {
+  const {c:admin}=await connexion('pdg');
+  for(const dossier of [demandeA,demandeB,demandeC])assert.equal((await admin.put(`/api/admin/merchants/${dossier.id}/responsable`,{managerId:gestionnaire})).status,200);
   const { c: gest } = await connexion('gestion');
   const valideA = await gest.post(`/api/admin/merchants/${demandeA.id}/status`, { status: 'active' });
   const valideB = await gest.post(`/api/admin/merchants/${demandeB.id}/status`, { status: 'active' });

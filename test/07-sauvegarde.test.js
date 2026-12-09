@@ -47,7 +47,7 @@ test('07.3 — une restauration réelle reproduit les données', async () => {
   const scratch = 'mikedigital_restauration_test';
   // Base de travail jetable, créée puis supprimée : on ne touche jamais à la base de développement.
   execFileSync('sudo', ['-u', 'postgres', 'dropdb', '--if-exists', scratch]);
-  execFileSync('sudo', ['-u', 'postgres', 'createdb', scratch]);
+  execFileSync('sudo', ['-u', 'postgres', 'createdb', '-O', decodeURIComponent(new URL(config.databaseUrl).username), scratch]);
   try {
     const url = config.databaseUrl.replace(/\/[^/]+$/, `/${scratch}`);
     execFileSync('pg_restore', ['--no-owner', '--no-privileges', '--dbname', url, path.join(directory, result.file)], { stdio: 'pipe' });
