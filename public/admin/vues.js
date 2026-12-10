@@ -287,6 +287,7 @@ window.Vues = (() => {
     if (peut('merchants.refuse') && f.status !== 'refused') actions.push('<button type="button" class="danger" data-action="refused">Refuser</button>');
     if (peut('merchants.suspend') && f.status === 'active') actions.push('<button type="button" class="danger" data-action="suspended">Suspendre</button>');
     if (peut('merchants.suspend') && peut('merchants.validate') && f.status === 'suspended') actions.push('<button type="button" class="principal" data-action="active">Réactiver</button>');
+    if(options?.countryRequired&&['active','activated','blocked'].includes(f.status))actions.push('<button type="button" class="danger" id="reset-marchand">Réinitialiser le mot de passe</button>');
     if (peut('merchants.archive') && f.status !== 'archived') actions.push('<button type="button" class="danger" data-action="archive">Supprimer (archivage)</button>');
 
     const totalQr = f.venues.reduce((somme, v) => somme + v.qr_count, 0);
@@ -318,7 +319,7 @@ window.Vues = (() => {
            déjà activés restent activés : leur code historique est conservé en base avec sa trace.
            Aucun nouvel accès ne passe plus par un QR. -->
       <div class="bloc" id="bloc-acces-marchand">
-        <div class="bloc-entete"><h2>Accès du marchand</h2>${options?.countryRequired&&['active','activated','blocked'].includes(f.status)?'<button type="button" id="reset-marchand">Réinitialiser le mot de passe</button>':''}</div>
+        <div class="bloc-entete"><h2>Accès du marchand</h2></div>
         <p class="aide">Le marchand accède à son espace avec son identifiant et son mot de passe, une fois
           son inscription validée. Aucun QR code n’est nécessaire ni délivré.</p>
         <dl class="detail-liste">
@@ -441,7 +442,7 @@ window.Vues = (() => {
         <div class="bloc-entete"><h2>Gestionnaires de plateforme</h2>
           <div class="a-droite">${creable ? '<button type="button" class="principal" id="nouveau-gestionnaire">+ Créer un gestionnaire</button>' : ''}</div>
         </div>
-        <p class="aide">Un gestionnaire ne dispose d’aucun droit par défaut. Chaque permission est accordée nommément par l’administrateur général.</p>
+        <p class="aide">L’administrateur général contrôle les permissions de chaque gestionnaire. En mode multipays, un nouveau gestionnaire peut consulter les Marchands de son portefeuille et réinitialiser leur accès par défaut.</p>
         ${tableau([
           { titre: 'Gestionnaire', cle: 'display_name', rendu: (l) => `<strong>${echapper(l.display_name)}</strong><br><span class="mono" style="color:#94a3b8">${echapper(l.username || l.email || '')}</span>` },
           { titre: 'Statut', cle: 'status', rendu: (l) => etat(l.status) },
@@ -687,7 +688,7 @@ window.Vues = (() => {
             status: valeurs.status, countryCode:valeurs.countryCode, permissions: [],
           });
           await gestionnaires();
-          alert('Gestionnaire créé. Aucune permission n’est accordée : ouvrez sa fiche pour les attribuer.');
+          alert(pays.length?'Gestionnaire créé. Il pourra consulter ses Marchands attribués et réinitialiser leur accès après changement de son mot de passe initial.':'Gestionnaire créé. Ouvrez sa fiche pour attribuer les permissions.');
         } else {
           const newPassword=panneau.querySelector('#mdp-gestionnaire-manuel')?.value||'', confirmPassword=panneau.querySelector('#mdp-gestionnaire-confirmation')?.value||'';
           if(newPassword||confirmPassword){

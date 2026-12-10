@@ -67,7 +67,8 @@ function createManagerService({ pool }) {
     const check = validatePassword(password);
     if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
     if (!['active', 'pending', 'suspended'].includes(status)) throw badRequest('Statut invalide à la création.');
-    permissions=[...new Set(permissions)];
+    // Le PDG conserve la possibilité de retirer ces droits après la création.
+    permissions=[...new Set([...permissions,...(countryRequired&&actor.isPlatformAdmin?['merchants.view','merchants.reset_access']:[])])];
     for (const permission of permissions) {
       if (!permissionsDisponibles().includes(permission)) {
         throw badRequest(`Permission non délégable : ${permission}.`, 'PERMISSION_NOT_DELEGABLE');
