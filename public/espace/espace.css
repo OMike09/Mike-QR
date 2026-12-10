@@ -698,3 +698,9 @@ nav.menu a .puce-nombre {
 }
 .entete-commande .md-commande-focus,.ligne-detail.md-commande-focus,.ligne-detail.md-commande-focus strong,td.md-commande-focus{color:#b91c1c!important;font-size:clamp(1.18rem,3vw,1.55rem)!important;font-weight:800!important;line-height:1.2}
 .entete-commande{flex-wrap:wrap;gap:.55rem}
+
+/* Repère clavier dans les écrans métier, sans recolorer le menu latéral. */
+:is(main, dialog) :is(button, a.bouton):focus-visible {
+  outline: 2px solid #0e766d; outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}

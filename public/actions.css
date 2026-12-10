@@ -1,0 +1,25 @@
+/* Couche commune aux actions. Les onglets, menus et commandes compactes gardent leur rôle visuel. */
+@layer actions {
+  :where(main, dialog, #zone) :where(button, a.bouton, input[type=submit]):focus-visible {
+    outline: 2px solid #0e766d;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+  :where(main, dialog, #zone) :where(button, input[type=submit]):not(:disabled) { cursor: pointer; }
+}
+:where(main, dialog, #zone) :is(button, a.bouton).danger:not(:disabled) {
+  color: #9c2118;
+  background-color: #fff0ee;
+  border: 1px solid #a92a20;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).danger:hover:not(:disabled) {
+  background-color: #fbe1dd;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).secondaire:not(.danger, :disabled) {
+  color: #183c38;
+  background-color: #fff;
+  border: 1px solid #627773;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).secondaire:hover:not(.danger, :disabled) {
+  background-color: #e6f5f1;
+}

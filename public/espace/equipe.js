@@ -107,7 +107,7 @@ window.VUES_EQUIPE = (() => {
             <div class="actions-membre">
               <button class="bouton secondaire petit" type="button" data-action="permissions">Modifier les droits</button>
               <button class="bouton secondaire petit" type="button" data-action="activite">Activité</button>
-              <button class="bouton secondaire petit" type="button" data-action="reinitialiser">Réinitialiser l’accès</button>
+              <button class="bouton danger petit" type="button" data-action="reinitialiser">Réinitialiser l’accès</button>
               ${membre.status === 'active'
     ? '<button class="bouton danger petit" type="button" data-action="suspendre">Suspendre</button>'
     : '<button class="bouton secondaire petit" type="button" data-action="reactiver">Réactiver</button>'}

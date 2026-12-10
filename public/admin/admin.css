@@ -397,3 +397,12 @@ body.modale-ouverte { overflow: hidden; }
   outline: 2px solid #1f2937;
   outline-offset: 2px;
 }
+
+/* Les actions secondaires restent des boutons. Ne pas toucher à la navigation latérale. */
+:is(#zone, dialog) :is(button, a.bouton).secondaire:not(.danger) {
+  background: var(--carte, #fff); color: var(--texte, #1f2937); border-color: #64748b;
+}
+:is(#zone, dialog) :is(button, a.bouton):focus-visible {
+  outline: 2px solid #0e766d; outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}

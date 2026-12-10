@@ -130,7 +130,7 @@ window.VUES = (() => {
           <div class="separation"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="bouton" type="submit" id="enregistrer-fiche">Enregistrer les modifications</button>
-            <a class="bouton discret" href="#/tableau-de-bord">Annuler</a>
+            <a class="bouton secondaire" href="#/tableau-de-bord">Annuler</a>
           </div>
         </form>
       </div>`;
@@ -193,8 +193,8 @@ window.VUES = (() => {
                 <button class="bouton discret petit" type="button" data-monter="${categorie.id}" ${index === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
                 <button class="bouton discret petit" type="button" data-descendre="${categorie.id}" ${index === donnees.categories.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
                 <button class="bouton secondaire petit" type="button" data-modifier="${categorie.id}">Modifier</button>
-                <button class="bouton discret petit" type="button" data-basculer="${categorie.id}">${categorie.is_active ? 'Masquer' : 'Réactiver'}</button>
-                <button class="bouton discret petit" type="button" data-archiver="${categorie.id}">Archiver</button>
+                <button class="bouton secondaire petit" type="button" data-basculer="${categorie.id}">${categorie.is_active ? 'Masquer' : 'Réactiver'}</button>
+                <button class="bouton danger petit" type="button" data-archiver="${categorie.id}">Archiver</button>
               </div>
             </div>`).join('')}</div>`
     : vide({ titre: 'Aucune catégorie', texte: 'Commencez par créer « Bières », « Grillades » ou ce qui correspond à votre carte.',
@@ -351,8 +351,8 @@ window.VUES = (() => {
               <div class="actions" style="margin-top:8px">
                 ${Number(reserveParProduit.get(produit.id)?.reserve_quantity) > 0 ? `<button class="bouton secondaire petit" type="button" data-transferer="${echapper(produit.id)}">Transférer vers la vente</button>` : ''}
                 <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
-                <button class="bouton discret petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
-                <button class="bouton discret petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
+                <button class="bouton secondaire petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
+                <button class="bouton danger petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
               </div>
             </div>
           </div>`).join('')}</div>`
@@ -454,7 +454,7 @@ window.VUES = (() => {
           </div>
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
-          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
           <div class="grille-deux">
             <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
               <select id="p-mode">
@@ -614,7 +614,7 @@ window.VUES = (() => {
           <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
           <select data-categorie><option value="">Sans catégorie</option>
             ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
-          <button type="button" data-series-gallery>QR Gallerie</button><button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
+          <button type="button" class="bouton secondaire" data-series-gallery>QR Gallerie</button><button class="bouton danger petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
         </div>`;
       const { dialogue } = modale({
         titre: 'Ajouter plusieurs produits d’un coup',
