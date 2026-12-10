@@ -40,7 +40,6 @@ const { registerProcurementRoutes } = require('./routes/procurement.routes');
 const { createConsignmentService } = require('./modules/catalog/consignment');
 const { registerConsignmentRoutes } = require('./routes/consignment.routes');
 const { creerQuotasService } = require('./modules/staff/quotas');
-const { createAnnouncementService } = require('./modules/admin/announcements');
 const { createSettingsService } = require('./modules/admin/settings');
 const { createApparenceService } = require('./modules/admin/apparence');
 const { createActivityService } = require('./modules/admin/activity');
@@ -64,7 +63,8 @@ function createApplication({ pool }) {
     production: config.production,
     onRequest: (info) => {
       if (config.logLevel === 'debug' || info.status >= 400) {
-        console.log(`[http] ${info.method} ${info.path} → ${info.status} (${info.durationMs} ms) ${info.requestId}`);
+        const cheminJournal = info.path.replace(/^((?:\/api\/public)?\/suivi\/)[^/]+/, '$1[masqué]');
+        console.log(`[http] ${info.method} ${cheminJournal} → ${info.status} (${info.durationMs} ms) ${info.requestId}`);
       }
     },
   });
@@ -92,7 +92,6 @@ function createApplication({ pool }) {
   // Phase 6.5 : contrôle des comptes et QR public du marchand.
   const accounts = createAccountsService({ pool, audit });
   const publicQr = createPublicQrService({ pool, config, audit });
-  const announcements = createAnnouncementService({ pool });
   const settings = createSettingsService({ pool });
   // Point 3 : personnalisation par interface (couleurs + formes), appliquée seulement sur validation.
   const apparence = createApparenceService({ pool, settings });
@@ -182,15 +181,16 @@ function createApplication({ pool }) {
 
   require('./routes/ticker.routes').registerTicker(app, pool);
   require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
-  require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues);
+  require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues, { auth, sessions });
   require("./routes/supplier-offers.routes").registerSupplierOffers(app, pool, venues);
   require("./routes/messages.routes").registerMessages(app, pool, { auth, sessions, maintenance });
   registerPublicRoutes(app, { settings, config, pool, apparence });
   // Rubrique « Demandes d'inscription » : instruction des inscriptions déposées publiquement.
   registerDemandesRoutes(app, { merchants, audit, auth, sessions });
   registerAuthRoutes(app, { auth, sessions, audit, config });
+  require('./routes/ogevent.routes').registerOgEvent(app,{pool,config,sessions,auth});
   registerVenueRoutes(app, { venues, audit, catalog, tables });
-  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, announcements });
+  registerOperationsRoutes(app, { venues, tables, tableAssignments, qr, orders, circuit, audit, config, publicQr, stock, settings, workspace, auth, sessions });
   registerProcurementRoutes(app, { venues, procurement });
   registerConsignmentRoutes(app, { venues, consignment });
   registerNotificationRoutes(app, { venues, notifications });
@@ -198,15 +198,19 @@ function createApplication({ pool }) {
   // Phase 5 : traitement des commandes, historique, équipe et flux temps réel.
   registerOrdersStaffRoutes(app, { venues, orders, circuit, staff, quotas, audit, sessions, auth, config });
   // Point 2 : circuit à trois étapes (Nouvelle → Acceptée → Servie), sans fiche d'encaissement.
-  registerCircuitRoutes(app, { venues, circuit });
+  registerCircuitRoutes(app, { venues, circuit, workspace });
+  require("./routes/venue-credits.routes").registerVenueCredits(app,{pool,venues});
+  require("./routes/menu-popularity.routes").registerMenuPopularity(app,{pool,workspace});
+  require("./routes/vocabulary.routes").registerVocabulary(app,{pool,workspace});
+  require("./routes/qr-gallery.routes").registerQrGallery(app,{pool,workspace,auth,sessions});
   // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
   registerServiceSettingsRoutes(app, { venues, settings });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
   registerMerchantRoutes(app, { registration, workspace, media, sessions, audit, config, publicQr, stock,
-    announcements, auth });
+    auth });
 
   // Les routes d'administration vérifient chacune leur permission (voir src/routes/admin.routes.js).
-  registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config, apparence,
+  registerAdminRoutes(app, { merchants, managers, settings, activity, stats, qrDirectory, audit, config, apparence,
     accounts, publicQr, stock });
   registerAccountsRoutes(app, { accounts });
   // QR d'activation : routes d'administration + routes publiques (scan du marchand).
@@ -350,6 +354,7 @@ async function start() {
     }
   }
 
+  await require('./modules/countries/activation').initialiser(pool);
   const app = createApplication({ pool });
   const server = createHttpServer({ app, pool });
   const stopPush = require("./modules/notifications/order-push").démarrerPush(pool);
