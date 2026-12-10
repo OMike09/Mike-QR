@@ -455,8 +455,9 @@ window.Vues = (() => {
         ], liste, { messageVide: 'Aucun gestionnaire pour le moment.' })}
       </div>
       <div class="bloc" id="pays-admin" hidden></div>
+      ${Admin.etat.isAdmin?'<section class="bloc" id="regularisation-pays" hidden></section>':''}
       <div class="bloc" id="panneau-gestionnaire" hidden></div>`;
-    if(Admin.etat.isAdmin)void panneauPays();
+    if(Admin.etat.isAdmin){void panneauPays();void panneauRegularisation();}
 
     if(cible && Admin.etat.isAdmin){const g=await API.get(`/api/admin/managers/${encodeURIComponent(cible)}`);formulaireGestionnaire(g,catalogue);}
     document.getElementById('nouveau-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(null, catalogue));
@@ -466,6 +467,30 @@ window.Vues = (() => {
     zone().querySelectorAll('[data-ouvrir]').forEach((bouton) => {
       bouton.addEventListener('click', () => ficheGestionnaire(bouton.dataset.ouvrir, catalogue));
     });
+  }
+
+  async function panneauRegularisation(message=''){
+    const bloc=document.getElementById('regularisation-pays');if(!bloc)return;
+    try{
+      const cfg=await API.get('/api/public/registration/options');if(cfg.countryRequired||!bloc.isConnected)return;
+      const data=await API.get('/api/admin/country-reconciliation');if(!bloc.isConnected)return;
+      const options=data.countries.map(p=>`<option value="${echapper(p.code)}">${echapper(p.name)}</option>`).join('');
+      const ligne=(x,type)=>`<details><summary>${echapper(x.name)} — ${echapper(x.country||'pays non renseigné')}</summary>
+        <form class="formulaire" data-regulariser="${echapper(x.id)}" data-type="${type}">
+        ${type==='merchant'?`<p>Gestionnaire actuel : ${echapper(x.manager_name||'aucun')} (${echapper(x.manager_country||'pays non renseigné')}). Ce choix s’applique aussi à ses établissements.</p>${x.manager?'<label><input type="checkbox" name="detach"> Si le rattachement est incompatible, retirer le Gestionnaire et laisser le dossier au PDG</label>':''}`:''}
+        ${type==='gallery'?'<p>La décision ne change ni la publication, ni les références des produits.</p>':''}
+        <label class="champ">Pays vérifié<select name="country" required><option value="">Choisir le pays</option>${options}</select></label>
+        <label class="champ">Motif<input name="reason" minlength="4" maxlength="300" required></label>
+        <label><input type="checkbox" name="confirm" required> Je confirme le pays après vérification</label>
+        <button type="submit">Enregistrer le pays</button><p role="alert"></p></form></details>`;
+      const groupe=(titre,rows,type)=>`<h3>${titre} (${rows.length}${rows.length===200?'+':''})</h3>${rows.map(x=>ligne(x,type)).join('')||'<p>Aucun élément à traiter.</p>'}`;
+      bloc.hidden=false;bloc.innerHTML=`<h2>Régularisation avant activation multipays</h2><p>Traitez les Gestionnaires en premier. Aucun pays n’est attribué automatiquement ; cette page n’active pas le multipays.</p><p role="status">${echapper(message)}</p>${groupe('Gestionnaires',data.users.filter(x=>x.type==='manager'),'manager')}${groupe('Marchands et établissements',data.users.filter(x=>x.type==='merchant'),'merchant')}${groupe('Images historiques',data.gallery,'gallery')}`;
+      for(const f of bloc.querySelectorAll('[data-regulariser]'))f.onsubmit=async e=>{e.preventDefault();const type=f.dataset.type,id=f.dataset.regulariser,x=(type==='gallery'?data.gallery:data.users).find(r=>r.id===id&&(type==='gallery'||r.type===type));if(!x)return;
+        const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;
+        try{await API.put(`/api/admin/country-reconciliation/${type}/${encodeURIComponent(id)}`,{countryCode:f.elements.country.value,expectedCountry:x.country,expectedManager:x.manager??null,reason:f.elements.reason.value,confirm:f.elements.confirm.checked,detachIncompatible:f.elements.detach?.checked===true});await panneauRegularisation('Pays enregistré.');}
+        catch(err){f.querySelector('[role=alert]').textContent=err.message;}finally{b.disabled=false;}
+      };
+    }catch(err){if(bloc.isConnected){bloc.hidden=false;bloc.textContent='Régularisation indisponible : '+err.message;}}
   }
 
   async function panneauPays(){

@@ -41,6 +41,11 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
   app.put('/api/admin/countries/:countryCode/routing',async c=>{gardePays(c);return {data:await paysAdmin.reglerRoutage(app.pool,{countryCode:c.params.countryCode,managerId:c.body?.managerId,actor:actor(c)})};});
   app.put('/api/admin/managers/:managerId/country',async c=>{gardePays(c);return {data:await paysAdmin.affecterPays(app.pool,{managerId:c.params.managerId,countryCode:c.body?.countryCode,actor:actor(c)})};});
 
+  const regularisation=require('../modules/countries/reconciliation');
+  const gardeRegularisation=c=>{changerMotDePasseDAbord(c);adminOnly(c);if(modePays())throw notFound();c.res.setHeader('Cache-Control','no-store');};
+  app.get('/api/admin/country-reconciliation',async c=>{gardeRegularisation(c);return {data:await regularisation.inventory(app.pool)};});
+  app.put('/api/admin/country-reconciliation/:type/:id',async c=>{gardeRegularisation(c);return {data:await regularisation.qualify(app.pool,{type:c.params.type,id:c.params.id,data:c.body,actor:actor(c)})};});
+
   // ------------------------------------------------------------------ tableau de bord
   app.get('/api/admin/dashboard', async (context) => {
     changerMotDePasseDAbord(context);
