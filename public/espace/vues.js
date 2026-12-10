@@ -582,7 +582,7 @@ window.VUES = (() => {
         ],
       });
       brancherApercuStock(dialogue, produit);
-      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{name:dialogue.querySelector('#p-nom').value});
+      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{parent:dialogue,name:dialogue.querySelector('#p-nom').value});
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
         urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
@@ -643,7 +643,7 @@ window.VUES = (() => {
           } },
         ],
       });
-      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{name:row.querySelector('[data-nom]').value});});
+      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{parent:dialogue,name:row.querySelector('[data-nom]').value});});
       dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
         ligne += 1;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
