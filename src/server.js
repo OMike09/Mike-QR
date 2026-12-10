@@ -354,6 +354,7 @@ async function start() {
     }
   }
 
+  await require('./modules/countries/activation').initialiser(pool);
   const app = createApplication({ pool });
   const server = createHttpServer({ app, pool });
   const stopPush = require("./modules/notifications/order-push").démarrerPush(pool);

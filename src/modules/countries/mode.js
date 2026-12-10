@@ -9,5 +9,13 @@ function preproduction(env){
  if(!['postgres:','postgresql:'].includes(db.protocol)||!/^\/[a-z0-9]+(?:_[a-z0-9]+)*_(?:preprod|staging|recette)$/.test(db.pathname))throw Error('Multipays : utilisez une base dédiée dont le nom finit par _preprod, _staging ou _recette.');
  return true;
 }
-const modeRecette=(env=process.env)=>(env.NODE_ENV==='test'&&env.KLEAN_COUNTRIES_TEST==='1')||preproduction(env);
-module.exports={modeRecette,preproduction};
+let productionValidee=false;
+function productionDemandee(env=process.env){
+ if(env.KLEAN_COUNTRIES_PRODUCTION!=='1')return false;
+ if(env.NODE_ENV!=='production'||env.KLEAN_COUNTRIES_PREPROD==='1')return false;
+ let u;try{u=new URL(env.PUBLIC_BASE_URL);}catch{return false;}
+ return u.href==='https://qr.oymiketech.com/';
+}
+function validerActivationProduction(env){if(productionDemandee(env))productionValidee=true;}
+const modeRecette=(env=process.env)=>(env.NODE_ENV==='test'&&env.KLEAN_COUNTRIES_TEST==='1')||preproduction(env)||(productionDemandee(env)&&productionValidee);
+module.exports={modeRecette,preproduction,productionDemandee,validerActivationProduction};
