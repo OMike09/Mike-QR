@@ -363,6 +363,8 @@ window.APP = (() => {
       return;
     }
 
+    if (etat.etablissement?.type === 'hotel') { location.replace('/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id)); return; }
+
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
 
@@ -420,6 +422,7 @@ window.APP = (() => {
       });
       return;
     }
+    if (donnees.compte?.roles?.includes('hotel_employee')) { location.replace('/hotellerie/'); return; }
     etat.etablissement = donnees.etablissement;
     window.OrderPush?.track(etat.etablissement?.id);
     etat.droitsFrais = true;

@@ -140,7 +140,15 @@ function createAuthService({ pool, sessions, config }) {
         `SELECT 1 FROM venue_members vm JOIN venues v ON v.id = vm.venue_id
           WHERE vm.user_id = $1 AND vm.status = 'active' AND v.status = 'active' AND v.deleted_at IS NULL
           LIMIT 1`, [user.id])).rowCount);
-    const redirection = plaque ? '/admin/' : codes.some(r=>r==='ogevent'||r==='ogevent_agent') ? '/ogevent/' : codes.includes('supplier') ? '/fournisseur/' : (equipe ? '/equipe/' : '/espace/');
+    let destinationMetier = equipe ? '/equipe/' : '/espace/';
+    if (!plaque && !user.must_change_password && !codes.some(r=>['ogevent','ogevent_agent','supplier'].includes(r))) {
+      const {rows:[activites]}=await pool.query(`SELECT
+        EXISTS(SELECT 1 FROM venues v JOIN hotel_activities h ON h.venue_id=v.id WHERE v.owner_id=$1 AND v.status='active' AND v.deleted_at IS NULL) AS hotel,
+        EXISTS(SELECT 1 FROM venues v WHERE v.owner_id=$1 AND v.venue_type<>'hotel' AND v.status='active' AND v.deleted_at IS NULL) AS restauration`,[user.id]);
+      if(activites.hotel)destinationMetier=activites.restauration?'/activites/':'/hotellerie/';
+      else if(codes.includes('hotel_employee'))destinationMetier='/hotellerie/';
+    }
+    const redirection = plaque ? '/admin/' : codes.some(r=>r==='ogevent'||r==='ogevent_agent') ? '/ogevent/' : codes.includes('supplier') ? '/fournisseur/' : destinationMetier;
     return { token, session, redirectTo: redirection,
       user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
         isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };

@@ -97,7 +97,7 @@ function createMediaService({ pool }) {
     const image = rows[0];
     let publique = image.venue_status === 'active' || image.venue_status === 'closed';
     if(image.kind==='hotel_room'){
-      publique=image.venue_status==='active'&&Boolean((await pool.query(`SELECT 1 FROM hotel_rooms r JOIN venues v ON v.id=r.venue_id JOIN hotel_activities h ON h.venue_id=v.id AND h.suspended_at IS NULL JOIN users u ON u.id=v.owner_id WHERE r.venue_id=$1 AND r.archived_at IS NULL AND r.state='available' AND $2 IN (r.photo_1,r.photo_2) AND u.deleted_at IS NULL AND u.status IN ('active','activated') LIMIT 1`,[image.venue_id,id])).rowCount);
+      publique=image.venue_status==='active'&&Boolean((await pool.query(`SELECT 1 FROM hotel_activities h JOIN venues v ON v.id=h.venue_id JOIN users u ON u.id=v.owner_id WHERE h.venue_id=$1 AND h.suspended_at IS NULL AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated') AND ($2 IN (h.photo_1,h.photo_2) OR EXISTS(SELECT 1 FROM hotel_rooms r WHERE r.venue_id=h.venue_id AND r.archived_at IS NULL AND r.state='available' AND $2 IN (r.photo_1,r.photo_2))) LIMIT 1`,[image.venue_id,id])).rowCount);
       if(!publique&&access&&!access.mustChangePassword&&access.can('hotel.rooms')){
         const {rowCount}=await pool.query("SELECT 1 FROM venue_members WHERE venue_id=$1 AND user_id=$2 AND status='active' AND permissions->'hotel.rooms'='true'::jsonb",[image.venue_id,access.userId]);
         if(rowCount)return image;

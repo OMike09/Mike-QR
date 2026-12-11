@@ -1,0 +1,38 @@
+'use strict';
+(async()=>{
+ const root=document.querySelector('#hotel-main'),nav=document.querySelector('#menu'),select=document.querySelector('#hotel-select');
+ const shell=document.querySelector('#coquille'),loading=document.querySelector('#demarrage'),bar=document.querySelector('#barre'),toggle=document.querySelector('#ouvrir-menu'),veil=document.querySelector('#voile');
+ const open=on=>{bar.classList.toggle('ouverte',on);veil.hidden=!on;toggle.setAttribute('aria-expanded',String(on));};
+ toggle.onclick=()=>open(toggle.getAttribute('aria-expanded')!=='true');veil.onclick=()=>{open(false);toggle.focus();};nav.onclick=ev=>{if(ev.target.closest('a'))open(false);};document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!veil.hidden){open(false);toggle.focus();}});
+ const e=UI.echapper, money=n=>new Intl.NumberFormat('fr',{style:'currency',currency:'XOF'}).format(n||0);
+ document.querySelector('[data-logout]').onclick=async()=>{try{await API.post('/api/auth/logout',{});location.replace('/');}catch(err){root.textContent=err.message;}};
+ try{
+ const hotels=await API.get('/api/hotel/workspaces');if(!hotels.length){loading.textContent='Aucun espace hôtelier autorisé pour ce compte.';return;}
+ for(const h of hotels)select.add(new Option(h.name,h.id));select.hidden=hotels.length<2;document.querySelector('#hotel-choice').hidden=hotels.length<2;
+ const wanted=new URLSearchParams(location.search).get('hotel');if(hotels.some(h=>h.id===wanted))select.value=wanted;
+ const paths={accueil:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',chambres:'M3 18V7m18 11v-5H3m3 0V9h12v4',reservations:'M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4',calendrier:'M3 6h18v15H3zM3 10h18M7 3v5m10-5v5',reception:'M4 12h16m-4-4 4 4-4 4',clients:'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM5 21v-2a7 7 0 0 1 14 0v2',services:'M4 16h16M6 16a6 6 0 0 1 12 0m-6-9V5m-7 14h14',personnel:'M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 21v-3a7 7 0 0 1 14 0v3m3-12v6m-3-3h6',tarifs:'M3 4h9l9 9-8 8-10-10zM7 8h.01',paiements:'M3 6h18v12H3zM3 10h18m-14 5h4',depenses:'M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 5h8',rapports:'M4 4v16h16M8 16v-4m5 4V8m5 8V5',notifications:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20h4',parametres:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6'};
+ const icon=key=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]||paths.chambres}"/></svg>`;
+ async function render(){
+ const h=hotels.find(x=>x.id===select.value),base='/api/venues/'+encodeURIComponent(h.id)+'/hotel';document.querySelector('#etab-carte').innerHTML=`<div class="vignette-vide" style="display:grid;place-items:center;background:var(--accent);color:var(--sur-accent);font-weight:700">${e(h.name.slice(0,1).toUpperCase())}</div><div style="min-width:0"><div id="hotel-name" class="nom">${e(h.name)}</div><div class="type">Hôtellerie</div></div>`;document.querySelector('#nom-etab-mobile').textContent=h.name;document.title=h.name+' — Klean Services';
+ const items=[['accueil','Tableau de bord',true],['chambres','Mes chambres',h.rooms],['reservations','Réservations',h.reservations],['calendrier','Calendrier des disponibilités',h.reservations],['reception','Arrivées et départs',h.reservations],['clients','Clients',h.reservations],['services','Services de l’hôtel',h.owner],['personnel','Personnel',h.owner],['entretien','Entretien',h.cleaning],['tarifs','Tarifs et promotions',h.owner],['paiements','Paiements et recettes',h.finance],['depenses','Dépenses',h.finance],['rapports','Rapports et statistiques',h.finance],['notifications','Notifications',h.reservations],['parametres','Paramètres',h.owner]].filter(x=>x[2]);
+ const current=items.some(x=>x[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
+ nav.innerHTML=items.map(([key,label])=>`<a href="#${key}" data-cle="${key}"${key===current?' aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('')+(h.owner&&h.venue_type!=='hotel'?'<a href="/activites/">Changer d’activité</a>':'');
+ root.innerHTML='<p>Chargement…</p>';
+ try{
+ if(['personnel','entretien'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelTeam.show(target,base,current);return;}
+ if(current==='notifications'){const target=document.createElement('div');root.replaceChildren(target);await HotelNotifications.show(target,base);return;}
+ if(current==='rapports'){const target=document.createElement('div');root.replaceChildren(target);await HotelReports.show(target,base);return;}
+ if(['services','tarifs'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelOffers.show(target,base,current);return;}
+ if(['paiements','depenses'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelFinance.show(target,base,current);return;}
+ if(['reception','clients'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelReception.show(target,base,current);return;}
+ if(current!=='accueil'){const target=document.createElement('div');root.replaceChildren(target);await HotelMerchant.afficher(target,{etablissement:h},current);if(current==='parametres')await HotelProfile.show(target,base);return;}
+ const target=document.createElement('div');root.replaceChildren(target);const d=h.reservations?await API.get(base+'/dashboard'):null;
+ target.className='dashboard-emeraude';
+ const indicateur=(value,label,key,url)=>`<a class="indicatif" href="#${url}" data-indicateur="${key}"><span class="fleche" aria-hidden="true">→</span><div class="valeur">${e(value)}</div><div class="libelle">${label}</div></a>`;
+ target.innerHTML=`<div class="entete-page"><div><div class="fil">Hôtellerie · Tableau de bord</div><h1>${e(h.name)}</h1><p class="petit-texte">${h.suspended_at?'Activité suspendue.':'Vue d’ensemble de votre hôtel.'}</p></div>${h.owner?'<a class="bouton secondaire" href="#parametres">Modifier ma fiche</a>':''}</div>${d?`<div class="indicatifs">${[['rooms','Chambres','chambres'],['available','Disponibles','calendrier'],['reserved','Réservées','calendrier'],['occupied','Occupées','reception'],['cleaning','En nettoyage','calendrier'],['unavailable','Indisponibles','calendrier'],['pending','Demandes en attente','reservations'],['confirmed','Séjours confirmés','reservations'],['arrivals','Arrivées du jour','reception'],['departures','Départs du jour','reception'],['staying','Clients hébergés','reception']].map(([key,label,url])=>indicateur(d[key],label,key,h.rooms||url!=='chambres'?url:'calendrier')).join('')}${d.paid_xof!=null?[['received_today','Recettes du jour','paiements','encaisse-jour'],['received_month','Recettes du mois','paiements'],['spent_today','Dépenses du jour','depenses'],['spent_month','Dépenses du mois','depenses']].map(([key,label,url,style])=>indicateur(money(d[key]),label,style||key,url)).join(''):''}</div>`:''}<section class="carte"><div class="entete-carte"><h2>Raccourcis</h2></div><div class="hotel-actions">${items.filter(([key])=>['chambres','reservations','reception'].includes(key)).map(([key,label])=>`<a class="bouton secondaire" href="#${key}">${label}</a>`).join('')}<a class="bouton secondaire" href="/hotel/?etablissement=${encodeURIComponent(h.slug)}">Voir la page publique</a></div></section>`;
+
+ }catch(err){root.textContent=err.message;}
+ }
+ loading.hidden=true;shell.hidden=false;window.CHARTE?.charger();addEventListener('hashchange',()=>{open(false);void render();});select.onchange=()=>void render();await render();
+ }catch(err){loading.textContent=err.message;}
+})();

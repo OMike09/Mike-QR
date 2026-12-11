@@ -1,0 +1,10 @@
+/* Les blocs métier hôtel suivent les mêmes composants visuels que l'espace marchand. */
+#hotel-main .hotel-wrap { width: 100%; margin-inline: 0; }
+#hotel-main .hotel-panel { background: var(--carte); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 18px; box-shadow: var(--ombre); }
+#hotel-main .hotel-panel + .hotel-panel { margin-top: 16px; }
+#hotel-main .hotel-panel label { font-weight: 600; font-size: .92rem; }
+#hotel-main .hotel-panel :is(input:not([type="checkbox"]),select,textarea) { padding: 11px 12px; color: var(--texte); background: var(--fond); border-color: var(--bord); border-radius: var(--rayon-petit); }
+#hotel-main .hotel-panel :is(a,button,input,select,textarea):focus-visible { outline-color: var(--accent); }
+#hotel-main .hotel-stats strong { color: var(--accent-fort); }
+#hotel-main .hotel-calendar section { border-color: var(--bord); }
+#hotel-main .hotel-panel img { background: var(--fond-2); }

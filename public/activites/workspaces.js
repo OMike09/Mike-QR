@@ -1,0 +1,2 @@
+'use strict';
+(async()=>{const root=document.querySelector('#activites');try{const h=await API.get('/api/hotel/workspaces');const add=(title,url)=>{const a=document.createElement('a');a.className='bouton secondaire';a.href=url;a.textContent=title;root.append(a);};if(h.some(x=>x.owner&&x.venue_type!=='hotel'))add('Bar, maquis ou restaurant','/espace/');for(const x of h)add('Hôtellerie · '+x.name,'/hotellerie/?hotel='+encodeURIComponent(x.id));if(!h.length)add('Mon espace','/espace/');}catch(err){root.textContent=err.message;}})();

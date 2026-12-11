@@ -77,12 +77,12 @@ test('Hôtellerie : demande Bar, accord, chambres, droits, réservations concurr
     await page.getByRole('button',{name:'Réserver cette chambre'}).click();await page.locator('[name=starts]').fill(demain);await page.locator('[name=ends]').fill(lendemain);await page.locator('[name=guestName]').fill('Client navigateur');await page.locator('[name=guestPhone]').fill('0708123456');
     await page.getByRole('button',{name:'Vérifier et voir le prix'}).click();await page.getByRole('button',{name:'Envoyer la demande'}).click();await page.getByRole('link',{name:'Suivre ma demande'}).click();await page.getByRole('heading',{name:'Suivi de la réservation'}).waitFor({timeout:6000});
     const authentifier=async c=>{await context.clearCookies();const [name,...value]=c.cookie.split('=');await context.addCookies([{name,value:value.join('='),url:s.base}]);};
-    await authentifier(bar);await page.goto(s.base+'/espace/#/hotellerie');await page.getByRole('heading',{name:'Tableau de bord hôtelier'}).waitFor({timeout:7500});await page.locator('.hotel-calendar').waitFor({timeout:6000});
+    await authentifier(bar);await page.goto(s.base+'/hotellerie/#calendrier');await page.getByRole('heading',{name:'Calendrier et historique des réservations'}).waitFor({timeout:7500});await page.locator('.hotel-calendar').waitFor({timeout:6000});
     A.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
     for(const [period,cells] of [['1',1],['7',7],['mois',null]]){await page.locator('[name=duree]').selectOption(period);await page.getByRole('button',{name:'Afficher',exact:true}).click();await page.waitForFunction(n=>{const l=document.querySelectorAll('.hotel-calendar > section').length;return n===null?l>=28&&l<=31:l===n;},cells);}
     await page.goto(s.base+'/espace/#/tableau-de-bord');await page.getByRole('heading',{name:'Hôtellerie',exact:true}).waitFor({timeout:6000});
     await page.close();await authentifier(pdg);const adminPage=await context.newPage();await adminPage.goto(s.base+'/admin/#/hotellerie');await adminPage.getByRole('heading',{name:'Établissements avec activité Hôtellerie'}).waitFor({timeout:7500});
-    await adminPage.close();await authentifier(staff);const equipePage=await context.newPage();await equipePage.goto(s.base+'/equipe/#/hotellerie');await equipePage.getByRole('heading',{name:'Gestion des chambres'}).waitFor({timeout:7500});
+    await adminPage.close();await authentifier(staff);const equipePage=await context.newPage();await equipePage.goto(s.base+'/hotellerie/#chambres');await equipePage.getByRole('heading',{name:'Gestion des chambres'}).waitFor({timeout:7500});
     console.log(`Chromium ${width}px : demande, suivi, calendrier marchand, équipe et administration.`);await context.close();
    }}finally{await b.close();}
   }
