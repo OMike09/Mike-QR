@@ -1,0 +1,1 @@
+ALTER TABLE products ADD COLUMN image_focus_x smallint NOT NULL DEFAULT 50 CHECK(image_focus_x BETWEEN 0 AND 100), ADD COLUMN image_focus_y smallint NOT NULL DEFAULT 45 CHECK(image_focus_y BETWEEN 0 AND 100), ADD COLUMN image_fit text NOT NULL DEFAULT 'auto' CHECK(image_fit IN ('auto','cover','contain'));
