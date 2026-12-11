@@ -9,7 +9,7 @@ const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = requir
 let pool; let server; let base; let baobab; let lagune; let serveuseA;
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   server = await startServer(pool); base = server.base;
   const pdg = await createUser(pool, { email: 'pdg@i.ci', username: 'pdg', displayName: 'PDG', admin: true });
   await createUser(pool, { email: 'a@i.ci', username: 'awa', displayName: 'Awa', roles: ['merchant'] });

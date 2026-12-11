@@ -98,6 +98,7 @@ test('02.5 — changement de mot de passe : autres sessions révoquées, session
   // passe qu'il vient de choisir. Les AUTRES appareils sont déconnectés, et le jeton de la session
   // courante est remplacé (un cookie volé avant le changement ne vaut plus rien).
   await createUser(pool, { email: 'change@test.ci', username: 'changeur', displayName: 'Changeur' });
+  await pool.query("UPDATE users SET concurrent_session_limit=2 WHERE username='changeur'");
   const c = client(base);
   const second = client(base);
   assert.equal((await c.post('/api/auth/login', { identifier: 'changeur', password: TEST_PASSWORD })).status, 200);
@@ -168,4 +169,65 @@ test('Récupération du PDG bloqué via code opérateur, sans réutilisation',as
   assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,200);
   assert.equal((await c.post('/api/auth/password-reset/confirm',{token,password})).status,400);
   assert.equal((await c.post('/api/auth/login',{identifier:'pdg.recuperation',password})).status,200);
+});
+
+test('02 — limite de sessions atomique, déconnexion, expiration et relèvement', async () => {
+  const id = await createUser(pool,{username:'multiappareil',displayName:'Multiappareil'});
+  const a=client(base),b=client(base),c=client(base);
+  const login=x=>x.post('/api/auth/login',{identifier:'multiappareil',password:TEST_PASSWORD});
+  const initial=await Promise.all([login(a),login(b)]);
+  assert.deepEqual(initial.map(x=>x.status).sort(),[200,409]);
+  const first=initial[0].status===200?a:b, second=first===a?b:a;
+  assert.equal((await first.get('/api/auth/me')).status,200);
+  assert.equal((await login(first)).status,200);
+  const admin=client(base),path='/api/admin/accounts/'+id+'/sessions';
+  await createUser(pool,{username:'pdgsessions',displayName:'PDG Sessions',admin:true});
+  assert.equal((await first.put(path,{limit:2})).status,403);
+  assert.equal((await admin.post('/api/auth/login',{identifier:'pdgsessions',password:TEST_PASSWORD})).status,200);
+  assert.equal((await admin.put(path,{limit:2})).body.data.limit,2);
+  assert.equal((await login(second)).status,200);
+  assert.equal((await login(c)).status,409);
+  const listing=(await admin.get(path)).body.data.sessions;assert.equal(listing.length,2);
+  const sid=listing[0].id;
+  assert.equal((await admin.del(path+'/'+sid)).body.data.sessions.length,1);
+  assert.equal((await second.get('/api/auth/me')).status,401);
+  await pool.query("UPDATE sessions SET idle_expires_at=now()-interval '1 minute' WHERE user_id=$1",[id]);
+  await pool.query('UPDATE users SET concurrent_session_limit=1 WHERE id=$1',[id]);
+  assert.equal((await login(c)).status,200);
+  assert.equal((await first.get('/api/auth/me')).status,401);
+});
+
+test('02 — quota atomique, gestion administrateur et révocation ciblée',async()=>{
+ const id=await createUser(pool,{username:'session.quota',displayName:'Quota',roles:['merchant']});
+ await createUser(pool,{username:'session.admin',displayName:'Admin quota',admin:true});
+ const a=client(base),b=client(base),admin=client(base),path='/api/admin/accounts/'+id+'/sessions';
+ const login=c=>c.post('/api/auth/login',{identifier:'session.quota',password:TEST_PASSWORD});
+ const results=await Promise.all([login(a),login(b)]);assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+ const first=results[0].status===200?a:b,second=first===a?b:a;
+ assert.equal((await first.get('/api/auth/me')).status,200);assert.equal((await login(first)).status,200);
+ assert.equal((await first.put(path,{limit:2})).status,403);
+ assert.equal((await admin.post('/api/auth/login',{identifier:'session.admin',password:TEST_PASSWORD})).status,200);
+ assert.equal((await admin.put(path,{limit:2})).body.data.limit,2);
+ assert.equal((await login(second)).status,200);
+ const {sessions}= (await admin.get(path)).body.data;assert.equal(sessions.length,2);
+ assert.equal((await admin.del(path+'/'+sessions[0].id)).body.data.sessions.length,1);
+ assert.equal((await second.get('/api/auth/me')).status,401);assert.equal((await first.get('/api/auth/me')).status,200);
+});
+
+test('02 — gestionnaire : quota limité à son portefeuille et à sa permission',async()=>{
+ const manager=await createUser(pool,{username:'quota.manager',displayName:'Gestionnaire quota',roles:['platform_manager']});
+ const owned=await createUser(pool,{username:'quota.assigne',displayName:'Marchant attribué',roles:['merchant']});
+ const outsider=await createUser(pool,{username:'quota.hors',displayName:'Marchant externe',roles:['merchant']});
+ await pool.query('UPDATE users SET merchant_manager_id=$2 WHERE id=$1',[owned,manager]);
+ const g=client(base),url=id=>'/api/admin/accounts/'+id+'/sessions';
+ assert.equal((await g.post('/api/auth/login',{identifier:'quota.manager',password:TEST_PASSWORD})).status,200);
+ assert.equal((await g.put(url(owned),{limit:3})).status,403);
+ await createUser(pool,{username:'quota.admin',displayName:'Admin quota gestionnaire',admin:true});
+ const admin=client(base);assert.equal((await admin.post('/api/auth/login',{identifier:'quota.admin',password:TEST_PASSWORD})).status,200);
+ assert.equal((await admin.put('/api/admin/managers/'+manager+'/permissions',{permissions:['merchants.manage_devices']})).status,200);
+ assert.equal((await g.put(url(outsider),{limit:3})).status,404);
+ assert.equal((await g.put(url(manager),{limit:3})).status,404);
+ const changed=await g.put(url(owned),{limit:3});assert.equal(changed.status,200,JSON.stringify(changed.body));assert.equal(changed.body.data.limit,3);
+ await pool.query("DELETE FROM user_permissions WHERE user_id=$1 AND permission_code='merchants.manage_devices'",[manager]);
+ assert.equal((await g.get(url(owned))).status,403);
 });

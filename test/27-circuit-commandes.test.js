@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = require('./helpers');
 
 let pool; let serveur; let base;
-let marchand; let serveurCompte; let etranger;
+let marchand; let serveurCompte; let secondeSession;
 const etat = {};
 
 async function connexion(identifiant) {
@@ -90,8 +90,8 @@ test.before(async () => {
   marchand = await connexion('marchand27');
   serveurCompte = await connexion('serveur27');
 
-  // Un compte d'un autre établissement, pour vérifier l'isolation.
-  etranger = await connexion('marchand27');
+  await pool.query("UPDATE users SET concurrent_session_limit=2 WHERE username='serveur27'");
+  secondeSession = await connexion('serveur27');
 });
 
 test('27.1 — une commande neuve apparaît avec tout ce que le personnel doit voir', async () => {
@@ -134,10 +134,13 @@ test('27.2 — accepter : statut, auteur et heure enregistrés', async () => {
 
 test('27.3 et 27.4 — servir : un seul geste, sans formulaire, et tout est enregistré', async () => {
   const avant = Date.now();
-  const r = await serveurCompte.post(`/api/venues/${etat.a.venue.id}/circuit/${etat.commande.id}/servir`);
+  const url=`/api/venues/${etat.a.venue.id}/circuit/${etat.commande.id}/servir`;
+  const [r,second]=await Promise.all([serveurCompte.post(url),secondeSession.post(url)]);
+  assert.equal(second.status,200);
+  const receipts=await pool.query('SELECT count(*)::int AS n FROM cash_receipts WHERE order_id=$1',[etat.commande.id]);assert.equal(receipts.rows[0].n,1);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const c = r.body.data.commande;
-  assert.equal(c.status, 'served');
+  const c = [r,second].map(x=>x.body.data.commande).find(x=>x.served_at);
+  assert.ok(c);assert.equal(c.status, 'served');
   assert.ok(c.served_at, 'l’heure de service est enregistrée automatiquement');
   assert.ok(c.served_by, 'l’utilisateur qui a servi est enregistré');
   assert.ok(c.payment_confirmed_at, 'le règlement est confirmé par le même geste');
@@ -281,6 +284,24 @@ test.after(async () => {
   try { await pool?.end(); } catch (_) { /* déjà fermé */ }
 });
 
+test('Circuit marchand : le service sur une autre session met à jour la liste et l’historique', {skip:process.env.HOTEL_CHROMIUM!=='1'},async()=>{
+ const {rows:[owner]}=await pool.query('SELECT u.username FROM users u JOIN venues v ON v.owner_id=u.id WHERE v.id=$1',[etat.a.venue.id]);
+ const reader=await connexion(owner.username),created=await commander(etat.a.qr,etat.a.produit);
+ assert.equal(created.status,201);const id=created.body.data.id;
+ const path=`/api/venues/${etat.a.venue.id}/circuit/${id}`;
+ assert.equal((await serveurCompte.post(path+'/accepter')).status,200);
+ const browser=await require('playwright').chromium.launch();try{
+  const ctx=await browser.newContext();const [name,value]=reader.cookie.split('=');await ctx.addCookies([{name,value,url:base}]);
+  const page=await ctx.newPage();await page.goto(base+'/espace/#/commandes');
+  await page.locator('[data-etape="acceptee"]').click({timeout:8500});
+  const carte=page.locator(`[data-geste="servir"][data-id="${id}"]`);await carte.waitFor({timeout:8500});
+  assert.equal((await secondeSession.post(path+'/servir')).status,200);
+  await carte.waitFor({state:'detached',timeout:8500});
+  await page.locator('[data-etape="servie"]').click();
+  await page.locator(`[data-commande="${id}"].etape-servie`).getByText('Serveur 27',{exact:false}).waitFor({timeout:8500});
+ }finally{await browser.close();}
+});
+
 test('Web Push : destinations admises, périmètre de session, compte exact et révocation', async () => {
   const {endpointValide,démarrerPush}=require('../src/modules/notifications/order-push');
   const venue=etat.a.venue.id;
@@ -288,7 +309,7 @@ test('Web Push : destinations admises, périmètre de session, compte exact et r
   assert.equal(endpointValide(endpoint),true);
   for(const x of ['http://fcm.googleapis.com/test','https://fcm.googleapis.com.evil.example/test','https://127.0.0.1/push','https://fcm.googleapis.com:8443/test'])assert.equal(endpointValide(x),false);
   const me=await serveurCompte.get('/api/auth/me');assert.equal(me.status,200);
-  const {rows:[session]}=await pool.query('SELECT id FROM sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1',[me.body.data.user.id]);
+  const {rows:[session]}=await pool.query('SELECT id FROM sessions WHERE user_id=$1 AND token_hash=$2 AND revoked_at IS NULL',[me.body.data.user.id,require('../src/modules/auth/sessions').sha256(serveurCompte.cookie.split('=')[1])]);
   await pool.query('INSERT INTO order_push_subscriptions(endpoint,session_id,venue_id,keys) VALUES($1,$2,$3,$4)',[endpoint,session.id,venue,{}]);
   const sent=[];const stop=démarrerPush(pool,{},async(sub,payload)=>{sent.push({sub,...JSON.parse(payload)});});
   try{
@@ -298,4 +319,20 @@ test('Web Push : destinations admises, périmètre de session, compte exact et r
     assert.equal((await serveurCompte.post('/api/auth/logout')).status,200);
     assert.equal((await pool.query('SELECT 1 FROM order_push_subscriptions WHERE endpoint=$1',[endpoint])).rowCount,0);
   }finally{stop();}
+});
+
+test('Rattrapage des annonces : horodatage identique, commande déjà servie et isolation',async()=>{
+ const one=await commander(etat.a.qr,etat.a.produit),two=await commander(etat.a.qr,etat.a.produit),outside=await commander(etat.b.qr,etat.b.produit);
+ assert.equal(one.status,201);assert.equal(two.status,201);assert.equal(outside.status,201);
+ const ids=[one.body.data.id,two.body.data.id].sort();const stamp='2025-01-01T00:00:00.123456Z';
+ await pool.query('UPDATE order_announcements SET created_at=$1 WHERE order_id=ANY($2::uuid[])',[stamp,[...ids,outside.body.data.id]]);
+ const circuit=`/api/venues/${etat.a.venue.id}/circuit/${ids[1]}`;
+ assert.equal((await secondeSession.post(circuit+'/accepter')).status,200);
+ assert.equal((await secondeSession.post(circuit+'/servir')).status,200);
+ const endpoint=`/api/venues/${etat.a.venue.id}/order-announcements?since=${stamp}&after=${ids[0]}`;
+ const r=await secondeSession.get(endpoint);assert.equal(r.status,200);
+ const replay=r.body.data.commandes;assert.equal(replay[0].order_id,ids[1]);assert.equal(replay[0].cursor_at,stamp);assert.equal(replay[0].status,'served');
+ assert.ok(!replay.some(x=>x.order_id===ids[0]||x.order_id===outside.body.data.id));
+ assert.equal((await secondeSession.get(`/api/venues/${etat.b.venue.id}/order-announcements?since=${stamp}`)).status,404);
+ assert.equal((await client(base).get(endpoint)).status,401);
 });

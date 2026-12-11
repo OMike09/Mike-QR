@@ -79,6 +79,27 @@ test('OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et c
   A.equal((await c.post(path+`/participants/${p.id}/adjust`,{serviceId:meal,operation:'undo',reason:'Erreur de saisie'})).status,200);
   A.equal((await c.get(path)).body.data.distributions.find(x=>x.kind==='meal').served,0);
   await c.post(path+'/settings',{mode:'no_reentry'});A.equal((await action('exit')).status,200);A.equal((await action('entry')).status,409);
+  if(process.env.HOTEL_CHROMIUM==='1'){
+   await pool.query('UPDATE users SET concurrent_session_limit=2 WHERE id=$1',[organizer.id]);
+   const writer=client(server.base);A.equal((await writer.post('/api/auth/login',{identifier:'ogevent.organisateur',password:TEST_PASSWORD})).status,200);
+   const browser=await require('playwright').chromium.launch();try{
+    const ctx=await browser.newContext();const [name,value]=c.cookie.split('=');await ctx.addCookies([{name,value,url:server.base}]);
+    const page=await ctx.newPage();await page.goto(server.base+'/ogevent/');await page.locator('#events').selectOption(path.split('/').at(-1));
+    await page.getByRole('button',{name:'Historique',exact:true}).click();await page.locator('#log li').first().waitFor();
+    await ctx.setOffline(true);const participant=lot[5];
+    const entered=await writer.post(path+'/actions',{participantId:participant.id,action:'entry',requestKey:randomUUID()});A.equal(entered.status,200);
+    const label='OG-'+String(entered.body.data.participant.reference).padStart(3,'0');const row=page.locator('#log li').filter({hasText:label}).filter({hasText:' · entry · '});A.equal(await row.count(),0);
+    A.equal((await other.c.get(path+'/history?after=0')).status,404);
+    await ctx.setOffline(false);await row.first().waitFor({timeout:10000});A.equal(await row.count(),1);
+    await page.getByRole('button',{name:'Mes Agents',exact:true}).click();await page.locator('#agent-list li').first().waitFor();
+    const teammate=await writer.post(path+'/agents/create',{username:'agent.sync42',name:'Agent synchronisé',posts:['entry']});A.equal(teammate.status,201,JSON.stringify(teammate.body));
+    await page.locator('#agent-list').getByText(/Agent synchronisé/).waitFor({timeout:9500});
+    await page.getByRole('button',{name:'Générer les QR Codes',exact:true}).first().click();await page.getByRole('button',{name:'Afficher les Cartes',exact:true}).click();
+    await page.locator('#list-cards .card').first().waitFor();
+    const extraCards=await writer.post(path+'/participants',{count:1,services:[meal],names:['Participant synchronisé']});A.equal(extraCards.status,201,JSON.stringify(extraCards.body));
+    await page.locator('#list-cards').getByText(/Participant synchronisé/).waitFor({timeout:9500});
+   }finally{await browser.close();}
+  }
   const createdAccount=await pdg.post('/api/admin/ogevent/accounts',{username:'ogevent.nouveau',name:'Nouvel Organisateur',role:'ogevent'});
   A.equal(createdAccount.status,201,JSON.stringify(createdAccount.body));
   const initial=client(server.base),code=createdAccount.body.data.code;A.match(code,/^\d{6}$/);
@@ -87,6 +108,7 @@ test('OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et c
   A.equal((await loginInitial()).status,401);
   A.equal((await initial.get('/api/ogevent/events')).status,200);
   const pin=await initial.post('/api/ogevent/personal-pin',{pin:'075139'});A.equal(pin.status,200,JSON.stringify(pin.body));
+  A.equal((await initial.post('/api/auth/logout',{})).status,200);
   const permanent=await client(server.base).post('/api/auth/login',{identifier:'ogevent.nouveau',password:'075139'});A.equal(permanent.status,200,JSON.stringify(permanent.body));
   A.equal((await pdg.get(path+'/history')).status,200);
   const thread='/api/ogevent/messages/'+organizer.id;

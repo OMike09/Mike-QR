@@ -92,3 +92,21 @@ test('33.2 — les boutons d’inscription utilisent les routes serveur existant
   assert.doesNotMatch(source, /\/api\/admin\/inscriptions\/\$\{id\}\/(valider|refuser)/);
   assert.match(source, /data-demande="suspendre"/);
 });
+
+test('33.3 — la liste ouverte rattrape le dépôt et la validation après coupure',{skip:process.env.HOTEL_CHROMIUM!=='1'},async()=>{
+ const dossier={...DOSSIER,venueName:'Dossier administratif synchro',phone:'0707000098'};
+ await pool.query("UPDATE users SET concurrent_session_limit=2 WHERE username='pdg.sse33'");
+ const writer=client(base);assert.equal((await writer.post('/api/auth/login',{identifier:'pdg.sse33',password:TEST_PASSWORD})).status,200);
+ const browser=await require('playwright').chromium.launch();try{
+  const ctx=await browser.newContext();const [name,value]=pdg.cookie.split('=');await ctx.addCookies([{name,value,url:base}]);
+  const page=await ctx.newPage();await page.goto(base+'/admin/#/demandes');await page.getByRole('heading',{name:'Demandes d’Inscription',exact:true}).last().waitFor({timeout:8000});
+  await page.getByText('Flux SSE inscription',{exact:true}).waitFor({timeout:8000});
+  const depot=await client(base).post('/api/public/registration',dossier);assert.equal(depot.status,201,JSON.stringify(depot.body));
+  const row=page.getByRole('row').filter({hasText:dossier.venueName});await row.getByRole('button',{name:'Valider',exact:true}).waitFor({timeout:10000});
+  await ctx.setOffline(true);
+  assert.equal((await writer.post(`/api/admin/merchants/${depot.body.data.id}/validation`,{})).status,200);
+  assert.equal(await row.getByRole('button',{name:'Valider',exact:true}).count(),1);
+  await ctx.setOffline(false);await row.getByRole('link',{name:'Voir la fiche'}).waitFor({timeout:10000});
+  assert.equal((await sansDroit.get('/api/admin/inscriptions')).status,403);
+ }finally{await browser.close();}
+});

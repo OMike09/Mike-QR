@@ -25,7 +25,7 @@ const DOSSIER = {
 };
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
   await createUser(pool, { username: 'pdg24', displayName: 'PDG Test', admin: true });

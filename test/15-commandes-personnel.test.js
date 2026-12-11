@@ -45,7 +45,7 @@ async function commanderParQr(code, produits, extra = {}) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
 
@@ -580,13 +580,13 @@ test('15.23 — un gérant ne peut pas élever ses propres droits ni ceux d’un
 
 test('15.24 — création d’un compte de serveur : mot de passe initial, connexion réelle, changement imposé', async () => {
   const creation = await marchandA.post(`/api/venues/${venueA}/staff`, {
-    displayName: 'Aya Koné', phone: '0708123456', username: 'aya.kone', role: 'waitress',
+    displayName: 'Aya Koné', phone: '0708123456', username: 'Equipe du soir', role: 'waitress',
     password: '621389', employeeCode: 'S-03' });
   assert.equal(creation.status, 201, JSON.stringify(creation.body));
   assert.equal(creation.body.data.mot_de_passe_initial, '621389', 'affiché une seule fois');
   assert.equal(creation.body.data.changement_impose, true);
 
-  const nouvelle = await connexion('aya.kone', '621389');
+  const nouvelle = await connexion('equipe du soir', '621389');
   const etat = await nouvelle.get('/api/equipe/etat');
   assert.equal(etat.status, 200);
   assert.equal(etat.body.data.etablissement.id, venueA);
@@ -595,7 +595,7 @@ test('15.24 — création d’un compte de serveur : mot de passe initial, conne
 
   // Deux comptes avec le même identifiant : refusé (jamais de compte partagé).
   const doublon = await marchandA.post(`/api/venues/${venueA}/staff`, {
-    displayName: 'Autre Aya', phone: '0708123457', username: 'aya.kone', role: 'waiter', password: '530617' });
+    displayName: 'Autre Aya', phone: '0708123457', username: 'EQUIPE DU SOIR', role: 'waiter', password: '530617' });
   assert.equal(doublon.status, 409);
   assert.equal(doublon.body.code, 'IDENTIFIER_TAKEN');
 
@@ -608,7 +608,7 @@ test('15.24 — création d’un compte de serveur : mot de passe initial, conne
 
 test('15.25 — suspension : connexion refusée et sessions coupées ; réactivation effective', async () => {
   const { rows } = await pool.query(
-    `SELECT vm.id FROM venue_members vm JOIN users u ON u.id = vm.user_id WHERE u.username = 'aya.kone'`);
+    `SELECT vm.id FROM venue_members vm JOIN users u ON u.id = vm.user_id WHERE u.username = 'Equipe du soir'`);
   const id = rows[0].id;
   const suspension = await marchandA.post(`/api/venues/${venueA}/staff/${id}/statut`,
     { statut: 'suspended', motif: 'Absence prolongée' });
@@ -617,21 +617,21 @@ test('15.25 — suspension : connexion refusée et sessions coupées ; réactiva
   // La session en cours est révoquée immédiatement.
   const apres = await connexion ? null : null;
   const session = client(base);
-  const refus = await session.post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
+  const refus = await session.post('/api/auth/login', { identifier: 'Equipe du soir', password: '621389' });
   assert.equal(refus.status, 403);
   assert.equal(refus.body.code, 'ACCOUNT_SUSPENDED');
   assert.equal(refus.body.details.motif, 'Absence prolongée');
 
   await marchandA.post(`/api/venues/${venueA}/staff/${id}/statut`, { statut: 'active' });
-  const retour = await session.post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
+  const retour = await session.post('/api/auth/login', { identifier: 'Equipe du soir', password: '621389' });
   assert.equal(retour.status, 200, 'réactivation : la connexion fonctionne de nouveau');
 });
 
 test('15.26 — réinitialisation d’accès : nouveau mot de passe, anciennes sessions révoquées', async () => {
   const { rows } = await pool.query(
-    `SELECT vm.id FROM venue_members vm JOIN users u ON u.id = vm.user_id WHERE u.username = 'aya.kone'`);
+    `SELECT vm.id FROM venue_members vm JOIN users u ON u.id = vm.user_id WHERE u.username = 'Equipe du soir'`);
   const id = rows[0].id;
-  const avant = await connexion('aya.kone', '621389');
+  const avant = await connexion('Equipe du soir', '621389');
   assert.equal((await avant.get('/api/equipe/etat')).status, 200);
 
   const reset = await marchandA.post(`/api/venues/${venueA}/staff/${id}/reinitialiser`,
@@ -640,9 +640,9 @@ test('15.26 — réinitialisation d’accès : nouveau mot de passe, anciennes s
   assert.ok(reset.body.data.sessions_revoquees >= 1, 'toutes les sessions du membre sont révoquées');
   assert.equal((await avant.get('/api/equipe/etat')).status, 401, 'ancienne session révoquée');
 
-  const ancien = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: '621389' });
+  const ancien = await client(base).post('/api/auth/login', { identifier: 'Equipe du soir', password: '621389' });
   assert.equal(ancien.status, 401, 'ancien mot de passe inutilisable');
-  const nouveau = await client(base).post('/api/auth/login', { identifier: 'aya.kone', password: '726309' });
+  const nouveau = await client(base).post('/api/auth/login', { identifier: 'Equipe du soir', password: '726309' });
   assert.equal(nouveau.status, 200);
 });
 

@@ -22,11 +22,14 @@ async function emptyDatabase() {
   return pool;
 }
 
-async function freshDatabase() {
+async function freshDatabase({ parcoursHistoriquesMultiSessions = false } = {}) {
   const pool = createPool();
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
   await pool.query('CREATE SCHEMA public');
   await migrate(pool);
+  // Certains anciens parcours ouvrent plusieurs clients indépendants sur les mêmes fixtures.
+  // Ce réglage est local à leur base fraîche ; les recettes du quota gardent le vrai défaut 1.
+  if (parcoursHistoriquesMultiSessions) await pool.query('ALTER TABLE users ALTER COLUMN concurrent_session_limit SET DEFAULT 20');
   return pool;
 }
 

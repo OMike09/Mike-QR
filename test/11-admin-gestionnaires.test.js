@@ -17,7 +17,7 @@ async function connexion(identifiant) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   const pdgId = await createUser(pool, { email: 'pdg@g.ci', username: 'pdg', displayName: 'PDG Test', admin: true });
   await pool.query('INSERT INTO platform_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [pdgId]);
 });
@@ -262,9 +262,9 @@ test('11.13 — le catalogue des permissions délégables est complet et cohére
   const r = await pdg.get('/api/admin/managers/permissions');
   assert.equal(r.status, 200);
   const codes = r.body.data.map((p) => p.code).sort();
-  assert.equal(codes.length, 17);
+  assert.equal(codes.length, 19);
   for (const attendu of ['merchants.view', 'merchants.validate', 'merchants.suspend', 'qr.view_all',
-    'stats.view_platform', 'announcements.manage', 'audit.view', 'support.manage']) {
+    'stats.view_platform', 'announcements.manage', 'audit.view', 'support.manage', 'merchants.manage_devices']) {
     assert.ok(codes.includes(attendu), `permission manquante : ${attendu}`);
   }
   assert.ok(!codes.includes('platform.manage_users'), 'les droits de sécurité ne sont pas délégables');

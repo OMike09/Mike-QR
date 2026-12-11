@@ -41,7 +41,7 @@ async function connexion(identifiant, motDePasse = TEST_PASSWORD) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   pdg = await createUser(pool, { email: 'pdg@marche.ci', username: 'pdg', displayName: 'PDG Marché', admin: true });
   gestionnaire = await createUser(pool, { email: 'gest@marche.ci', username: 'gestion', displayName: 'Gestion Marché', roles: ['platform_manager'] });
   // Le gestionnaire reçoit les droits de validation, comme le ferait le PDG dans l'administration.

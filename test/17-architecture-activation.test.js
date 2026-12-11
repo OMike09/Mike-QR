@@ -52,7 +52,7 @@ async function marchandSansCode(suffixe) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
 

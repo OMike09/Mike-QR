@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const { freshDatabase, startServer, client, createUser, TEST_PASSWORD } = require('./helpers');
 
 let pool; let server; let base;
-test.before(async () => { pool = await freshDatabase(); server = await startServer(pool); base = server.base; });
+test.before(async () => { pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true }); server = await startServer(pool); base = server.base; });
 test.after(async () => { await server.close(); await pool.end(); });
 
 async function login(identifier) {

@@ -12,7 +12,7 @@ test('Hôtellerie : destination de connexion et espace autonome autorisé',async
  s=await startServer(db);
  const login=async(identifier)=>{const c=client(s.base);const r=await c.post('/api/auth/login',{identifier,password:TEST_PASSWORD});A.equal(r.status,200);return [c,r.body.data.redirectTo];};
  const [c,redirect]=await login('hotel.autonome');A.equal(redirect,'/hotellerie/');
- const [,barSeul]=await login('bar.multiactivite');A.equal(barSeul,'/espace/');
+ const [barClient,barSeul]=await login('bar.multiactivite');A.equal(barSeul,'/espace/');await barClient.post('/api/auth/logout',{});
  await db.query('INSERT INTO hotel_activities(venue_id) VALUES($1)',[w.id]);
  const [mix,choix]=await login('bar.multiactivite');A.equal(choix,'/activites/');
  A.deepEqual((await c.get('/api/hotel/workspaces')).body.data.map(x=>x.id),[v.id]);
@@ -37,6 +37,22 @@ test('Hôtellerie : destination de connexion et espace autonome autorisé',async
    }
    await goto('Paramètres');await page.getByRole('heading',{name:'Horaires de l’hôtel'}).waitFor();
    await goto('Mes chambres');await page.getByRole('button',{name:'Ajouter une chambre'}).waitFor({timeout:7000});
+   if(width===1280){
+    await db.query('UPDATE users SET concurrent_session_limit=2 WHERE id=$1',[hotel]);
+    const [writer]=await login('hotel.autonome');const roomsPath='/api/venues/'+v.id+'/hotel/rooms';
+    A.equal((await mix.get(roomsPath)).status,404);
+    const create=async name=>A.equal((await writer.post(roomsPath,{name,capacity:2,nightlyXof:23000,state:'available'})).status,201);
+    await create('synchro 701');await page.getByText('Chambre synchro 701',{exact:true}).waitFor({timeout:8500});
+    await ctx.setOffline(true);await create('synchro 702');A.equal(await page.getByText('Chambre synchro 702',{exact:true}).count(),0);
+    await ctx.setOffline(false);await page.getByText('Chambre synchro 702',{exact:true}).waitFor({timeout:8500});
+    await goto('Calendrier des disponibilités');await page.locator('[data-calendrier] h3').waitFor({timeout:8000});
+    const room=(await writer.get(roomsPath)).body.data.rooms.find(x=>x.name==='101');
+    const start=new Date(Date.now()+3600000),end=new Date(+start+3600000);
+    await ctx.setOffline(true);
+    A.equal((await writer.post('/api/venues/'+v.id+'/hotel/blocks',{roomId:room.id,startsAt:start.toISOString().replace(/\.\d{3}Z$/,"Z"),endsAt:end.toISOString().replace(/\.\d{3}Z$/,"Z"),reason:'Entretien synchronisé'})).status,201);
+    A.equal(await page.getByText('Blocage : Entretien synchronisé',{exact:true}).count(),0);
+    await ctx.setOffline(false);await page.getByText('Blocage : Entretien synchronisé',{exact:true}).waitFor({timeout:9000});
+   }
    const pages=[['Arrivées et départs','Arrivées et départs'],['Clients','Clients'],['Services de l’hôtel','Services de l’hôtel'],['Personnel','Personnel de l’hôtel'],['Tarifs et promotions','Tarifs et promotions'],['Paiements et recettes','Paiements et recettes'],['Dépenses','Dépenses'],['Rapports et statistiques','Rapports et statistiques'],['Notifications','Notifications']];
    for(const [link,title] of pages){await goto(link);await page.getByRole('heading',{name:title,exact:true}).waitFor({timeout:7000});}
    const download=page.waitForEvent('download',{timeout:7000});await goto('Rapports et statistiques');await page.getByRole('button',{name:'Exporter en CSV'}).click();A.match((await download).suggestedFilename(),/^rapport-hotel-.*\.csv$/);

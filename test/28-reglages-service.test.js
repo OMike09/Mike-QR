@@ -51,7 +51,7 @@ async function semer(nom, identifiant) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
   etat.a = await semer('Chez Awa', 'marchand-a');

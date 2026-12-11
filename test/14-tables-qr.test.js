@@ -113,7 +113,7 @@ async function commanderParQr(code, produitId) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
 
@@ -261,6 +261,45 @@ test('14.5 — impression : planche PDF de toutes les tables, décodable après 
   assert.match(texteUnePage, /re\nf\b|re f|re\s+f/, 'les modules sont remplis en un seul chemin');
   // Aucun rectangle de largeur nulle (un module « perdu » décale la grille).
   assert.ok(!/ 0\.0 re/.test(texteUnePage), 'aucun rectangle de largeur nulle');
+});
+
+test('14.5 bis — logo marchand rond : chaque image et page PDF garde le lien de sa table', async () => {
+  const sharp=require('sharp'),decode=require('jsqr');
+  const {mkdtemp,writeFile,readFile,readdir,rm}=require('node:fs/promises');
+  const {join}=require('node:path'), {tmpdir}=require('node:os');
+  const run=require('node:util').promisify(require('node:child_process').execFile);
+  const dir=await mkdtemp(join(tmpdir(),'qr-tables-'));
+  const lire=async buffer=>{const {data,info}=await sharp(buffer).ensureAlpha().raw().toBuffer({resolveWithObject:true});return decode(new Uint8ClampedArray(data),info.width,info.height)?.data;};
+  try {
+    const logo=await sharp({create:{width:140,height:100,channels:3,background:'#4d285f'}}).png().toBuffer();
+    assert.equal((await marchandA.patch('/api/merchant/venue',{logo:'data:image/png;base64,'+logo.toString('base64'),qrLogoEnabled:true})).status,200);
+    const {rows}=await pool.query(`SELECT sp.id,q.public_code FROM service_points sp JOIN qr_codes q ON q.service_point_id=sp.id WHERE sp.venue_id=$1 AND sp.deleted_at IS NULL AND q.is_active AND q.deleted_at IS NULL ORDER BY sp.number,sp.label`,[venueA]);
+    assert.ok(rows.length>=2);
+    const get=path=>fetch(base+path,{headers:{cookie:marchandA.cookie}});
+    const publicQr=await marchandA.post(`/api/venues/${venueA}/qr-public`,{});
+    assert.ok([200,201].includes(publicQr.status),JSON.stringify(publicQr.body));
+    const publicUrl=(await marchandA.get(`/api/venues/${venueA}/qr-public`)).body.data.actif.url;
+    const publicImage=await get(`/api/venues/${venueA}/qr-public/image?format=png`);
+    assert.equal(publicImage.headers.get('X-QR-Logo'),'applied');
+    assert.equal(await lire(Buffer.from(await publicImage.arrayBuffer())),publicUrl);
+    assert.equal((await marchandA.patch('/api/merchant/venue',{supprimerLogo:true})).status,200);
+    const sansLogo=await get(`/api/venues/${venueA}/qr-public/image`);
+    assert.equal(sansLogo.headers.get('X-QR-Logo-Reason'),'missing-logo');
+    assert.equal(await lire(Buffer.from(await sansLogo.arrayBuffer())),publicUrl);
+    assert.equal((await marchandA.patch('/api/merchant/venue',{logo:'data:image/png;base64,'+logo.toString('base64')})).status,200);
+    const urls=rows.map(r=>`${process.env.PUBLIC_BASE_URL}/q/${r.public_code}`);
+    for(const [i,r] of rows.entries()){
+      const image=await get(`/api/venues/${venueA}/tables/${r.id}/qr-image?format=png`);
+      assert.equal(image.headers.get('X-QR-Logo'),'applied');
+      assert.equal(await lire(Buffer.from(await image.arrayBuffer())),urls[i]);
+    }
+    const pdf=await get(`/api/venues/${venueA}/qr-planche.pdf`);assert.equal(pdf.status,200);
+    const bytes=Buffer.from(await pdf.arrayBuffer());assert.ok(bytes.includes(Buffer.from('/SMask')));
+    await writeFile(join(dir,'tables.pdf'),bytes);await run('pdftoppm',['-r','130','-png',join(dir,'tables.pdf'),join(dir,'table')]);
+    const pages=(await readdir(dir)).filter(x=>x.endsWith('.png')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    assert.equal(pages.length,urls.length);
+    for(const [i,page] of pages.entries())assert.equal(await lire(await readFile(join(dir,page))),urls[i]);
+  } finally { await marchandA.patch('/api/merchant/venue',{qrLogoEnabled:false});await rm(dir,{recursive:true,force:true}); }
 });
 
 // ------------------------------------------------------------------ 3. scan réel

@@ -33,7 +33,7 @@ async function connexion(identifiant, motDePasse = TEST_PASSWORD) {
 }
 
 test.before(async () => {
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
 
@@ -838,7 +838,7 @@ test('24.7 — un déploiement est identifiable : la santé dit la version ET la
   const sw = await client(base).get('/sw.js');
   // Le numéro exact n'est pas figé (il change à chaque livraison, c'est le but) ; ce qui est
   // exigé, c'est qu'il soit présent, versionné, et IDENTIQUE à celui annoncé par /api/health.
-  assert.match(sw.body, /const VERSION = 'md-v\d+'/, 'le cache du service worker doit être versionné');
+  assert.match(sw.body, /const VERSION = 'md-v\d+(?:\.\d+)?'/, 'le cache du service worker doit être versionné');
   assert.ok(sante.body.data.cacheStatique, '/api/health doit annoncer la version du cache statique');
   assert.ok(sw.body.includes(`const VERSION = '${sante.body.data.cacheStatique}'`),
     `le cache annoncé (${sante.body.data.cacheStatique}) doit être celui réellement servi`);

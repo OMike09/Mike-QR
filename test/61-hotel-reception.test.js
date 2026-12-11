@@ -95,5 +95,25 @@ test('Réception : identité client, arrivée et départ, disponibilité et cons
  A.equal((await worker.get(base+'/housekeeping')).status,403);A.equal((await worker.get(base+'/finance')).status,200);
  A.equal((await worker.get(base+'/rates')).status,403);
  A.equal((await c.get(base+'/guests/'+gid)).body.data.notes,'Préfère une chambre calme');
+ if(process.env.HOTEL_CHROMIUM==='1'){
+  await db.query('UPDATE users SET concurrent_session_limit=2 WHERE id=$1',[owner]);const writer=client(s.base);A.equal((await writer.post('/api/auth/login',{identifier:'hotel.reception',password:TEST_PASSWORD})).status,200);
+  const browser=await require('playwright').chromium.launch();try{
+   const ctx=await browser.newContext();const [name,value]=c.cookie.split('=');await ctx.addCookies([{name,value,url:s.base}]);
+   const page=await ctx.newPage();await page.goto(s.base+'/hotellerie/#reception');await page.getByRole('heading',{name:'Arrivées et départs',exact:true}).waitFor();
+   const date=page.getByLabel('Date de réception');await page.waitForFunction(()=>Boolean(document.querySelector('input[name=day]')?.value));
+   const other={...manual,guestName:'Client synchronisé',guestPhone:'0708123459',startsAt:iso(Date.now()+13*3600000),endsAt:iso(Date.now()+14*3600000)};
+   await date.fill(other.startsAt.slice(0,10));await Promise.all([page.waitForResponse(r=>r.url().includes('/reception?day=')),page.getByRole('button',{name:'Afficher',exact:true}).click()]);
+   const booking=await writer.post(base+'/reservations',other);A.equal(booking.status,201,JSON.stringify(booking.body));
+   await page.getByRole('heading',{name:/Client synchronisé/}).waitFor({timeout:9000});
+   await page.goto(s.base+'/hotellerie/#paiements');const paymentRow=page.locator('[data-list] p').filter({hasText:booking.body.data.reference});await paymentRow.waitFor({timeout:8500});
+   const settlement={amountXof:1234,method:'cash',operationId:crypto.randomUUID()};
+   const save=await writer.post(base+'/finance/'+booking.body.data.id+'/payment',settlement);A.equal(save.status,201,JSON.stringify(save.body));
+   await paymentRow.getByText(/1\s?234/,{exact:false}).waitFor({timeout:8500});
+   await page.goto(s.base+'/hotellerie/#personnel');await page.getByRole('heading',{name:'Agent Recette',exact:true}).waitFor({timeout:8500});
+   A.equal((await writer.put(base+'/team/'+setup.body.data.id,{title:'Comptable synchronisé',status:'active',permissions:['hotel.finance']})).status,200);
+   await page.getByText(/Comptable synchronisé/).waitFor({timeout:8500});
+   A.equal((await writer.post(base+'/reservations/'+booking.body.data.id+'/decision',{state:'cancelled'})).status,200);
+  }finally{await browser.close();}
+ }
  }finally{await s?.close();await db.end();}
 });

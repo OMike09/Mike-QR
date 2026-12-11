@@ -37,7 +37,7 @@ const numeroLisibleCmd = (n) => `CMD-${String(n).padStart(5, '0')}`;
 
 test.before(async () => {
   // `startServer` a besoin du pool : sans lui, aucune route ne fonctionne (piège déjà rencontré).
-  pool = await freshDatabase();
+  pool = await freshDatabase({ parcoursHistoriquesMultiSessions: true });
   serveur = await startServer(pool);
   base = serveur.base;
   marcheur = await createUser(pool, { email: 'marchand@lot1.ci', username: 'lot1.marchand', displayName: 'Marchand Lot 1', roles: ['merchant'] });

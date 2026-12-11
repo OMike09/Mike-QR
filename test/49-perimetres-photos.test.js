@@ -136,7 +136,7 @@ test('Migration 070 : seules les créations historiques corroborées sont repris
    await pool.query("UPDATE user_roles SET granted_by=$2 WHERE user_id=$1 AND role_code='merchant'",[id,accord]);
    if(journal)await pool.query("INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary) VALUES($1,'Témoin','merchant.created','user',$2,'Inscription témoin')",[journal,id]);
   }
-  A.deepEqual((await migrate(pool)).applied,['070_merchant_scope_registration_photos.sql', '071_country_foundation.sql', '072_manager_profiles.sql', '073_hotellerie_foundation.sql', '074_hotel_reception.sql', '075_hotel_finance.sql', '076_hotel_offers.sql', '077_hotel_notifications.sql', '078_hotel_profile.sql', '079_hotel_staff.sql', '080_hotel_documents.sql']);
+  A.deepEqual((await migrate(pool)).applied,['070_merchant_scope_registration_photos.sql', '071_country_foundation.sql', '072_manager_profiles.sql', '073_hotellerie_foundation.sql', '074_hotel_reception.sql', '075_hotel_finance.sql', '076_hotel_offers.sql', '077_hotel_notifications.sql', '078_hotel_profile.sql', '079_hotel_staff.sql', '080_hotel_documents.sql', '081_account_session_limits.sql', '082_hotel_qr_branding.sql', '083_device_management_permission.sql']);
   const {rows}=await pool.query('SELECT merchant_manager_id FROM unnest($1::uuid[]) WITH ORDINALITY x(id,n) JOIN users u ON u.id=x.id ORDER BY n',[result]);
   A.deepEqual(rows.map(r=>r.merchant_manager_id),[gest,null,null,null]);
   A.deepEqual((await migrate(pool)).applied,[]);
