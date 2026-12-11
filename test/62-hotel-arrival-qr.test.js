@@ -14,6 +14,11 @@ test('QR des chambres et de lâ€™accueil : destinations lisibles et disponibilitÃ
   await db.query("UPDATE venues SET logo_url='/api/media/'||$2::uuid::text WHERE id=$1",[v.id,lg.id]);
   s=await startServer(db);const merchant=client(s.base),anon=client(s.base),path='/api/venues/'+v.id+'/hotel',pub='/api/public/hotel/hotel-demo-qr';
   A.equal((await merchant.post('/api/auth/login',{identifier:'hotel.qr.recette',password:TEST_PASSWORD})).status,200);A.equal((await fetch(s.base+path+'/arrival-qr')).status,401);
+  A.equal((await anon.post(path+'/categories/defaults',{})).status,401);
+  const custom=await merchant.post(path+'/categories',{name:'chambre standard'});A.equal(custom.status,201);
+  A.equal((await merchant.post(path+'/categories/defaults',{})).body.data.added,15);
+  A.equal((await merchant.post(path+'/categories/defaults',{})).body.data.added,0);
+  const categories=(await merchant.get(path+'/rooms')).body.data.categories;A.equal(categories.length,16);A.ok(categories.some(c=>c.name==='Suite junior'));A.ok(categories.some(c=>c.id===custom.body.data.id));
   const qr=async params=>{const response=await fetch(s.base+path+'/arrival-qr'+params,{headers:{cookie:merchant.cookie}});A.equal(response.status,200);A.equal(response.headers.get('x-qr-logo'),'applied',response.headers.get('x-qr-logo-reason'));const raw=await sharp(Buffer.from(await response.arrayBuffer())).ensureAlpha().raw().toBuffer({resolveWithObject:true});const decoded=decode(new Uint8ClampedArray(raw.data),raw.info.width,raw.info.height);A.ok(decoded);return new URL(decoded.data);};
   const desk=await qr(''),room=await qr('?room='+rooms[0].id);A.equal(desk.pathname,'/hotel/');A.equal(desk.searchParams.get('a'),'1');A.equal(desk.searchParams.get('r'),null);const unpack=await anon.get('/api/public/hotel/arrival/'+room.searchParams.get('r'));A.deepEqual(unpack.body.data,{slug:'hotel-demo-qr',roomId:rooms[0].id});
   const payload={startsAt:iso(Date.now()+7200000),endsAt:iso(Date.now()+10800000),guestsCount:2,kind:'hourly'};

@@ -95,6 +95,11 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
    if(!r)throw conflict('Cette demande a déjà été traitée.');if(decision==='approved')await db.query('INSERT INTO hotel_activities(venue_id,activated_by) VALUES($1,$2) ON CONFLICT DO NOTHING',[v.id,a.userId]);
    await trace(db,a,v.id,'hotel.activity_reviewed',id,decision==='approved'?'Activité Hôtellerie activée.':'Demande Hôtellerie refusée.');return {data:r};});});
  app.get(prefix+'/rooms',async c=>{const {v}=await lieu(c,'hotel.rooms');return {data:{rooms:(await pool.query(`SELECT ${salleSql}, CASE WHEN r.state='available' AND EXISTS(SELECT 1 FROM hotel_room_schedule s WHERE s.room_id=r.id AND s.kind<>'block' AND s.state='confirmed' AND s.starts_at<=now() AND s.ends_at>now()) THEN 'reserved' ELSE r.state END AS display_state FROM hotel_rooms r WHERE r.venue_id=$1 AND r.archived_at IS NULL ORDER BY r.name`,[v.id])).rows,categories:(await pool.query('SELECT id,name FROM hotel_room_categories WHERE venue_id=$1 AND archived_at IS NULL ORDER BY name',[v.id])).rows}};});
+ app.post(prefix+'/categories/defaults',async c=>{const {v}=await lieu(c,'hotel.rooms');
+  const defaults=['Chambre standard','Chambre supérieure','Chambre deluxe','Chambre simple','Chambre double','Chambre twin','Chambre triple','Chambre quadruple','Chambre familiale','Chambres communicantes','Suite junior','Suite','Suite exécutive','Suite présidentielle','Studio','Appartement'];
+  const {rowCount}=await pool.query(`INSERT INTO hotel_room_categories(venue_id,name) SELECT $1,name FROM unnest($2::text[]) AS t(name) ON CONFLICT (venue_id,lower(btrim(name))) WHERE archived_at IS NULL DO NOTHING`,[v.id,defaults]);
+  return {data:{added:rowCount}};
+ });
  app.post(prefix+'/categories',async c=>{const {v}=await lieu(c,'hotel.rooms');try{const {rows:[r]}=await pool.query('INSERT INTO hotel_room_categories(venue_id,name) VALUES($1,$2) RETURNING id,name',[v.id,texte(c.body?.name,100,true)]);return {status:201,data:r};}catch(e){if(e.code==='23505')throw conflict('Cette catégorie existe déjà.');throw e;}});
  async function sauvegarder(c,modif){const {v,a}=await lieu(c,'hotel.rooms'),d=c.body||{},id=modif?identifiant(c.params.id):null;
   const state=d.state??'available';if(!['available','occupied','cleaning','unavailable'].includes(state))throw badRequest('État de la chambre invalide.');
