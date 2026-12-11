@@ -25,6 +25,17 @@ test('Hôtellerie : destination de connexion et espace autonome autorisé',async
    if(process.env.HOTEL_SCREENSHOTS){const dir=process.env.HOTEL_SCREENSHOTS;require('node:fs').mkdirSync(dir,{recursive:true});await page.screenshot({path:dir+'/hotel-'+width+'.png',fullPage:true});}
    A.ok(!(await page.locator('nav').innerText()).match(/Produits|Boissons|Commandes de tables|Stocks/));
    const menu=page.getByRole('button',{name:'Ouvrir le menu'});const goto=async name=>{if(width<=900)await menu.click();await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();if(width<=900)A.equal(await menu.getAttribute('aria-expanded'),'false');};
+   A.deepEqual(await page.locator('nav a').allTextContents().then(xs=>xs.slice(-2)),['Mon Hôtel','Paramètres']);
+   await goto('Mon Hôtel');await page.getByRole('heading',{name:'Fiche de l’établissement',exact:true}).waitFor();
+   if(width===1280){
+    const image=await require('sharp')({create:{width:96,height:96,channels:3,background:'#106e59'}}).png().toBuffer();
+    for(const name of ['logo','cover'])await page.locator(`[data-${name}] input[type=file]`).setInputFiles({name:'image.png',mimeType:'image/png',buffer:image});
+    await page.getByAltText('Aperçu de la nouvelle image').nth(1).waitFor();await page.getByRole('button',{name:'Enregistrer les modifications'}).click();await page.getByText('Votre fiche est enregistrée.',{exact:true}).waitFor({timeout:7000});
+    const profile=(await c.get('/api/venues/'+v.id+'/hotel/profile')).body.data;A.match(profile.logoUrl,/^\/api\/media\//);A.match(profile.photos[0],/^\/api\/media\//);
+    if(process.env.HOTEL_PROFILE_VISUAL)await page.screenshot({path:process.env.HOTEL_PROFILE_VISUAL,fullPage:true});
+    const publicPage=await ctx.newPage();await publicPage.goto(new URL(await page.getByRole('link',{name:'Voir la page publique'}).getAttribute('href'),s.base).href);await publicPage.locator('.arrival-hotel-logo').waitFor();await publicPage.close();
+   }
+   await goto('Paramètres');await page.getByRole('heading',{name:'Horaires de l’hôtel'}).waitFor();
    await goto('Mes chambres');await page.getByRole('button',{name:'Ajouter une chambre'}).waitFor({timeout:7000});
    const pages=[['Arrivées et départs','Arrivées et départs'],['Clients','Clients'],['Services de l’hôtel','Services de l’hôtel'],['Personnel','Personnel de l’hôtel'],['Tarifs et promotions','Tarifs et promotions'],['Paiements et recettes','Paiements et recettes'],['Dépenses','Dépenses'],['Rapports et statistiques','Rapports et statistiques'],['Notifications','Notifications']];
    for(const [link,title] of pages){await goto(link);await page.getByRole('heading',{name:title,exact:true}).waitFor({timeout:7000});}
