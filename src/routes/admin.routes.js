@@ -171,6 +171,23 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     return {data:await require('../modules/auth/manager-reset').issue(app.pool,{id,actor:access,requestId:c.requestId,merchant:true})};
   });
 
+  async function appareils(c,action){
+    changerMotDePasseDAbord(c);
+    const access=need(c,c.auth?.access.isPlatformAdmin?'platform.manage_users':'merchants.manage_devices'),scope=manager(access),id=c.params.accountId;
+    const uuid=x=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+    if(!access.isPlatformAdmin&&!scope)throw forbidden();if(!uuid(id))throw notFound();c.res.setHeader('Cache-Control','no-store');
+    return withTransaction(app.pool,async db=>{
+      const {rows:[u]}=await db.query(`SELECT u.concurrent_session_limit AS limit FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL AND ($2::uuid IS NULL OR (NOT u.is_platform_admin AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant') AND NOT EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager') AND ${portefeuille('u','$2')})) FOR UPDATE`,[id,scope]);if(!u)throw notFound();
+      if(action==='limit') {const limit=c.body?.limit;if(!Number.isInteger(limit)||limit<1||limit>100)throw badRequest('Indiquez un nombre entier de 1 à 100.');await db.query('UPDATE users SET concurrent_session_limit=$2 WHERE id=$1',[id,limit]);u.limit=limit;}
+      if(action==='revoke') {const sid=c.params.sessionId;if(!uuid(sid))throw notFound();const r=await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='admin_device_revoked' WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL",[sid,id]);if(!r.rowCount)throw notFound();}
+      if(action!=='list') await db.query(`INSERT INTO audit_log(actor_id,action,entity_type,entity_id,summary,request_id) VALUES($1,$2,'user',$3,$4,$5)`,[access.userId,'auth.device_'+action,id,action==='limit'?'Nombre de sessions autorisées : '+u.limit:'Révocation de la session '+c.params.sessionId,c.requestId]);
+      const {rows}=await db.query('SELECT id,created_at,last_seen_at,absolute_expires_at FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now() ORDER BY created_at DESC',[id]);return {data:{...u,sessions:rows}};
+    });
+  }
+  app.get('/api/admin/accounts/:accountId/sessions',c=>appareils(c,'list'));
+  app.put('/api/admin/accounts/:accountId/sessions',c=>appareils(c,'limit'));
+  app.delete('/api/admin/accounts/:accountId/sessions/:sessionId',c=>appareils(c,'revoke'));
+
   app.get('/api/admin/merchants/:merchantId', async (context) => {
     changerMotDePasseDAbord(context);
     const access=need(context, 'merchants.view');

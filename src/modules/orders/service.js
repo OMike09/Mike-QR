@@ -744,15 +744,15 @@ function createOrderService({ pool, stock = null }) {
   }
 
   /** Annonces depuis un curseur : ce que l'écran n'a pas encore vu (coupure réseau comprise). */
-  async function annonces(venueId, { since = null, limit = 50 } = {}) {
+  async function annonces(venueId, { since = null, afterId = null, limit = 50 } = {}) {
     const { rows } = await pool.query(
-      `SELECT a.order_id, a.created_at, o.reference, o.order_number, o.status, o.total_xof,
+      `SELECT a.order_id, a.created_at, to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at, o.reference, o.order_number, o.status, o.total_xof,
               COALESCE(o.table_label, sp.label) AS table_label, o.customer_name
          FROM order_announcements a
          JOIN orders o ON o.id = a.order_id
          LEFT JOIN service_points sp ON sp.id = o.service_point_id
-        WHERE a.venue_id = $1 AND ($2::timestamptz IS NULL OR a.created_at > $2::timestamptz)
-        ORDER BY a.created_at ASC LIMIT $3`, [venueId, since, Math.min(200, Number(limit) || 50)]);
+        WHERE a.venue_id = $1 AND ($2::timestamptz IS NULL OR a.created_at > $2::timestamptz OR (a.created_at=$2::timestamptz AND a.order_id>$4::uuid))
+        ORDER BY a.created_at ASC,a.order_id ASC LIMIT $3`, [venueId, since, Math.min(200, Number(limit) || 50),afterId]);
     return rows.map((ligne) => ({ ...ligne, reference_affichee: referenceAffichee(ligne) }));
   }
 

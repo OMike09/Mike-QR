@@ -190,20 +190,30 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
   // ------------------------------------------------------------------ temps réel
   // Flux d'événements (SSE) : le navigateur reçoit chaque nouvelle commande sans actualiser.
   // La permission est revérifiée à chaque battement (15 s) : un droit retiré coupe le flux.
+  function lectureCurseur(c){
+    const since=c.query.get('since')||new Date(Date.now()-5000).toISOString(),afterId=c.query.get('after')||null;
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3,6}Z$/.test(since)||!Number.isFinite(Date.parse(since))||afterId&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(afterId))throw badRequest('Curseur invalide.');
+    return {since,afterId};
+  }
+  app.get('/api/venues/:venueId/order-announcements',async c=>{
+    besoin(c,'orders.view');if(c.auth.access.mustChangePassword)throw forbidden();
+    const venue=await venueFor(c,'orders.view');c.res.setHeader('Cache-Control','private, no-store');
+    const commandes=await orders.annonces(venue.id,lectureCurseur(c));
+    return {data:{commandes,compteurs:await orders.compter(venue.id)}};
+  });
   app.get('/api/venues/:venueId/events', async (context) => {
-    if (!context.auth) throw unauthorized();
+    besoin(context,'orders.view');if(context.auth.access.mustChangePassword)throw forbidden();
     const venue = await venues.getVenueOr404(context.auth.access, context.params.venueId, 'orders.view');
     const { res } = context;
     const userId = context.auth.access.userId;
-    let dernier = context.query.get('since') ? new Date(context.query.get('since')) : new Date(Date.now() - 5000);
-    if (Number.isNaN(dernier.getTime())) dernier = new Date(Date.now() - 5000);
+    let curseur=lectureCurseur(context),lecture=false;
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
-    res.write(`event: pret\ndata: ${JSON.stringify({ venueId: venue.id, depuis: dernier.toISOString() })}\n\n`);
+    res.write(`event: pret\ndata: ${JSON.stringify({ venueId: venue.id, depuis: curseur.since })}\n\n`);
 
     let ferme = false;
     const fermer = () => { ferme = true; };
@@ -212,6 +222,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
 
     const boucle = setInterval(async () => {
       if (ferme || res.writableEnded) { clearInterval(boucle); return; }
+      if(lecture)return;lecture=true;
       try {
         // Le droit est relu EN BASE : une suspension ou un droit retiré coupe le flux au
         // battement suivant, sans attendre que le navigateur se reconnecte.
@@ -222,9 +233,9 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
           res.write('event: ferme\ndata: {"raison":"permission"}\n\n');
           clearInterval(boucle); res.end(); return;
         }
-        const liste = await orders.annonces(venue.id, { since: dernier });
+        const liste = await orders.annonces(venue.id, curseur);
         if (liste.length) {
-          dernier = new Date(liste[liste.length - 1].created_at);
+          const fin=liste.at(-1);curseur={since:fin.cursor_at,afterId:fin.order_id};
           const compteurs = await orders.compter(venue.id);
           res.write(`event: commande\ndata: ${JSON.stringify({ commandes: liste, compteurs })}\n\n`);
         } else {
@@ -234,7 +245,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
         console.error('[events] flux interrompu :', erreur.message);
         clearInterval(boucle);
         try { res.end(); } catch (_) { /* déjà fermé */ }
-      }
+      }finally{lecture=false;}
     }, 1500);
     // Les minuteries ne doivent pas retenir le processus si la réponse est déjà fermée
     // (c'est le cas en test, et cela évite un arrêt qui ne vient jamais).

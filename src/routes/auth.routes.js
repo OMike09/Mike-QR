@@ -17,7 +17,7 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     let result;
     try {
       result = await auth.login({
-        identifier, password, ip: loginIp(context), userAgent: context.userAgent,
+        identifier, password, ip: loginIp(context), userAgent: context.userAgent, existingToken: context.cookies[sessions.COOKIE],
         venueId: (context.body && context.body.venueId) || null,
       });
     } catch (error) {

@@ -4,13 +4,22 @@
 // Trois garde-fous : inactivité (30 min), durée absolue (12 h), révocation immédiate.
 
 const crypto = require('crypto');
+const { withTransaction } = require('../../db/pool');
+const { conflict, unauthorized } = require('../../http/http');
 
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 
 function createSessionService({ pool, config }) {
   const COOKIE = 'md_session';
 
-  async function create(userId, { venueId = null, userAgent = '', ip = '' } = {}, db = pool) {
+  async function create(userId, { venueId = null, userAgent = '', ip = '', existingToken = null } = {}, db = null) {
+    if (!db) return withTransaction(pool, tx => create(userId,{venueId,userAgent,ip,existingToken},tx));
+    const {rows:[user]}=await db.query("SELECT concurrent_session_limit FROM users WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated') FOR UPDATE",[userId]);
+    if(!user)throw unauthorized();
+    const active=await db.query('SELECT id,token_hash,created_at,idle_expires_at,absolute_expires_at FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now()',[userId]);
+    const same=existingToken&&active.rows.find(x=>x.token_hash===sha256(existingToken));
+    if(same)return {token:existingToken,session:same};
+    if(active.rowCount>=user.concurrent_session_limit)throw conflict('Connexion impossible : ce compte est déjà connecté sur un autre appareil. Veuillez réessayer ultérieurement ou contacter l’administrateur de votre établissement.','SESSION_LIMIT');
     const token = crypto.randomBytes(32).toString('base64url');
     const idleMinutes = config.sessionIdleMinutes;
     const maxHours = config.sessionMaxHours;

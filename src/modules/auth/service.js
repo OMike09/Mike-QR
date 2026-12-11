@@ -67,7 +67,7 @@ function createAuthService({ pool, sessions, config }) {
     }
   }
 
-  async function login({ identifier, password, ip, userAgent, venueId = null }) {
+  async function login({ identifier, password, ip, userAgent, existingToken = null, venueId = null }) {
     const started = Date.now();
     if (!identifier || !password) throw badRequest('Identifiant et mot de passe obligatoires.');
     // On ne garde que les caractères réellement écrits (lettres, chiffres, ponctuation courante) :
@@ -119,7 +119,7 @@ function createAuthService({ pool, sessions, config }) {
       WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated') AND password_hash IS NOT DISTINCT FROM $2`, [user.id,user.password_hash]);
     if (!accepted.rowCount) throw unauthorized('Identifiant ou mot de passe incorrect.', 'INVALID_CREDENTIALS');
     await recordAttempt(identifier, true, 'password', ip, userAgent);
-    const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip });
+    const { token, session } = await sessions.create(user.id, { venueId, userAgent, ip, existingToken });
     const encoreValide = await pool.query('SELECT 1 FROM users WHERE id=$1 AND password_hash IS NOT DISTINCT FROM $2',[user.id,user.password_hash]);
     if(!encoreValide.rowCount){
       await pool.query("UPDATE sessions SET revoked_at=now(),revoked_reason='password_reset' WHERE id=$1 AND revoked_at IS NULL",[session.id]);
