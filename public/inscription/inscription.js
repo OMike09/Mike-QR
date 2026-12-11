@@ -28,12 +28,7 @@
   const champMdp = el('password');
   champMdp.addEventListener('input', () => {
     const valeur = champMdp.value;
-    const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(valeur)).length;
-    const indicateur = el('force-mdp');
-    if (!valeur) { indicateur.textContent = ''; return; }
-    if (valeur.length < 12) indicateur.textContent = `Encore ${12 - valeur.length} caractère(s) minimum.`;
-    else if (classes < 3) indicateur.textContent = 'Ajoutez majuscules, chiffres ou symboles : trois types de caractères sont demandés.';
-    else indicateur.textContent = 'Mot de passe conforme.';
+    el('force-mdp').textContent=!valeur?'':/^[0-9]{6}$/.test(valeur)?'Mot de passe conforme.':'Saisissez exactement 6 chiffres.';
   });
 
   const erreur = (champ, texte) => {
@@ -46,10 +41,16 @@
   // ------------------------------------------------------------ logo
   const logo = UI.selecteurImage({ conteneur: el('zone-logo'), libelle: 'Choisir un logo' });
 
+  const optionsPays=API.get('/api/public/registration/options').then(o=>{
+    if(o.countryRequired){const champ=el('countryCode');for(const p of o.countries)champ.add(new Option(p.name,p.code));champ.required=true;el('bloc-pays-inscription').style.display='';el('city').value='';}
+    return o.countryRequired;
+  }).catch(()=>null);
+
   // ------------------------------------------------------------ envoi du formulaire
   el('form-inscription').addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
-    ['venueName', 'city', 'ownerName', 'phone', 'email', 'password', 'password2'].forEach((champ) => erreur(champ, ''));
+    const requis=await optionsPays;if(requis===null){message('Les options ne sont pas disponibles. Rechargez la page.', 'erreur');return;}
+    ['countryCode','venueName', 'city', 'ownerName', 'phone', 'email', 'password', 'password2'].forEach((champ) => erreur(champ, ''));
     const valeurs = {
       venueName: el('venueName').value.trim(),
       venueType: el('venueType').value,
@@ -60,18 +61,24 @@
       email: el('email').value.trim(),
       password: el('password').value,
     };
+    if(requis)valeurs.countryCode=el('countryCode').value;
     let valide = true;
+    if(requis&&!valeurs.countryCode){erreur('countryCode','Sélectionnez votre pays.');valide=false;}
     if (valeurs.venueName.length < 2) { erreur('venueName', 'Indiquez le nom de votre établissement.'); valide = false; }
     if (!valeurs.city) { erreur('city', 'Indiquez votre ville.'); valide = false; }
     if (valeurs.ownerName.length < 3) { erreur('ownerName', 'Indiquez le nom et prénom du responsable.'); valide = false; }
     if (valeurs.phone.replace(/[\s.\-()]/g, '').replace(/^\+?225/, '').length < 8) { erreur('phone', 'Numéro incomplet : 8 à 10 chiffres.'); valide = false; }
     if (valeurs.email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(valeurs.email)) { erreur('email', 'Adresse e-mail invalide.'); valide = false; }
-    if (valeurs.password.length < 12) { erreur('password', '12 caractères au minimum.'); valide = false; }
+    if (!/^[0-9]{6}$/.test(valeurs.password)) { erreur('password', 'Saisissez exactement 6 chiffres.'); valide = false; }
     if (el('password2').value !== valeurs.password) { erreur('password2', 'Les deux mots de passe ne correspondent pas.'); valide = false; }
     if (!valide) { message('Vérifiez les champs signalés.', 'erreur'); return; }
 
+    if(window.PhotosInscription?.occupe()){message('Attendez la préparation des photos.', 'erreur');return;}
+    const photos=window.PhotosInscription?.valeurs()||[];
+    if(photos.length)valeurs.photos=photos;
     if (logo.fichier) valeurs.logo = logo.fichier;
     const bouton = el('bouton-inscription');
+    if(bouton.disabled)return;
     bouton.disabled = true; bouton.textContent = 'Envoi en cours…';
     try {
       const resultat = await API.post('/api/public/registration', valeurs);

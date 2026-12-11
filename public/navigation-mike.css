@@ -1,0 +1,33 @@
+/* Palette centrale : défaut prélevé sur l’aplat de l’image de référence. */
+:root {
+  --nav-mike-fond:#0e766d; --nav-mike-boutons:#ffffff; --nav-mike-texte:#183c38;
+  --nav-mike-icones:#0a6259; --nav-mike-actif:#c9ece5; --nav-mike-survol:#e6f5f1;
+  --nav-mike-bord:#55736e; --nav-mike-entete:#ffffff;
+}
+[data-navigation-mike], [data-navigation-mike]:is(#barre,#lateral),
+.fournisseur-shell > .menu-fournisseur[data-navigation-mike] {
+  background:var(--nav-mike-fond); color:var(--nav-mike-entete); border-color:var(--nav-mike-bord);
+}
+nav[data-navigation-mike] { border-radius:.6rem; padding:.35rem; }
+[data-navigation-mike] :is(.marque,.marque-nom,.lateral-marque strong,.lateral-marque span,.type,.qui strong,.qui span,.famille-titre,.nom,.petit-texte,.avatar) { color:var(--nav-mike-entete); }
+[data-navigation-mike] :is(.etab-carte,.avatar) { background:transparent; border:1px solid var(--nav-mike-bord); }
+[data-navigation-mike] :is(.famille,.lateral-pied,.separateur) { border-color:var(--nav-mike-bord); }
+[data-navigation-mike] .separateur { background:var(--nav-mike-bord); }
+/* Les identifiants dans :is donnent la priorité aux règles communes sur les anciennes feuilles. */
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button):not([hidden]) {
+  background:var(--nav-mike-boutons); color:var(--nav-mike-texte); border:1px solid var(--nav-mike-bord);
+  border-radius:.55rem; overflow-wrap:anywhere; opacity:1;
+}
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button) :is(.ico,svg,.nav-icone) { color:var(--nav-mike-icones); opacity:1; }
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button) .puce-bientot { color:inherit; border-color:var(--nav-mike-bord); }
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button):is(.actif,.active,[aria-current="page"],[aria-current="true"],[aria-selected="true"],[aria-pressed="true"]),
+.fournisseur-shell:has(#messagerie:not([hidden])) [data-navigation-mike] #messages,
+.fournisseur-shell:has(#messagerie[hidden]) [data-navigation-mike] #supplier-home { background:var(--nav-mike-actif); color:var(--nav-mike-texte); border-inline-start:4px solid var(--nav-mike-bord); }
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button):is(:hover,:focus-visible,.nav-simule-survol):not([hidden]) { background:var(--nav-mike-survol); color:var(--nav-mike-texte); }
+:is(#barre,#lateral,#tabs,.menu-fournisseur,.nav-palette-apercu)[data-navigation-mike] :is(a,button):focus-visible { outline:2px solid var(--nav-mike-texte); outline-offset:-4px; }
+#lateral[data-navigation-mike] #deconnexion { border-color:var(--nav-mike-bord); }
+.nav-palette-apercu { display:grid; gap:.55rem; padding:.9rem; border-radius:.65rem; max-width:22rem; }
+.nav-palette-apercu button { display:flex; align-items:center; gap:.6rem; padding:.55rem .8rem; text-align:start; }
+.nav-palette-apercu .nav-exemple-badge { margin-inline-start:auto; border-radius:999px; background:#b91c1c; color:#fff; padding:.05rem .5rem; }
+#formulaire-navigation .champs-navigation { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem; }
+#formulaire-navigation input[type=color] { width:100%; min-height:44px; padding:.2rem; }

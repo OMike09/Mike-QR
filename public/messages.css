@@ -6,3 +6,6 @@ nav a:has(>[data-badge-messages]),.menu-fournisseur button:not([hidden]){display
 nav [data-badge-messages]{margin-inline-start:auto;flex-shrink:0;font-variant-numeric:tabular-nums}
 .menu-fournisseur{width:min(100%,16rem);margin-block:.7rem}
 .menu-fournisseur button{width:100%;justify-content:space-between}
+.fournisseur-shell{max-width:1180px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);column-gap:1rem;align-items:start}
+.fournisseur-shell>*{grid-column:2}.fournisseur-shell>h1,.fournisseur-shell>#statut{grid-column:1/-1}.fournisseur-shell>.menu-fournisseur{grid-column:1;grid-row:3/span 5;background:#edf4ef;border:1px solid #cbd8cf;border-radius:12px;padding:.55rem;margin:0;display:grid;gap:.4rem}.fournisseur-shell>.menu-fournisseur:has(#messages[hidden]){display:none}.fournisseur-shell #logout{justify-self:start;margin-top:.7rem}
+@media(max-width:620px){.fournisseur-shell{grid-template-columns:minmax(0,1fr);padding:.7rem}.fournisseur-shell>*{grid-column:1}.fournisseur-shell>.menu-fournisseur{grid-row:auto;width:100%;margin-block:.4rem;grid-template-columns:repeat(2,minmax(0,1fr))}}

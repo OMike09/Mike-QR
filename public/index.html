@@ -3,39 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Connexion — MikeDigital</title>
-<meta name="description" content="MikeDigital : menu, commandes et encaissement par QR code pour les établissements de restauration.">
+<title>Connexion — Klean Services</title>
+<meta name="description" content="Klean Services : menu, commandes et encaissement par QR code pour les établissements de restauration.">
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/qria-192.png" type="image/svg+xml">
-<link rel="icon" href="/icons/qria-favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="/icons/qria-touch-180.png">
+<link rel="icon" href="/icons/qria-192.png?v=116" type="image/png">
+<link rel="icon" href="/icons/qria-favicon-32.png?v=116" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/qria-touch-180.png?v=116">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MikeDigital">
+<meta name="apple-mobile-web-app-title" content="Klean Services">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/palette.css">
 <script src="/charte.js"></script>
+<script defer src="/logo-officiel.js?v=116"></script>
+<link rel="stylesheet" href="/actions.css?v=114">
+<link rel="stylesheet" href="/emeraude.css?v=119">
 </head>
 <body>
 
 <!-- Écran de lancement iOS (l'OS l'affiche pendant le démarrage de la PWA) -->
 <picture aria-hidden="true" style="display:none">
-  <img src="/icons/qria-192.png" alt="">
+  <img data-logo-officiel src="/icons/qria-192.png?v=116" alt="">
 </picture>
 
-<main class="conteneur">
+<main class="conteneur connexion-emeraude">
   <header class="entete">
-    <img class="logo" src="/icons/qria-192.png" width="76" height="76" alt="MikeDigital">
-    <h1>MikeDigital</h1>
+    <img class="logo" data-logo-officiel src="/icons/qria-192.png?v=116" width="100" height="100" alt="Klean Services">
+    <h1>Klean Services</h1>
     <p>Menu, commandes et encaissement par QR code.</p>
   </header>
 
   <section class="carte" aria-labelledby="titre-connexion">
-    <h2 id="titre-connexion" class="sr-only">Connexion à votre espace</h2>
+    <h2 id="titre-connexion" class="titre-connexion">Se connecter</h2>
 
     <form id="formulaire" novalidate autocomplete="on">
+      <div class="champ">
+        <label for="mode-connexion">Mode de connexion</label>
+        <select id="mode-connexion" style="min-height:44px;width:100%;padding:8px;border-radius:9px;font:inherit">
+          <option value="password">Mot de passe</option>
+          <option value="initial">Code initial OrgEvent</option>
+        </select>
+      </div>
       <div class="champ">
         <label for="identifiant">Identifiant ou e-mail</label>
         <input id="identifiant" name="identifier" type="text" inputmode="email" autocomplete="username"
@@ -44,7 +54,7 @@
       </div>
 
       <div class="champ">
-        <label for="mot-de-passe">Mot de passe</label>
+        <label id="libelle-secret" for="mot-de-passe">Mot de passe</label>
         <div class="champ-mdp">
           <input id="mot-de-passe" name="password" type="password" autocomplete="current-password"
                  required aria-describedby="aide-mdp">
@@ -54,6 +64,11 @@
         <span id="aide-mdp" class="sr-only">Utilisez le bouton Afficher pour voir le mot de passe saisi.</span>
       </div>
 
+      <div id="renouvellement-gestionnaire" hidden>
+        <p>Choisissez un nouveau mot de passe personnel de 6 chiffres.</p>
+        <label for="nouveau-gestionnaire-mdp">Nouveau mot de passe</label><input id="nouveau-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <label for="confirmer-gestionnaire-mdp">Confirmer le mot de passe</label><input id="confirmer-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+      </div>
       <button type="submit" id="valider" class="principal">Se connecter</button>
 
       <p class="message" id="message" role="status" aria-live="polite"></p>
@@ -92,7 +107,7 @@
 </div>
 
 <script src="/pwa-install.js" defer></script>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=124" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
 </body>

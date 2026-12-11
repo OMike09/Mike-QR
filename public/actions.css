@@ -1,0 +1,39 @@
+/* Couche commune aux actions. Les onglets, menus et commandes compactes gardent leur rôle visuel. */
+@layer actions {
+  :where(main, dialog, #zone) :where(button, a.bouton, input[type=submit]):focus-visible {
+    outline: 2px solid #0e766d;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+  :where(main, dialog, #zone) :where(button, input[type=submit]):not(:disabled) { cursor: pointer; }
+}
+:where(main, dialog, #zone) :is(button, a.bouton).danger:not(:disabled) {
+  color: #9c2118;
+  background-color: #fff0ee;
+  border: 1px solid #a92a20;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).danger:hover:not(:disabled) {
+  background-color: #fbe1dd;
+  color: #9c2118;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).secondaire:not(.danger, :disabled) {
+  color: #183c38;
+  background-color: #fff;
+  border: 1px solid #627773;
+}
+:where(main, dialog, #zone) :is(button, a.bouton).secondaire:hover:not(.danger, :disabled) {
+  background-color: #e6f5f1;
+}
+:where(main, dialog, #zone) button[data-gallery][aria-pressed=true] { background:#e6f5f1; border-color:#0e766d; font-weight:700; }
+.barre-actions .menu-burger { flex:0 0 44px; min-width:44px; min-height:44px; padding:0; line-height:1; }
+:where(main, dialog, #zone) :is(button, a.bouton):active:not(:disabled) { filter:brightness(.94); }
+:where(main, dialog, #zone) button:disabled { cursor:not-allowed; }
+:where(main, dialog, #zone) button[aria-busy=true] { cursor:progress; }
+/* Actions fonctionnelles qui utilisaient auparavant une apparence de lien. */
+:where(main, dialog, #zone) :is(button.lien,button[data-historique],a.bouton[href="#/tables-stats"]):not(:disabled) {
+  border: 1px solid #627773; border-radius: 9px; padding: 7px 12px;
+  min-height: 38px; background-color: #fff; color: #183c38;
+}
+@media (pointer:coarse) {
+  :where(main, dialog, #zone) :is(button.principal, button.secondaire, button.danger, a.bouton.secondaire) { min-height:44px; }
+}

@@ -57,6 +57,24 @@
     afficherMessage('Mot de passe changé. Reconnectez-vous avec votre nouveau mot de passe.', 'succes');
   }
 
+  let renouvellement=null;
+  const blocRenouvellement=$('#renouvellement-gestionnaire');
+  const fermerRenouvellement=()=>{renouvellement=null;blocRenouvellement.hidden=true;boutonValider.textContent='Se connecter';$('#nouveau-gestionnaire-mdp').value='';$('#confirmer-gestionnaire-mdp').value='';};
+  [champIdentifiant,champMotDePasse].forEach(champ=>champ.addEventListener('input',fermerRenouvellement));
+  const modeConnexion = $('#mode-connexion');
+  const actualiserMode = () => {
+    const initial = modeConnexion.value === 'initial';
+    fermerRenouvellement();
+    champMotDePasse.value = '';
+    champMotDePasse.inputMode = initial ? 'numeric' : 'text';
+    champMotDePasse.autocomplete = initial ? 'one-time-code' : 'current-password';
+    $('#libelle-secret').textContent = initial ? 'Code initial OrgEvent (6 chiffres)' : 'Mot de passe';
+  };
+  if (new URLSearchParams(location.search).get('ogevent') === 'initial') {
+    modeConnexion.value = 'initial';
+    actualiserMode();
+  }
+  modeConnexion.addEventListener('change', actualiserMode);
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
     effacerMessage();
@@ -73,15 +91,29 @@
       return;
     }
 
+    const premiereConnexion = modeConnexion.value === 'initial';
+    if (premiereConnexion && !/^[0-9]{6}$/.test(motDePasse)) {
+      afficherMessage('Saisissez le code initial OrgEvent à 6 chiffres.');
+      champMotDePasse.focus();
+      return;
+    }
     boutonValider.disabled = true;
+    modeConnexion.disabled = true;
     boutonValider.textContent = 'Connexion…';
 
     try {
-      const reponse = await fetch('/api/auth/login', {
+      if(renouvellement){
+        const password=$('#nouveau-gestionnaire-mdp').value;
+        if(!/^[0-9]{6}$/.test(password)||password!==$('#confirmer-gestionnaire-mdp').value){afficherMessage('Saisissez deux fois le même nouveau mot de passe de 6 chiffres.');return;}
+        const changement=await fetch('/api/auth/manager-reset/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:identifiant,code:motDePasse,password})});
+        if(!changement.ok){const erreur=await changement.json().catch(()=>({}));afficherMessage(erreur.error||'Réinitialisation impossible.');return;}
+        fermerRenouvellement();champMotDePasse.value='';afficherMessage('Mot de passe enregistré. Connectez-vous avec votre nouveau mot de passe.','succes');champMotDePasse.focus();return;
+      }
+      const reponse = await fetch(premiereConnexion ? '/api/auth/ogevent/initial' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ identifier: identifiant, password: motDePasse }),
+        body: JSON.stringify(premiereConnexion ? { identifier: identifiant, code: motDePasse } : { identifier: identifiant, password: motDePasse }),
       });
       const donnees = await reponse.json().catch(() => ({}));
 
@@ -99,6 +131,7 @@
         return;
       }
 
+      if(donnees.data?.managerResetRequired){renouvellement=true;blocRenouvellement.hidden=false;$('#nouveau-gestionnaire-mdp').focus();return;}
       // Succès confirmé par le serveur uniquement.
       afficherMessage(`Bienvenue ${donnees.data?.user?.displayName || ''}.`.trim(), 'succes');
       window.location.assign(donnees.data?.redirectTo || '/espace/');
@@ -106,7 +139,8 @@
       afficherMessage('Le serveur n’a pas répondu. Vérifiez votre connexion : rien n’a été enregistré.', 'erreur');
     } finally {
       boutonValider.disabled = false;
-      boutonValider.textContent = 'Se connecter';
+      modeConnexion.disabled = false;
+      boutonValider.textContent = renouvellement?'Enregistrer le nouveau mot de passe':'Se connecter';
     }
   });
 

@@ -1,0 +1,32 @@
+/* A1 ordinateur, BE4 téléphone, CE1 tableau marchand. */
+body:has(.connexion-emeraude){background:#ecf7f3;color:#163c35;margin:0}
+.connexion-emeraude{width:min(100%,30rem);max-width:none;box-sizing:border-box;padding:0 16px 24px;margin-inline:auto}
+.connexion-emeraude .entete{background:#0e766d;color:#fff;border-radius:0 0 24px 24px;margin:0 -16px -22px;padding:clamp(32px,8vh,70px) 16px 52px}
+.connexion-emeraude .entete p{color:#fff}.connexion-emeraude .carte{position:relative;background:#fff;border:1px solid #ccded7;border-radius:22px;padding:clamp(16px,5vw,28px)}
+.connexion-emeraude .titre-connexion{margin:0 0 24px;font-size:1.55rem}.connexion-emeraude button.principal{background:#0e766d;color:#fff;min-height:46px}.connexion-emeraude input{min-height:46px}
+@media(min-width:900px){
+ .connexion-emeraude{display:grid;grid-template-columns:minmax(330px,46%) minmax(0,1fr);grid-template-rows:auto 1fr;width:100%;min-height:100dvh;padding:0;align-items:center}
+ .connexion-emeraude .entete{grid-column:1;grid-row:1 / span 8;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:left;padding:clamp(36px,6vw,96px);margin:0;border-radius:0}
+ .connexion-emeraude .entete .logo{margin:0 0 24px}.connexion-emeraude .entete h1{font-size:clamp(32px,4vw,62px)}
+ .connexion-emeraude>:not(.entete){grid-column:2;width:min(420px,calc(100% - 48px));box-sizing:border-box;justify-self:center}
+ .connexion-emeraude .carte{margin-top:clamp(24px,10vh,110px)}
+}
+@media(max-width:760px){
+ .dashboard-emeraude>.entete-page{background:#0e766d;color:white;border-radius:20px;padding:18px;gap:12px}
+ .dashboard-emeraude>.entete-page :is(h1,.fil,.petit-texte){color:white}
+ .dashboard-emeraude .indicatifs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .dashboard-emeraude .indicatif{min-width:0;overflow-wrap:anywhere;background:white;border:1px solid #d0e4dc;border-radius:16px;padding:12px}
+}
+/* Logo L07 : centré dans la colonne, légèrement descendu, sans déplacer le formulaire. */
+.connexion-emeraude .entete .logo { width:100px; height:100px; object-fit:contain; }
+@media(min-width:900px){
+  .connexion-emeraude .entete { text-align:center; align-items:center; justify-content:flex-start; padding-top:clamp(80px,22vh,235px); }
+  .connexion-emeraude .entete .logo { width:clamp(112px,11vw,148px); height:auto; aspect-ratio:1; margin:0 auto 24px; }
+}
+/* Indicateurs identiques sur téléphone et ordinateur. */
+.dashboard-emeraude a[data-indicateur="commandes-nouvelles"] { background-color:#fff; }
+.dashboard-emeraude a[data-indicateur="commandes-nouvelles"] .valeur,
+.dashboard-emeraude .tables-occupees { color:#b42336; }
+.dashboard-emeraude a[data-indicateur="encaisse-jour"] .valeur { color:#a64b0b; }
+.dashboard-emeraude .tables-duo { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:6px; }
+.dashboard-emeraude .tables-duo>div+div { border-inline-start:1px solid #d4e3dc; padding-inline-start:6px; }

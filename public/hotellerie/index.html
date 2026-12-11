@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="vert_blanc" data-interface="marchand">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Hôtellerie — Klean Services</title>
+  <link rel="icon" href="/icons/qria-192.png?v=116" sizes="192x192">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/espace/espace.css?v=112">
+<link rel="stylesheet" href="/palette.css">
+<script src="/charte.js"></script>
+<link rel="apple-touch-icon" href="/icons/qria-touch-180.png?v=116">
+<link rel="stylesheet" href="/messages.css?v=69">
+<script defer src="/logo-officiel.js?v=116"></script>
+<link rel="stylesheet" href="/navigation-mike.css?v=102">
+<script defer src="/navigation-palette.js?v=102"></script>
+<link rel="stylesheet" href="/actions.css?v=114">
+<link rel="stylesheet" href="/emeraude.css?v=119">
+<link rel="stylesheet" href="/product-photo.css?v=126">
+<link rel="stylesheet" href="/hotel/hotel.css?v=1">
+<script defer src="/espace/api.js"></script>
+<script defer src="/espace/ui.js?v=129"></script>
+<script defer src="/hotel/date.js?v=1"></script>
+<script defer src="/hotel/merchant.js?v=10"></script>
+<script defer src="/hotellerie/reception.js?v=4"></script>
+<script defer src="/hotellerie/live.js?v=1"></script>
+<script defer src="/hotellerie/finance.js?v=5"></script>
+<script defer src="/hotellerie/offers.js?v=1"></script>
+<script defer src="/hotellerie/reports.js?v=2"></script>
+<script defer src="/hotellerie/notifications.js?v=2"></script>
+<script defer src="/hotellerie/bookings.js?v=2"></script>
+<script defer src="/hotellerie/profile.js?v=4"></script>
+<script defer src="/hotellerie/team.js?v=2"></script>
+<script defer src="/hotellerie/workspace.js?v=12"></script>
+<link rel="stylesheet" href="/hotellerie/interface-marchand.css?v=1">
+</head>
+<body>
+  <a href="#contenu" class="evitement">Aller au contenu</a>
+
+  <!-- Écran de chargement : remplacé par la vue courante dès que l'état du compte est connu. -->
+  <div id="demarrage" class="page-publique" style="justify-content:center">
+    <img src="/icons/qria-192.png?v=116" width="56" height="56" alt="">
+    <div class="chargement" role="status" aria-live="polite">Ouverture de votre espace hôtelier…</div>
+  </div>
+
+  <!-- Coquille de l'espace connecté -->
+  <div class="coquille" id="coquille" data-espace="marchand" hidden>
+    <div class="voile" id="voile" hidden></div>
+    <aside data-navigation-mike class="barre" id="barre" aria-label="Navigation de l’espace hôtelier">
+      <div class="marque">
+        <img src="/icons/qria-192.png?v=116" width="32" height="32" alt="">
+        Klean Services
+      </div>
+      <div class="etab-carte" id="etab-carte"></div>
+      <label id="hotel-choice" hidden>Choisir l’établissement<select id="hotel-select" hidden></select></label>
+      <nav class="menu" id="menu" aria-label="Navigation hôtelière"></nav>
+      <button type="button" class="bouton secondaire" data-logout>Se déconnecter</button>
+      <div class="petit-texte" id="pied-barre" style="padding:0 6px"></div>
+    </aside>
+
+    <div style="min-width:0">
+      <div class="barre-mobile" id="barre-mobile">
+        <button class="bouton discret" type="button" id="ouvrir-menu" aria-expanded="false" aria-controls="barre" aria-label="Ouvrir le menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <span class="nom-etab" id="nom-etab-mobile"></span>
+      </div>
+      <main class="contenu" id="contenu" tabindex="-1">
+        <div id="notifications-stock" class="notifications-stock" aria-live="polite" aria-atomic="false" hidden></div>
+        <div id="pwa-tools" class="zone-installation" aria-live="polite"></div>
+        <div id="messages" aria-live="polite"></div>
+        <div id="maintenance-notice" class="maintenance-notice" role="status" aria-live="polite" hidden></div>
+        <div id="hotel-main" aria-live="polite"></div>
+      </main>
+    </div>
+  </div>
+
+</body>
+</html>

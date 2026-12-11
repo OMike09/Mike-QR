@@ -1,0 +1,52 @@
+/* Présentation publique après scan ; aucun effet sur l’espace privé ni sur le suivi client. */
+.hotel-arrival{--arrival-ink:#15332b;--arrival-gold:#dcc491;--arrival-paper:#f7f5ee;--arrival-green:#145646}
+.hotel-arrival body{background:var(--arrival-paper);color:var(--arrival-ink)}
+.hotel-arrival main.hotel-wrap{width:min(1120px,100%);padding:14px clamp(14px,4vw,38px) 52px!important}
+.hotel-arrival main>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 16px}
+.hotel-arrival main>header a{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:750;color:var(--arrival-ink);font-size:.9rem}
+.hotel-arrival main>header a img{border-radius:9px}
+.hotel-arrival main>header>span{font-size:.64rem;font-weight:750;letter-spacing:.14em;color:#52685e;text-align:right}
+.arrival-hero{position:relative;isolation:isolate;display:flex;align-items:end;min-height:360px;overflow:hidden;border-radius:24px;background:radial-gradient(at 88% 10%,#3c7462,transparent 58%),linear-gradient(145deg,#14342c,#153d32 64%,#091f19);color:#fff}
+.arrival-hero>img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.arrival-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(10,29,24,.98),rgba(13,35,29,.62) 52%,rgba(16,38,31,.04))}
+.arrival-hero-content{padding:clamp(22px,5vw,52px);max-width:750px}
+.arrival-kicker{display:inline-flex;align-items:center;gap:8px;color:#f0dcb1;letter-spacing:.16em;text-transform:uppercase;font-weight:750;font-size:.66rem}
+.arrival-kicker i{width:7px;height:7px;border-radius:50%;background:#e5cb90}
+.hotel-arrival .arrival-hero h2{font:500 clamp(2.25rem,6vw,4.55rem)/.98 Georgia,serif;letter-spacing:-.045em;color:white;margin:12px 0}
+.arrival-hero p{color:#f1eee4;max-width:52ch;line-height:1.5;font-size:.94rem;margin-bottom:0}
+.arrival-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;font-size:.79rem}
+.arrival-links :is(a,span){border:1px solid #ffffff65;border-radius:50px;padding:5px 11px;color:#fff;text-decoration:none}
+.arrival-section-kicker{font-size:.66rem;letter-spacing:.15em;font-weight:800;color:#806438}
+.hotel-arrival .hotel-panel{border:1px solid #e3e3d8;background:#fffefa;border-radius:19px;box-shadow:0 10px 28px #24382c0a;color:var(--arrival-ink)}
+.hotel-arrival .hotel-panel[aria-label="Recherche de disponibilités"]{margin:14px 0 20px;padding:clamp(17px,3vw,28px)}
+.hotel-arrival .hotel-panel h2{font:600 clamp(1.48rem,3vw,2rem)/1.13 Georgia,serif;letter-spacing:-.02em;color:var(--arrival-ink);margin:8px 0}
+.hotel-arrival .hotel-panel p{color:#425b51;font-size:.9rem}
+.hotel-arrival [data-availability]>.hotel-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:8px 0 12px}
+.hotel-arrival .hotel-panel :is(input,select,textarea){border-color:#c9d5cc;background:#fafbf7;border-radius:12px;color:var(--arrival-ink);font-size:16px;max-width:100%;min-width:0}
+.hotel-arrival .hotel-panel label{font-size:.79rem;font-weight:700;margin:0}
+.hotel-arrival .bouton:not(.secondaire){background:var(--arrival-green);color:white;border-color:var(--arrival-green);border-radius:12px}
+.hotel-arrival [data-search-status]:not(:empty){margin:10px 0 0;padding:7px 11px;border-radius:9px;background:#edf4eb;color:#254c3d}
+.hotel-arrival [data-room-list] .hotel-panel{margin-block:0}
+@media(max-width:740px){.arrival-hero{min-height:275px}.hotel-arrival [data-availability]>.hotel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hotel-arrival [data-availability] .bouton{width:100%}}
+@media(max-width:360px){.hotel-arrival [data-availability]>.hotel-grid{grid-template-columns:1fr}}
+.hotel-arrival-modes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}
+.hotel-arrival-modes .bouton[aria-pressed="true"]{box-shadow:0 0 0 2px #e6d4a6;outline-offset:2px}
+.hotel-arrival-modes .bouton:disabled{opacity:.65}
+.hotel-room-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+/* Composition de la fiche article du restaurant : photo 4/3, nom, description, prix et action. */
+.hotel-room-list .produit{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;background:var(--carte,#fff);border:1px solid var(--bord,#d7e5db);border-radius:var(--rayon,14px);min-width:0}
+.hotel-room-list .produit .photo{width:100%;height:auto;aspect-ratio:4/3;max-height:310px;overflow:hidden;border-radius:12px;background:var(--fond-2,#f1f7f3)}
+.hotel-room-list .produit .photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 45%}
+.hotel-room-list .produit .photo img[data-orientation="portrait"]{object-fit:contain;object-position:center}
+.hotel-room-list .produit .photo:has(.sans-photo){height:76px;aspect-ratio:auto}
+.hotel-room-list .produit .sans-photo{display:grid;place-items:center;height:100%;color:var(--texte-doux,#4b6355)}
+.hotel-room-list .produit .nom{font:700 1.35rem/1.22 system-ui,sans-serif;overflow-wrap:anywhere;margin:3px 0}
+.hotel-room-list .produit .desc{color:var(--texte-doux,#4b6355);font-size:.98rem;line-height:1.45;margin:5px 0 0;white-space:pre-line}
+.hotel-room-list .produit .pied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.hotel-room-list .produit .prix{font-size:1.55rem;font-weight:800;color:var(--accent-fort,#0b6045);white-space:nowrap}
+.hotel-room-unit,.hotel-room-hourly,.hotel-room-meta{color:var(--texte-doux,#4b6355);font-size:.85rem}
+.hotel-room-hourly{display:block}.hotel-room-more{margin-top:8px}.hotel-room-more summary{cursor:pointer}.hotel-room-more .photo{margin-top:6px}
+.hotel-room-tag{display:inline-block;border-radius:999px;padding:.18em .62em;font-size:.76rem;font-weight:700;background:#def1e8;color:#145442}
+@media(max-width:480px){.hotel-arrival-modes .bouton{width:100%}.hotel-room-list .pied .bouton{width:100%}}
+
+.arrival-hero-content .arrival-hotel-logo{display:block;object-fit:contain;background:#fff;border-radius:12px;margin:0 0 .6rem;width:64px;height:64px;padding:5px}

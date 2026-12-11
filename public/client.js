@@ -30,12 +30,10 @@
     recherche: '',
     cleEnvoi: null,         // clé d'idempotence du panier en cours
     envoiEnCours: false,
-    annoncesLues: new Set(),
-    fluxAnnonces: null,
   };
 
   const fcfa = (montant) => `${Number(montant).toLocaleString('fr-FR')} FCFA`;
-  const nombre = (valeur) => (valeur === 1 ? '1 article' : `${valeur} articles`);
+  const nombre = valeur => `${valeur} ${valeur===1?'produit':'produits'}`;
 
   const definirTexte = (sel, texte) => { const zone = $(sel); if (zone) zone.textContent = texte; };
   const definirMasque = (sel, masque) => { const zone = $(sel); if (zone) zone.hidden = masque; };
@@ -55,6 +53,7 @@
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: options.signal,
     });
     let charge = null;
     try { charge = await reponse.json(); } catch (_) { charge = null; }
@@ -175,9 +174,11 @@
     article.dataset.produit = produit.id;
 
     const photo = document.createElement('div');
-    photo.className = 'photo';
+    photo.className = produit.imageUrl ? 'photo product-photo-frame' : 'photo';
     if (produit.imageUrl) {
       const img = document.createElement('img');
+      window.ProductPhoto.apply(img,produit.imageFraming);
+      img.addEventListener('error',()=>{const placeholder=document.createElement('span');placeholder.className='sans-photo';placeholder.textContent='Photo indisponible';photo.classList.remove('product-photo-frame');img.replaceWith(placeholder);},{once:true});
       img.src = produit.imageUrl;
       img.alt = produit.name;
       img.loading = 'lazy';
@@ -200,6 +201,7 @@
     nom.className = 'nom';
     nom.textContent = produit.name;
     infos.appendChild(nom);
+    if(produit.popular){const tag=document.createElement('span');tag.className='produit-populaire';tag.textContent='Populaire';infos.appendChild(tag);}
     if (produit.description) {
       const desc = document.createElement('p');
       desc.className = 'desc';
@@ -309,71 +311,7 @@
     });
   }
 
-  // ------------------------------------------------------------------ annonces publiques
-  function afficherAnnonces(annonces = []) {
-    const zone = $('#annonces');
-    if (!zone) return;
-    zone.replaceChildren();
-    for (const annonce of annonces) {
-      const article = document.createElement('article');
-      article.className = 'annonce-client';
-      const titre = document.createElement('h2');
-      titre.textContent = annonce.title || 'Information';
-      article.appendChild(titre);
-      if (annonce.body) {
-        const texte = document.createElement('p');
-        texte.textContent = annonce.body;
-        article.appendChild(texte);
-      }
-      if (annonce.imageUrl) {
-        const image = document.createElement('img');
-        image.src = annonce.imageUrl;
-        image.alt = '';
-        image.loading = 'lazy';
-        article.appendChild(image);
-      }
-      if (annonce.contentFormat === 'video' && annonce.videoUrl) {
-        const video = document.createElement('video');
-        video.src = annonce.videoUrl;
-        video.controls = true;
-        video.playsInline = true;
-        video.preload = 'none';
-        article.appendChild(video);
-      }
-      if (annonce.contentFormat === 'link' && annonce.linkUrl) {
-        const lien = document.createElement('a');
-        lien.href = annonce.linkUrl;
-        lien.textContent = annonce.ctaLabel || 'En savoir plus';
-        lien.className = 'annonce-lien';
-        lien.rel = 'noopener noreferrer';
-        if (/^https:\/\//i.test(annonce.linkUrl)) lien.target = '_blank';
-        article.appendChild(lien);
-      }
-      zone.appendChild(article);
-      if (annonce.id && !etat.annoncesLues.has(annonce.id)) {
-        etat.annoncesLues.add(annonce.id);
-        api(`/api/public/qr/${encodeURIComponent(code)}/announcements/${encodeURIComponent(annonce.id)}/read`,
-          { method: 'POST', body: {} }).catch(() => {});
-      }
-    }
-  }
 
-  function connecterFluxAnnonces() {
-    if (etat.fluxAnnonces || typeof window.EventSource !== 'function') return;
-    const flux = new EventSource(`/api/public/qr/${encodeURIComponent(code)}/announcements/events`);
-    flux.addEventListener('annonces', (evenement) => {
-      try {
-        const liste = JSON.parse(evenement.data);
-        if (Array.isArray(liste)) {
-          if (etat.donnees) etat.donnees.announcements = liste;
-          afficherAnnonces(liste);
-        }
-      } catch (_) { /* un événement invalide n'empêche pas la reconnexion automatique */ }
-    });
-    // EventSource réessaie automatiquement après une coupure. Le serveur renvoie un instantané
-    // complet sur chaque connexion, donc les annonces publiées hors ligne sont récupérées.
-    etat.fluxAnnonces = flux;
-  }
 
   // ------------------------------------------------------------------ panier
   /** Plafond réel d'un produit : son stock s'il est suivi, sinon 99 (limite du panier). */
@@ -447,7 +385,7 @@
     let retire = 0;
     for (const [id, quantite] of [...etat.panier.entries()]) {
       const produit = etat.produits.get(id);
-      if (!produit) { etat.panier.delete(id); continue; }
+      if (!produit?.available) { etat.panier.delete(id); retire += 1; continue; }
       const limite = plafond(produit);
       if (limite === 0) { etat.panier.delete(id); retire += 1; continue; }
       if (quantite > limite) { etat.panier.set(id, limite); retire += 1; }
@@ -485,7 +423,7 @@
   function afficherBarrePanier() {
     let barre = $('#barre-panier');
     const compte = nombreArticles();
-    if (!compte) { if (barre) barre.remove(); return; }
+    if (!$('#ecran-menu')?.classList.contains('actif') || !compte) { if (barre) barre.remove(); return; }
     if (!barre) {
       barre = document.createElement('div');
       barre.id = 'barre-panier';
@@ -603,9 +541,9 @@
     return lignes;
   }
 
-  function afficherRecap() {
+  function afficherRecap({ automatique = false } = {}) {
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
-    message('');
+    if (!automatique) message('');
     // Un bouton désactivé sans explication est une impasse : le client croit à une panne.
     const ferme = !etat.donnees.venue.orderingEnabled;
     if (ferme) message('Les commandes en ligne sont fermées pour cet établissement : adressez-vous directement au personnel.', 'info');
@@ -629,7 +567,7 @@
       envoyer.title = ferme ? 'Les commandes en ligne sont fermées pour cet établissement.' : '';
       envoyer.textContent = ferme ? 'COMMANDES FERMÉES' : 'ENVOYER MA COMMANDE';
     }
-    afficher('ecran-recap');
+    if (!automatique) afficher('ecran-recap');
   }
 
   // ------------------------------------------------------------------ envoi
@@ -779,17 +717,29 @@
     if (erreur.code === 'PRODUCT_UNAVAILABLE' || erreur.code === 'INSUFFICIENT_STOCK' || erreur.code === 'PRICE_CHANGED') {
       // Le serveur fait foi : on recharge le menu puis on réaffiche le récapitulatif à confirmer.
       message(`${texte} Vérifiez le nouveau panier ci-dessous.`, 'info');
-      rechargerMenu({ garderPanier: true }).then(() => afficherRecap());
+      rechargerMenu({ garderPanier: true }).then(() => afficherRecap()).catch(() => {});
     }
   }
 
   // ------------------------------------------------------------------ chargement
-  async function rechargerMenu({ garderPanier = false } = {}) {
-    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}`);
+  let signatureMenu;
+  let generationMenu = 0;
+  let synchroMenu = false;
+  let signalMenuEnAttente = false;
+
+  async function rechargerMenu({ garderPanier = false, automatique = false } = {}) {
+    const generation = ++generationMenu;
+    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}${automatique ? '?actualisation=1' : ''}`, {
+      signal: automatique && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
+    });
+    if (generation !== generationMenu || (automatique && (etat.envoiEnCours || etat.cleEnvoi))) return etat.donnees;
+    const signature = JSON.stringify(donnees);
+    if (automatique && signature === signatureMenu) return etat.donnees;
+    signatureMenu = signature;
+    const recapOuvert = automatique && $('#ecran-recap').classList.contains('actif');
+    const tiroirOuvert = automatique && $('#tiroir') && !$('#tiroir').hidden;
     etat.donnees = donnees;
     appliquerTheme(donnees);
-    afficherAnnonces(donnees.announcements || []);
-    connecterFluxAnnonces();
     $('#lieu').textContent = donnees.venue.name;
     $('#statut').textContent = donnees.venue.orderingEnabled
       ? 'Commandez directement depuis votre table.'
@@ -828,26 +778,58 @@
         etat.produits.set(produit.id, produit);
       });
     });
-    if (!garderPanier) etat.panier.clear();
-    // Un produit retiré de la carte disparaît aussi du panier, sans jamais bloquer la page.
-    for (const id of [...etat.panier.keys()]) {
-      const produit = etat.produits.get(id);
-      if (!produit || !produit.available) etat.panier.delete(id);
-    }
-    restaurerPanier();
+    if (!garderPanier) { etat.panier.clear(); restaurerPanier(); }
     // Le stock a pu changer depuis l'ouverture de la page (ou depuis hier, panier mémorisé) :
     // on recale le panier AVANT d'afficher, jamais après le refus du serveur.
     recalerPanierSurStock();
     afficherCategories();
     afficherMenu();
     afficherBarrePanier();
+    if (tiroirOuvert) afficherTiroir();
+    if (recapOuvert) {
+      if (etat.panier.size) afficherRecap({ automatique: true });
+      else afficher('ecran-menu');
+    }
     return donnees;
+  }
+
+  async function actualiserMenuOuvert() {
+    if (!etat.donnees || synchroMenu || document.hidden || navigator.onLine === false
+        || etat.envoiEnCours || etat.cleEnvoi) return;
+    synchroMenu = true;
+    try { await rechargerMenu({ garderPanier: true, automatique: true }); }
+    catch (_) { /* Panne passagère : garder le menu et réessayer au prochain passage. */ }
+    finally {
+      synchroMenu = false;
+      if (signalMenuEnAttente) { signalMenuEnAttente = false; void actualiserMenuOuvert(); }
+    }
   }
 
   async function demarrer() {
     surveillerReseau();
     try {
       const donnees = await rechargerMenu();
+      setInterval(actualiserMenuOuvert, 5000);
+      if (typeof EventSource === 'function') {
+        let flux;
+        const reprendre = () => {
+          if (document.hidden) { flux?.close(); flux = null; return; }
+          if (!flux) {
+            flux = new EventSource(`/api/public/qr/${encodeURIComponent(code)}/menu-events`);
+            flux.addEventListener('menu', () => {
+              if (synchroMenu) signalMenuEnAttente = true;
+              else void actualiserMenuOuvert();
+            });
+          }
+        };
+        document.addEventListener('visibilitychange', reprendre);
+        window.addEventListener('pagehide', () => { flux?.close(); flux = null; });
+        window.addEventListener('pageshow', reprendre);
+        reprendre();
+      }
+      window.addEventListener('online', actualiserMenuOuvert);
+      window.addEventListener('pageshow', actualiserMenuOuvert);
+      document.addEventListener('visibilitychange', actualiserMenuOuvert);
       if (!donnees.categories.length) message('La carte de cet établissement est vide pour le moment.', 'info');
     } catch (erreur) {
       const messages = {
