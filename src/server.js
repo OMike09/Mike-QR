@@ -203,7 +203,7 @@ function createApplication({ pool }) {
   require("./routes/menu-popularity.routes").registerMenuPopularity(app,{pool,workspace});
   require("./routes/vocabulary.routes").registerVocabulary(app,{pool,workspace});
   require("./routes/qr-gallery.routes").registerQrGallery(app,{pool,workspace,auth,sessions});
-  require("./routes/hotel.routes").registerHotelRoutes(app,{pool,venues,media});
+  require("./routes/hotel.routes").registerHotelRoutes(app,{pool,venues,media,config});
   // Réglages du service : PDG (global) et marchand (son établissement), jamais confondus.
   registerServiceSettingsRoutes(app, { venues, settings });
   // Espace marchand (phase 3) : inscription autonome + rubriques de l'établissement.
