@@ -90,9 +90,9 @@ window.VUES_CIRCUIT = (() => {
       <header class="entete-commande">
         <div>
           <div class="numero">${numero(commande)}</div>
-          <div class="sous">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
+          <div class="sous md-commande-focus">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
         </div>
-        <span class="total">${fcfa(commande.total_xof)}</span>
+        <span class="total md-commande-focus">Total : ${fcfa(commande.total_xof)}</span>
       </header>
       <div class="client-ligne">
         <strong>${echapper(commande.customer_name || 'Client')}</strong>
@@ -151,7 +151,8 @@ window.VUES_CIRCUIT = (() => {
         annuler: Boolean(peut.annuler),
       };
 
-      let vue = sessionStorage.getItem('md-circuit-vue') || 'nouvelle';
+      const demandee = new URLSearchParams(location.hash.split('?')[1] || '').get('etape');
+      let vue = demandee || sessionStorage.getItem('md-circuit-vue') || 'nouvelle';
       if (!ETAPES.some((e) => e.cle === vue)) vue = 'nouvelle';
 
       conteneur.innerHTML = `

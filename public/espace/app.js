@@ -34,10 +34,11 @@ window.APP = (() => {
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
     const toutes = [
-      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'] },
-      { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'] },
-      { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'] },
-      { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'] },
+      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
+      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
+      { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('venue.update') },
+      { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
+      { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'tables', titre: 'Mes Tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
       { cle: 'tables-stats', titre: 'Statistiques de Scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
         horsMenu: true, si: () => peut.stats },
@@ -55,16 +56,10 @@ window.APP = (() => {
         si: () => peut.qrPublic },
       // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
-      { cle: 'stocks', titre: 'Stocks et Ruptures', vue: () => STOCKS.vue, espaces: ['marchand', 'personnel'],
-        si: () => peut.stocks },
-      { cle: 'depenses', titre: 'Dépenses', vue: () => APPROVISIONNEMENT.depenses, espaces: ['marchand','personnel'], si: () => peut.acheterStock },
-      { cle: 'approvisionnement', titre: 'Mon Fournisseur', vue: () => APPROVISIONNEMENT.vue,
-        espaces: ['marchand', 'personnel'], si: () => peut.approvisionnement },
-      { cle: 'consignations', titre: 'Consignations', vue: () => CONSIGNATION.vue,
+      { cle:'stocks', titre:'Stocks et Dépenses', vue:()=>APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>peut.stocks||peut.approvisionnement||peut.acheterStock },
+      { cle: 'consignations', titre: 'Consignations et Crédits', vue: () => CREDITS.combined,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
       { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe || peut.commandes },
-      { cle: 'annonces', titre: 'Annonces', vue: () => ANNONCES_MARCHAND.vue,
-        espaces: ['marchand', 'personnel'] },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
         espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
@@ -74,6 +69,32 @@ window.APP = (() => {
     ];
     return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
+  }
+  async function tableauEquipe(conteneur) {
+    const { compte, etablissement } = etat;
+    const peut = compte?.peut || {};
+    const role = compte?.roles?.includes('venue_manager') ? 'Gérant' :
+      compte?.roles?.includes('waitress') ? 'Serveuse' : 'Service';
+    let nouvelles = null;
+    let confirmees = null;
+    if (peut.commandes && etablissement?.id) {
+      try {
+        const compteurs = await API.get(`/api/venues/${encodeURIComponent(etablissement.id)}/orders/compteurs`);
+        nouvelles = Number(compteurs.nouvelle ?? compteurs.compteurs?.nouvelle ?? 0);
+        const acceptees = compteurs.acceptee ?? compteurs.compteurs?.acceptee;
+        if (acceptees != null) confirmees = Number(acceptees);
+      } catch (_) { /* le lien de service reste utilisable si les compteurs sont indisponibles */ }
+    }
+    const liens = [[peut.commandes,'commandes','Consulter les commandes'],[peut.tables,'tables','Voir les tables'],
+      [peut.stats,'tables-stats','Voir les statistiques de scans'],[peut.equipe,'equipe','Gérer l’équipe'],
+      [peut.stocks || peut.approvisionnement,'stocks','Stocks et dépenses'],[peut.consignations,'consignations','Consignations et crédits']];
+    conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
+      <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
+      ${nouvelles !== null ? `<p class="compteur-service">Nouvelles commandes : <strong>${nouvelles}</strong></p>` : ''}
+      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes confirmées : <strong>${confirmees}</strong></a></p>` : ''}
+      <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
+        `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
+      ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;
   }
   let RUBRIQUES = [];
 
@@ -149,7 +170,7 @@ window.APP = (() => {
     carte.innerHTML = `${logo}<div style="min-width:0"><div class="nom">${echapper(etab.name || 'Établissement')}</div>
       <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
     document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
-    document.title = `${etab.name || 'Espace marchand'} — Mike Digital`;
+    document.title = `${etab.name || 'Espace marchand'} — Klean Services`;
     if (etat.compte) {
       document.getElementById('pied-barre').textContent = `${etat.compte.displayName || ''}`;
     }
@@ -181,7 +202,7 @@ window.APP = (() => {
     // Sinon le premier rendu ne connaît que les permissions minimales de /api/merchant/state
     // et retombe silencieusement sur le tableau de bord, même si le rôle peut ouvrir cette vue.
     try {
-      if (!etat.droitsFrais) await rafraichirDroits();
+      await rafraichirDroits();
       etat.droitsFrais = true;
     } catch (_) { /* la vue expliquera le refus éventuel */ }
     const cle = (window.location.hash.replace(/^#\/?/, '') || 'tableau-de-bord').split('?')[0];
@@ -261,7 +282,7 @@ window.APP = (() => {
     const texte = textes[statut] || textes.pending;
     const sansEtablissement = ['active', 'activated'].includes(statut) && !etat.etablissement;
     document.getElementById('demarrage').innerHTML = `
-      <div class="marque" style="margin-bottom:20px">${ICONE} Mike Digital · Espace marchand</div>
+      <div class="marque" style="margin-bottom:20px">${ICONE} Klean Services · Espace marchand</div>
       <div class="carte-publique">
         <h1>${echapper(texte.titre)}</h1>
         <div class="message ${texte.classe}">${echapper(texte.texte)}</div>
@@ -308,6 +329,7 @@ window.APP = (() => {
     etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif,
       peut: donnees.peut || {} };
     etat.etablissement = donnees.etablissement;
+    window.OrderPush?.track(etat.etablissement?.id);
     etat.acces = Boolean(donnees.acces);
     etat.activation = donnees.activation || null;
 
@@ -353,7 +375,6 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
-    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis
@@ -399,6 +420,7 @@ window.APP = (() => {
       return;
     }
     etat.etablissement = donnees.etablissement;
+    window.OrderPush?.track(etat.etablissement?.id);
     etat.droitsFrais = true;
     if (!etat.etablissement) {
       demarrage.innerHTML = `<div class="carte-publique"><h1>Aucun établissement</h1>
@@ -421,7 +443,6 @@ window.APP = (() => {
       venueId: etat.etablissement && etat.etablissement.id,
       peutVoir: Boolean(etat.compte?.peut?.notifications),
     });
-    if (window.ANNONCES_MARCHAND) ANNONCES_MARCHAND.demarrer();
     // LE SUIVI DES COMMANDES DÉMARRE ICI, PAS DANS LA RUBRIQUE « COMMANDES ».
     // Conséquence directe : un serveur qui travaille sur « Mes tables » reçoit quand même le
     // compteur rouge, le son et le message d'alerte. Le badge est ensuite tenu à jour depuis

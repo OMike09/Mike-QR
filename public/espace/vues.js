@@ -17,6 +17,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de vos chiffres…');
     const donnees = await API.get('/api/merchant/dashboard');
     const etab = donnees.etablissement;
+    conteneur.classList.add('dashboard-emeraude');
     const indicateur = (valeur, libelle, detail, lien, cle) => `
       <a class="indicatif" href="${lien}" data-indicateur="${cle}">
         <span class="fleche" aria-hidden="true">→</span>
@@ -33,21 +34,31 @@ window.VUES = (() => {
         <a class="bouton secondaire" href="/espace/#/etablissement">Modifier ma fiche</a>
       </div>
       <div class="indicatifs">
+        ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
+        ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes confirmées', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
+        <a class="indicatif" href="#/tables" data-indicateur="tables">
+          <span class="fleche" aria-hidden="true">→</span>
+          <div class="tables-duo">
+            <div><div class="valeur">${echapper(donnees.tables)}</div><div class="libelle">Tables</div></div>
+            <div><div class="valeur tables-occupees">${echapper(donnees.tablesOccupees)}</div><div class="libelle">Tables occupées</div></div>
+          </div>
+          <div class="detail">${echapper(donnees.tablesLibres)} libre(s)</div>
+        </a>
+        ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Commandes effectivement servies', '#/commandes', 'commandes-payees')}
+        ${donnees.encaisseJour!=null?indicateur(fcfa(donnees.encaisseJour),'Total Encaissé du jour','Jour local de l’établissement','#totaux-journaliers','encaisse-jour'):''}
+        ${donnees.cashVisible !== false ? indicateur(fcfa(donnees.encaisse), 'Total Encaissé', 'Encaissements et remboursements reçus', '#/commandes', 'encaisse') : ''}
         ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
         ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
-        ${indicateur(donnees.tables, 'Tables', `${donnees.tablesLibres} libre(s) · ${donnees.tablesOccupees} occupée(s)`, '#/tables', 'tables')}
-        ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes', 'commandes-nouvelles')}
-        ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Reçus enregistrés', '#/commandes', 'commandes-payees')}
-        ${donnees.cashVisible !== false ? indicateur(fcfa(donnees.encaisse), 'Total Encaissé', 'Reçus enregistrés au passage « Servie »', '#/commandes', 'encaisse') : ''}
       </div>
       <div class="deux-colonnes">
         <section class="carte">
-          <div class="entete-carte"><h2>Dernières commandes</h2><a href="#/commandes" class="petit-texte">Tout voir</a></div>
+          <div class="entete-carte"><h2>Dernières commandes</h2><a href="#/commandes" class="petit-texte">Voir tout</a></div>
           ${donnees.dernieresCommandes.length ? `<div class="liste">${donnees.dernieresCommandes.map((commande) => `
             <div class="ligne-info"><span>${echapper(commande.reference)} · ${dateHeure(commande.created_at)}</span>
               <span>${fcfa(commande.total_xof)}</span></div>`).join('')}</div>`
     : '<p class="petit-texte">Aucune commande enregistrée pour le moment.</p>'}
         </section>
+        ${donnees.encaisseJour!=null?'<section class="carte" id="totaux-journaliers"><h2>Totaux Journaliers</h2><form data-daily-filter><label>Du <input name="from" type="date"></label> <label>Au <input name="to" type="date"></label> <button type="submit" class="bouton secondaire">Filtrer</button></form><div data-daily-list></div><button type="button" class="bouton secondaire" data-daily-more>Voir tout</button></section>':''}
         <section class="carte">
           <div class="entete-carte"><h2>Activité récente</h2></div>
           ${donnees.activite.length ? `<div class="liste">${donnees.activite.map((ligne) => `
@@ -57,6 +68,18 @@ window.VUES = (() => {
     : '<p class="petit-texte">Aucune activité enregistrée.</p>'}
         </section>
       </div>`;
+    const dashboard=conteneur.querySelector('.indicatifs');
+    const refresh=setInterval(async()=>{
+      if(!dashboard.isConnected){clearInterval(refresh);return;}if(document.hidden)return;
+      try{const d=await API.get('/api/merchant/dashboard',{silencieux:true});if(!dashboard.isConnected)return;
+        for(const [key,value] of [['commandes-nouvelles',d.commandesNouvelles],['commandes-confirmees',d.commandesConfirmees],['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(!card)continue;card.hidden=value==null;card.querySelector('.valeur').textContent=value==null?'':key.startsWith('commandes-')?value:fcfa(value);}
+        const section=conteneur.querySelector('#totaux-journaliers');if(section&&d.encaisseJour==null){section.hidden=true;section.querySelector('[data-daily-list]').replaceChildren();}
+      }catch(_){/* le prochain rafraîchissement réessaie */}
+    },20000);
+    const daily=conteneur.querySelector('[data-daily-list]'),more=conteneur.querySelector('[data-daily-more]');
+    if(daily&&more){let cursor='',loading=false;const endpoint='/api/merchant/daily-receipts',filter=conteneur.querySelector('[data-daily-filter]');
+      const dayLabel=d=>d.split('-').reverse().join('/');
+      const load=async()=>{if(loading)return;loading=true;more.disabled=true;try{const {days}=await API.get(endpoint+'?limit=7&'+new URLSearchParams(new FormData(filter))+(cursor?'&before='+encodeURIComponent(cursor):''));for(const d of days){const row=document.createElement('p');row.textContent=`${dayLabel(d.day)} · ${d.served} commande(s) · ${d.quantity} unité(s) · ${fcfa(d.total)} `;const button=document.createElement('button');button.type='button';button.className='bouton petit secondaire';button.textContent='Voir détails';button.onclick=async()=>{try{const x=await API.get(endpoint+'?day='+encodeURIComponent(d.day));modale({titre:'Journée du '+dayLabel(x.day),corps:`<ul>${x.items.map(i=>`<li>${echapper(i.product_name)} · ${echapper(i.category||'Sans catégorie')} · ${Number(i.quantity)} × ${fcfa(i.unit_price_xof)} = ${fcfa(i.total)}</li>`).join('')}</ul><p>Remboursements de crédits : ${fcfa(x.credit_payments||0)}</p><p><strong>Total : ${fcfa(x.total)}</strong></p>`});}catch(e){message(e.message,'erreur');}};row.append(button);daily.append(row);}if(!days.length&&!cursor)daily.textContent='Aucun encaissement enregistré.';cursor=days.at(-1)?.day||cursor;more.hidden=days.length<7;}catch(e){message(e.message,'erreur');}finally{more.disabled=false;loading=false;}};more.onclick=load;filter.onsubmit=e=>{e.preventDefault();if(loading)return;cursor='';daily.replaceChildren();void load();};conteneur.querySelector('[data-indicateur="encaisse-jour"]')?.addEventListener('click',e=>{e.preventDefault();daily.closest('section').scrollIntoView({block:'start'});});void load();}
     const encaisse = conteneur.querySelector('[data-indicateur="encaisse"]');
     if (encaisse) {
       if (/^#[0-9a-f]{6}$/i.test(donnees.cashColor || '')) encaisse.style.setProperty('--cash-color', donnees.cashColor);
@@ -116,7 +139,7 @@ window.VUES = (() => {
           <div class="separation"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="bouton" type="submit" id="enregistrer-fiche">Enregistrer les modifications</button>
-            <a class="bouton discret" href="#/tableau-de-bord">Annuler</a>
+            <a class="bouton secondaire" href="#/tableau-de-bord">Annuler</a>
           </div>
         </form>
       </div>`;
@@ -179,8 +202,8 @@ window.VUES = (() => {
                 <button class="bouton discret petit" type="button" data-monter="${categorie.id}" ${index === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
                 <button class="bouton discret petit" type="button" data-descendre="${categorie.id}" ${index === donnees.categories.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
                 <button class="bouton secondaire petit" type="button" data-modifier="${categorie.id}">Modifier</button>
-                <button class="bouton discret petit" type="button" data-basculer="${categorie.id}">${categorie.is_active ? 'Masquer' : 'Réactiver'}</button>
-                <button class="bouton discret petit" type="button" data-archiver="${categorie.id}">Archiver</button>
+                <button class="bouton secondaire petit" type="button" data-basculer="${categorie.id}">${categorie.is_active ? 'Masquer' : 'Réactiver'}</button>
+                <button class="bouton danger petit" type="button" data-archiver="${categorie.id}">Archiver</button>
               </div>
             </div>`).join('')}</div>`
     : vide({ titre: 'Aucune catégorie', texte: 'Commencez par créer « Bières », « Grillades » ou ce qui correspond à votre carte.',
@@ -337,8 +360,8 @@ window.VUES = (() => {
               <div class="actions" style="margin-top:8px">
                 ${Number(reserveParProduit.get(produit.id)?.reserve_quantity) > 0 ? `<button class="bouton secondaire petit" type="button" data-transferer="${echapper(produit.id)}">Transférer vers la vente</button>` : ''}
                 <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
-                <button class="bouton discret petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
-                <button class="bouton discret petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
+                <button class="bouton secondaire petit" type="button" data-basculer-produit="${produit.id}">${produit.is_available ? 'Masquer' : 'Rendre disponible'}</button>
+                <button class="bouton danger petit" type="button" data-archiver-produit="${produit.id}">Archiver</button>
               </div>
             </div>
           </div>`).join('')}</div>`
@@ -440,7 +463,7 @@ window.VUES = (() => {
           </div>
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
-          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div></div>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
           <div class="grille-deux">
             <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
               <select id="p-mode">
@@ -516,7 +539,7 @@ window.VUES = (() => {
           <div class="erreur-champ" id="erreur-produit" hidden></div>`,
         actions: [
           { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
-          { cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer le produit', auClic: async ({ dialogue: d }) => {
+          { attendre: true, cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer le produit', auClic: async ({ dialogue: d }) => {
             const erreur = d.querySelector('#erreur-produit');
             const nom = d.querySelector('#p-nom').value.trim();
             const prixBrut = d.querySelector('#p-prix').value;
@@ -553,6 +576,8 @@ window.VUES = (() => {
             if (estEdition && quantite !== null && quantite !== Number(produit.stock_quantity || 0)) {
               corps.correctionQuantite = quantite;
             }
+            corps.imageFraming={fit:d.querySelector('#p-fit').value,x:Number(d.querySelector('#p-focus-x').value),y:Number(d.querySelector('#p-focus-y').value)};
+            if(d.dataset.galleryId&&!image.fichier&&!image.retirer)corps.galleryEntryId=d.dataset.galleryId;
             if (image.fichier) corps.image = image.fichier;
             if (image.retirer) corps.supprimerImage = true;
             try {
@@ -566,6 +591,7 @@ window.VUES = (() => {
         ],
       });
       brancherApercuStock(dialogue, produit);
+      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{parent:dialogue,name:dialogue.querySelector('#p-nom').value});
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
         urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
@@ -592,12 +618,12 @@ window.VUES = (() => {
     conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
       let ligne = 1;
       const ligneHtml = () => `
-        <div class="grille-serie" style="display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;margin-bottom:8px" data-ligne="${ligne}">
-          <input type="text" placeholder="Nom" data-nom maxlength="100">
-          <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
-          <select data-categorie><option value="">Sans catégorie</option>
-            ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
-          <button class="bouton discret petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
+        <div class="grille-serie" data-ligne="${ligne}">
+          <label class="champ">Nom du produit<input type="text" data-nom maxlength="100"></label>
+          <label class="champ">Prix (F CFA)<input type="number" data-prix min="0" step="1" inputmode="numeric"></label>
+          <label class="champ">Catégorie<select data-categorie><option value="">Sans catégorie</option>
+            ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select></label>
+          <button type="button" class="bouton secondaire" data-series-gallery>QR Gallerie</button><button class="bouton danger petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
         </div>`;
       const { dialogue } = modale({
         titre: 'Ajouter plusieurs produits d’un coup',
@@ -608,11 +634,11 @@ window.VUES = (() => {
           <div id="bilan-serie" style="margin-top:12px"></div>`,
         actions: [
           { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
-          { cle: 'enregistrer', libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
+          { cle: 'enregistrer', attendre: true, libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
             const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
               name: rangee.querySelector('[data-nom]').value.trim(),
               price: rangee.querySelector('[data-prix]').value,
-              categoryId: rangee.querySelector('[data-categorie]').value || null,
+              categoryId: rangee.querySelector('[data-categorie]').value || null, galleryEntryId:rangee.dataset.galleryId||undefined,
             })).filter((l) => l.name && l.price !== '');
             if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
             try {
@@ -626,6 +652,7 @@ window.VUES = (() => {
           } },
         ],
       });
+      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;const nom=row.querySelector('[data-nom]');if(!nom.value.trim())nom.value=item.name;},{parent:dialogue,name:row.querySelector('[data-nom]').value});});
       dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
         ligne += 1;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
@@ -646,10 +673,11 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de votre apparence…');
     const charte = window.CHARTE ? window.CHARTE.courante() : { accentColor: '#f59e0b', backgroundColor: '#0f172a', priceColor: '#dc2626' };
     const style = `
-      <div class="entete-page"><div><div class="fil">Mike Digital</div><h1>Paramètres</h1>
+      <div class="entete-page"><div><div class="fil">Klean Services</div><h1>Paramètres</h1>
         <p class="petit-texte">Les couleurs de la plateforme sont définies par l’administration et s’appliquent à tous les espaces.</p></div></div>
       ${etat.compte?.peut?.parametres || etat.compte?.peut?.commandes ? '<section class="carte"><h2>Service des Commandes</h2><a class="bouton secondaire" href="#/service-reglages">Ouvrir les réglages de service</a></section>' : ''}
       ${etat.compte?.peut?.commandes ? '<section class="carte"><h2>Notifications des Nouvelles Commandes</h2><label class="interrupteur"><input type="checkbox" data-son-commandes> <span>Alerte sonore</span></label> <button type="button" class="bouton secondaire" data-tester-son-commandes>Tester le son</button><p role="status" data-etat-son-commandes></p><div data-order-push-panel></div></section>' : ''}
+      <section class="carte" data-qr-logo-settings hidden><h2>Logo de la boutique sur mes QR Codes</h2><label><input type="checkbox" data-qr-logo-toggle> Intégrer mon logo aux QR publics et de table</label> <button type="button" data-save-qr-logo>Enregistrer</button><p role="status" data-qr-logo-status></p><p><a href="#/etablissement">Ajouter ou changer le logo</a> · <a href="#/qr-public">Prévisualiser les QR</a></p></section>
       <div class="carte">
         <h2>Couleurs de la plateforme</h2>
         <p>Vous ne pouvez pas les modifier : la charte est identique pour l’administration, les gestionnaires, les marchands, les gérants et les serveurs. Un changement décidé par le PDG s’applique ici automatiquement.</p>
@@ -696,6 +724,35 @@ window.VUES = (() => {
         </div>
       </div>`;
     conteneur.innerHTML = style;
+    const qrSettings=conteneur.querySelector('[data-qr-logo-settings]');
+    if (document.getElementById('coquille')?.dataset.espace === 'marchand' && etat.etablissement?.id) await (async()=>{
+      try {
+        const details=await API.get('/api/merchant/venue',{silencieux:true});
+        const toggle=qrSettings.querySelector('[data-qr-logo-toggle]'), status=qrSettings.querySelector('[data-qr-logo-status]');
+        const button=qrSettings.querySelector('[data-save-qr-logo]');toggle.checked=Boolean(details.qr_logo_enabled);qrSettings.hidden=false;
+        button.onclick=async()=>{button.disabled=true;try{const value=await API.patch('/api/merchant/venue',{qrLogoEnabled:toggle.checked});toggle.checked=Boolean(value.qr_logo_enabled);status.textContent='Réglage enregistré.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
+      } catch (_) { /* Réglage non accessible à ce compte. */ }
+    })();
+    if(document.getElementById('coquille')?.dataset.espace==='marchand'){
+      const rights=await API.get('/api/merchant/cash-visibility',{silencieux:true}).catch(()=>null);
+      if(rights){const section=document.createElement('section');section.className='carte';section.innerHTML=`<h2>Visibilité des encaissements</h2><p>Ces réglages ne masquent pas les chiffres au propriétaire.</p><form class="formulaire" data-cash-permissions><label><input type="checkbox" name="daily" ${rights.daily?'checked':''}> Autoriser le total du jour au personnel désigné</label><label><input type="checkbox" name="total" ${rights.total?'checked':''}> Autoriser le total cumulé au personnel désigné</label><fieldset><legend>Autorisations individuelles</legend>${rights.members.map(m=>`<div data-cash-member="${m.id}"><strong>${echapper(m.display_name)}</strong> <label><input type="checkbox" data-daily ${m.daily?'checked':''}> Jour</label> <label><input type="checkbox" data-total ${m.total?'checked':''}> Cumul</label></div>`).join('')}</fieldset><button class="bouton">Enregistrer</button><p role="status"></p></form>`;conteneur.append(section);
+      const form=section.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button'),out=form.querySelector('[role=status]');button.disabled=true;try{await API.post('/api/merchant/cash-visibility',{daily:form.elements.daily.checked,total:form.elements.total.checked,grants:[...form.querySelectorAll('[data-cash-member]')].map(m=>({id:m.dataset.cashMember,daily:m.querySelector('[data-daily]').checked,total:m.querySelector('[data-total]').checked}))});out.textContent='Autorisations enregistrées.';}catch(error){out.textContent=error.message;}finally{button.disabled=false;}};
+      }
+    }
+    if(document.getElementById('coquille')?.dataset.espace==='marchand'){
+      const path='/api/merchant/menu-popularity',data=await API.get(path,{silencieux:true}).catch(()=>null);
+      if(data){const card=document.createElement('section');card.className='carte';card.innerHTML=`<h2>Popularité du menu</h2><form><label class="champ">Mode<select name="mode"><option value="automatic">Popularité automatique</option><option value="manual">Popularité manuelle</option></select></label><label class="champ">Période<select name="period"><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="0">Historique complet</option></select></label><label class="champ">Limite par catégorie<select name="top"><option>10</option><option>15</option><option>20</option></select></label><div data-manual><label class="champ">Rechercher un produit<input type="search" name="search"></label><div data-products></div><ol data-order></ol></div><button class="bouton">Enregistrer la popularité</button><p role="status"></p></form>`;conteneur.append(card);
+       const f=card.querySelector('form'),selection=[...data.config.product_ids],products=new Map(data.products.map(p=>[p.id,p]));f.elements.mode.value=data.config.mode;f.elements.period.value=data.config.period;f.elements.top.value=data.config.top_count;
+       const draw=()=>{const manual=card.querySelector('[data-manual]'),list=card.querySelector('[data-products]'),order=card.querySelector('[data-order]');manual.hidden=f.elements.mode.value!=='manual';list.replaceChildren();order.replaceChildren();const q=f.elements.search.value.trim().toLowerCase();for(const p of data.products.filter(p=>(p.name+' '+(p.category||'')).toLowerCase().includes(q)).slice(0,100)){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=selection.includes(p.id);check.onchange=()=>{if(check.checked)selection.push(p.id);else selection.splice(selection.indexOf(p.id),1);draw();};label.append(check,document.createTextNode(' '+p.name+' · '+(p.category||'Autres')));list.append(label,document.createElement('br'));}selection.forEach((id,i)=>{const li=document.createElement('li');li.textContent=products.get(id)?.name||'Produit indisponible';for(const [label,step] of [['Monter',-1],['Descendre',1],['Retirer',0]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=step!==0&&(i+step<0||i+step>=selection.length);b.onclick=()=>{if(step===0)selection.splice(i,1);else [selection[i],selection[i+step]]=[selection[i+step],selection[i]];draw();};li.append(b);}order.append(li);});};
+       f.elements.search.oninput=draw;f.elements.mode.onchange=draw;draw();f.onsubmit=async ev=>{ev.preventDefault();const out=f.querySelector('[role=status]');try{await API.post(path,{mode:f.elements.mode.value,period:Number(f.elements.period.value),top:Number(f.elements.top.value),ids:f.elements.mode.value==='manual'?selection:[]});out.textContent='Classement enregistré.';}catch(error){out.textContent=error.message;}};
+      }
+    }
+    if(etat.etablissement?.id&&document.getElementById('coquille')?.dataset.espace==='marchand'){
+      const url=`/api/venues/${encodeURIComponent(etat.etablissement.id)}/credits/permissions`;
+      const members=await API.get(url,{silencieux:true}).catch(()=>null);
+      if(members){const card=document.createElement('section');card.className='carte';card.innerHTML='<h2>Autorisations de crédit</h2><p>Le remboursement nécessite aussi la consultation.</p>';conteneur.append(card);for(const m of members){const f=document.createElement('form');f.className='filtres';f.innerHTML=`<strong>${echapper(m.display_name)}</strong> <label><input type="checkbox" name="view" ${m.view?'checked':''}> Consulter</label> <label><input type="checkbox" name="create" ${m.create?'checked':''}> Créer</label> <label><input type="checkbox" name="pay" ${m.pay?'checked':''}> Rembourser</label> <button type="submit" class="bouton secondaire">Enregistrer</button> <span role="status"></span>`;card.append(f);f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button'),out=f.querySelector('[role=status]');b.disabled=true;try{await API.post(url,{userId:m.id,view:f.elements.view.checked,create:f.elements.create.checked,pay:f.elements.pay.checked});out.textContent='Enregistré.';}catch(err){out.textContent=err.message;}finally{b.disabled=false;}};}}
+    }
+    if(document.getElementById('coquille')?.dataset.espace==='marchand') await ContextVocabulary.mount(conteneur,'/api/merchant/context-vocabulary');
     const son=conteneur.querySelector('[data-son-commandes]');
     if(son && window.CIRCUIT){
       const retour=conteneur.querySelector('[data-etat-son-commandes]');
@@ -725,7 +782,7 @@ window.VUES = (() => {
       </div>
       <div class="carte">
         <h2>Changer mon mot de passe</h2>
-        <p class="petit-texte">12 caractères minimum, avec au moins trois types de caractères. Vos autres sessions seront fermées.</p>
+        <p class="petit-texte">6 chiffres exactement, avec au moins trois types de caractères. Vos autres sessions seront fermées.</p>
         <form id="form-mdp" novalidate>
           <div class="champ"><label for="mdp-actuel">Mot de passe actuel</label>
             <div class="champ-mot-de-passe"><input id="mdp-actuel" type="password" autocomplete="current-password">

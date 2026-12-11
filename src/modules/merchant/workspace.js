@@ -24,7 +24,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
-      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
@@ -39,7 +39,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     // Un membre du personnel (venue_members) voit aussi l'établissement, sans en être propriétaire.
     if (!rows.length) {
       const { rows: membre } = await pool.query(
-        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone,
+        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
                 v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -98,8 +98,40 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   }
 
   // ------------------------------------------------------------------ tableau de bord
+  async function cashRights(access,v){
+    if(v.owner_id===access.userId||access.isPlatformAdmin)return {daily:true,total:true};
+    const {rows:[r]}=await pool.query(`SELECT p.daily_visible,p.total_visible,g.daily_allowed,g.total_allowed,
+      COALESCE((SELECT value FROM platform_settings WHERE key='dashboard.merchant_cash_roles'),'["merchant","venue_manager"]'::jsonb) AS roles,
+      COALESCE((SELECT value FROM platform_settings WHERE key='dashboard.merchant_cash_visible'),'true'::jsonb) AS visible
+      FROM (SELECT 1) s LEFT JOIN venue_cash_visibility p ON p.venue_id=$1 LEFT JOIN venue_cash_grants g ON g.venue_id=$1 AND g.user_id=$2`,[v.id,access.userId]);
+    const legacy=Boolean(r.visible&&Array.isArray(r.roles)&&r.roles.some(role=>access.roles?.includes(role)));
+    return {daily:r.daily_visible===null?(r.daily_allowed??legacy):r.daily_visible&&r.daily_allowed===true,total:r.total_visible===null?(r.total_allowed??legacy):r.total_visible&&r.total_allowed===true};
+  }
+  async function configurerEncaissements(access,input){
+    const v=await etablissementActif(access),http=require('../../http/http');if(v.owner_id!==access.userId&&!access.isPlatformAdmin)throw http.forbidden('Réglages réservés au propriétaire.');
+    if(input!==undefined){const {daily,total,grants}=input||{};if(typeof daily!=='boolean'||typeof total!=='boolean'||!Array.isArray(grants)||grants.length>500||grants.some(x=>!x||typeof x.id!=='string'||! /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.id)||typeof x.daily!=='boolean'||typeof x.total!=='boolean'))throw http.badRequest('Réglages invalides.');
+      await require('../../db/pool').withTransaction(pool,async db=>{await db.query('SELECT id FROM venues WHERE id=$1 FOR UPDATE',[v.id]);await db.query(`INSERT INTO venue_cash_visibility VALUES($1,$2,$3) ON CONFLICT(venue_id) DO UPDATE SET daily_visible=excluded.daily_visible,total_visible=excluded.total_visible`,[v.id,daily,total]);await db.query('DELETE FROM venue_cash_grants WHERE venue_id=$1',[v.id]);for(const g of grants){const r=await db.query(`INSERT INTO venue_cash_grants SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM venue_members vm JOIN users u ON u.id=vm.user_id WHERE vm.venue_id=$1 AND vm.user_id=$2 AND vm.status='active' AND u.deleted_at IS NULL)`,[v.id,g.id,g.daily,g.total]);if(!r.rowCount)throw http.badRequest('Membre actif introuvable dans cet établissement.');}await db.query(`INSERT INTO audit_log(actor_id,venue_id,action,entity_type,entity_id,summary) VALUES($1,$2,'venue.cash_permissions_changed','venue',$3,'Autorisations de consultation des encaissements mises à jour.')`,[access.userId,v.id,v.id]);});
+    }
+    const {rows:[flags]}=await pool.query('SELECT daily_visible AS daily,total_visible AS total FROM venue_cash_visibility WHERE venue_id=$1',[v.id]);const {rows:members}=await pool.query(`SELECT u.id,u.display_name,COALESCE(bool_or(g.daily_allowed),false) AS daily,COALESCE(bool_or(g.total_allowed),false) AS total FROM venue_members vm JOIN users u ON u.id=vm.user_id LEFT JOIN venue_cash_grants g ON g.venue_id=vm.venue_id AND g.user_id=u.id WHERE vm.venue_id=$1 AND vm.status='active' AND u.deleted_at IS NULL AND u.id<>$2 GROUP BY u.id ORDER BY u.display_name`,[v.id,v.owner_id]);return {...(flags||{daily:true,total:true}),members};
+  }
+  async function encaissementsJournaliers(access,{day='',before='',from='',to='',limit=10}={}) {
+    const v=await etablissementActif(access);
+    if(!(await cashRights(access,v)).daily)throw require('../../http/http').forbidden('Accès aux encaissements refusé.');
+    function valid(d){if(!d)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const t=new Date(d+'T00:00:00Z');return Number.isFinite(+t)&&t.toISOString().slice(0,10)===d&&d>='1900-01-01';}
+    if(!valid(day)||!valid(before)||!valid(from)||!valid(to)||(from&&to&&from>to))throw require('../../http/http').badRequest('Date invalide.');
+    const params=[v.id,v.timezone||'Africa/Abidjan'];
+    const receipts=`SELECT r.order_id,r.amount_xof,(r.received_at AT TIME ZONE $2)::date AS day FROM cash_receipts r JOIN orders o ON o.id=r.order_id AND o.venue_id=r.venue_id WHERE r.venue_id=$1 AND o.status IN ('served','completed')`;
+    if(day){const {rows:[totals]}=await pool.query(`WITH r AS (${receipts}) SELECT count(*)::int AS served,(COALESCE(sum(amount_xof),0)+(SELECT COALESCE(sum(amount_xof),0) FROM (SELECT (received_at AT TIME ZONE $2)::date AS day,amount_xof FROM venue_credit_payments WHERE venue_id=$1) p WHERE p.day=$3::date))::bigint AS total,(SELECT COALESCE(sum(amount_xof),0)::bigint FROM (SELECT (received_at AT TIME ZONE $2)::date AS day,amount_xof FROM venue_credit_payments WHERE venue_id=$1) p WHERE p.day=$3::date) AS credit_payments FROM r WHERE day=$3::date`,[...params,day]);const {rows:items}=await pool.query(`WITH r AS (${receipts}) SELECT i.product_name,i.unit_price_xof,c.name AS category,sum(i.quantity)::int AS quantity,sum(i.line_total_xof)::bigint AS total FROM r JOIN order_items i ON i.order_id=r.order_id LEFT JOIN products p ON p.id=i.product_id AND p.venue_id=$1 LEFT JOIN categories c ON c.id=p.category_id AND c.venue_id=$1 WHERE r.day=$3::date GROUP BY i.product_name,i.unit_price_xof,c.name ORDER BY i.product_name`,[...params,day]);return {day,...totals,items};}
+    const n=Math.max(1,Math.min(90,Math.trunc(Number(limit)||10)));
+    const {rows}=await pool.query(`WITH r AS (${receipts}), sources AS (SELECT day,amount_xof,1 AS served FROM r UNION ALL SELECT day,amount_xof,0 AS served FROM (SELECT (received_at AT TIME ZONE $2)::date AS day,amount_xof FROM venue_credit_payments WHERE venue_id=$1) p), daily AS (SELECT day,sum(served)::int AS served,sum(amount_xof)::bigint AS total FROM sources WHERE ($3::date IS NULL OR day<$3::date) AND ($5::date IS NULL OR day >= $5) AND ($6::date IS NULL OR day <= $6) GROUP BY day ORDER BY day DESC LIMIT $4), quantities AS (SELECT r.day,sum(i.quantity)::bigint AS quantity FROM r JOIN daily d ON d.day=r.day JOIN order_items i ON i.order_id=r.order_id GROUP BY r.day) SELECT d.day::text,d.served,d.total,COALESCE(q.quantity,0) AS quantity FROM daily d LEFT JOIN quantities q ON q.day=d.day ORDER BY d.day DESC`,[...params,before||null,n,from||null,to||null]);return {days:rows};
+  }
+
   async function tableauDeBord(access) {
     const venue = await etablissementActif(access);
+    const responsable = String(venue.owner_id) === String(access.userId) || venue.is_merchant_member;
+    const catalogue = responsable || access.can('catalog.view');
+    const tables = responsable || access.can('tables.view');
+    const commandes = responsable || access.can('orders.view');
     const { rows } = await pool.query(
       `SELECT
          (SELECT count(*)::int FROM products WHERE venue_id = $1 AND deleted_at IS NULL) AS produits,
@@ -110,20 +142,20 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
             AND NOT EXISTS (SELECT 1 FROM table_occupations o WHERE o.service_point_id = sp.id AND o.closed_at IS NULL)) AS tables_libres,
          (SELECT count(DISTINCT o.service_point_id)::int FROM table_occupations o
             WHERE o.venue_id = $1 AND o.closed_at IS NULL) AS tables_occupees,
-         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('pending','confirmed')) AS commandes_nouvelles,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status = 'pending') AS commandes_nouvelles,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('confirmed','preparing','ready')) AS commandes_confirmees,
          (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status NOT IN ('completed','cancelled')) AS commandes_en_cours,
-         (SELECT count(*)::int FROM cash_receipts WHERE venue_id = $1) AS commandes_payees,
-         (SELECT COALESCE(sum(amount_xof),0)::bigint FROM cash_receipts WHERE venue_id = $1) AS encaisse,
+         (SELECT count(*)::int FROM orders WHERE venue_id=$1 AND status IN ('served','completed')) AS commandes_payees,
+         (SELECT COALESCE(sum(r.amount_xof),0)::bigint FROM cash_receipts r JOIN orders o ON o.id=r.order_id WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND (r.received_at AT TIME ZONE $2)::date=(now() AT TIME ZONE $2)::date) + (SELECT COALESCE(sum(amount_xof),0)::bigint FROM venue_credit_payments WHERE venue_id=$1 AND (received_at AT TIME ZONE $2)::date=(now() AT TIME ZONE $2)::date) AS encaisse_jour,
+         (SELECT COALESCE(sum(r.amount_xof),0)::bigint FROM cash_receipts r JOIN orders o ON o.id=r.order_id AND o.venue_id=r.venue_id WHERE r.venue_id=$1 AND o.status IN ('served','completed')) + (SELECT COALESCE(sum(amount_xof),0)::bigint FROM venue_credit_payments WHERE venue_id=$1) AS encaisse,
          COALESCE((SELECT value = 'true'::jsonb FROM platform_settings WHERE key = 'dashboard.merchant_cash_visible'), true) AS cash_visible,
          COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_color'), '"#DC2626"'::jsonb) AS cash_color,
          COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_size'), '"medium"'::jsonb) AS cash_size,
          COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_style'), '"bold"'::jsonb) AS cash_style,
          COALESCE((SELECT value FROM platform_settings WHERE key = 'dashboard.merchant_cash_roles'), '["merchant","venue_manager"]'::jsonb) AS cash_roles`,
-      [venue.id]);
+      [venue.id,venue.timezone||'Africa/Abidjan']);
     const compteurs = rows[0];
-    const rolesAutorises = Array.isArray(compteurs.cash_roles)
-      ? compteurs.cash_roles : ['merchant','venue_manager'];
-    const cashAuthorized = rolesAutorises.some((role) => (access.roles || []).includes(role));
+    const rights=await cashRights(access,venue);
     const cashColor = /^#[0-9a-fA-F]{6}$/.test(String(compteurs.cash_color || '')) ? compteurs.cash_color : '#DC2626';
     const cashSize = ['small','medium','large'].includes(compteurs.cash_size) ? compteurs.cash_size : 'medium';
     const cashStyle = ['normal','bold','italic'].includes(compteurs.cash_style) ? compteurs.cash_style : 'bold';
@@ -141,14 +173,15 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
         city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
         description: venue.description,
       },
-      produits: compteurs.produits, produitsDisponibles: compteurs.produits_disponibles,
-      categories: compteurs.categories, tables: compteurs.tables,
-      tablesLibres: compteurs.tables_libres, tablesOccupees: compteurs.tables_occupees,
-      commandesNouvelles: compteurs.commandes_nouvelles, commandesEnCours: compteurs.commandes_en_cours,
-      commandesPayees: compteurs.commandes_payees, encaisse: cashAuthorized ? compteurs.encaisse : null,
-      cashVisible: compteurs.cash_visible !== false && cashAuthorized,
+      produits: catalogue ? compteurs.produits : null, produitsDisponibles: catalogue ? compteurs.produits_disponibles : null,
+      categories: catalogue ? compteurs.categories : null, tables: tables ? compteurs.tables : null,
+      tablesLibres: tables ? compteurs.tables_libres : null, tablesOccupees: tables ? compteurs.tables_occupees : null,
+      commandesNouvelles: commandes ? compteurs.commandes_nouvelles : null, commandesConfirmees: commandes ? compteurs.commandes_confirmees : null, commandesEnCours: commandes ? compteurs.commandes_en_cours : null,
+      commandesPayees: commandes ? compteurs.commandes_payees : null, encaisse: rights.total ? compteurs.encaisse : null,
+      cashVisible: rights.total,
+      encaisseJour: rights.daily ? compteurs.encaisse_jour : null,
       cashColor, cashSize, cashStyle,
-      activite, dernieresCommandes: dernieres,
+      activite: responsable ? activite : [], dernieresCommandes: commandes ? dernieres.map(({total_xof, ...commande}) => rights.total || responsable ? {...commande, total_xof} : commande) : [],
       genereLe: new Date().toISOString(),
     };
   }
@@ -359,7 +392,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   async function listerProduits(access, { categorieId = '', recherche = '', statut = 'actifs' } = {}) {
     const venue = await etablissementActif(access);
     const { rows } = await pool.query(
-      `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,
+      `SELECT p.id, p.name, p.description, p.price_xof, p.is_available, p.position, p.image_url,p.image_focus_x,p.image_focus_y,p.image_fit,
               p.category_id, c.name AS category_name, p.created_at, p.updated_at,
               p.service_mode, p.track_stock, p.stock_quantity, p.stock_visible,
               p.stock_low_threshold, p.stock_warning_threshold,
@@ -383,6 +416,18 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   }
 
   /** Valide un produit reçu du client ; renvoie les colonnes normalisées. */
+  function imageFraming(value){
+    if(value===undefined)return {x:50,y:45,fit:'auto'};
+    const {x,y,fit}=value||{};
+    if(![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=100)||!['auto','cover','contain'].includes(fit))throw badRequest('Cadrage invalide.');
+    return {x,y,fit};
+  }
+  async function officialImage(entryId,venueId,access){if(typeof entryId!=='string'||! /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entryId))throw badRequest('Image QR Gallerie invalide.');if(require('../countries/service').modeRecette()){
+   const {rows:[r]}=await pool.query(`SELECT b.image FROM qr_gallery_entries e JOIN qr_gallery_blobs b ON b.id=e.blob_id JOIN venues v ON v.id=$2 AND v.country_code=e.country_code AND v.deleted_at IS NULL JOIN users u ON u.id=v.owner_id AND u.country_code=e.country_code AND u.deleted_at IS NULL JOIN platform_countries p ON p.code=e.country_code AND p.is_active WHERE e.id=$1 AND e.state='published'`,[entryId,venueId]);
+   if(!r)throw badRequest('Cette image n’est pas disponible pour cet établissement.','GALLERY_OUT_OF_SCOPE');
+   return (await media.enregistrer({venueId,ownerId:access.userId,kind:'product',dataUrl:'data:image/webp;base64,'+r.image.toString('base64')})).url;
+ }const {rows:[r]}=await pool.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state='published'`,[entryId]);if(!r)throw badRequest('Cette image n’est plus disponible.');return '/api/qr-gallery/image/'+r.blob_id;}
+
   async function preparerProduit(access, venueId, donnees) {
     const nom = String(donnees.name || '').trim().replace(/\s+/g, ' ');
     if (nom.length < 2 || nom.length > 100) throw badRequest('Le nom du produit doit faire entre 2 et 100 caractères.', 'PRODUCT_NAME');
@@ -397,7 +442,8 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       if (!rowCount) throw badRequest('La catégorie indiquée n’appartient pas à cet établissement.', 'CATEGORY_FOREIGN');
     } else categorieId = null;
     let imageUrl = null;
-    if (donnees.image) {
+    if(donnees.galleryEntryId) imageUrl=await officialImage(donnees.galleryEntryId,venueId,access);
+    else if (donnees.image) {
       const image = await media.enregistrer({ venueId, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       imageUrl = image.url;
     }
@@ -413,7 +459,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       throw badRequest('La quantité initiale doit être un entier entre 0 et 1 000 000.', 'STOCK_QUANTITY');
     }
     const reglages = reglagesStock(donnees, await seuilsStockParDefaut(pool));
-    return { nom, prix, categorieId, imageUrl,
+    return { nom, prix, categorieId, imageUrl, framing:imageFraming(donnees.imageFraming),
       description: String(donnees.description || '').trim().slice(0, 600),
       disponible: donnees.isAvailable !== false,
       mode, suiviStock, quantite, reglages };
@@ -432,8 +478,8 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
         `INSERT INTO products (venue_id, category_id, name, description, price_xof, is_available, image_url, position,
                                service_mode, track_stock, stock_quantity, stock_visible,
                                stock_low_threshold, stock_warning_threshold,
-                               stock_low_message, stock_warning_message, stock_out_message)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+                               stock_low_message, stock_warning_message, stock_out_message,image_focus_x,image_focus_y,image_fit)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
          RETURNING id, name, description, price_xof, is_available, image_url, category_id, position,
                    service_mode, track_stock, stock_quantity, stock_visible,
                    stock_low_threshold, stock_warning_threshold,
@@ -442,7 +488,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
           produit.disponible, produit.imageUrl || '', Number(position[0].suivante),
           produit.mode, produit.suiviStock, produit.quantite,
           produit.reglages.visible, produit.reglages.seuilFaible, produit.reglages.seuilCritique,
-          produit.reglages.messageFaible, produit.reglages.messageCritique, produit.reglages.messageEpuise]);
+          produit.reglages.messageFaible, produit.reglages.messageCritique, produit.reglages.messageEpuise,produit.framing.x,produit.framing.y,produit.framing.fit]);
       await journaliser(access, venue.id, 'product.created', `Produit « ${produit.nom} » créé.`);
       return rows[0];
     } catch (erreur) {
@@ -527,7 +573,9 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (corrigeQuantite && (!Number.isInteger(visee) || visee < 0 || visee > 1000000)) {
       throw badRequest('La quantité corrigée doit être un entier entre 0 et 1 000 000.', 'STOCK_CORRECTION');
     }
-    if (donnees.image) {
+    if(donnees.imageFraming!==undefined){const {x,y,fit}=imageFraming(donnees.imageFraming);ajouter('image_focus_x',x);ajouter('image_focus_y',y);ajouter('image_fit',fit);}
+    if(donnees.galleryEntryId) ajouter('image_url',await officialImage(donnees.galleryEntryId,venue.id,access));
+    else if (donnees.image) {
       const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });
       ajouter('image_url', image.url);
     } else if (donnees.supprimerImage) ajouter('image_url', '');
@@ -627,7 +675,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   }
 
   return {
-    etablissementDe, etablissementActif, estActive, tableauDeBord, lireEtablissement, modifierEtablissement,
+    etablissementDe, etablissementActif, estActive, cashRights, tableauDeBord, encaissementsJournaliers, configurerEncaissements, lireEtablissement, modifierEtablissement,
     listerCategories, creerCategorie, modifierCategorie, archiverCategorie, reordonnerCategories,
     listerProduits, creerProduit, creerProduitsEnSerie, modifierProduit, archiverProduit, reordonnerProduits,
     choisirTheme, THEMES, TYPES, MAX_PRODUITS, MAX_CATEGORIES,
