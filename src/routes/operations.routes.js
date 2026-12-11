@@ -242,7 +242,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     const format = String(context.query.get('format') || 'svg').toLowerCase();
     const largeur = Math.max(120, Math.min(2000, Number(context.query.get('taille')) || 600));
     const image = await rendreQr({pool:app.pool,venueId:venue.id,matrice,url,taillePixels:largeur,format,mode:context.query.get('mode'),badgeRond:true});
-    return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple'}};
+    return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
   });
 
   /**
@@ -420,7 +420,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       if(!actif)throw notFound('Aucun QR public actif.','QR_NOT_FOUND');
       const format=context.query.get('format')==='png'?'png':'svg';
       const image=await rendreQr({pool:app.pool,venueId:venue.id,url:actif.url,matrice:encoder(actif.url,{niveau:'H'}),format,mode:context.query.get('mode'),taillePixels:720,badgeRond:true});
-      return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple'}};
+      return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
     });
 
     app.post('/api/venues/:venueId/qr-public', async (context) => {

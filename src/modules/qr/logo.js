@@ -4,18 +4,19 @@ const decode = require('jsqr');
 const {versPng,versSvg} = require('./rendu');
 
 async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode='', badgeRond=false}) {
-  const simple = () => ({ logo:false, raw:format==='png'?versPng(matrice,{taillePixels}):Buffer.from(versSvg(matrice,{taillePixels})) });
+  const simple = (reason = 'simple-requested') => ({ logo:false, reason, raw:format==='png'?versPng(matrice,{taillePixels}):Buffer.from(versSvg(matrice,{taillePixels})) });
   if(mode==='simple')return simple();
   try {
-    const {rows:[logo]} = await pool.query(`SELECT m.data FROM venues v JOIN media m
+    const {rows:[logo]} = await pool.query(`SELECT v.qr_logo_enabled, m.data FROM venues v LEFT JOIN media m
       ON v.logo_url='/api/media/'||m.id::text AND m.venue_id=v.id AND m.kind='logo'
-      WHERE v.id=$1 AND (v.qr_logo_enabled OR $2)`, [venueId,mode==='logo']);
-    if(!logo)return simple();
+      WHERE v.id=$1`, [venueId]);
+    if(mode!=='logo' && !logo?.qr_logo_enabled)return simple('disabled');
+    if(!logo?.data)return simple('missing-logo');
     const step=Math.floor(taillePixels/(matrice.taille+8));
     const width=step*(matrice.taille+8);
-    for(const ratio of badgeRond ? [.32,.29,.26,.22,.20,.17] : [.22,.20,.17]){
+    for(const ratio of badgeRond ? [.32,.29,.26,.22,.20,.17,.14,.12] : [.22,.20,.17]){
     const cover=step*Math.max(3,Math.floor(matrice.taille*ratio));
-    if(cover<16)return simple();
+    if(cover<16)break;
     const inset=badgeRond?Math.max(2,Math.round(cover*.14)):Math.max(2,step);
     const dimension=cover-2*inset;
     const mark=await sharp(logo.data,{limitInputPixels:16e6}).rotate().resize(dimension,dimension,{fit:'contain',background:'#fff'}).flatten({background:'#fff'}).png().toBuffer();
@@ -33,7 +34,7 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
     const ref=`<image x="${offset}" y="${offset}" width="${cover}" height="${cover}" href="data:image/png;base64,${tile.toString('base64')}"/>`;
     return {logo:true,tile,offset,cover,width, raw:format==='png'?png:Buffer.from(versSvg(matrice,{taillePixels:width}).replace('</svg>',ref+'</svg>'))};
     }
-    return simple();
-  } catch {return simple();}
+    return simple('unreadable');
+  } catch {return simple('render-error');}
 }
 module.exports={rendreQr};

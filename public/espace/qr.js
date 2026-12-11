@@ -91,9 +91,25 @@ window.QR_PUBLIC = (() => {
       if (cible && donnees.actif) {
         // Le QR est réellement dessiné (module QR) : ce n'est pas une image décorative.
         const image = `/api/venues/${id}/qr-public/image`;
-        cible.innerHTML = `<img width="${TAILLE_AFFICHE}" style="display:block;margin:auto;max-width:100%;height:auto;background:white;border-radius:10px" src="${image}" alt="QR public de la boutique">
-          <details style="margin-top:12px"><summary style="cursor:pointer">Afficher le QR sans logo</summary>
+        cible.innerHTML = `<img width="${TAILLE_AFFICHE}" style="display:block;margin:auto;max-width:100%;height:auto;background:white;border-radius:10px" alt="QR public de la boutique">
+          <p role="status" class="petit-texte" data-qr-status>Chargement du QR…</p>
+          <details hidden><summary style="cursor:pointer">Version de secours sans logo</summary>
           <img width="144" loading="lazy" style="display:block;margin:10px auto 0;max-width:100%;height:auto" src="${image}?mode=simple" alt="QR public sans logo"></details>`;
+        const principal = cible.querySelector('img');
+        const indication = cible.querySelector('[data-qr-status]');
+        fetch(image, {cache:'no-store'}).then(async reponse => {
+          if (!reponse.ok) throw new Error();
+          const svg = await reponse.text();
+          principal.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          const avecLogo = reponse.headers.get('X-QR-Logo') === 'applied';
+          const raison = reponse.headers.get('X-QR-Logo-Reason');
+          cible.querySelector('details').hidden = !avecLogo;
+          if (avecLogo) indication.textContent = 'QR avec le logo de votre établissement.';
+          else if (raison === 'disabled' || raison === 'missing-logo') {
+            indication.textContent = raison === 'disabled' ? 'Logo désactivé. ' : 'Aucun logo enregistré pour le QR. ';
+            const lien = document.createElement('a'); lien.href = '#/etablissement'; lien.textContent = 'Vérifier le logo dans Ma fiche'; indication.append(lien);
+          } else indication.textContent = raison === 'unreadable' ? 'Le QR avec ce logo n’a pas passé le contrôle de lecture. Le QR simple reste utilisable.' : 'QR simple affiché. Le logo n’a pas pu être appliqué.';
+        }).catch(() => { indication.textContent = 'Impossible de charger l’aperçu du QR. Actualisez la page.'; });
       }
       conteneur.querySelector('#generer-qr')?.addEventListener('click', async (evenement) => {
         const bouton = evenement.currentTarget;
