@@ -32,7 +32,7 @@ window.UI = (() => {
     closed: { libelle: 'Fermé', classe: 'info' },
   };
 
-  const TYPES_ETABLISSEMENT = { bar: 'Bar', maquis: 'Maquis', restaurant: 'Restaurant' };
+  const TYPES_ETABLISSEMENT = { bar: 'Bar', maquis: 'Maquis', restaurant: 'Restaurant', hotel: 'Hôtellerie' };
 
   /** Message en haut de la zone de contenu. `type` : succes | erreur | info | avertissement. */
   function message(texte, type = 'info', { conteneur = null, duree = 0 } = {}) {

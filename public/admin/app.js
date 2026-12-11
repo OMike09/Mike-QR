@@ -120,6 +120,7 @@ window.Admin = (() => {
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
     'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
+    'hotellerie': { titre: 'Hôtellerie', rendu: () => HotelAdmin.afficher(zone()) },
     'qr-gallery': { titre: 'QR Gallerie', rendu: () => AdminGallery.view(zone()) },
     'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
     'messages-ogevent': { titre: 'Messages OrgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },

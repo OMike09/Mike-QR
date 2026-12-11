@@ -12,7 +12,7 @@ const { withTransaction } = require('../../db/pool');
 const { seuilValide, texteCourt, reglagesStock, seuilsStockParDefaut } = require('../catalog/service');
 
 const THEMES = ['vert_blanc', 'noir_or', 'blanc_bleu'];
-const TYPES = ['bar', 'maquis', 'restaurant'];
+const TYPES = ['maquis', 'bar', 'restaurant', 'hotel'];
 const MAX_PRODUITS = 500;
 const MAX_CATEGORIES = 60;
 
@@ -220,6 +220,9 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     }
     if (donnees.venueType !== undefined) {
       if (!TYPES.includes(String(donnees.venueType))) throw badRequest('Type d’établissement invalide.', 'VENUE_TYPE');
+      if (String(donnees.venueType) !== venue.venue_type && (String(donnees.venueType) === 'hotel' || venue.venue_type === 'hotel')) {
+        throw badRequest('L’activité Hôtellerie est gérée séparément après validation.', 'HOTEL_ACTIVITY_REQUIRED');
+      }
       ajouter('venue_type', String(donnees.venueType));
     }
     if (donnees.description !== undefined) {

@@ -13,7 +13,7 @@ const { badRequest, conflict } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
 const { hashPassword, validatePassword } = require('../security/passwords');
 
-const TYPES_ETABLISSEMENT = ['bar', 'maquis', 'restaurant'];
+const TYPES_ETABLISSEMENT = ['maquis', 'bar', 'restaurant', 'hotel'];
 const VILLES = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'San-Pédro', 'Yamoussoukro', 'Autre'];
 
 function slugifier(texte) {

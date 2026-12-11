@@ -30,7 +30,3 @@ body:has(.connexion-emeraude){background:#ecf7f3;color:#163c35;margin:0}
 .dashboard-emeraude a[data-indicateur="encaisse-jour"] .valeur { color:#a64b0b; }
 .dashboard-emeraude .tables-duo { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:6px; }
 .dashboard-emeraude .tables-duo>div+div { border-inline-start:1px solid #d4e3dc; padding-inline-start:6px; }
-/* Administration et équipe : mêmes couleurs sans modifier les droits ni les chiffres. */
-#zone .indicateur.commandes-prioritaires { background-color:#fff; }
-#zone .indicateur.commandes-prioritaires .valeur,
-.compteur-service strong { color:#b42336; }

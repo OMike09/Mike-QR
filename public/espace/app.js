@@ -37,6 +37,7 @@ window.APP = (() => {
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
       { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('venue.update') },
+      { cle: 'hotellerie', titre: 'Hôtellerie', vue: () => HotelMerchant.afficher, espaces: ['marchand', 'personnel'], si: () => peut.qrPublic || etat.compte?.permissions?.some(code => code === 'hotel.rooms' || code === 'hotel.reservations') },
       { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'tables', titre: 'Mes Tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
@@ -91,7 +92,7 @@ window.APP = (() => {
     conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
       <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
       ${nouvelles !== null ? `<p class="compteur-service">Nouvelles commandes : <strong>${nouvelles}</strong></p>` : ''}
-      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes confirmées : <strong>${confirmees}</strong></a></p>` : ''}
+      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes en cours : <strong>${confirmees}</strong></a></p>` : ''}
       <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
         `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
       ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;

@@ -28,6 +28,8 @@ window.VUES_EQUIPE = (() => {
     'stock.transfer': 'Transférer du stock',
     'consignment.view': 'Consulter les consignations',
     'consignment.create': 'Enregistrer une consignation',
+    'hotel.rooms': 'Gérer les chambres',
+    'hotel.reservations': 'Gérer les réservations hôtelières',
     'notifications.view': 'Recevoir les notifications',
   };
   const libelleDroit = (code) => LIBELLES_DROITS[code] || code;

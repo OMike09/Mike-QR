@@ -17,6 +17,8 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de vos chiffres…');
     const donnees = await API.get('/api/merchant/dashboard');
     const etab = donnees.etablissement;
+    let hotel;
+    try{const base='/api/venues/'+encodeURIComponent(etab.id)+'/hotel',a=await API.get(base+'/activity');if(a.active&&a.reservations)hotel={...await API.get(base+'/dashboard'),suspended:a.suspended};}catch(err){/* Les données de restauration restent disponibles. */}
     conteneur.classList.add('dashboard-emeraude');
     const indicateur = (valeur, libelle, detail, lien, cle) => `
       <a class="indicatif" href="${lien}" data-indicateur="${cle}">
@@ -50,6 +52,7 @@ window.VUES = (() => {
         ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
         ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
       </div>
+      ${hotel?`<section class="carte"><div class="entete-carte"><h2>Hôtellerie${hotel.suspended?' · suspendue':''}</h2><a href="#/hotellerie">Gérer l’activité</a></div><div class="indicatifs">${indicateur(hotel.rooms,'Chambres',`${hotel.available} disponible(s)`,'#/hotellerie','hotel-rooms')}${indicateur(hotel.pending,'Demandes de séjour','À examiner','#/hotellerie','hotel-pending')}${indicateur(hotel.confirmed,'Séjours confirmés','Hors restauration','#/hotellerie','hotel-confirmed')}${hotel.paid_xof!=null?indicateur(fcfa(hotel.paid_xof),'Encaissements hôteliers','Ne sont pas inclus dans les ventes de restauration','#/hotellerie','hotel-cash'):''}</div></section>`:''}
       <div class="deux-colonnes">
         <section class="carte">
           <div class="entete-carte"><h2>Dernières commandes</h2><a href="#/commandes" class="petit-texte">Voir tout</a></div>

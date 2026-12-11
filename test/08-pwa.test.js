@@ -85,7 +85,7 @@ test('08.5 — l’écran de connexion contient le bouton afficher/masquer, acce
 
 test('08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx', async () => {
   const js = await (await fetch(`${base}/app.js`)).text();
-  const bloc = js.slice(js.indexOf("fetch('/api/auth/login'"), js.indexOf('// ---------------------------------------------------------------- PWA'));
+  const bloc = js.slice(js.indexOf("const reponse = await fetch(premiereConnexion"), js.indexOf('// ---------------------------------------------------------------- PWA'));
   const positionOk = bloc.indexOf('if (!reponse.ok)');
   const positionSucces = bloc.indexOf("afficherMessage(`Bienvenue");
   assert.ok(positionOk > 0 && positionSucces > positionOk, 'le message de succès suit le contrôle du statut');

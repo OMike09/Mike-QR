@@ -15,7 +15,7 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
     res.statusCode = 200;
     res.setHeader('Content-Type', image.mime);
     res.setHeader('Content-Length', String(image.bytes));
-    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.setHeader('Cache-Control', image.kind==='hotel_room'?'no-store':'public, max-age=86400, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', 'inline');
     res.end(image.data);

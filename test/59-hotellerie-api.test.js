@@ -1,0 +1,101 @@
+'use strict';
+const {test}=require('node:test'),A=require('node:assert/strict'),sharp=require('sharp');
+const {freshDatabase,startServer,createUser,client,TEST_PASSWORD}=require('./helpers');
+test('Hôtellerie : demande Bar, accord, chambres, droits, réservations concurrentes et suivi privé',async()=>{
+ const db=await freshDatabase();let s;
+ try{
+  const owner=await createUser(db,{username:'hotel.bar',displayName:'Propriétaire',roles:['merchant']});
+  const server=await createUser(db,{username:'hotel.serveur',displayName:'Serveur',roles:['waiter']});
+  const manager=await createUser(db,{username:'hotel.gestion',displayName:'Gestionnaire',roles:['platform_manager']});
+  await createUser(db,{username:'hotel.pdg',displayName:'PDG',admin:true});
+  const {rows:[v]}=await db.query("INSERT INTO venues(owner_id,name,slug,venue_type,status) VALUES($1,'Bar Hôtel','bar-hotel-api','bar','active') RETURNING id",[owner]);
+  const {rows:[m]}=await db.query("INSERT INTO venue_members(venue_id,user_id,role_code) VALUES($1,$2,'waiter') RETURNING id",[v.id,server]);
+  s=await startServer(db);const login=async name=>{const c=client(s.base);A.equal((await c.post('/api/auth/login',{identifier:name,password:TEST_PASSWORD})).status,200);return c;};
+  const bar=await login('hotel.bar'),pdg=await login('hotel.pdg'),ger=await login('hotel.gestion'),staff=await login('hotel.serveur'),anon=client(s.base);
+  const h=`/api/venues/${v.id}/hotel`,pub='/api/public/hotel/bar-hotel-api';
+  A.equal((await anon.get(pub)).status,404);
+  const req=await bar.post(h+'/activity/request',{note:'Hôtel attenant au bar'});A.equal(req.status,201,JSON.stringify(req.body));
+  A.equal((await bar.post(h+'/activity/request',{})).status,409);
+  A.equal((await ger.post(`/api/admin/hotel/requests/${req.body.data.id}/decision`,{decision:'approved'})).status,403);
+  await db.query("INSERT INTO user_permissions(user_id,permission_code,allowed) VALUES($1,'hotel.review',true)",[manager]);
+  A.equal((await ger.post(`/api/admin/hotel/requests/${req.body.data.id}/decision`,{decision:'approved'})).status,404);
+  await db.query("UPDATE users SET merchant_manager_id=$2,country_code='CI' WHERE id=$1",[owner,manager]);
+  await db.query("UPDATE venues SET country_code='CI' WHERE id=$1",[v.id]);
+  await db.query("UPDATE users SET country_code='BF' WHERE id=$1",[manager]);
+  A.equal((await ger.get('/api/admin/hotel/requests')).body.data.length,0);
+  A.equal((await ger.post(`/api/admin/hotel/requests/${req.body.data.id}/decision`,{decision:'approved'})).status,404);
+  await db.query("UPDATE users SET country_code='CI' WHERE id=$1",[manager]);
+  A.equal((await ger.get('/api/admin/hotel/requests')).body.data.length,1);
+  A.equal((await pdg.post(`/api/admin/hotel/requests/${req.body.data.id}/decision`,{decision:'approved'})).status,200);
+  A.equal((await db.query('SELECT venue_type FROM venues WHERE id=$1',[v.id])).rows[0].venue_type,'bar');
+  const cat=await bar.post(h+'/categories',{name:'Suite'});A.equal(cat.status,201);
+  const pic='data:image/png;base64,'+(await sharp({create:{width:32,height:40,channels:3,background:'green'}}).png().toBuffer()).toString('base64');
+  const data={name:'101',categoryId:cat.body.data.id,capacity:2,nightlyXof:25000,hourlyXof:5000,photos:[pic,pic]};
+  A.equal((await bar.post(h+'/rooms',{...data,photos:[pic,pic,pic]})).status,400);
+  const room=await bar.post(h+'/rooms',data);A.equal(room.status,201,JSON.stringify(room.body));const id=room.body.data.id;
+  const catalogue=await anon.get(pub);A.equal(catalogue.status,200);A.ok(catalogue.body.data.rooms[0].photo_1&&catalogue.body.data.rooms[0].photo_2);
+  A.equal((await fetch(s.base+catalogue.body.data.rooms[0].photo_1)).status,200);
+  A.equal((await pdg.get('/api/admin/hotel/venues')).status,200);
+  A.equal((await pdg.post('/api/admin/hotel/venues/'+v.id+'/status',{suspended:true})).status,200);
+  A.equal((await anon.get(pub)).status,404);
+  A.equal((await fetch(s.base+catalogue.body.data.rooms[0].photo_1)).status,404);
+  A.equal((await pdg.post('/api/admin/hotel/venues/'+v.id+'/status',{suspended:false})).status,200);
+  A.equal((await staff.get(h+'/rooms')).status,403);
+  A.equal((await bar.put(`/api/venues/${v.id}/staff/${m.id}/permissions`,{permissions:['hotel.rooms','hotel.reservations']})).status,200);
+  A.equal((await staff.get(h+'/rooms')).status,200);
+  const autre=await createUser(db,{username:'hotel.autre',displayName:'Autre marchand',roles:['merchant']});
+  const {rows:[v2]}=await db.query("INSERT INTO venues(owner_id,name,slug,venue_type,status) VALUES($1,'Autre Hôtel','autre-hotel-api','hotel','active') RETURNING id",[autre]);
+  await db.query("INSERT INTO venue_members(venue_id,user_id,role_code) VALUES($1,$2,'waiter')",[v2.id,server]);
+  A.equal((await staff.get('/api/venues/'+v2.id+'/hotel/rooms')).status,403);
+  await db.query('DELETE FROM venue_members WHERE venue_id=$1 AND user_id=$2',[v2.id,server]);
+  const demain=new Date(Date.now()+3*864e5).toISOString().slice(0,10),lendemain=new Date(Date.now()+4*864e5).toISOString().slice(0,10);
+  const d={roomId:id,kind:'nightly',startsAt:demain+'T14:00Z',endsAt:lendemain+'T11:00Z',guestName:'Client recette',guestPhone:'0708123456'};
+  A.equal((await bar.put(h+'/rooms/'+id+'/availability',{from:lendemain+'T14:00Z'})).status,200);
+  A.equal((await anon.post(pub+'/quote',d)).status,409);
+  A.equal((await bar.put(h+'/rooms/'+id+'/availability',{})).status,200);
+  const quote=await anon.post(pub+'/quote',d);A.equal(quote.status,200,JSON.stringify(quote.body));A.equal(quote.body.data.amountXof,25000);
+  const demandes=await Promise.all([anon.post(pub+'/reservations',d),anon.post(pub+'/reservations',{...d,kind:'hourly',endsAt:demain+'T16:00Z'})]);
+  for(const r of demandes)A.equal(r.status,201,JSON.stringify(r.body));A.notEqual(demandes[0].body.data.reference,demandes[1].body.data.reference);
+  const {rows:ids}=await db.query('SELECT id FROM hotel_room_schedule WHERE room_id=$1 ORDER BY reference',[id]);
+  const resultats=await Promise.all(ids.map(({id})=>staff.post(h+'/reservations/'+id+'/decision',{state:'confirmed'})));A.deepEqual(resultats.map(x=>x.status).sort(),[200,409]);
+  A.equal((await anon.post(pub+'/quote',d)).status,409);
+  A.equal((await anon.post('/api/public/hotel/status',{token:demandeToken(demandes[0])})).status,200);
+  A.equal((await anon.post('/api/public/hotel/status',{token:demandeToken(demandes[0]).slice(1)})).status,404);
+  const gagne=resultats.findIndex(x=>x.status===200);const reservation=ids[gagne].id;
+  const montant=(await db.query('SELECT amount_xof FROM hotel_room_schedule WHERE id=$1',[reservation])).rows[0].amount_xof;
+  A.equal((await staff.post(h+'/reservations/'+reservation+'/receipt',{amountXof:montant})).status,403);
+  A.equal((await bar.post(h+'/reservations/'+reservation+'/receipt',{amountXof:montant})).status,201);
+  A.equal(Number((await bar.get(h+'/dashboard')).body.data.paid_xof),montant);
+ A.equal((await staff.post(h+'/reservations/'+ids[gagne].id+'/decision',{state:'cancelled'})).status,200);
+  A.equal((await anon.post(pub+'/quote',d)).status,200);
+  if(process.env.HOTEL_CHROMIUM==='1'){
+   const {chromium}=require('playwright'),b=await chromium.launch({headless:true});
+   try{for(const width of [390,1280]){
+    const context=await b.newContext({viewport:{width,height:850}}),page=await context.newPage();
+    page.on('pageerror',e=>console.error('Chromium',e));
+    await page.goto(s.base+'/hotel/?etablissement=bar-hotel-api');await page.getByRole('heading',{name:'Chambre 101',exact:true}).waitFor({timeout:6000});
+    await page.getByRole('button',{name:'Réserver cette chambre'}).click();await page.locator('[name=starts]').fill(demain);await page.locator('[name=ends]').fill(lendemain);await page.locator('[name=guestName]').fill('Client navigateur');await page.locator('[name=guestPhone]').fill('0708123456');
+    await page.getByRole('button',{name:'Vérifier et voir le prix'}).click();await page.getByRole('button',{name:'Envoyer la demande'}).click();await page.getByRole('link',{name:'Suivre ma demande'}).click();await page.getByRole('heading',{name:'Suivi de la réservation'}).waitFor({timeout:6000});
+    const authentifier=async c=>{await context.clearCookies();const [name,...value]=c.cookie.split('=');await context.addCookies([{name,value:value.join('='),url:s.base}]);};
+    await authentifier(bar);await page.goto(s.base+'/espace/#/hotellerie');await page.getByRole('heading',{name:'Tableau de bord hôtelier'}).waitFor({timeout:7500});await page.locator('.hotel-calendar').waitFor({timeout:6000});
+    A.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+    for(const [period,cells] of [['1',1],['7',7],['mois',null]]){await page.locator('[name=duree]').selectOption(period);await page.getByRole('button',{name:'Afficher',exact:true}).click();await page.waitForFunction(n=>{const l=document.querySelectorAll('.hotel-calendar > section').length;return n===null?l>=28&&l<=31:l===n;},cells);}
+    await page.goto(s.base+'/espace/#/tableau-de-bord');await page.getByRole('heading',{name:'Hôtellerie',exact:true}).waitFor({timeout:6000});
+    await page.close();await authentifier(pdg);const adminPage=await context.newPage();await adminPage.goto(s.base+'/admin/#/hotellerie');await adminPage.getByRole('heading',{name:'Établissements avec activité Hôtellerie'}).waitFor({timeout:7500});
+    await adminPage.close();await authentifier(staff);const equipePage=await context.newPage();await equipePage.goto(s.base+'/equipe/#/hotellerie');await equipePage.getByRole('heading',{name:'Gestion des chambres'}).waitFor({timeout:7500});
+    console.log(`Chromium ${width}px : demande, suivi, calendrier marchand, équipe et administration.`);await context.close();
+   }}finally{await b.close();}
+  }
+  A.equal((await bar.put(`/api/venues/${v.id}/staff/${m.id}/permissions`,{retirer:['hotel.rooms','hotel.reservations']})).status,200);
+  A.equal((await staff.get(h+'/rooms')).status,403);
+  const block=await bar.post(h+'/blocks',{roomId:id,startsAt:d.startsAt,endsAt:d.endsAt,reason:'Entretien'});A.equal(block.status,201);
+  A.equal((await anon.post(pub+'/quote',d)).status,409);
+  A.equal((await bar.request('DELETE',h+'/rooms/'+id)).status,409);
+  A.equal((await bar.post(h+'/reservations/'+block.body.data.id+'/decision',{state:'cancelled'})).status,200);
+  A.equal((await bar.put(h+'/rooms/'+id,{...data,photos:undefined,state:'unavailable'})).status,200);
+  A.equal((await anon.post(pub+'/quote',d)).status,409);
+  A.equal((await bar.request('DELETE',h+'/rooms/'+id)).status,200);
+  A.ok(Number((await db.query('SELECT count(*) FROM hotel_room_schedule WHERE room_id=$1',[id])).rows[0].count)>=3);
+ }finally{await s?.close();await db.end();}
+});
+function demandeToken(r){return r.body.data.token;}

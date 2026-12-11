@@ -25,6 +25,7 @@ const PERMISSIONS = [
   'staff.quotas', 'qr.public_revoke', 'stock.view', 'stock.adjust', 'tables.assign',
   'stock.purchase', 'stock.transfer', 'consignment.view', 'consignment.create',
   'consignment.manage', 'maintenance.manage',
+  'hotel.rooms', 'hotel.reservations', 'hotel.review',
 ];
 
 module.exports = { PERMISSIONS };

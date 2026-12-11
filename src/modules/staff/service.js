@@ -42,13 +42,16 @@ const ACCORDABLES_EQUIPE = [
   'payments.view', 'payments.record',
   'notifications.view',
   'tables.assign', 'stock.purchase', 'stock.transfer',
-  'consignment.view', 'consignment.create',
+  'consignment.view', 'consignment.create', 'hotel.rooms', 'hotel.reservations',
 ];
 
 const ROLES_LABEL = { venue_manager: 'Gérant général', waiter: 'Serveur', waitress: 'Serveuse' };
 
 function createStaffService({ pool, quotas = null }) {
   const identifiantValide = (valeur) => typeof valeur === 'string' && valeur.length >= 1 && valeur.length <= 40 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}@]/u.test(valeur);
+
+  const HOTEL=new Set(['hotel.rooms','hotel.reservations']);
+  const locaux=(droits,permissions)=>[...droits.filter(code=>!HOTEL.has(code)),...[...HOTEL].filter(code=>permissions?.[code]===true)].sort();
 
   /** Les droits maximum que `access` peut distribuer : ses propres droits, moins les interdits. */
   async function droitsAttribuables(access) {
@@ -58,7 +61,7 @@ function createStaffService({ pool, quotas = null }) {
       `SELECT permission_code FROM role_permissions WHERE role_code IN ('waiter','waitress','venue_manager')`);
     const rolePerms = new Set(rows.map((row) => row.permission_code));
     // On n'attribue que ce qui est utile à un membre d'équipe ET que le demandeur possède.
-    return ACCORDABLES_EQUIPE.filter((code) => possibles.has(code) && rolePerms.has(code));
+    return ACCORDABLES_EQUIPE.filter((code) => possibles.has(code) && (rolePerms.has(code) || ['hotel.rooms','hotel.reservations'].includes(code)));
   }
 
   /** Droits effectifs d'un membre (rôle + surcharges individuelles positives et négatives). */
@@ -94,6 +97,7 @@ function createStaffService({ pool, quotas = null }) {
   async function lister(access, venueId) {
     const { rows } = await pool.query(
       `SELECT vm.id, vm.user_id, vm.role_code, vm.status, vm.employee_code, vm.invited_at, vm.joined_at,
+              vm.permissions AS local_permissions,
               u.display_name, u.phone, u.username, u.status AS compte_statut, u.last_login_at,
               (SELECT count(*)::int FROM audit_log a WHERE a.actor_id = vm.user_id AND a.venue_id = $1
                  AND a.occurred_at > now() - interval '24 hours') AS actions_24h,
@@ -107,7 +111,8 @@ function createStaffService({ pool, quotas = null }) {
     const membres = [];
     for (const ligne of rows) {
       const droits = await droitsDe(ligne.user_id);
-      membres.push({ ...ligne, permissions: droits.permissions,
+      const {local_permissions,...membre}=ligne;
+      membres.push({ ...membre, permissions: locaux(droits.permissions,local_permissions),
         role_libelle: ROLES_LABEL[ligne.role_code] || ligne.role_code });
     }
     return { membres, roles: ROLES_EQUIPE.map((code) => ({ code, libelle: ROLES_LABEL[code] })),
@@ -179,9 +184,9 @@ function createStaffService({ pool, quotas = null }) {
       }
       const codeEmploye = String(donnees.employeeCode || '').trim().slice(0, 20);
       const { rows: membre } = await client.query(
-        `INSERT INTO venue_members (venue_id, user_id, role_code, status, employee_code, permissions_granted_by, joined_at)
-         VALUES ($1,$2,$3,'active',$4,$5, now()) RETURNING id, role_code, status, employee_code, joined_at`,
-        [venueId, userId, role, codeEmploye, access.userId]);
+        `INSERT INTO venue_members (venue_id, user_id, role_code, status, employee_code, permissions_granted_by, joined_at, permissions)
+         VALUES ($1,$2,$3,'active',$4,$5, now(),$6::jsonb) RETURNING id, role_code, status, employee_code, joined_at`,
+        [venueId, userId, role, codeEmploye, access.userId,JSON.stringify(Object.fromEntries(demandes.filter(code=>HOTEL.has(code)).map(code=>[code,true])))]);
 
       // `$4::uuid` est indispensable : sans lui, PostgreSQL déduit « text » pour la même valeur
       // utilisée aussi comme identifiant (erreur 42P08, vue pendant les tests).
@@ -259,14 +264,22 @@ function createStaffService({ pool, quotas = null }) {
     if (refusRetrait.length) throw forbidden(`Vous ne pouvez pas retirer un droit que vous n’avez pas : ${refusRetrait.join(', ')}.`, 'PERMISSION_NOT_DELEGABLE');
 
     return withTransaction(pool, async (client) => {
-      for (const code of ajouts) {
+      const hotelChanges=Object.fromEntries([...ajouts.filter(code=>HOTEL.has(code)).map(code=>[code,true]),...retraits.filter(code=>HOTEL.has(code)).map(code=>[code,false])]);
+      if(Object.keys(hotelChanges).length){
+        await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[membre.user_id]);
+        await client.query('UPDATE venue_members SET permissions=permissions||$2::jsonb,updated_at=now() WHERE id=$1',[memberId,JSON.stringify(hotelChanges)]);
+        for(const code of Object.keys(hotelChanges))await client.query(`INSERT INTO user_permissions (user_id,permission_code,allowed,granted_by,reason)
+          VALUES ($1::uuid,$2::text,EXISTS(SELECT 1 FROM venue_members WHERE user_id=$1::uuid AND status<>'removed' AND permissions->$2::text='true'::jsonb),$3,'Affichage des droits Hôtellerie')
+          ON CONFLICT (user_id,permission_code) DO UPDATE SET allowed=EXCLUDED.allowed,granted_by=EXCLUDED.granted_by,granted_at=now()`,[membre.user_id,code,access.userId]);
+      }
+      for (const code of ajouts.filter(code=>!HOTEL.has(code))) {
         await client.query(
           `INSERT INTO user_permissions (user_id, permission_code, allowed, granted_by, reason)
            VALUES ($1,$2,true,$3,'Attribution par le responsable')
            ON CONFLICT (user_id, permission_code) DO UPDATE SET allowed = true, granted_by = EXCLUDED.granted_by, granted_at = now()`,
           [membre.user_id, code, access.userId]);
       }
-      for (const code of retraits) {
+      for (const code of retraits.filter(code=>!HOTEL.has(code))) {
         await client.query(
           `INSERT INTO user_permissions (user_id, permission_code, allowed, granted_by, reason)
            VALUES ($1,$2,false,$3,'Retrait par le responsable')
@@ -279,7 +292,7 @@ function createStaffService({ pool, quotas = null }) {
         [venueId, access.userId, access.displayName, membre.user_id,
           `${membre.display_name} : +[${ajouts.join(', ')}] −[${retraits.join(', ')}].`, '']);
       const apres = await droitsDe(membre.user_id);
-      return { user_id: membre.user_id, permissions: apres.permissions };
+      return { user_id: membre.user_id, permissions: locaux(apres.permissions,{...membre.permissions,...hotelChanges}) };
     });
   }
 

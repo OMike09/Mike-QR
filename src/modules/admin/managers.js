@@ -15,7 +15,7 @@ const PERMISSIONS_GESTIONNAIRE = [
   'merchants.view', 'merchants.validate', 'merchants.refuse', 'merchants.suspend', 'merchants.archive',
   'managers.view', 'managers.create', 'managers.edit', 'managers.suspend', 'managers.permissions',
   'qr.view_all', 'stats.view_platform', 'announcements.manage', 'audit.view', 'support.manage',
-  'settings.branding', 'settings.general',
+  'settings.branding', 'settings.general', 'hotel.review',
 ];
 
 const permissionsDisponibles=()=> require('../countries/service').modeRecette()? [...PERMISSIONS_GESTIONNAIRE,'gallery.publish_country','orders.view','payments.view','merchants.reset_access']:PERMISSIONS_GESTIONNAIRE;
