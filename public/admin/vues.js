@@ -56,6 +56,7 @@ window.Vues = (() => {
 
       <div class="grille-indicateurs">
         ${d.orders?carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'commandes-prioritaires'):''}
+        ${d.orders?.confirmed != null ? carte('Commandes confirmées', d.orders.confirmed, 'Acceptées et en cours de service') : ''}
         ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, peut('merchants.view') ? '#/marchands' : null)}
         ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', peut('merchants.view') ? '#/marchands?statut=pending' : null, 'alerte')}
         ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', peut('merchants.view') ? '#/marchands?statut=active' : null)}

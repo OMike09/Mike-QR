@@ -76,10 +76,13 @@ window.APP = (() => {
     const role = compte?.roles?.includes('venue_manager') ? 'Gérant' :
       compte?.roles?.includes('waitress') ? 'Serveuse' : 'Service';
     let nouvelles = null;
+    let confirmees = null;
     if (peut.commandes && etablissement?.id) {
       try {
         const compteurs = await API.get(`/api/venues/${encodeURIComponent(etablissement.id)}/orders/compteurs`);
-        nouvelles = Number(compteurs.nouvelle ?? compteurs.compteurs?.nouvelle ?? 0);
+        nouvelles = Number(compteurs.nouvelles ?? 0);
+        confirmees = [compteurs.acceptees, compteurs.en_preparation, compteurs.pretes]
+          .reduce((total, valeur) => total + Number(valeur ?? 0), 0);
       } catch (_) { /* le lien de service reste utilisable si les compteurs sont indisponibles */ }
     }
     const liens = [[peut.commandes,'commandes','Consulter les commandes'],[peut.tables,'tables','Voir les tables'],
@@ -88,6 +91,7 @@ window.APP = (() => {
     conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
       <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
       ${nouvelles !== null ? `<p class="compteur-service">Nouvelles commandes : <strong>${nouvelles}</strong></p>` : ''}
+      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes confirmées : <strong>${confirmees}</strong></a></p>` : ''}
       <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
         `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
       ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;

@@ -142,7 +142,8 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
             AND NOT EXISTS (SELECT 1 FROM table_occupations o WHERE o.service_point_id = sp.id AND o.closed_at IS NULL)) AS tables_libres,
          (SELECT count(DISTINCT o.service_point_id)::int FROM table_occupations o
             WHERE o.venue_id = $1 AND o.closed_at IS NULL) AS tables_occupees,
-         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('pending','confirmed')) AS commandes_nouvelles,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status = 'pending') AS commandes_nouvelles,
+         (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status IN ('confirmed','preparing','ready')) AS commandes_confirmees,
          (SELECT count(*)::int FROM orders WHERE venue_id = $1 AND status NOT IN ('completed','cancelled')) AS commandes_en_cours,
          (SELECT count(*)::int FROM orders WHERE venue_id=$1 AND status IN ('served','completed')) AS commandes_payees,
          (SELECT COALESCE(sum(r.amount_xof),0)::bigint FROM cash_receipts r JOIN orders o ON o.id=r.order_id WHERE r.venue_id=$1 AND o.status IN ('served','completed') AND (r.received_at AT TIME ZONE $2)::date=(now() AT TIME ZONE $2)::date) + (SELECT COALESCE(sum(amount_xof),0)::bigint FROM venue_credit_payments WHERE venue_id=$1 AND (received_at AT TIME ZONE $2)::date=(now() AT TIME ZONE $2)::date) AS encaisse_jour,
@@ -175,7 +176,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       produits: catalogue ? compteurs.produits : null, produitsDisponibles: catalogue ? compteurs.produits_disponibles : null,
       categories: catalogue ? compteurs.categories : null, tables: tables ? compteurs.tables : null,
       tablesLibres: tables ? compteurs.tables_libres : null, tablesOccupees: tables ? compteurs.tables_occupees : null,
-      commandesNouvelles: commandes ? compteurs.commandes_nouvelles : null, commandesEnCours: commandes ? compteurs.commandes_en_cours : null,
+      commandesNouvelles: commandes ? compteurs.commandes_nouvelles : null, commandesConfirmees: commandes ? compteurs.commandes_confirmees : null, commandesEnCours: commandes ? compteurs.commandes_en_cours : null,
       commandesPayees: commandes ? compteurs.commandes_payees : null, encaisse: rights.total ? compteurs.encaisse : null,
       cashVisible: rights.total,
       encaisseJour: rights.daily ? compteurs.encaisse_jour : null,

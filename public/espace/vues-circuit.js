@@ -151,7 +151,8 @@ window.VUES_CIRCUIT = (() => {
         annuler: Boolean(peut.annuler),
       };
 
-      let vue = sessionStorage.getItem('md-circuit-vue') || 'nouvelle';
+      const demandee = new URLSearchParams(location.hash.split('?')[1] || '').get('etape');
+      let vue = demandee || sessionStorage.getItem('md-circuit-vue') || 'nouvelle';
       if (!ETAPES.some((e) => e.cle === vue)) vue = 'nouvelle';
 
       conteneur.innerHTML = `

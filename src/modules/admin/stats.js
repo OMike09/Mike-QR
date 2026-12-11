@@ -36,6 +36,7 @@ function createStatsService({ pool }) {
       pool.query(`SELECT
           count(*)::int AS total,
           count(*) FILTER (WHERE ${EN_ATTENTE})::int AS pending,
+          count(DISTINCT o.id) FILTER (WHERE o.status IN ('confirmed','preparing','ready'))::int AS confirmed,
           count(*) FILTER (WHERE ${EN_ATTENTE} AND o.created_at > now() - interval '24 hours')::int AS pending_24h,
           count(*) FILTER (WHERE ${VALIDEE_PAYEE})::int AS paid,
           COALESCE(sum(${MONTANT}) FILTER (WHERE ${VALIDEE_PAYEE}), 0)::bigint AS revenue

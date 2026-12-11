@@ -34,7 +34,8 @@ window.VUES = (() => {
         <a class="bouton secondaire" href="/espace/#/etablissement">Modifier ma fiche</a>
       </div>
       <div class="indicatifs">
-        ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes', 'commandes-nouvelles')}
+        ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
+        ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes confirmées', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
         <a class="indicatif" href="#/tables" data-indicateur="tables">
           <span class="fleche" aria-hidden="true">→</span>
           <div class="tables-duo">
@@ -71,7 +72,7 @@ window.VUES = (() => {
     const refresh=setInterval(async()=>{
       if(!dashboard.isConnected){clearInterval(refresh);return;}if(document.hidden)return;
       try{const d=await API.get('/api/merchant/dashboard',{silencieux:true});if(!dashboard.isConnected)return;
-        for(const [key,value] of [['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(!card)continue;card.hidden=value==null;card.querySelector('.valeur').textContent=value==null?'':key==='commandes-payees'?value:fcfa(value);}
+        for(const [key,value] of [['commandes-nouvelles',d.commandesNouvelles],['commandes-confirmees',d.commandesConfirmees],['commandes-payees',d.commandesPayees],['encaisse-jour',d.encaisseJour],['encaisse',d.encaisse]]){const card=dashboard.querySelector(`[data-indicateur="${key}"]`);if(!card)continue;card.hidden=value==null;card.querySelector('.valeur').textContent=value==null?'':key.startsWith('commandes-')?value:fcfa(value);}
         const section=conteneur.querySelector('#totaux-journaliers');if(section&&d.encaisseJour==null){section.hidden=true;section.querySelector('[data-daily-list]').replaceChildren();}
       }catch(_){/* le prochain rafraîchissement réessaie */}
     },20000);
