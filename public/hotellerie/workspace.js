@@ -26,7 +26,7 @@
  if(['paiements','depenses'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelFinance.show(target,base,current);return;}
  if(['reception','clients'].includes(current)){const target=document.createElement('div');root.replaceChildren(target);await HotelReception.show(target,base,current);return;}
  if(current==='mon-hotel'){root.replaceChildren();await HotelProfile.show(root,base,h);return;}
- if(current!=='accueil'){const target=document.createElement('div');root.replaceChildren(target);await HotelMerchant.afficher(target,{etablissement:h},current);return;}
+ if(current!=='accueil'){const target=document.createElement('div');root.replaceChildren(target);await HotelMerchant.afficher(target,{etablissement:h},current);if(current==='parametres')await HotelProfile.qr(target,base);return;}
  const target=document.createElement('div');root.replaceChildren(target);const d=h.reservations?await API.get(base+'/dashboard'):null;
  target.className='dashboard-emeraude';
  const indicateur=(value,label,key,url)=>`<a class="indicatif" href="#${url}" data-indicateur="${key}"><span class="fleche" aria-hidden="true">→</span><div class="valeur">${e(value)}</div><div class="libelle">${label}</div></a>`;
