@@ -174,12 +174,11 @@
     article.dataset.produit = produit.id;
 
     const photo = document.createElement('div');
-    photo.className = 'photo';
+    photo.className = produit.imageUrl ? 'photo product-photo-frame' : 'photo';
     if (produit.imageUrl) {
       const img = document.createElement('img');
-      img.addEventListener('load',()=>{ if(img.naturalHeight>img.naturalWidth)img.dataset.orientation='portrait'; });
-      img.addEventListener('error',()=>{const placeholder=document.createElement('span');placeholder.className='sans-photo';placeholder.textContent='Photo indisponible';img.replaceWith(placeholder);},{once:true});
-      const framing=produit.imageFraming;if(framing){if(framing.fit!=='auto')img.style.objectFit=framing.fit;img.style.objectPosition=`${Number(framing.x)}% ${Number(framing.y)}%`;}
+      window.ProductPhoto.apply(img,produit.imageFraming);
+      img.addEventListener('error',()=>{const placeholder=document.createElement('span');placeholder.className='sans-photo';placeholder.textContent='Photo indisponible';photo.classList.remove('product-photo-frame');img.replaceWith(placeholder);},{once:true});
       img.src = produit.imageUrl;
       img.alt = produit.name;
       img.loading = 'lazy';

@@ -459,7 +459,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       throw badRequest('La quantité initiale doit être un entier entre 0 et 1 000 000.', 'STOCK_QUANTITY');
     }
     const reglages = reglagesStock(donnees, await seuilsStockParDefaut(pool));
-    return { nom, prix, categorieId, imageUrl, framing:imageFraming(donnees.imageFraming),
+    return { nom, prix, categorieId, imageUrl, framing:donnees.galleryEntryId?{x:50,y:50,fit:'contain'}:imageFraming(donnees.imageFraming),
       description: String(donnees.description || '').trim().slice(0, 600),
       disponible: donnees.isAvailable !== false,
       mode, suiviStock, quantite, reglages };
@@ -573,7 +573,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (corrigeQuantite && (!Number.isInteger(visee) || visee < 0 || visee > 1000000)) {
       throw badRequest('La quantité corrigée doit être un entier entre 0 et 1 000 000.', 'STOCK_CORRECTION');
     }
-    if(donnees.imageFraming!==undefined){const {x,y,fit}=imageFraming(donnees.imageFraming);ajouter('image_focus_x',x);ajouter('image_focus_y',y);ajouter('image_fit',fit);}
+    if(donnees.galleryEntryId||donnees.imageFraming!==undefined){const {x,y,fit}=donnees.galleryEntryId?{x:50,y:50,fit:'contain'}:imageFraming(donnees.imageFraming);ajouter('image_focus_x',x);ajouter('image_focus_y',y);ajouter('image_fit',fit);}
     if(donnees.galleryEntryId) ajouter('image_url',await officialImage(donnees.galleryEntryId,venue.id,access));
     else if (donnees.image) {
       const image = await media.enregistrer({ venueId: venue.id, ownerId: access.userId, kind: 'product', dataUrl: donnees.image });

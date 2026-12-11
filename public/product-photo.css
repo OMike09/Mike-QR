@@ -1,0 +1,8 @@
+.product-photo-frame { position:relative; display:block; width:100%; height:auto; aspect-ratio:4/3; max-height:310px; overflow:hidden; background:#f0f4f2; }
+.product-photo-frame .product-photo-image { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:50% 45%; }
+.product-photo-frame .product-photo-image[data-orientation=portrait] { object-fit:contain; object-position:center; }
+.produit .photo.product-photo-frame .product-photo-image { width:100%;height:100%; }
+.apercu-client-produit { padding:12px; border:1px solid #b9d0c5; border-radius:12px; }
+.apercu-client-produit .product-photo-frame { max-width:360px; border-radius:10px; margin:8px auto; }
+.apercu-client-produit .product-photo-frame:not(:has(img,canvas)) { display:grid; place-items:center; aspect-ratio:auto; min-height:76px; }
+.grille-serie [data-series-preview] { grid-column:1/-1; }

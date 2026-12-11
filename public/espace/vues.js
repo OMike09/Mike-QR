@@ -463,7 +463,7 @@ window.VUES = (() => {
           </div>
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
-          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset><legend>Cadrage sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${produit?.image_fit===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset>
+          <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset data-cadrage-local><legend>Cadrage de votre photo sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${(produit?.image_fit || 'contain')===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset><section class="apercu-client-produit" aria-label="Aperçu dans le menu client"><strong>Aperçu dans le menu client</strong><p class="petit-texte">Vérifiez le cadrage avant d’enregistrer. Choisissez « Photo entière » pour éviter le zoom.</p><div class="product-photo-frame" data-apercu-client></div></section>
           <div class="grille-deux">
             <div class="champ"><label for="p-mode">Comment ce produit est-il servi ?</label>
               <select id="p-mode">
@@ -576,6 +576,7 @@ window.VUES = (() => {
             if (estEdition && quantite !== null && quantite !== Number(produit.stock_quantity || 0)) {
               corps.correctionQuantite = quantite;
             }
+            if (image.chargement) { erreur.textContent = 'Attendez la préparation de la photo.'; erreur.hidden = false; return; }
             corps.imageFraming={fit:d.querySelector('#p-fit').value,x:Number(d.querySelector('#p-focus-x').value),y:Number(d.querySelector('#p-focus-y').value)};
             if(d.dataset.galleryId&&!image.fichier&&!image.retirer)corps.galleryEntryId=d.dataset.galleryId;
             if (image.fichier) corps.image = image.fichier;
@@ -591,9 +592,38 @@ window.VUES = (() => {
         ],
       });
       brancherApercuStock(dialogue, produit);
-      dialogue.querySelector('[data-pick-gallery]').onclick=()=>GalleryPicker.open(item=>{dialogue.dataset.galleryId=item.id;dialogue.querySelector('[data-picked-gallery]').textContent='Image sélectionnée : '+item.name;},{parent:dialogue,name:dialogue.querySelector('#p-nom').value});
+      const cadre = dialogue.querySelector('[data-apercu-client]');
+      const selection = dialogue.querySelector('[data-picked-gallery]');
+      let urlGalerie = '';
+      const cadrage = () => ({ fit: dialogue.querySelector('#p-fit').value,
+        x: Number(dialogue.querySelector('#p-focus-x').value), y: Number(dialogue.querySelector('#p-focus-y').value) });
+      const afficherApercu = () => {
+        dialogue.querySelector('[data-cadrage-local]').hidden = Boolean(urlGalerie);
+        cadre.closest('section').hidden = Boolean(urlGalerie);
+        const url = image.retirer ? '' : (image.fichier || urlGalerie || produit?.image_url || '');
+        if (!url) { cadre.textContent = 'Aucune photo sélectionnée'; return; }
+        let img = cadre.querySelector('img');
+        if (!img) {
+          img = document.createElement('img'); img.alt = 'Aperçu de la photo dans le menu client';
+          img.addEventListener('error', () => { cadre.textContent = 'Aperçu indisponible pour cette photo.'; });
+          cadre.replaceChildren(img);
+        }
+        ProductPhoto.apply(img, cadrage());
+        if (img.getAttribute('src') !== url) img.src = url;
+      };
+      const viderGalerie = () => { delete dialogue.dataset.galleryId; urlGalerie = ''; selection.textContent = ''; };
       image = selecteurImage({ conteneur: dialogue.querySelector('#zone-image-produit'),
-        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo' });
+        urlActuelle: produit?.image_url || '', libelle: 'Choisir une photo', auChangement: () => { viderGalerie(); afficherApercu(); } });
+      dialogue.querySelector('[data-pick-gallery]').onclick = () => GalleryPicker.open(item => {
+        image.fichier = null; image.retirer = false;
+        urlGalerie = item.imageUrl; dialogue.dataset.galleryId = item.id;
+        selection.replaceChildren(document.createTextNode('Image sélectionnée : ' + item.name + ' — cadrage de QR Gallerie conservé. '));
+        const retirer = document.createElement('button'); retirer.type = 'button'; retirer.className = 'bouton secondaire petit'; retirer.textContent = 'Retirer la sélection';
+        retirer.onclick = () => { viderGalerie(); afficherApercu(); }; selection.append(retirer);
+        afficherApercu();
+      }, { parent: dialogue, name: dialogue.querySelector('#p-nom').value });
+      for (const id of ['#p-fit','#p-focus-x','#p-focus-y']) dialogue.querySelector(id).addEventListener('input', afficherApercu);
+      afficherApercu();
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
     };
 
@@ -639,6 +669,7 @@ window.VUES = (() => {
               name: rangee.querySelector('[data-nom]').value.trim(),
               price: rangee.querySelector('[data-prix]').value,
               categoryId: rangee.querySelector('[data-categorie]').value || null, galleryEntryId:rangee.dataset.galleryId||undefined,
+              
             })).filter((l) => l.name && l.price !== '');
             if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
             try {

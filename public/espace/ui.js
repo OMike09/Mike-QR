@@ -152,7 +152,7 @@ window.UI = (() => {
   }
 
   /** Choix d'une image avec aperçu immédiat, compression et possibilité de la retirer. */
-  function selecteurImage({ conteneur, urlActuelle = '', forme = 'carre', libelle = 'Choisir une photo' }) {
+  function selecteurImage({ conteneur, urlActuelle = '', forme = 'carre', libelle = 'Choisir une photo', auChangement = () => {} }) {
     const identifiant = `img-${Math.random().toString(36).slice(2, 9)}`;
     conteneur.innerHTML = `
       <div class="zone-image">
@@ -173,21 +173,23 @@ window.UI = (() => {
     conteneur.querySelector('[data-choisir]').addEventListener('click', () => entree.click());
     entree.addEventListener('change', async () => {
       const fichier = entree.files && entree.files[0];
-      if (!fichier) return;
+      if (!fichier || etat.chargement) return;
+      etat.chargement = true;
       try {
         const dataUrl = await API.compresser(fichier);
         etat.fichier = dataUrl; etat.retirer = false;
         apercu.innerHTML = `<img src="${dataUrl}" alt="Aperçu de la nouvelle image">`;
         boutonRetirer.hidden = false;
+        auChangement(etat);
       } catch (erreur) {
-        etat.fichier = null;
         message(erreur.message, 'erreur');
-      } finally { entree.value = ''; }
+      } finally { entree.value = ''; etat.chargement = false; }
     });
     boutonRetirer.addEventListener('click', () => {
       etat.fichier = null; etat.retirer = true;
       apercu.innerHTML = '<span>Aucune image</span>';
       boutonRetirer.hidden = true;
+      auChangement(etat);
     });
     return etat;
   }
