@@ -21,11 +21,11 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v104.24';
+const VERSION = 'md-v104.25';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
-  '/', '/emeraude.css?v=116', '/styles.css', '/app.js?v=101', '/navigation-mike.css?v=klean2', '/navigation-palette.js?v=klean2', '/admin/navigation-parametres.js?v=102', '/charte.js', '/logo-officiel.js?v=116', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
+  '/', '/emeraude.css?v=117', '/styles.css', '/app.js?v=101', '/navigation-mike.css?v=klean2', '/navigation-palette.js?v=klean2', '/admin/navigation-parametres.js?v=102', '/charte.js', '/logo-officiel.js?v=116', '/espace.js', '/espace.html', '/pwa-install.js', '/offline.html', '/manifest.webmanifest',
   '/icons/qria-192.png?v=116', '/icons/qria-512.png?v=116', '/icons/qria-maskable-512.png?v=116', '/icons/qria-touch-180.png?v=116', '/icons/qria-favicon-32.png?v=116',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).

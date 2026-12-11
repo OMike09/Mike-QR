@@ -16,7 +16,6 @@ body:has(.connexion-emeraude){background:#ecf7f3;color:#163c35;margin:0}
  .dashboard-emeraude>.entete-page :is(h1,.fil,.petit-texte){color:white}
  .dashboard-emeraude .indicatifs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .dashboard-emeraude .indicatif{min-width:0;overflow-wrap:anywhere;background:white;border:1px solid #d0e4dc;border-radius:16px;padding:12px}
- .dashboard-emeraude .indicatif .valeur{color:#0e766d}
 }
 /* Logo L07 : centré dans la colonne, légèrement descendu, sans déplacer le formulaire. */
 .connexion-emeraude .entete .logo { width:100px; height:100px; object-fit:contain; }
@@ -24,3 +23,6 @@ body:has(.connexion-emeraude){background:#ecf7f3;color:#163c35;margin:0}
   .connexion-emeraude .entete { text-align:center; align-items:center; justify-content:flex-start; padding-top:clamp(80px,22vh,235px); }
   .connexion-emeraude .entete .logo { width:clamp(112px,11vw,148px); height:auto; aspect-ratio:1; margin:0 auto 24px; }
 }
+/* Chiffres : même palette aux deux tailles ; seule la valeur des nouvelles commandes est orange. */
+.dashboard-emeraude a[data-indicateur="commandes-nouvelles"] { background-color:#fff; }
+.dashboard-emeraude a[data-indicateur="commandes-nouvelles"] .valeur { color:#a64b0b; }
