@@ -25,17 +25,18 @@ window.STOCKS = (() => {
     return `<span class="etiquette succes">${reste} en stock</span>`;
   }
 
-  async function vue(conteneur, etat) {
+  async function vue(conteneur, etat, initial=null) {
     const id = etat.etablissement && etat.etablissement.id;
     if (!id) { conteneur.innerHTML = `<div class="carte">${UI.vide({ titre: 'Aucun établissement', texte: 'Aucun établissement rattaché.' })}</div>`; return; }
-    conteneur.innerHTML = chargement('Lecture des stocks…');
+    if(!initial)conteneur.innerHTML = chargement('Lecture des stocks…');
 
-    let donnees; let reglages = { stockDisplay: 'disponible' };
+    const lire=()=>Promise.all([
+      API.get(`/api/venues/${id}/stocks`),
+      API.get('/api/merchant/venue').then(x=>({stock_display:x.stock_display})).catch(()=>({stock_display:'disponible'})),
+    ]);
+    let donnees,reglages;
     try {
-      [donnees, reglages] = await Promise.all([
-        API.get(`/api/venues/${id}/stocks`),
-        API.get('/api/merchant/venue').catch(() => ({ stock_display: 'disponible' })),
-      ]);
+      [donnees,reglages]=initial||await lire();
     } catch (erreur) {
       conteneur.innerHTML = `<div class="carte"><div class="message erreur">${echapper(erreur.message)}</div></div>`;
       return;
@@ -163,6 +164,7 @@ window.STOCKS = (() => {
         } catch (erreur) { message(erreur.message, 'erreur'); }
       });
     });
+    window.SuiviVue?.lancer({anchor:conteneur.querySelector('[data-affichage]'),root:conteneur,lire,initial:[donnees,reglages],afficher:next=>vue(conteneur,etat,next)});
   }
 
   /** Formulaire d'ajustement : entrée simple, ou sortie motivée (casse, perte, inventaire). */

@@ -185,9 +185,9 @@ window.VUES = (() => {
   }
 
   // ---------------------------------------------------------------- catégories
-  async function categories(conteneur) {
-    conteneur.innerHTML = chargement('Chargement de vos catégories…');
-    const donnees = await API.get('/api/merchant/categories');
+  async function categories(conteneur,etat=null,initial=null) {
+    if(!initial)conteneur.innerHTML = chargement('Chargement de vos catégories…');
+    const lire=()=>API.get('/api/merchant/categories');const donnees=initial||await lire();
     conteneur.innerHTML = `
       <div class="entete-page"><div><div class="fil">Catégories</div><h1>Organisation du menu</h1>
         <p class="petit-texte">L’ordre ci-dessous est celui du menu vu par vos clients. ${donnees.categories.length}/${donnees.max} catégories.</p></div>
@@ -304,21 +304,23 @@ window.VUES = (() => {
     };
     conteneur.querySelectorAll('[data-monter]').forEach((b) => b.addEventListener('click', () => deplacer(b.dataset.monter, -1)));
     conteneur.querySelectorAll('[data-descendre]').forEach((b) => b.addEventListener('click', () => deplacer(b.dataset.descendre, 1)));
+    window.SuiviVue?.lancer({anchor:conteneur.querySelector('#liste-categories'),root:conteneur,lire,initial:donnees,afficher:next=>categories(conteneur,etat,next)});
   }
 
   // ---------------------------------------------------------------- produits
-  async function produits(conteneur, etat) {
+  async function produits(conteneur, etat, initial=null) {
     const filtres = etat.filtresProduits || { categorie: '', recherche: '', statut: 'tous' };
-    conteneur.innerHTML = chargement('Chargement de votre carte…');
-    const [donnees, listeCategories] = await Promise.all([
+    if(!initial)conteneur.innerHTML = chargement('Chargement de votre carte…');
+    const lire=()=>Promise.all([
       API.get(`/api/merchant/products?statut=${encodeURIComponent(filtres.statut)}&categorie=${encodeURIComponent(filtres.categorie)}&recherche=${encodeURIComponent(filtres.recherche)}`),
       API.get('/api/merchant/categories'),
     ]);
+    const [donnees,listeCategories]=initial||await lire();
     const venueId = etat.etablissement?.id;
     const transfert = Boolean(venueId && etat.compte?.peut?.transfererReserve && window.APPROVISIONNEMENT);
-    let reserve = [];
-    let erreurReserve = '';
-    if (transfert) {
+    let reserve=initial?.[2]||[];
+    let erreurReserve=initial?.[3]||'';
+    if (transfert&&!initial) {
       try { reserve = await API.get(`/api/venues/${encodeURIComponent(venueId)}/reserve`); }
       catch (_) { erreurReserve = 'Réserve temporairement indisponible : aucun transfert ne peut être lancé ici.'; }
     }
@@ -700,6 +702,9 @@ window.VUES = (() => {
         }
       });
     });
+    window.SuiviVue?.lancer({anchor:conteneur.querySelector('#filtres-produits'),root:conteneur,lire:async()=>{
+      const data=await lire();if(!transfert)return [...data,[],''];try{return [...data,await API.get(`/api/venues/${encodeURIComponent(venueId)}/reserve`),''];}catch{return [...data,[],'Réserve temporairement indisponible : aucun transfert ne peut être lancé ici.'];}
+    },initial:[donnees,listeCategories,reserve,erreurReserve],afficher:next=>produits(conteneur,etat,next)});
   }
 
   // ---------------------------------------------------------------- apparence (charte imposée)

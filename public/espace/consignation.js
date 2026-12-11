@@ -35,7 +35,7 @@ window.CONSIGNATION = (() => {
       ] });
   }
 
-  async function vue(conteneur, etat) {
+  async function vue(conteneur, etat, initial=null) {
     const venueId = etat.etablissement?.id;
     const peut = etat.compte?.peut || {};
     const creer = Boolean(peut.creerConsignation);
@@ -43,13 +43,14 @@ window.CONSIGNATION = (() => {
     const recherche = String(conteneur.dataset.rechercheConsignation || '').trim().slice(0, 120);
     const paramsRecherche = new URLSearchParams({ q: recherche });
     if (!venueId) throw new Error('Aucun établissement actif n’est rattaché à ce compte.');
-    conteneur.innerHTML = '<div class="chargement" role="status">Chargement des consignations…</div>';
+    if(!initial)conteneur.innerHTML = '<div class="chargement" role="status">Chargement des consignations…</div>';
     const queryTypes = gerer ? 'types?archives=1' : 'types';
-    const [types, soldes, transactions] = await Promise.all([
+    const lire=()=>Promise.all([
       API.get(chemin(venueId, queryTypes)),
       API.get(chemin(venueId, `balances?${paramsRecherche.toString()}&limit=300`)),
       API.get(chemin(venueId, `transactions?${paramsRecherche.toString()}&limit=100`)),
     ]);
+    const [types, soldes, transactions]=initial||await lire();
     const actifs = types.filter((type) => type.is_active);
     conteneur.innerHTML = `
       <div class="entete-page"><div><h1>Consignation</h1>
@@ -193,6 +194,9 @@ window.CONSIGNATION = (() => {
       brancherDepot(conteneur, venueId, etat);
       brancherRestitutions(conteneur, venueId, etat, soldes);
     }
+    let draft=false;conteneur.querySelectorAll('form:not(#filtre-consignation)').forEach(f=>f.addEventListener('input',()=>{draft=true;}));
+    const filtre=conteneur.querySelector('#filtre-consignation [name=q]');const proteger=()=>draft||(filtre&&filtre.value.trim()!==recherche);
+    window.SuiviVue?.lancer({anchor:conteneur.querySelector('[data-consigne]'),root:conteneur,lire,initial:[types, soldes, transactions],proteger,afficher:next=>vue(conteneur,etat,next)});
   }
 
   function brancherTypes(conteneur, venueId, etat, types) {

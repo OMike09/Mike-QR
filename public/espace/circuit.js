@@ -29,7 +29,9 @@ window.CIRCUIT = (() => {
     nouvelles: [],                // les commandes « Nouvelle », partagées entre les vues
     etatFlux: 'inconnu',          // 'en-ligne' | 'reconnexion' | 'hors-ligne' | 'secours' | 'inconnu'
     dejaVues: new Set(),          // identifiants déjà annoncés : aucune alerte en double
-    dernier: new Date(Date.now() - 5000),
+    curseur: null,
+    rattrapageActif: false,
+    generation: 0,
     sonDisponible: true,
   };
 
@@ -148,10 +150,16 @@ window.CIRCUIT = (() => {
   }
 
   // ------------------------------------------------------------------ flux temps réel
+  const parametres=()=>new URLSearchParams({since:etat.curseur.at,...(etat.curseur.id?{after:etat.curseur.id}:{})});
+  const avancerCurseur=commandes=>{
+    for(const c of commandes){if(!c.cursor_at||!c.order_id)continue;const key=c.cursor_at+'|'+c.order_id;
+      if(key>etat.curseur.at+'|'+(etat.curseur.id||''))etat.curseur={at:c.cursor_at,id:c.order_id};}
+  };
   function traiterPaquet(donnees, { silencieux = false, rattrapage = false } = {}) {
     if (!donnees) return;
     if (donnees.compteurs) majCompteurs(donnees.compteurs);
     const recues = donnees.commandes || [];
+    avancerCurseur(recues);
     const nouvelles = recues.filter((c) => {
       const id = c.order_id || c.id;
       if (!id || etat.dejaVues.has(id)) return false;
@@ -160,8 +168,6 @@ window.CIRCUIT = (() => {
     });
     if (nouvelles.length) {
       etat.nouvelles = [...nouvelles, ...etat.nouvelles].slice(0, 300);
-      const reference = nouvelles[nouvelles.length - 1]?.created_at;
-      if (reference) etat.dernier = new Date(reference);
       emettre('nouvelles', { commandes: nouvelles, silencieux: silencieux || rattrapage });
       // Le son seulement pour une VRAIE nouveauté, jamais au rattrapage d'une coupure :
       // sinon, une reconnexion ferait sonner des commandes déjà traitées.
@@ -222,7 +228,7 @@ window.CIRCUIT = (() => {
     if (etat.source || !window.EventSource || !etat.venueId) return;
     try {
       etat.source = new EventSource(
-        `/api/venues/${etat.venueId}/events?since=${encodeURIComponent(etat.dernier.toISOString())}`);
+        `/api/venues/${etat.venueId}/events?${parametres()}`);
     } catch (_) { etat.source = null; return; }
 
     etat.source.addEventListener('commande', (evenement) => {
@@ -247,8 +253,7 @@ window.CIRCUIT = (() => {
     etat.sondage = setInterval(async () => {
       if (document.hidden || !navigator.onLine) return;
       // Toutes les 20 s : le compteur reste juste même si le flux est coupé par un pare-feu.
-      await rafraichirCompteurs();
-      if (!etat.source) ouvrirFlux();          // nouvelle tentative, avec le curseur à jour
+      if(!etat.source){await rattraperAnnonces();ouvrirFlux();}else await rafraichirCompteurs();          // nouvelle tentative, avec le curseur à jour
     }, 20000);
   }
 
@@ -262,6 +267,7 @@ window.CIRCUIT = (() => {
     arreter();
     etat.venueId = venueId;
     etat.demarre = true;
+    etat.curseur={at:new Date(Date.now()-5000).toISOString().replace(/Z$/,'000Z'),id:null};
     etat.dejaVues.clear();
     rafraichirCompteurs();
     rafraichirNouvelles().catch(() => {});
@@ -276,26 +282,26 @@ window.CIRCUIT = (() => {
     fermerFlux();
     if (etat.sondage) clearInterval(etat.sondage);
     etat.sondage = null;
-    etat.demarre = false;
+    etat.demarre = false;etat.generation++;etat.rattrapageActif=false;
     window.removeEventListener('online', auRetourReseau);
     window.removeEventListener('offline', horsReseau);
     document.removeEventListener('visibilitychange', auRetourOnglet);
   }
 
+  async function rattraperAnnonces(){
+    if(!etat.demarre||etat.rattrapageActif||!navigator.onLine)return;
+    const generation=etat.generation,venue=etat.venueId;etat.rattrapageActif=true;
+    try{for(let i=0;i<10;i++){
+      const data=await API.get(`/api/venues/${venue}/order-announcements?${parametres()}`,{silencieux:true});
+      if(generation!==etat.generation)return;
+      traiterPaquet(data,{rattrapage:true});if(data.commandes.length<50)break;
+    }}catch{}finally{if(generation===etat.generation)etat.rattrapageActif=false;}
+  }
   async function auRetourReseau() {
-    majEtat('en-ligne');
-    await rafraichirCompteurs();
-    // Rattrapage sans son : ce ne sont pas de nouvelles commandes, ce sont celles manquées.
-    try {
-      const donnees = await API.get(
-        `/api/venues/${etat.venueId}/orders/nouvelles?since=${encodeURIComponent(etat.dernier.toISOString())}`,
-        { silencieux: true });
-      traiterPaquet(donnees, { rattrapage: true });
-    } catch (_) { /* ignoré : le flux reprend de toute façon */ }
-    ouvrirFlux();
+    majEtat('en-ligne');fermerFlux();await rattraperAnnonces();if(etat.demarre)ouvrirFlux();
   }
 
-  function horsReseau() { majEtat('hors-ligne'); }
+  function horsReseau() { fermerFlux();majEtat('hors-ligne'); }
 
   async function auRetourOnglet() {
     if (document.hidden) return;

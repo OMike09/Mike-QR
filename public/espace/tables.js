@@ -177,6 +177,7 @@ window.TABLES = (() => {
       }, true);
       zone.dataset.erreurEcoutee = '1';
     }
+    conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));
     brancherActions(conteneur, tables);
   }
 
@@ -618,6 +619,18 @@ window.TABLES = (() => {
         ${permis.qr ? ` · <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>` : ''}
       </p>`;
     afficherListe(conteneur, tables, permis);
+    const target=conteneur.querySelector('#liste-tables');let running=false;
+    const blocked=()=>target.contains(document.activeElement)||target.querySelector('details[open],button:disabled')||document.querySelector('dialog[open]');
+    const tick=async()=>{
+      if(!target.isConnected){clearInterval(timer);window.removeEventListener('online',tick);return;}
+      if(running||document.hidden||!navigator.onLine||blocked())return;
+      running=true;const before=etatLocal.tables,mine=etatLocal.mesTables;
+      const current=()=>target.isConnected&&etatLocal.venueId===etablissement.id&&mine===etatLocal.mesTables&&before===etatLocal.tables&&!blocked();
+      try{const next=await API.get(`${base(etablissement.id)}/tables${mine?'?mine=1':''}`);
+        if(current()&&JSON.stringify(before)!==JSON.stringify(next)){const permissions=await droits();if(current()){etatLocal.tables=next;afficherListe(conteneur,next,permissions);}}
+      }catch{}finally{running=false;}
+    };
+    const timer=setInterval(tick,2500);window.addEventListener('online',tick);
     conteneur.querySelector('#filtrer-mes-tables')?.addEventListener('click', async () => {
       etatLocal.mesTables = !etatLocal.mesTables;
       try {
@@ -628,7 +641,6 @@ window.TABLES = (() => {
       } catch (erreur) { message(erreur.message, 'erreur'); }
     });
     conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
-    conteneur.querySelector('#ajouter-table-vide')?.addEventListener('click', () => ajouter(conteneur));
     conteneur.querySelectorAll('[data-sans-qr]').forEach((lien) => {
       lien.addEventListener('click', (evenement) => {
         evenement.preventDefault();

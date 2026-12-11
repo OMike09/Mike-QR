@@ -13,19 +13,20 @@ window.APPROVISIONNEMENT = (() => {
   const uid = () => globalThis.crypto?.randomUUID?.()
     || `reception-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
-  async function vue(conteneur, etat) {
+  async function vue(conteneur, etat, initial=null) {
     const venueId = etat.etablissement?.id;
     const peut = etat.compte?.peut || {};
     const achat = Boolean(peut.acheterStock);
     const transfert = Boolean(peut.transfererReserve);
     if (!venueId) throw new Error('Aucun établissement actif n’est rattaché à ce compte.');
-    conteneur.innerHTML = '<div class="chargement" role="status">Chargement des approvisionnements…</div>';
-    const [reserve, fournisseurs, bons, mouvements] = await Promise.all([
+    if(!initial)conteneur.innerHTML = '<div class="chargement" role="status">Chargement des approvisionnements…</div>';
+    const lire=()=>Promise.all([
       API.get(chemin(venueId, 'reserve')),
       achat ? API.get(chemin(venueId, 'suppliers?archives=1')) : Promise.resolve([]),
       achat ? API.get(chemin(venueId, 'purchase-orders')) : Promise.resolve([]),
       API.get(chemin(venueId, 'reserve/mouvements?limit=20')),
     ]);
+    const [reserve, fournisseurs, bons, mouvements]=initial||await lire();
     const produits = reserve.filter((produit) => produit.track_stock);
     const actifs = fournisseurs.filter((fournisseur) => fournisseur.status === 'active');
     const optionsProduits = produits.map((produit) =>
@@ -146,6 +147,8 @@ window.APPROVISIONNEMENT = (() => {
       SupplierOffers.mount(offres,venueId);
     }
     brancherTransferts(conteneur, venueId, etat, produits, transfert);
+    let dirty=false;conteneur.querySelectorAll('form').forEach(f=>f.addEventListener('input',()=>{dirty=true;}));const proteger=()=>dirty;
+    window.SuiviVue?.lancer({anchor:conteneur.querySelector('.carte'),root:conteneur,lire,initial:[reserve, fournisseurs, bons, mouvements],proteger,afficher:next=>vue(conteneur,etat,next)});
   }
 
   function brancherFournisseurs(conteneur, venueId, etat) {
@@ -322,14 +325,16 @@ window.APPROVISIONNEMENT = (() => {
     const add=host.querySelector('[data-new]'),filter=host.querySelector('[data-filters]'),status=host.querySelector('[data-status]'),result=host.querySelector('[data-result]');
     const today=new Date().toISOString().slice(0,10); add.elements.date.value=today;
     filter.elements.from.value=`${today.slice(0,7)}-01`;filter.elements.to.value=today;
-    let key=null,seq=0;
-    async function load(){const id=++seq;try{const {rows,totals}=await API.get(`${endpoint}?${new URLSearchParams(new FormData(filter))}`);if(id!==seq||!result.isConnected)return;
+    let key=null,seq=0,selected='',snapshot=null;
+    const filters=()=>new URLSearchParams(new FormData(filter)).toString();const lire=q=>API.get(`${endpoint}?${q}`);
+    async function load(initial=null){const id=++seq,q=filters();try{const data=initial||await lire(q);if(id!==seq||!result.isConnected||q!==filters())return;selected=q;snapshot=data;const {rows,totals}=data;
       result.innerHTML=`<h3>Totaux par Catégorie</h3>${totals.length?`<ul>${totals.map(t=>`<li>${echapper(t.category)} : ${fcfa(t.total_xof)} (${t.count})</li>`).join('')}</ul>`:'<p>Aucune dépense pour cette période.</p>'}
       <h3>Dernières Dépenses</h3><ul>${rows.map(r=>`<li>${echapper(r.incurred_on)} · ${echapper(r.category)} · ${echapper(r.description)}${r.beneficiary?` · ${echapper(r.beneficiary)}`:''} · ${fcfa(r.amount_xof)} · ${echapper(r.actor_name)}${r.document_reference?` · Justificatif : ${echapper(r.document_reference)}`:''}${r.has_document?` · <a href="${endpoint}/${encodeURIComponent(r.id)}/document" target="_blank" rel="noopener">Voir le Justificatif</a>`:''}</li>`).join('')}</ul>`;
     }catch(e){status.textContent=e.message;}}
     filter.onsubmit=e=>{e.preventDefault();load();};add.oninput=()=>{key=null;};
     add.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{key ||= crypto.randomUUID();const photo=add.querySelector('[data-document]').files[0];const data=Object.fromEntries(new FormData(add));if(photo)data.documentImage=await API.compresser(photo,{maxCote:800,qualite:.68});await API.post(endpoint,{...data,key});add.reset();add.elements.date.value=today;key=null;status.textContent='Dépense enregistrée.';await load();}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
     await load();
+    window.SuiviVue?.lancer({anchor:result,root:host,lire:async()=>{const q=selected,n=seq;return {q,n,data:await lire(q)};},initial:{q:selected,n:seq,data:snapshot},proteger:()=>filters()!==selected,afficher:next=>{if(next.n===seq&&next.q===filters()&&JSON.stringify(next.data)!==JSON.stringify(snapshot))return load(next.data);}});
   }
 
   // Les bons courants servent au formulaire de réception; l'API relit et verrouille leurs lignes

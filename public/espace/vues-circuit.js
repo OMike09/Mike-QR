@@ -214,9 +214,15 @@ window.VUES_CIRCUIT = (() => {
           <div class="grille-commandes">${commandes.map((c) => carte(c, vue, { peut: droits })).join('')}</div>`;
       };
 
-      const charger = async ({ silencieux = false } = {}) => {
+      let revision=0,snapshot='',enLecture=false;
+      const occupe=()=>zone.contains(document.activeElement)||zone.querySelector('button:disabled')||document.querySelector('dialog[open]');
+      const charger = async ({ silencieux = false, fond = false } = {}) => {
+        if(fond&&(enLecture||occupe()||document.hidden||!navigator.onLine))return;
+        const n=++revision,etape=vue;enLecture=true;
         try {
-          const donnees = await CIRCUIT.lire(vue);
+          const donnees = await CIRCUIT.lire(etape);
+          if(n!==revision||!zone.isConnected||(fond&&occupe()))return;
+          const prochain=JSON.stringify([etape,donnees]);if(fond&&snapshot===prochain)return;snapshot=prochain;
           commandes = donnees.commandes || [];
           if (vue === 'servie') {
             totalEncaisseDuJour = Number(donnees.total) || 0;
@@ -228,13 +234,13 @@ window.VUES_CIRCUIT = (() => {
           dessinerPastilles(donnees.compteurs);
           dessiner();
         } catch (erreur) {
-          if (erreur.code === 'SESSION') return;
+          if (n!==revision||erreur.code === 'SESSION') return;
           if (!silencieux) {
             zone.innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>
               <button class="bouton secondaire" type="button" id="relancer-circuit">Réessayer</button>`;
             zone.querySelector('#relancer-circuit')?.addEventListener('click', () => charger());
           }
-        }
+        }finally{if(n===revision)enLecture=false;}
       };
 
       const changerVue = async (nouvelleVue) => {
@@ -304,9 +310,13 @@ window.VUES_CIRCUIT = (() => {
         message('Votre compte peut consulter les commandes mais pas les traiter. Les boutons correspondants restent masqués.', 'info');
       }
 
+      const tick=()=>{if(!zone.isConnected){clearInterval(timer);window.removeEventListener('online',tick);return;}void charger({silencieux:true,fond:true});};
+      const timer=setInterval(tick,2500);window.addEventListener('online',tick);
+
       // En quittant la rubrique, on se désabonne : aucun écouteur oublié, aucune double alerte.
       const observateur = new MutationObserver(() => {
         if (!document.body.contains(conteneur)) {
+          clearInterval(timer);window.removeEventListener('online',tick);
           retirer.forEach((f) => f());
           observateur.disconnect();
         }

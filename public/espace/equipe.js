@@ -305,6 +305,7 @@ window.VUES_EQUIPE = (() => {
     }
 
     await charger();
+    window.SuiviVue?.lancer({anchor:zone,root:conteneur,lire:()=>API.get(`/api/venues/${venue}/staff`),initial:donnees,afficher:next=>{donnees=next;dessiner();}});
   }
 
   return { vue, LIBELLES_DROITS, libelleDroit };

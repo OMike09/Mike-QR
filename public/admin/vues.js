@@ -9,6 +9,19 @@ window.Vues = (() => {
     confirmer, champMotDePasse, brancherOeils, graphique, vide } = UI;
 
   const zone = () => Admin.zone();
+  // Relit la vue courante avec les mêmes filtres et les permissions de l’API.
+  function suivreVue(ancre,lire,initial,appliquer){
+    let actif=false,signature=JSON.stringify(initial),dirty=false;
+    const hash=location.hash,bloc=ancre.closest('.bloc');
+    bloc?.addEventListener('input',()=>{dirty=true;});
+    const bloque=()=>dirty||document.hidden||!navigator.onLine||bloc?.contains(document.activeElement)||document.querySelector('dialog[open], [aria-modal="true"]');
+    const tick=async()=>{
+      if(!ancre.isConnected||hash!==location.hash){clearInterval(timer);window.removeEventListener('online',tick);return;}
+      if(actif||bloque())return;actif=true;
+      try{const data=await lire();const next=JSON.stringify(data);if(ancre.isConnected&&hash===location.hash&&!bloque()&&next!==signature){signature=next;await appliquer(data);}}catch{}finally{actif=false;}
+    };
+    const timer=setInterval(tick,4000);window.addEventListener('online',tick);
+  }
   /** Une valeur « liste » peut arriver en tableau JSON ou, si un domaine PostgreSQL s'en mêle,
    *  en chaîne « {a,b} ». On normalise : l'affichage ne doit jamais planter sur un format. */
   const liste = (valeur) => {
@@ -131,15 +144,16 @@ window.Vues = (() => {
   }
 
   // ================================================================ MARCHANDS
-  async function marchands(parametres) {
+  async function marchands(parametres,charge=null) {
     const requete = new URLSearchParams((parametres && parametres[0]) || '');
-    const gerants=Admin.etat.isAdmin?await API.get('/api/admin/managers'):[];
+    const gerants=charge?.gerants||(Admin.etat.isAdmin?await API.get('/api/admin/managers'):[]);
     const filtres = {
       managerId:requete.get('managerId')||'',from:requete.get('from')||'',to:requete.get('to')||'',
       search: requete.get('recherche') || '', status: requete.get('statut') || 'all',
       city: requete.get('ville') || '', venueId: requete.get('etablissement') || '',
     };
-    const donnees = await API.get(`/api/admin/merchants?${new URLSearchParams(filtres)}`);
+    const lire=()=>API.get(`/api/admin/merchants?${new URLSearchParams(filtres)}`);
+    const donnees=charge?.donnees||await lire();
     const compteurs = donnees.counts;
 
     zone().innerHTML = `
@@ -207,6 +221,7 @@ window.Vues = (() => {
     zone().querySelectorAll('[data-fiche]').forEach((bouton) => {
       bouton.addEventListener('click', () => { window.location.hash = `#/marchands-fiche/${bouton.dataset.fiche}`; });
     });
+    suivreVue(formulaire,lire,donnees,next=>marchands(parametres,{donnees:next,gerants}));
   }
 
   /**
@@ -288,6 +303,7 @@ window.Vues = (() => {
     if (peut('merchants.refuse') && f.status !== 'refused') actions.push('<button type="button" class="danger" data-action="refused">Refuser</button>');
     if (peut('merchants.suspend') && f.status === 'active') actions.push('<button type="button" class="danger" data-action="suspended">Suspendre</button>');
     if (peut('merchants.suspend') && peut('merchants.validate') && f.status === 'suspended') actions.push('<button type="button" class="principal" data-action="active">Réactiver</button>');
+    if(Admin.etat.isAdmin||peut('merchants.manage_devices'))actions.push('<button type="button" class="secondaire" id="appareils-compte">Appareils et sessions</button>');
     if(options?.countryRequired&&['active','activated','blocked'].includes(f.status))actions.push('<button type="button" class="danger" id="reset-marchand">Réinitialiser le mot de passe</button>');
     if (peut('merchants.archive') && f.status !== 'archived') actions.push('<button type="button" class="danger" data-action="archive">Supprimer (archivage)</button>');
 
@@ -395,6 +411,7 @@ window.Vues = (() => {
     // en base, intacte, pour les comptes déjà activés et pour l'historique — rien n'a été supprimé.
     await chargerActivation().catch(() => {});
 
+    document.getElementById('appareils-compte')?.addEventListener('click',()=>void appareilsCompte(id));
     document.getElementById('reset-marchand')?.addEventListener('click',e=>reinitialiserGestionnaire(id,e.currentTarget,'merchants'));
     zone().querySelectorAll('button[data-action]').forEach((bouton) => {
       bouton.addEventListener('click', async () => {
@@ -536,7 +553,7 @@ window.Vues = (() => {
         ${Admin.etat.isAdmin && peut('managers.edit') ? `<button type="button" class="secondaire" id="modifier-gestionnaire">Modifier ses informations</button>` : ''}
         ${peut('managers.suspend') && g.status === 'active' ? '<button type="button" class="danger" data-statut="suspended">Suspendre</button>' : ''}
         ${peut('managers.suspend') && g.status === 'suspended' ? '<button type="button" class="principal" data-statut="active">Réactiver</button>' : ''}
-        ${Admin.etat.isAdmin ? '<button type="button" class="secondaire" id="reinitialiser-acces">Réinitialiser le mot de passe</button>' : ''}
+        ${Admin.etat.isAdmin ? '<button type="button" class="secondaire" id="reinitialiser-acces">Réinitialiser le mot de passe</button> <button type="button" class="secondaire" id="appareils-compte">Appareils et sessions</button>' : ''}
       </div>
 
       <h3 style="font-size:.95rem;margin:0 0 4px">Permissions</h3>
@@ -601,9 +618,20 @@ window.Vues = (() => {
       };
     });
 
+    document.getElementById('appareils-compte')?.addEventListener('click',()=>void appareilsCompte(id));
     document.getElementById('reinitialiser-acces')?.addEventListener('click', e => reinitialiserGestionnaire(id, e.currentTarget));
 
     document.getElementById('modifier-gestionnaire')?.addEventListener('click', () => formulaireGestionnaire(g, catalogue));
+  }
+
+  async function appareilsCompte(id){
+    const path='/api/admin/accounts/'+encodeURIComponent(id)+'/sessions',d=document.createElement('dialog');
+    d.innerHTML=`<h2>Appareils et sessions</h2><form><label class="champ">Nombre d’appareils autorisés par compte<input name="limit" type="number" min="1" max="100" required></label><p>Une baisse de la limite ne ferme pas les sessions déjà actives.</p><button>Enregistrer</button></form><ul></ul><p role="status"></p><form method="dialog"><button>Fermer</button></form>`;
+    const f=d.querySelector('form'),list=d.querySelector('ul'),status=d.querySelector('[role=status]');
+    const show=data=>{f.elements.limit.value=data.limit;list.replaceChildren();for(const x of data.sessions){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Révoquer';li.textContent='Dernière activité : '+new Date(x.last_seen_at||x.created_at).toLocaleString('fr-FR')+' ';li.append(b);list.append(li);b.onclick=async()=>{if(!await confirmer({titre:'Fermer cette session ?',texte:'L’appareil devra se reconnecter.',libelle:'Révoquer',danger:true}))return;b.disabled=true;try{show(await API.del(path+'/'+encodeURIComponent(x.id)));status.textContent='Session révoquée.';}catch(e){status.textContent=e.message;}finally{b.disabled=false;}};}if(!data.sessions.length)list.textContent='Aucune session active.';};
+    try{show(await API.get(path));}catch(e){alert(e.message);return;}
+    f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{show(await API.put(path,{limit:Number(f.elements.limit.value)}));status.textContent='Limite enregistrée.';}catch(err){status.textContent=err.message;}finally{b.disabled=false;}};
+    d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
   }
 
   async function reinitialiserGestionnaire(id, bouton,type='managers') {
@@ -1434,9 +1462,10 @@ window.Vues = (() => {
     bandeau.textContent = texte;
   }
 
-  async function demandes(filtres=new URLSearchParams()) {
+  async function demandes(filtres=new URLSearchParams(),charge=null) {
     if(!(filtres instanceof URLSearchParams))filtres=new URLSearchParams();
-    const [donnees,options]=await Promise.all([API.get('/api/admin/inscriptions?'+filtres),Admin.etat.isAdmin?API.get('/api/public/registration/options'):null]);
+    const lire=()=>API.get('/api/admin/inscriptions?'+filtres);
+    const [donnees,options]=charge||await Promise.all([lire(),Admin.etat.isAdmin?API.get('/api/public/registration/options'):null]);
     const { demandes: liste, compteurs } = donnees;
     const peutValider = peut('merchants.validate');
     const peutRefuser = peut('merchants.refuse');
@@ -1521,13 +1550,14 @@ window.Vues = (() => {
             correction: 'Correction demandée : le marchand peut corriger son dossier.',
             suspendre: 'Demande suspendue : le motif est conservé.' }[action];
           titreBandeau(confirmation);
-          await demandes();
+          await demandes(filtres);
         } catch (erreur) {
           titreBandeau(erreur.message, true);
         }
       });
     });
     const file=document.getElementById('file-pdg');if(file)file.onsubmit=e=>{e.preventDefault();void demandes(new URLSearchParams(new FormData(file))).catch(err=>titreBandeau(err.message,true));};
+    suivreVue(zone().querySelector('.bloc-entete'),lire,donnees,next=>demandes(filtres,[next,options]));
   }
 
   return { tableauDeBord, listeIndicateur, marchands, ficheMarchand, demandes, gestionnaires, qr, historique, parametres, monCompte };
