@@ -122,8 +122,8 @@ window.Admin = (() => {
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
     'qr-gallery': { titre: 'QR Gallerie', rendu: () => AdminGallery.view(zone()) },
     'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
-    'messages-ogevent': { titre: 'Messages OgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
-    'ogevent': { titre: 'OgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
+    'messages-ogevent': { titre: 'Messages OrgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
+    'ogevent': { titre: 'OrgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
     'comptes': { titre: 'Tous les Comptes', rendu: () => Comptes.vue() },
     'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
     'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },

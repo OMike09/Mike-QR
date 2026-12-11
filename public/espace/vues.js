@@ -35,7 +35,8 @@ window.VUES = (() => {
       </div>
       <div class="indicatifs">
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
-        ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes confirmées', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
+        ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes en cours', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
+        ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Commandes effectivement servies', '#/commandes?etape=servie', 'commandes-payees')}
         <a class="indicatif" href="#/tables" data-indicateur="tables">
           <span class="fleche" aria-hidden="true">→</span>
           <div class="tables-duo">
@@ -44,7 +45,6 @@ window.VUES = (() => {
           </div>
           <div class="detail">${echapper(donnees.tablesLibres)} libre(s)</div>
         </a>
-        ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Commandes effectivement servies', '#/commandes', 'commandes-payees')}
         ${donnees.encaisseJour!=null?indicateur(fcfa(donnees.encaisseJour),'Total Encaissé du jour','Jour local de l’établissement','#totaux-journaliers','encaisse-jour'):''}
         ${donnees.cashVisible !== false ? indicateur(fcfa(donnees.encaisse), 'Total Encaissé', 'Encaissements et remboursements reçus', '#/commandes', 'encaisse') : ''}
         ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}

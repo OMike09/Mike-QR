@@ -40,6 +40,13 @@
 
     <form id="formulaire" novalidate autocomplete="on">
       <div class="champ">
+        <label for="mode-connexion">Mode de connexion</label>
+        <select id="mode-connexion" style="min-height:44px;width:100%;padding:8px;border-radius:9px;font:inherit">
+          <option value="password">Mot de passe</option>
+          <option value="initial">Code initial OrgEvent</option>
+        </select>
+      </div>
+      <div class="champ">
         <label for="identifiant">Identifiant ou e-mail</label>
         <input id="identifiant" name="identifier" type="text" inputmode="email" autocomplete="username"
                autocapitalize="none" spellcheck="false" required aria-describedby="aide-identifiant">
@@ -47,7 +54,7 @@
       </div>
 
       <div class="champ">
-        <label for="mot-de-passe">Mot de passe</label>
+        <label id="libelle-secret" for="mot-de-passe">Mot de passe</label>
         <div class="champ-mdp">
           <input id="mot-de-passe" name="password" type="password" autocomplete="current-password"
                  required aria-describedby="aide-mdp">
@@ -77,7 +84,6 @@
         </a>
       </div>
     </form>
-    <details id="ogevent-initial"><summary>Première connexion OgEvent</summary><form id="ogevent-initial-form"><label>Identifiant<input name="identifier" autocomplete="username" required></label><label>Code initial à 6 chiffres<input name="code" type="password" inputmode="numeric" maxlength="6" required></label><button type="button" id="ogevent-show-code">Afficher</button><button type="submit">Accéder à OgEvent</button><p role="status"></p></form></details>
   </section>
 
   <button type="button" class="principal" id="installer" hidden
@@ -101,8 +107,7 @@
 </div>
 
 <script src="/pwa-install.js" defer></script>
-<script src="/app.js?v=101" defer></script>
-<script src="/ogevent/initial.js?v=74" defer></script>
+<script src="/app.js?v=124" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
 </body>

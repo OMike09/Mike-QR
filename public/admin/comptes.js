@@ -12,8 +12,8 @@ window.Comptes = (() => {
   const estAdministrateur = () => Boolean(window.Admin && Admin.estAdministrateur && Admin.estAdministrateur());
 
   const LIBELLES_ROLE = {
-    ogevent: 'OgEvent',
-    ogevent_agent: 'Agent OgEvent',
+    ogevent: 'OrgEvent',
+    ogevent_agent: 'Agent OrgEvent',
     supplier: 'Fournisseur',
     waitress: 'Serveuse',
     platform_manager: 'Gestionnaire',
@@ -61,7 +61,7 @@ window.Comptes = (() => {
           <div><h2>${organ ? 'Comptes OrgEvent' : 'Tous les Comptes'}</h2>
             <p class="aide">${organ ? 'Comptes organisateurs uniquement. Les comptes agents ne figurent pas dans cette liste.' : 'Chaque action est enregistrée dans l’historique.'}</p></div>
         </div>
-        ${estAdministrateur()?`<details ${location.hash.includes("creation=1")?"open":""}><summary>Créer un compte OgEvent</summary><form id="create-ogevent" class="grille-deux" novalidate><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" autocapitalize="none" autocomplete="off" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OgEvent</option><option value="ogevent_agent">Agent OgEvent</option></select></label><fieldset id="og-direct"><legend>Structure événementielle déjà validée par le PDG</legend><label>Nom de la structure<input name="orgName" maxlength="160"></label><label>Téléphone<input name="orgPhone" type="tel" maxlength="30"></label><label>Localisation<input name="orgLocation" maxlength="240"></label><label>Activité<input name="orgActivity" maxlength="240"></label></fieldset><button type="submit">Créer et générer le code initial</button><div role="status" aria-live="polite"></div></form><p><a href="/ogevent/">Consulter les événements OgEvent</a></p></details>`:''}
+        ${estAdministrateur()?`<details ${location.hash.includes("creation=1")?"open":""}><summary>Créer un compte OrgEvent</summary><form id="create-ogevent" class="grille-deux" novalidate><label class="champ">Nom<input name="name" maxlength="120" required></label><label class="champ">Identifiant<input name="username" maxlength="40" autocapitalize="none" autocomplete="off" required></label><label class="champ">Rôle<select name="role"><option value="ogevent">OrgEvent</option><option value="ogevent_agent">Agent OrgEvent</option></select></label><fieldset id="og-direct"><legend>Structure événementielle déjà validée par le PDG</legend><label>Nom de la structure<input name="orgName" maxlength="160"></label><label>Téléphone<input name="orgPhone" type="tel" maxlength="30"></label><label>Localisation<input name="orgLocation" maxlength="240"></label><label>Activité<input name="orgActivity" maxlength="240"></label></fieldset><button type="submit">Créer et générer le code initial</button><div role="status" aria-live="polite"></div></form><p><a href="/ogevent/">Consulter les événements OrgEvent</a></p></details>`:''}
         <div class="barre-filtres">
           <input type="search" id="compte-recherche" placeholder="Nom, identifiant, e-mail ou téléphone…"
                  value="${echapper(selection.recherche)}" aria-label="Rechercher un compte">
@@ -98,7 +98,7 @@ window.Comptes = (() => {
         if(data.role==='ogevent'){const organization={name:data.orgName.trim(),phone:data.orgPhone.trim(),location:data.orgLocation.trim(),activity:data.orgActivity.trim()};if(Object.values(organization).some(v=>!v))throw Error('Complétez la structure pour ouvrir un compte directement opérationnel.');data.organization=organization;}
         const {code}=await API.post('/api/admin/ogevent/accounts',data);if(!code||(data.role==='ogevent'&&!/^[0-9]{6}$/.test(code)))throw Error('Aucun code reçu. Vérifiez le compte dans la liste avant de réessayer.');
         const label=document.createElement('label');label.textContent='Code initial (valable 30 minutes)';const input=document.createElement('input');input.readOnly=true;input.value=code;input.setAttribute('aria-label','Code initial');input.onclick=()=>input.select();label.append(input);
-        const reset=document.createElement('a');reset.href=data.role==='ogevent'?'/?ogevent=initial':'/reinitialiser/';reset.textContent=data.role==='ogevent'?'Ouvrir Première connexion OgEvent':'Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}
+        const reset=document.createElement('a');reset.href=data.role==='ogevent'?'/?ogevent=initial':'/reinitialiser/';reset.textContent=data.role==='ogevent'?'Ouvrir Première connexion OrgEvent':'Ouvrir la page de réinitialisation';status.replaceChildren(label,reset);form.reset();input.value=code;input.focus();input.select();}
       catch(error){status.textContent=error.message;}finally{b.disabled=false;}
     });
     conteneur.querySelector('#compte-recherche').addEventListener('change', (evenement) => {
@@ -144,8 +144,8 @@ window.Comptes = (() => {
               · ${echapper(compte.username || '—')}</p></div>
           <button type="button" class="secondaire" data-retour>← Retour</button>
         </div>
-        ${estAdministrateur()&&compte.roles?.includes('ogevent')?`<section class="bloc"><h3>Agents OgEvent</h3><form id="og-quota"><label class="champ">Plafond autorisé<input name="maximum" type="number" min="0" max="10000" required disabled></label><button disabled>Enregistrer le plafond</button><p role="status"></p></form><button type="button" id="og-renew">Renouveler le code initial</button><p id="og-renew-status" role="status"></p></section>`:''}
-        ${org?`<section class="bloc"><h3>Structure OgEvent : ${echapper(org.name)}</h3><p>${echapper(org.manager)} · ${echapper(org.phone)} · ${echapper(org.location)}</p><p>${echapper(org.activity)}</p><p>Validation : ${org.status==='approved'?'Validée':org.status==='refused'?'Refusée':'En attente'}</p>${org.status==='pending'?'<button type="button" id="approve-ogorg">Valider la Structure OgEvent</button> <button type="button" id="refuse-ogorg">Refuser</button><p role="status" id="ogorg-result"></p>':''}</section>`:''}
+        ${estAdministrateur()&&compte.roles?.includes('ogevent')?`<section class="bloc"><h3>Agents OrgEvent</h3><form id="og-quota"><label class="champ">Plafond autorisé<input name="maximum" type="number" min="0" max="10000" required disabled></label><button disabled>Enregistrer le plafond</button><p role="status"></p></form><button type="button" id="og-renew">Renouveler le code initial</button><p id="og-renew-status" role="status"></p></section>`:''}
+        ${org?`<section class="bloc"><h3>Structure OrgEvent : ${echapper(org.name)}</h3><p>${echapper(org.manager)} · ${echapper(org.phone)} · ${echapper(org.location)}</p><p>${echapper(org.activity)}</p><p>Validation : ${org.status==='approved'?'Validée':org.status==='refused'?'Refusée':'En attente'}</p>${org.status==='pending'?'<button type="button" id="approve-ogorg">Valider la Structure OrgEvent</button> <button type="button" id="refuse-ogorg">Refuser</button><p role="status" id="ogorg-result"></p>':''}</section>`:''}
         ${protege ? '<p class="etat actif">Compte principal protégé : il ne peut être ni suspendu, ni privé de ses droits, ni réinitialisé par un tiers.</p>' : ''}
         <div class="grille-deux">
           <label class="champ"><span>Nom affiché</span>

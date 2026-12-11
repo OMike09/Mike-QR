@@ -61,6 +61,20 @@
   const blocRenouvellement=$('#renouvellement-gestionnaire');
   const fermerRenouvellement=()=>{renouvellement=null;blocRenouvellement.hidden=true;boutonValider.textContent='Se connecter';$('#nouveau-gestionnaire-mdp').value='';$('#confirmer-gestionnaire-mdp').value='';};
   [champIdentifiant,champMotDePasse].forEach(champ=>champ.addEventListener('input',fermerRenouvellement));
+  const modeConnexion = $('#mode-connexion');
+  const actualiserMode = () => {
+    const initial = modeConnexion.value === 'initial';
+    fermerRenouvellement();
+    champMotDePasse.value = '';
+    champMotDePasse.inputMode = initial ? 'numeric' : 'text';
+    champMotDePasse.autocomplete = initial ? 'one-time-code' : 'current-password';
+    $('#libelle-secret').textContent = initial ? 'Code initial OrgEvent (6 chiffres)' : 'Mot de passe';
+  };
+  if (new URLSearchParams(location.search).get('ogevent') === 'initial') {
+    modeConnexion.value = 'initial';
+    actualiserMode();
+  }
+  modeConnexion.addEventListener('change', actualiserMode);
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
     effacerMessage();
@@ -77,7 +91,14 @@
       return;
     }
 
+    const premiereConnexion = modeConnexion.value === 'initial';
+    if (premiereConnexion && !/^[0-9]{6}$/.test(motDePasse)) {
+      afficherMessage('Saisissez le code initial OrgEvent à 6 chiffres.');
+      champMotDePasse.focus();
+      return;
+    }
     boutonValider.disabled = true;
+    modeConnexion.disabled = true;
     boutonValider.textContent = 'Connexion…';
 
     try {
@@ -88,11 +109,11 @@
         if(!changement.ok){const erreur=await changement.json().catch(()=>({}));afficherMessage(erreur.error||'Réinitialisation impossible.');return;}
         fermerRenouvellement();champMotDePasse.value='';afficherMessage('Mot de passe enregistré. Connectez-vous avec votre nouveau mot de passe.','succes');champMotDePasse.focus();return;
       }
-      const reponse = await fetch('/api/auth/login', {
+      const reponse = await fetch(premiereConnexion ? '/api/auth/ogevent/initial' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ identifier: identifiant, password: motDePasse }),
+        body: JSON.stringify(premiereConnexion ? { identifier: identifiant, code: motDePasse } : { identifier: identifiant, password: motDePasse }),
       });
       const donnees = await reponse.json().catch(() => ({}));
 
@@ -118,6 +139,7 @@
       afficherMessage('Le serveur n’a pas répondu. Vérifiez votre connexion : rien n’a été enregistré.', 'erreur');
     } finally {
       boutonValider.disabled = false;
+      modeConnexion.disabled = false;
       boutonValider.textContent = renouvellement?'Enregistrer le nouveau mot de passe':'Se connecter';
     }
   });

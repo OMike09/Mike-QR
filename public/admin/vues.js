@@ -51,7 +51,7 @@ window.Vues = (() => {
         <div class="detail">${echapper(detail)}</div>
       ${lien ? '</a>' : '</div>'}`;
 
-    zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OgEvent</h2><p><a href="#/ogevent?creation=1">Ouvrir un compte OgEvent</a></p><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
+    zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OrgEvent</h2><p><a href="#/ogevent?creation=1">Ouvrir un compte OrgEvent</a></p><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Les indicateurs avec une flèche ouvrent la liste correspondante.</p>
 
       <div class="grille-indicateurs">
