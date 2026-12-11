@@ -34,13 +34,20 @@ window.VUES = (() => {
         <a class="bouton secondaire" href="/espace/#/etablissement">Modifier ma fiche</a>
       </div>
       <div class="indicatifs">
-        ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
-        ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
-        ${indicateur(donnees.tables, 'Tables', `${donnees.tablesLibres} libre(s) · ${donnees.tablesOccupees} occupée(s)`, '#/tables', 'tables')}
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes', 'commandes-nouvelles')}
+        <a class="indicatif" href="#/tables" data-indicateur="tables">
+          <span class="fleche" aria-hidden="true">→</span>
+          <div class="tables-duo">
+            <div><div class="valeur">${echapper(donnees.tables)}</div><div class="libelle">Tables</div></div>
+            <div><div class="valeur tables-occupees">${echapper(donnees.tablesOccupees)}</div><div class="libelle">Tables occupées</div></div>
+          </div>
+          <div class="detail">${echapper(donnees.tablesLibres)} libre(s)</div>
+        </a>
         ${indicateur(donnees.commandesPayees, 'Commandes servies', 'Commandes effectivement servies', '#/commandes', 'commandes-payees')}
         ${donnees.encaisseJour!=null?indicateur(fcfa(donnees.encaisseJour),'Total Encaissé du jour','Jour local de l’établissement','#totaux-journaliers','encaisse-jour'):''}
         ${donnees.cashVisible !== false ? indicateur(fcfa(donnees.encaisse), 'Total Encaissé', 'Encaissements et remboursements reçus', '#/commandes', 'encaisse') : ''}
+        ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
+        ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
       </div>
       <div class="deux-colonnes">
         <section class="carte">

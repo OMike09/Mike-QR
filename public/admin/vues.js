@@ -55,6 +55,7 @@ window.Vues = (() => {
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Les indicateurs avec une flèche ouvrent la liste correspondante.</p>
 
       <div class="grille-indicateurs">
+        ${d.orders?carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'commandes-prioritaires'):''}
         ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, peut('merchants.view') ? '#/marchands' : null)}
         ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', peut('merchants.view') ? '#/marchands?statut=pending' : null, 'alerte')}
         ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', peut('merchants.view') ? '#/marchands?statut=active' : null)}
@@ -63,7 +64,6 @@ window.Vues = (() => {
         ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, peut('qr.view_all') ? '#/qr' : null)}
         ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, peut('qr.view_all') ? '#/qr' : null, 'accent')}
         ${d.orders?carte('Commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes'):''}
-        ${d.orders?carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'alerte'):''}
         ${d.orders?.paid!==undefined?carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees'):''}
       </div>
 

@@ -87,7 +87,7 @@ window.APP = (() => {
       [peut.stocks || peut.approvisionnement,'stocks','Stocks et dépenses'],[peut.consignations,'consignations','Consignations et crédits']];
     conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
       <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
-      ${nouvelles !== null ? `<p><strong>${nouvelles}</strong> nouvelle(s) commande(s)</p>` : ''}
+      ${nouvelles !== null ? `<p class="compteur-service">Nouvelles commandes : <strong>${nouvelles}</strong></p>` : ''}
       <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
         `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
       ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;
