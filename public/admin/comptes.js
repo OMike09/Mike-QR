@@ -85,7 +85,7 @@ window.Comptes = (() => {
             ? echapper(l.etablissements.join(', ')) : '<span style="color:#94a3b8">—</span>' },
           { titre: 'Statut', cle: 'status', rendu: (l) => badge(l.status) },
           { titre: 'Dernière connexion', cle: 'last_login_at', rendu: (l) => echapper(dateHeure(l.last_login_at)) },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-compte="${l.id}">Gérer</button>` },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit secondaire" data-compte="${l.id}">Gérer</button>` },
         ], comptes, { messageVide: 'Aucun compte ne correspond à cette recherche.' })}
       </div>`;
 

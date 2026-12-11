@@ -14,6 +14,7 @@
 }
 :where(main, dialog, #zone) :is(button, a.bouton).danger:hover:not(:disabled) {
   background-color: #fbe1dd;
+  color: #9c2118;
 }
 :where(main, dialog, #zone) :is(button, a.bouton).secondaire:not(.danger, :disabled) {
   color: #183c38;
