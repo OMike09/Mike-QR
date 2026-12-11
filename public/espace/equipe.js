@@ -23,6 +23,11 @@ window.VUES_EQUIPE = (() => {
     'orders.refuse': 'Refuser une commande',
     'payments.view': 'Consulter les paiements',
     'payments.record': 'Encaisser (enregistrer un paiement)',
+    'tables.assign': 'Attribuer des tables à un membre',
+    'stock.purchase': 'Enregistrer un achat de stock',
+    'stock.transfer': 'Transférer du stock',
+    'consignment.view': 'Consulter les consignations',
+    'consignment.create': 'Enregistrer une consignation',
     'notifications.view': 'Recevoir les notifications',
   };
   const libelleDroit = (code) => LIBELLES_DROITS[code] || code;
@@ -137,8 +142,8 @@ window.VUES_EQUIPE = (() => {
           <div class="champ"><label for="m-nom">Nom et prénom</label><input id="m-nom" maxlength="120" autocomplete="off"></div>
           <div class="champ"><label for="m-tel">Téléphone</label><input id="m-tel" inputmode="tel" placeholder="0700000000"></div>
           <div class="champ"><label for="m-identifiant">Identifiant de connexion</label>
-            <input id="m-identifiant" maxlength="40" autocomplete="off" placeholder="ex. koffi.serveur">
-            <span class="petit-texte">Lettres minuscules, chiffres, point ou tiret. Unique sur toute la plateforme.</span></div>
+            <input id="m-identifiant" maxlength="40" autocomplete="off" placeholder="ex. equipe du soir">
+            <span class="petit-texte">Les majuscules et les espaces sont acceptés. L’identifiant doit être unique sur la plateforme, sans distinction de casse. L’arobase est réservée aux adresses e-mail.</span></div>
           <div class="champ"><label for="m-role">Rôle</label>
             <select id="m-role">${(donnees.roles || []).map((role) => `<option value="${echapper(role.code)}">${echapper(role.libelle)}</option>`).join('')}</select></div>
           <div class="champ"><label for="m-mdp">Mot de passe initial</label>
@@ -156,7 +161,7 @@ window.VUES_EQUIPE = (() => {
             const corps = {
               displayName: dialogue.querySelector('#m-nom').value.trim(),
               phone: dialogue.querySelector('#m-tel').value.trim(),
-              username: dialogue.querySelector('#m-identifiant').value.trim().toLowerCase(),
+              username: dialogue.querySelector('#m-identifiant').value.trim(),
               role: dialogue.querySelector('#m-role').value,
               password: dialogue.querySelector('#m-mdp').value,
               permissions: [...dialogue.querySelectorAll('#m-droits input:checked')].map((c) => c.value),

@@ -128,6 +128,10 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
 
   async function tableauDeBord(access) {
     const venue = await etablissementActif(access);
+    const responsable = String(venue.owner_id) === String(access.userId) || venue.is_merchant_member;
+    const catalogue = responsable || access.can('catalog.view');
+    const tables = responsable || access.can('tables.view');
+    const commandes = responsable || access.can('orders.view');
     const { rows } = await pool.query(
       `SELECT
          (SELECT count(*)::int FROM products WHERE venue_id = $1 AND deleted_at IS NULL) AS produits,
@@ -168,15 +172,15 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
         city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
         description: venue.description,
       },
-      produits: compteurs.produits, produitsDisponibles: compteurs.produits_disponibles,
-      categories: compteurs.categories, tables: compteurs.tables,
-      tablesLibres: compteurs.tables_libres, tablesOccupees: compteurs.tables_occupees,
-      commandesNouvelles: compteurs.commandes_nouvelles, commandesEnCours: compteurs.commandes_en_cours,
-      commandesPayees: compteurs.commandes_payees, encaisse: rights.total ? compteurs.encaisse : null,
+      produits: catalogue ? compteurs.produits : null, produitsDisponibles: catalogue ? compteurs.produits_disponibles : null,
+      categories: catalogue ? compteurs.categories : null, tables: tables ? compteurs.tables : null,
+      tablesLibres: tables ? compteurs.tables_libres : null, tablesOccupees: tables ? compteurs.tables_occupees : null,
+      commandesNouvelles: commandes ? compteurs.commandes_nouvelles : null, commandesEnCours: commandes ? compteurs.commandes_en_cours : null,
+      commandesPayees: commandes ? compteurs.commandes_payees : null, encaisse: rights.total ? compteurs.encaisse : null,
       cashVisible: rights.total,
       encaisseJour: rights.daily ? compteurs.encaisse_jour : null,
       cashColor, cashSize, cashStyle,
-      activite, dernieresCommandes: dernieres,
+      activite: responsable ? activite : [], dernieresCommandes: commandes ? dernieres.map(({total_xof, ...commande}) => rights.total || responsable ? {...commande, total_xof} : commande) : [],
       genereLe: new Date().toISOString(),
     };
   }

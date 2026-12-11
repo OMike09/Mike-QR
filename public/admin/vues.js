@@ -186,7 +186,7 @@ window.Vues = (() => {
           { titre: 'Commandes', cle: 'order_count', classe: 'nombre' },
           { titre: 'Encaissé', cle: 'revenue', classe: 'nombre', rendu: (l) => argent(l.revenue) },
           { titre: 'Inscription', cle: 'created_at', rendu: (l) => dateJour(l.created_at) },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-fiche="${l.id}">Ouvrir</button>` },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="secondaire petit" data-fiche="${l.id}">Ouvrir</button>` },
         ], donnees.data, { messageVide: 'Aucun marchand ne correspond à ces filtres.', cliquable: true })}
       </div>`;
 
@@ -452,7 +452,7 @@ window.Vues = (() => {
               : `<strong>${Number(l.granted_count)}</strong>`) },
           { titre: 'Sessions', cle: 'active_sessions', classe: 'nombre' },
           { titre: 'Dernière connexion', cle: 'last_login_at', rendu: (l) => dateHeure(l.last_login_at) },
-          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="petit" data-ouvrir="${l.id}">Ouvrir</button>${Admin.etat.isAdmin ? ` <button type="button" class="petit" data-reset-gestionnaire="${l.id}">Réinitialiser le mot de passe</button>` : ''}` },
+          { titre: '', cle: 'id', classe: 'actions', rendu: (l) => `<button type="button" class="secondaire petit" data-ouvrir="${l.id}">Ouvrir</button>${Admin.etat.isAdmin ? ` <button type="button" class="danger petit" data-reset-gestionnaire="${l.id}">Réinitialiser le mot de passe</button>` : ''}` },
         ], liste, { messageVide: 'Aucun gestionnaire pour le moment.' })}
       </div>
       <div class="bloc" id="pays-admin" hidden></div>
@@ -1446,12 +1446,12 @@ window.Vues = (() => {
         <div class="bloc-entete">
           <h2>Demandes d’Inscription</h2>
           <div class="a-droite">
-            <a class="bouton petit" href="/inscription" target="_blank" rel="noopener">Voir le formulaire public</a>
+            <a class="secondaire bouton petit" href="/inscription" target="_blank" rel="noopener">Voir le formulaire public</a>
           </div>
         </div>
         <p class="aide">Un marchand dépose son dossier depuis la page d’inscription. Aucun QR code n’est
           nécessaire : une fois validé, il accède à son espace avec son identifiant et son mot de passe.</p>
-        ${options?.countryRequired?`<form id="file-pdg" class="formulaire"><label class="champ">Pays<select name="country"><option value="">Tous les pays</option>${options.countries.map(p=>`<option value="${echapper(p.code)}"${filtres.get('country')===p.code?' selected':''}>${echapper(p.name)}</option>`).join('')}</select></label><label><input type="checkbox" name="unassigned" value="1"${filtres.has('unassigned')?' checked':''}> En attente, sans Gestionnaire</label><button type="submit">Filtrer les demandes</button></form>`:''}
+        ${options?.countryRequired?`<form id="file-pdg" class="formulaire"><label class="champ">Pays<select name="country"><option value="">Tous les pays</option>${options.countries.map(p=>`<option value="${echapper(p.code)}"${filtres.get('country')===p.code?' selected':''}>${echapper(p.name)}</option>`).join('')}</select></label><label><input type="checkbox" name="unassigned" value="1"${filtres.has('unassigned')?' checked':''}> En attente, sans Gestionnaire</label><button class="principal" type="submit">Filtrer les demandes</button></form>`:''}
         <div class="grille-indicateurs" style="margin:14px 0">
           <div class="indicateur ${compteurs.pending ? 'accent' : ''}">
             <div class="libelle">En attente</div><div class="valeur">${compteurs.pending}</div>
@@ -1486,7 +1486,7 @@ window.Vues = (() => {
                 ${enAttente && peutValider ? `<button type="button" class="secondaire petit" data-demande="correction" data-id="${echapper(d.id)}">Demander une correction</button>` : ''}
                 ${enAttente && peutRefuser ? `<button type="button" class="danger petit" data-demande="refuser" data-id="${echapper(d.id)}">Refuser</button>` : ''}
                 ${enAttente && peutSuspendre ? `<button type="button" class="secondaire petit" data-demande="suspendre" data-id="${echapper(d.id)}">Suspendre</button>` : ''}
-                ${!enAttente ? `<a class="bouton petit" href="#/marchands-fiche/${echapper(d.user_id)}">Voir la fiche</a>` : ''}
+                ${!enAttente ? `<a class="secondaire bouton petit" href="#/marchands-fiche/${echapper(d.user_id)}">Voir la fiche</a>` : ''}
               </td></tr>`;
           }).join('')}</tbody>
         </table>` : vide('Aucune demande d’inscription pour le moment.')}

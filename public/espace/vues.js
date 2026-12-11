@@ -530,7 +530,7 @@ window.VUES = (() => {
           <div class="erreur-champ" id="erreur-produit" hidden></div>`,
         actions: [
           { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
-          { cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer le produit', auClic: async ({ dialogue: d }) => {
+          { attendre: true, cle: 'valider', libelle: estEdition ? 'Enregistrer' : 'Créer le produit', auClic: async ({ dialogue: d }) => {
             const erreur = d.querySelector('#erreur-produit');
             const nom = d.querySelector('#p-nom').value.trim();
             const prixBrut = d.querySelector('#p-prix').value;
@@ -609,11 +609,11 @@ window.VUES = (() => {
     conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
       let ligne = 1;
       const ligneHtml = () => `
-        <div class="grille-serie" style="display:grid;grid-template-columns:1fr 110px 1fr auto;gap:8px;margin-bottom:8px" data-ligne="${ligne}">
-          <input type="text" placeholder="Nom" data-nom maxlength="100">
-          <input type="number" placeholder="Prix" data-prix min="0" step="1" inputmode="numeric">
-          <select data-categorie><option value="">Sans catégorie</option>
-            ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select>
+        <div class="grille-serie" data-ligne="${ligne}">
+          <label class="champ">Nom du produit<input type="text" data-nom maxlength="100"></label>
+          <label class="champ">Prix (F CFA)<input type="number" data-prix min="0" step="1" inputmode="numeric"></label>
+          <label class="champ">Catégorie<select data-categorie><option value="">Sans catégorie</option>
+            ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select></label>
           <button type="button" class="bouton secondaire" data-series-gallery>QR Gallerie</button><button class="bouton danger petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
         </div>`;
       const { dialogue } = modale({
@@ -625,7 +625,7 @@ window.VUES = (() => {
           <div id="bilan-serie" style="margin-top:12px"></div>`,
         actions: [
           { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
-          { cle: 'enregistrer', libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
+          { cle: 'enregistrer', attendre: true, libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
             const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
               name: rangee.querySelector('[data-nom]').value.trim(),
               price: rangee.querySelector('[data-prix]').value,
@@ -643,7 +643,7 @@ window.VUES = (() => {
           } },
         ],
       });
-      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;},{parent:dialogue,name:row.querySelector('[data-nom]').value});});
+      dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;const nom=row.querySelector('[data-nom]');if(!nom.value.trim())nom.value=item.name;},{parent:dialogue,name:row.querySelector('[data-nom]').value});});
       dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
         ligne += 1;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());

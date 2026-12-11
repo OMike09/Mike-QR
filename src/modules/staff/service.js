@@ -48,7 +48,7 @@ const ACCORDABLES_EQUIPE = [
 const ROLES_LABEL = { venue_manager: 'Gérant général', waiter: 'Serveur', waitress: 'Serveuse' };
 
 function createStaffService({ pool, quotas = null }) {
-  const identifiantValide = (valeur) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(String(valeur || ''));
+  const identifiantValide = (valeur) => typeof valeur === 'string' && valeur.length >= 1 && valeur.length <= 40 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}@]/u.test(valeur);
 
   /** Les droits maximum que `access` peut distribuer : ses propres droits, moins les interdits. */
   async function droitsAttribuables(access) {
@@ -136,9 +136,9 @@ function createStaffService({ pool, quotas = null }) {
     if (nom.length < 2 || nom.length > 120) throw badRequest('Indiquez le nom et le prénom (2 à 120 caractères).', 'STAFF_NAME');
     const telephone = String(donnees.phone || '').replace(/[\s.\-()]/g, '').replace(/^\+?225/, '');
     if (!/^\d{8,10}$/.test(telephone)) throw badRequest('Numéro de téléphone invalide (8 à 10 chiffres).', 'STAFF_PHONE');
-    const identifiant = String(donnees.username || '').trim().toLowerCase();
+    const identifiant = String(donnees.username || '').trim();
     if (!identifiantValide(identifiant)) {
-      throw badRequest('Identifiant invalide : 3 à 40 caractères, lettres minuscules, chiffres, point, tiret.', 'STAFF_USERNAME');
+      throw badRequest('Saisissez un identifiant de 1 à 40 caractères, sans arobase ni caractère invisible.', 'STAFF_USERNAME');
     }
     const role = String(donnees.role || '');
     if (!ROLES_EQUIPE.includes(role)) throw badRequest('Rôle invalide : gérant, serveur ou serveuse.', 'STAFF_ROLE');

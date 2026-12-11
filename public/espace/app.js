@@ -34,10 +34,11 @@ window.APP = (() => {
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
     const toutes = [
-      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'] },
-      { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'] },
-      { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'] },
-      { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'] },
+      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
+      { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
+      { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('venue.update') },
+      { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
+      { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'tables', titre: 'Mes Tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
       { cle: 'tables-stats', titre: 'Statistiques de Scans', vue: () => TABLES.vueStats, espaces: ['marchand', 'personnel'],
         horsMenu: true, si: () => peut.stats },
@@ -68,6 +69,28 @@ window.APP = (() => {
     ];
     return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
+  }
+  async function tableauEquipe(conteneur) {
+    const { compte, etablissement } = etat;
+    const peut = compte?.peut || {};
+    const role = compte?.roles?.includes('venue_manager') ? 'Gérant' :
+      compte?.roles?.includes('waitress') ? 'Serveuse' : 'Service';
+    let nouvelles = null;
+    if (peut.commandes && etablissement?.id) {
+      try {
+        const compteurs = await API.get(`/api/venues/${encodeURIComponent(etablissement.id)}/orders/compteurs`);
+        nouvelles = Number(compteurs.nouvelle ?? compteurs.compteurs?.nouvelle ?? 0);
+      } catch (_) { /* le lien de service reste utilisable si les compteurs sont indisponibles */ }
+    }
+    const liens = [[peut.commandes,'commandes','Consulter les commandes'],[peut.tables,'tables','Voir les tables'],
+      [peut.stats,'tables-stats','Voir les statistiques de scans'],[peut.equipe,'equipe','Gérer l’équipe'],
+      [peut.stocks || peut.approvisionnement,'stocks','Stocks et dépenses'],[peut.consignations,'consignations','Consignations et crédits']];
+    conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
+      <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
+      ${nouvelles !== null ? `<p><strong>${nouvelles}</strong> nouvelle(s) commande(s)</p>` : ''}
+      <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
+        `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
+      ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;
   }
   let RUBRIQUES = [];
 
@@ -175,7 +198,7 @@ window.APP = (() => {
     // Sinon le premier rendu ne connaît que les permissions minimales de /api/merchant/state
     // et retombe silencieusement sur le tableau de bord, même si le rôle peut ouvrir cette vue.
     try {
-      if (!etat.droitsFrais) await rafraichirDroits();
+      await rafraichirDroits();
       etat.droitsFrais = true;
     } catch (_) { /* la vue expliquera le refus éventuel */ }
     const cle = (window.location.hash.replace(/^#\/?/, '') || 'tableau-de-bord').split('?')[0];

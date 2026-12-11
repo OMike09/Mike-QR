@@ -704,3 +704,9 @@ nav.menu a .puce-nombre {
   outline: 2px solid #0e766d; outline-offset: 2px;
   box-shadow: 0 0 0 2px #fff;
 }
+.grille-serie { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 130px),1fr)); align-items:end; gap:10px; padding:12px; margin-block:10px; background:var(--carte,#fff); color:var(--texte,#183c38); border:1px solid #627773; border-radius:10px; }
+.grille-serie > * { min-width:0; }
+.grille-serie input,.grille-serie select { width:100%; min-height:44px; }
+@media (max-width: 960px) {
+  .barre-mobile .nom-etab { order:-1; flex:1 1 auto; min-width:0; }
+}

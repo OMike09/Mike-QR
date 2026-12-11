@@ -88,7 +88,16 @@ window.UI = (() => {
     dialogue.addEventListener('close', terminer);
     actions.forEach((action) => {
       const bouton = dialogue.querySelector(`[data-action="${action.cle}"]`);
-      if (bouton) bouton.addEventListener('click', () => action.auClic({ dialogue, fermer }));
+      if (bouton) bouton.addEventListener('click', async () => {
+        if (!action.attendre) return action.auClic({ dialogue, fermer });
+        if (bouton.disabled) return;
+        bouton.disabled = true;
+        bouton.setAttribute('aria-busy', 'true');
+        const libelle = bouton.textContent;
+        bouton.textContent = 'Enregistrement…';
+        try { await action.auClic({ dialogue, fermer }); }
+        finally { bouton.disabled = false; bouton.removeAttribute('aria-busy'); bouton.textContent = libelle; }
+      });
     });
     dialogue.showModal();
     const premier = dialogue.querySelector('input, textarea, select, button.bouton');
