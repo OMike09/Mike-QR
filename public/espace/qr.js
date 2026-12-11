@@ -31,8 +31,8 @@ window.QR_PUBLIC = (() => {
     }
     return `<div class="carte">
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
-        <div id="qr-affiche" style="background:#fff;padding:10px;border-radius:12px;line-height:0"></div>
-        <div style="flex:1;min-width:220px">
+        <div id="qr-affiche" style="background:#f1f7f4;padding:16px;border-radius:14px;text-align:center;max-width:100%;min-width:0"></div>
+        <div style="flex:1;min-width:min(100%,220px)">
           <h2 style="margin-top:0">Votre QR code public est actif</h2>
           <p class="petit-texte">Imprimez-le, posez-le sur le comptoir ou sur les tables : vos clients ouvrent le menu
             en le scannant.</p>
@@ -51,7 +51,7 @@ window.QR_PUBLIC = (() => {
             ${actif.creeLe ? ` · créé le ${echapper(UI.dateCourte(actif.creeLe))}` : ''}
           </div>
           <div style="margin-top:12px">
-            <button class="bouton discret petit" type="button" id="revoquer-qr" style="color:var(--danger, #b91c1c)">
+            <button class="bouton danger petit" type="button" id="revoquer-qr" style="color:var(--danger, #b91c1c)">
               Révoquer ce QR code
             </button>
           </div>
@@ -91,9 +91,9 @@ window.QR_PUBLIC = (() => {
       if (cible && donnees.actif) {
         // Le QR est réellement dessiné (module QR) : ce n'est pas une image décorative.
         const image = `/api/venues/${id}/qr-public/image`;
-        cible.innerHTML = `<img width="${TAILLE_AFFICHE}" style="max-width:100%;height:auto" src="${image}" alt="QR public de la boutique">
-          <details><summary>Comparer avec et sans logo</summary><div>QR simple<br><img width="144" src="${image}?mode=simple" alt="QR simple"></div>
-          <div>QR avec logo (simple si le logo manque ou si le scan échoue)<br><img width="144" src="${image}?mode=logo" alt="Aperçu QR avec logo"></div></details>`;
+        cible.innerHTML = `<img width="${TAILLE_AFFICHE}" style="display:block;margin:auto;max-width:100%;height:auto;background:white;border-radius:10px" src="${image}" alt="QR public de la boutique">
+          <details style="margin-top:12px"><summary style="cursor:pointer">Afficher le QR sans logo</summary>
+          <img width="144" loading="lazy" style="display:block;margin:10px auto 0;max-width:100%;height:auto" src="${image}?mode=simple" alt="QR public sans logo"></details>`;
       }
       conteneur.querySelector('#generer-qr')?.addEventListener('click', async (evenement) => {
         const bouton = evenement.currentTarget;
@@ -110,9 +110,11 @@ window.QR_PUBLIC = (() => {
 
       conteneur.querySelector('#telecharger-qr')?.addEventListener('click', async () => {
         // L'affiche téléchargée contient le QR + le nom de l'établissement : elle est prête à poser.
-        const response=await fetch(`/api/venues/${id}/qr-public/image`);
+        const response=await fetch(`/api/venues/${id}/qr-public/image?format=png`);
         if(!response.ok){message('Impossible de télécharger le QR.','erreur');return;}
-        const svg=await response.text();
+        const octets=new Uint8Array(await response.arrayBuffer());
+        let binaire=''; for (const octet of octets) binaire+=String.fromCharCode(octet);
+        const qrPng=btoa(binaire);
         const html = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="980" viewBox="0 0 760 980">
   <rect width="760" height="980" fill="#ffffff"/>
@@ -120,7 +122,7 @@ window.QR_PUBLIC = (() => {
         text-anchor="middle" fill="#111827">${echapper(nom)}</text>
   <text x="380" y="112" font-family="system-ui, Arial, sans-serif" font-size="20"
         text-anchor="middle" fill="#4b5563">Scannez pour voir le menu et commander</text>
-  <g transform="translate(20,170)">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>
+  <image x="20" y="170" width="720" height="720" href="data:image/png;base64,${qrPng}"/>
   <text x="380" y="960" font-family="system-ui, Arial, sans-serif" font-size="14"
         text-anchor="middle" fill="#6b7280">${echapper(donnees.actif.url)}</text>
 </svg>`;
@@ -145,7 +147,10 @@ window.QR_PUBLIC = (() => {
           <img style="max-width:80vw" src="/api/venues/${id}/qr-public/image" alt="QR public"><p><code>${echapper(donnees.actif.url)}</code></p>`);
         fenetre.document.close();
         fenetre.focus();
-        setTimeout(() => fenetre.print(), 400);
+        const qrImprime = fenetre.document.querySelector('img');
+        qrImprime.decode().then(() => fenetre.print()).catch(() => {
+          fenetre.close(); message('Impossible de charger le QR pour l’impression. Réessayez.', 'erreur');
+        });
       });
 
       conteneur.querySelector('#copier-lien')?.addEventListener('click', async () => {

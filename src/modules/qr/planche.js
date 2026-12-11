@@ -132,7 +132,8 @@ function planchePdf(venue, lignes) {
     const contenu = pageTable(venue, ligne, index + 1);
     const idContenu = ajouter(`<< /Length ${Buffer.byteLength(contenu, 'latin1')} >>\nstream\n${contenu}\nendstream`);
     const image=ligne.logo;
-    const imageId=image?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.compressed.length} >>\nstream\n${image.compressed.toString('latin1')}\nendstream`):null;
+    const masqueId=image?.alpha?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.alpha.length} >>\nstream\n${image.alpha.toString('latin1')}\nendstream`):null;
+    const imageId=image?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${masqueId?`/SMask ${masqueId} 0 R`:''} /Filter /FlateDecode /Length ${image.compressed.length} >>\nstream\n${image.compressed.toString('latin1')}\nendstream`):null;
     const idPage = ajouter(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${A4.largeur} ${A4.hauteur}] `
       + `/Resources << /Font << /F1 ${police1} 0 R /F2 ${police2} 0 R >> ${imageId ? `/XObject << /Logo ${imageId} 0 R >>` : ''} >> /Contents ${idContenu} 0 R >>`);
     idsPages.push(idPage);

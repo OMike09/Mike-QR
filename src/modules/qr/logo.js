@@ -3,7 +3,7 @@ const sharp = require('sharp');
 const decode = require('jsqr');
 const {versPng,versSvg} = require('./rendu');
 
-async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode=''}) {
+async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode='', badgeRond=false}) {
   const simple = () => ({ logo:false, raw:format==='png'?versPng(matrice,{taillePixels}):Buffer.from(versSvg(matrice,{taillePixels})) });
   if(mode==='simple')return simple();
   try {
@@ -13,13 +13,15 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
     if(!logo)return simple();
     const step=Math.floor(taillePixels/(matrice.taille+8));
     const width=step*(matrice.taille+8);
-    for(const ratio of [.22,.20,.17]){
+    for(const ratio of badgeRond ? [.32,.29,.26,.22,.20,.17] : [.22,.20,.17]){
     const cover=step*Math.max(3,Math.floor(matrice.taille*ratio));
     if(cover<16)return simple();
-    const inset=Math.max(2,step);
+    const inset=badgeRond?Math.max(2,Math.round(cover*.14)):Math.max(2,step);
     const dimension=cover-2*inset;
     const mark=await sharp(logo.data,{limitInputPixels:16e6}).rotate().resize(dimension,dimension,{fit:'contain',background:'#fff'}).flatten({background:'#fff'}).png().toBuffer();
-    const tile=await sharp(mark).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#fff'}).png().toBuffer();
+    const carre=await sharp(mark).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#fff'}).png().toBuffer();
+    const masque=badgeRond?Buffer.from(`<svg width="${cover}" height="${cover}"><circle cx="${cover/2}" cy="${cover/2}" r="${cover/2-1}" fill="white"/></svg>`):null;
+    const tile=masque?await sharp(carre).ensureAlpha().composite([{input:masque,blend:'dest-in'}]).png().toBuffer():carre;
     const offset=Math.floor((width-cover)/2);
     const png=await sharp(versPng(matrice,{taillePixels})).composite([{input:tile,left:offset,top:offset}]).png().toBuffer();
     let readable=true;
