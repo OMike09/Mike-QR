@@ -17,6 +17,7 @@ window.VUES = (() => {
     conteneur.innerHTML = chargement('Chargement de vos chiffres…');
     const donnees = await API.get('/api/merchant/dashboard');
     const etab = donnees.etablissement;
+    conteneur.classList.add('dashboard-emeraude');
     const indicateur = (valeur, libelle, detail, lien, cle) => `
       <a class="indicatif" href="${lien}" data-indicateur="${cle}">
         <span class="fleche" aria-hidden="true">→</span>
