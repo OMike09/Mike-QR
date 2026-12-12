@@ -170,7 +170,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     return {
       etablissement: {
         id: venue.id, name: venue.name, slug: venue.slug, venue_type: venue.venue_type, type_label:venue.type_label, type_profile:venue.type_profile, type_enabled:venue.type_enabled,
-        status: venue.status, qr_logo_enabled: venue.qr_logo_enabled, logo_url: venue.logo_url, cover_url: venue.cover_url,
+        status: venue.status, qr_logo_enabled: venue.qr_logo_enabled, logo_url: venue.logo_url, cover_url: venue.venue_type==='hotel'?null:venue.cover_url,
         city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
         description: venue.description,
       },
@@ -250,6 +250,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
         + 'Vous gardez votre logo, vos photos et les informations de votre établissement.', 'ADMIN_ONLY_COLORS');
     }
 
+    if(venue.venue_type==='hotel'&&(donnees.cover!==undefined||donnees.supprimerCouverture))throw badRequest('Modifiez la couverture dans Hôtellerie → Mon Hôtel.', 'HOTEL_COVER_IN_PROFILE');
     // Images : enregistrées d'abord (elles ont leur propre table), puis référencées.
     for (const [cle, colonne, genre] of [['logo', 'logo_url', 'logo'], ['cover', 'cover_url', 'cover']]) {
       if (donnees[cle]) {

@@ -136,7 +136,7 @@ window.VUES = (() => {
 
           <div class="grille-deux">
             <div class="champ"><label>Logo</label><div id="zone-logo"></div></div>
-            <div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>
+            ${donnees.venue_type==='hotel'?'<p>La couverture se modifie dans <a href="/hotellerie/#mon-hotel">Mon Hôtel</a>.</p>':'<div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>'}
           </div>
 
           <label class="champ"><span>Logo de la boutique sur mes QR Codes</span><input type="checkbox" name="qrLogoEnabled" ${donnees.qr_logo_enabled ? 'checked' : ''}></label>
@@ -157,7 +157,7 @@ window.VUES = (() => {
       </div>`;
 
     const logo = selecteurImage({ conteneur: conteneur.querySelector('#zone-logo'), urlActuelle: donnees.logo_url, libelle: 'Choisir un logo' });
-    const cover = selecteurImage({ conteneur: conteneur.querySelector('#zone-cover'), urlActuelle: donnees.cover_url, forme: 'large', libelle: 'Choisir une couverture' });
+    const cover = donnees.venue_type==='hotel'?null:selecteurImage({ conteneur: conteneur.querySelector('#zone-cover'), urlActuelle: donnees.cover_url, forme: 'large', libelle: 'Choisir une couverture' });
     // Le lien public réel est celui du QR : on renvoie vers la liste des QR de la phase 4.
     const lienPublic = conteneur.querySelector('[data-lien-public]');
     if (lienPublic) {
@@ -177,8 +177,8 @@ window.VUES = (() => {
       };
       if (logo.fichier) donneesEnvoi.logo = logo.fichier;
       if (logo.retirer) donneesEnvoi.supprimerLogo = true;
-      if (cover.fichier) donneesEnvoi.cover = cover.fichier;
-      if (cover.retirer) donneesEnvoi.supprimerCouverture = true;
+      if (cover?.fichier) donneesEnvoi.cover = cover.fichier;
+      if (cover?.retirer) donneesEnvoi.supprimerCouverture = true;
       bouton.disabled = true; bouton.textContent = 'Enregistrement…';
       try {
         const maj = await API.patch('/api/merchant/venue', donneesEnvoi);
