@@ -1,0 +1,18 @@
+.hotel-room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem}
+.hotel-state-card .entete-table{flex-wrap:wrap;gap:.5rem}
+.hotel-state-card .statut-nettoyage,.hotel-state-card.statut-nettoyage{border-left-color:#a35a00}
+.hotel-state-card.statut-reservee{border-left-color:#3567ab}
+.hotel-state-card .pastille-statut.nettoyage{color:#834600;background:#fff0d7}
+.hotel-state-card .pastille-statut.reservee{color:#224a83;background:#e8efff}
+.hotel-state-card .hotel-room-state{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:.375rem;flex:1 0 100%;min-width:0}
+.hotel-state-card .hotel-room-state button{min-width:0;min-height:44px;white-space:normal;font-size:.85rem;padding:.4rem;outline:none}
+.hotel-state-card .hotel-room-state button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.hotel-state-card .hotel-room-state button[aria-pressed=true]{opacity:1;color:#fff}
+.hotel-state-card button[data-choice=available][aria-pressed=true]{background:#0f6b4c;border-color:#0f6b4c}
+.hotel-state-card button[data-choice=occupied][aria-pressed=true]{background:#a01f19;border-color:#a01f19}
+.hotel-state-card button[data-choice=cleaning][aria-pressed=true]{background:#834600;border-color:#834600}
+.hotel-room-thumbs:not(:empty){display:flex;gap:.5rem;margin:.6rem 0}
+.hotel-room-thumbs img{width:min(45%,7rem);height:4rem;object-fit:cover;border-radius:.5rem}
+.hotel-state-card .pastille-statut.disponible{color:#0f6b4c;background:#e3f5ec}
+.hotel-state-card .pastille-statut.occupee{color:#a01f19;background:#fde8e6}
+.hotel-state-card .pastille-statut.desactivee{color:#4b5563;background:#eceff3}

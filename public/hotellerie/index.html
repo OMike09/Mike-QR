@@ -22,7 +22,7 @@
 <script defer src="/espace/api.js"></script>
 <script defer src="/espace/ui.js?v=129"></script>
 <script defer src="/hotel/date.js?v=1"></script>
-<script defer src="/hotel/merchant.js?v=10"></script>
+<script defer src="/hotel/merchant.js?v=21"></script>
 <script defer src="/hotellerie/reception.js?v=4"></script>
 <script defer src="/hotellerie/live.js?v=1"></script>
 <script defer src="/hotellerie/finance.js?v=5"></script>
@@ -32,8 +32,16 @@
 <script defer src="/hotellerie/bookings.js?v=2"></script>
 <script defer src="/hotellerie/profile.js?v=4"></script>
 <script defer src="/hotellerie/team.js?v=2"></script>
-<script defer src="/hotellerie/workspace.js?v=12"></script>
+<script defer src="/hotellerie/reservation-sound.js?v=1"></script>
+<script defer src="/hotellerie/reservation-badge.js?v=2"></script>
+<script defer src="/hotellerie/workspace.js?v=20"></script>
 <link rel="stylesheet" href="/hotellerie/interface-marchand.css?v=1">
+<style>.hotel-reservation-badge:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;padding:0 .35em;border-radius:1em;background:#b91c1c;color:#fff;font-size:.8em;font-weight:700;margin-inline-start:auto;flex-shrink:0}.hotel-actions .hotel-reservation-badge{margin-inline-start:.5em}</style>
+<link rel="stylesheet" href="/fiche-bandeau.css?v=2">
+<script defer src="/fiche-bandeau.js?v=2"></script>
+<style>[data-indicateur="occupied"] .valeur,.hotel-occupied-list{color:#b91c1c;font-weight:700}</style>
+<style>.hotel-room-state{display:flex;flex-wrap:wrap;gap:.4rem;flex-basis:100%;margin:.3rem 0}.hotel-room-state button[aria-pressed=true]{outline:2px solid currentColor;opacity:1}.hotel-room-state button{min-height:44px}</style>
+<link rel="stylesheet" href="/hotellerie/cartes-chambres.css?v=1">
 </head>
 <body>
   <a href="#contenu" class="evitement">Aller au contenu</a>
