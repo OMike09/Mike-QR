@@ -1,0 +1,652 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 622.130128
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 558.050685
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 176.842633
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 13.16961
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 721.568315
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 274.044388
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+  ---
+  duration_ms: 704.419219
+  ...
+# [http] POST /api/auth/login → 200 (360 ms) f7760692f24fc3c6
+# [http] POST /api/auth/login → 200 (320 ms) f6eafa62901f7095
+# [http] POST /api/auth/login → 200 (318 ms) 874883e9f374f7cb
+# [http] POST /api/admin/merchants → 201 (326 ms) 95eb72643357fd1e
+# [http] POST /api/admin/merchants → 201 (332 ms) be7eca2971e14ef9
+# [http] POST /api/admin/merchants → 201 (331 ms) 5985e898c4145f93
+# [http] GET /api/admin/merchants → 200 (9 ms) bd2f88712b1a1a99
+# [http] GET /api/admin/merchants → 200 (13 ms) 1019dd09de97d923
+# [http] GET /api/admin/merchants → 200 (9 ms) 0d3550c16b0f356a
+# [http] GET /api/admin/dashboard → 200 (438 ms) 1bc86712124b1c6d
+# [http] GET /api/admin/dashboard → 200 (399 ms) e0a482baed20b40b
+# [http] GET /api/admin/dashboard → 200 (7 ms) 1b7eda17cfb5fcb1
+# [http] GET /api/admin/inscriptions → 200 (7 ms) d2ee8652b0d772a9
+# [http] GET /api/admin/activity → 200 (6 ms) 18dcaf9fb224ef49
+# [http] GET /api/admin/merchants → 200 (7 ms) 65f3bd01e5780100
+# [http] GET /api/admin/merchants → 200 (5 ms) b8d72a34956e4948
+# [http] GET /api/admin/activity/export.csv → 200 (10 ms) 656eed2f9c403b58
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/orders → 200 (6 ms) feaa93013d9c06b1
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/notifications → 200 (4 ms) fa6f0bd02fd0490c
+# [http] GET /api/admin/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/stocks → 200 (6 ms) 65d352bf67fa7f41
+# [http] GET /api/admin/accounts/ef899eae-7c06-4212-845b-69bbbfc89290 → 200 (5 ms) 126b4470e9d37954
+# [http] GET /api/messages/contacts → 200 (6 ms) d32022f86531559b
+# [http] GET /api/messages/contacts → 200 (5 ms) a3776d310fdc961b
+# [http] GET /api/admin/qr → 200 (6 ms) 2c5cb3444d8f9425
+# [http] GET /api/admin/qr → 200 (7 ms) d709bf3ab45d09e2
+# [http] POST /api/messages → 200 (14 ms) 4aa6c3b2968bf444
+# [http] GET /api/messages → 200 (10 ms) 612d06f754ad1d0e
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/notifications → 200 (9 ms) 1f447399650b511c
+# [http] PUT /api/admin/merchants/ef899eae-7c06-4212-845b-69bbbfc89290/responsable → 200 (6 ms) e436fd0ca05e62d7
+# [http] GET /api/admin/merchants → 200 (7 ms) bf65d49fbb41ef22
+# [http] GET /api/admin/merchants → 200 (6 ms) beafe1bc5caae5fc
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/orders → 200 (5 ms) 25e67da6dd2b57b7
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/notifications → 200 (5 ms) 6e406816fdbe9f3c
+# [http] GET /api/admin/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/stocks → 200 (5 ms) 92b4f66f6225c57b
+# [http] GET /api/admin/accounts/ef899eae-7c06-4212-845b-69bbbfc89290 → 200 (3 ms) 12cbe46c5df3cd02
+# [http] GET /api/messages/contacts → 200 (5 ms) 1b575a7a494621e9
+# [http] GET /api/messages/contacts → 200 (4 ms) 4583844ce532fd36
+# [http] GET /api/admin/qr → 200 (6 ms) 330729627ec0fe75
+# [http] GET /api/admin/qr → 200 (5 ms) 7a3bf9a0c563bd1c
+# [http] GET /api/messages → 200 (10 ms) daa50a9f36d1756d
+# [http] POST /api/messages → 200 (8 ms) e2a398085656b92d
+# [http] GET /api/venues/17a81e4e-3bfd-4b29-baad-b2db4d5de324/notifications → 200 (5 ms) 54bcb7e31f0e8f19
+# [http] POST /api/admin/qr-publics/09fa9409-8976-46fd-b4ea-44b3177f9688/revoquer → 200 (5 ms) ac1debb568a46be2
+# [http] POST /api/public/registration → 201 (330 ms) 48f24ddd8c861331
+# [http] POST /api/public/registration → 201 (342 ms) 48918a6df58ec372
+# [http] POST /api/public/registration → 201 (344 ms) c30d8db2fd0db39a
+# [http] POST /api/public/registration → 201 (546 ms) fdc322bfe2d507bd
+# [http] PUT /api/admin/merchants/fee442a9-ce9d-481f-b5ae-8b8a101e8e58/responsable → 200 (4 ms) 56892a16d5e7be97
+# Subtest: Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+ok 8 - Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+  ---
+  duration_ms: 8144.536037
+  ...
+# Subtest: Migration 070 : seules les créations historiques corroborées sont reprises
+ok 9 - Migration 070 : seules les créations historiques corroborées sont reprises
+  ---
+  duration_ms: 2554.158014
+  ...
+# Subtest: QR public : badge rond personnalisé et formats scannables à 240 px, QR simple sans logo
+ok 10 - QR public : badge rond personnalisé et formats scannables à 240 px, QR simple sans logo
+  ---
+  duration_ms: 445.50497
+  ...
+# [http] GET /api/public/registration/options → 200 (5 ms) cf506bb2e3478a6f
+# [http] POST /api/public/registration → 201 (347 ms) 3e37e13039ae45ad
+# [http] POST /api/auth/login → 200 (356 ms) ad5fbbf914524039
+# [http] GET /api/admin/hotel/registrations → 200 (8 ms) 82bbc20c95a5e40b
+# [http] POST /api/admin/merchants/4ae33a8c-2e50-42d8-83e7-c6610be7189a/status → 200 (9 ms) 56446a9ae80273b1
+# [http] GET /api/admin/hotel/registrations → 200 (3 ms) b124104fb438f627
+# [http] GET /api/public/hotel/hotel-de-recette → 200 (3 ms) f8467681ac98d58c
+# Subtest: Hôtellerie : inscription existante et exclusion des confirmations concurrentes
+ok 11 - Hôtellerie : inscription existante et exclusion des confirmations concurrentes
+  ---
+  duration_ms: 2121.798425
+  ...
+# [http] POST /api/auth/login → 200 (347 ms) f7f525807f136f6e
+# [http] POST /api/auth/login → 200 (333 ms) 201e6fc39ffeabc9
+# [http] POST /api/auth/logout → 200 (6 ms) 280ddcfa42eaa395
+# [http] POST /api/auth/login → 200 (327 ms) e766ef4852906d7b
+# [http] GET /api/hotel/workspaces → 200 (8 ms) 54440e5ad98b058a
+# [http] GET /api/hotel/workspaces → 200 (6 ms) c5b358a93394aa13
+# [http] GET /api/public/navigation-palette → 200 (26 ms) 0a361b8daaf65673
+# [http] GET /api/hotel/workspaces → 200 (20 ms) 4e8d20837495af31
+# [http] GET /api/public/navigation-palette → 200 (50 ms) f65779f02d334aee
+# [http] GET /api/public/settings → 200 (61 ms) f5c7c788e6d5b8b0
+# [http] GET /api/public/settings → 200 (52 ms) b39d387c8273c42f
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (58 ms) 9248cdfe81b61ded
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (60 ms) e3ddab49d525d0ee
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (12 ms) 3cc2f45c43267a62
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (13 ms) 3dfe7748d48b3ccc
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (11 ms) d4b557f6d8fc30e0
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (16 ms) 77986795ef81f7cf
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (11 ms) 38e4dd19b7ea55e5
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations → 200 (7 ms) 74e3e40747168836
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/qr-branding → 200 (5 ms) f20d29e96eae6a72
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (14 ms) f6ea9a57a349077c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (20 ms) 1663dd92a777b272
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (7 ms) 02d70cd05a08f144
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (22 ms) 20d7c0ca06db99d2
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reception → 200 (22 ms) ff262929bebab34a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (7 ms) 7efea6e526564875
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (9 ms) b3971f171be9595c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/guests → 200 (11 ms) 6bdcfcd6bf244741
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (9 ms) 84d2b55642ceb584
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (12 ms) 8fafc7fb6a047232
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (7 ms) 1fcae162523fa391
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/team → 200 (9 ms) 1ef1490df14dc603
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (12 ms) ffb4a44d2b757cae
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rates → 200 (15 ms) 428f3a5a01819e0d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/finance → 200 (7 ms) 46f2d472f60b384a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (12 ms) 744c427c79a6fc06
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) d382ee2758f3470a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/expenses → 200 (16 ms) 6b88adc9c91a584a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (11 ms) f16643f60fecdc05
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (13 ms) 002e6a6b5903bc4e
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/notifications → 200 (11 ms) d4b30a7af748cf64
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (15 ms) 7cadf3de297af6a8
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) 078d4217a746d00d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (15 ms) 538624af04ae745f
+# [http] GET /api/public/navigation-palette → 200 (20 ms) 288a577d394feeef
+# [http] GET /api/hotel/workspaces → 200 (14 ms) b9a7d509731a69c5
+# [http] GET /api/public/settings → 200 (16 ms) 40040f4177b6eba1
+# [http] GET /api/public/navigation-palette → 200 (11 ms) fbdff8fb2fcc0da0
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) 04955715ae2c04c2
+# [http] GET /api/public/settings → 200 (12 ms) 20433f336417e9f4
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (11 ms) 6d7c22a1cc31a934
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (15 ms) 3d81e8c71507679d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (15 ms) 8926b6dc84473035
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (9 ms) 633cfc5257af962c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (11 ms) 6c1243355daa1d35
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (8 ms) 3c10409ee4aaf76a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations → 200 (5 ms) 249dd2dcf82bbc2f
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/qr-branding → 200 (5 ms) 8713121bcb3cac5a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (9 ms) 2b45475c52c1aff8
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (10 ms) 0af63e04e8dfd97c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (7 ms) 243a0e34c7f1c38b
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reception → 200 (7 ms) b4c8128c32bd2126
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (9 ms) 94faa1cc2ee7dcbf
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (9 ms) 67f34bafe906698d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/guests → 200 (7 ms) 739f39dc25ca8d9a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) 4a1c2e4537ee6bb5
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) 7491a10de8e509d9
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (5 ms) f2fdf278f3fe9737
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) cc8fad63a419a60b
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/team → 200 (5 ms) eb42543206d09bcd
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) 237c5890de33528d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rates → 200 (7 ms) 3cdd4abfd5c682b1
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/finance → 200 (10 ms) ad0701d0cdd1874b
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (13 ms) 53fc83d79c5767c7
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) 715273b6d7b44f82
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/expenses → 200 (6 ms) 125050887666ebf5
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) f041c8122b7261a9
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (10 ms) 54eee2319a698033
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) 8c0ee58665490e15
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/notifications → 200 (7 ms) bccb1ae52635c8b7
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) 8736456854be9f2e
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (10 ms) 85d7ce40d211b6cf
+# [http] GET /api/public/navigation-palette → 200 (5 ms) 9378430f56439806
+# [http] GET /api/hotel/workspaces → 200 (8 ms) 595bca7a2005eefe
+# [http] GET /api/public/navigation-palette → 200 (15 ms) c2f1a2a1ab0a9ce1
+# [http] GET /api/public/settings → 200 (17 ms) 75149ddbe0c2a386
+# [http] GET /api/public/settings → 200 (11 ms) d51261fe9c30f378
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (14 ms) 7fc21d233d47e51a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (18 ms) b85aa55a6482571a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) eb1d6dd71bbbe3b4
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (6 ms) 59fde06b5495ecde
+# [http] PUT /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (16 ms) 889d3beb6a9818ca
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (4 ms) c0ab168d945e2f40
+# [http] GET /api/media/5eee36e8-6817-4264-9249-343622eb0208 → 200 (6 ms) 21ded1246bb40ce0
+# [http] GET /api/media/28bb3809-810a-4ef8-b83b-3e52f3312562 → 200 (6 ms) bcec9bccf6adc818
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/profile → 200 (5 ms) 9fa50c8220a42f0f
+# [http] GET /api/public/hotel/hotel-lagunes → 200 (13 ms) 9cb6b3317a07516e
+# [http] POST /api/public/hotel/hotel-lagunes/availability → 200 (12 ms) b871552050a5fd3b
+# [http] GET /api/media/28bb3809-810a-4ef8-b83b-3e52f3312562 → 200 (10 ms) 2b76cf42441af6c6
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) 9d2f9010a7bc61f6
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (6 ms) e157195b3eec9628
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (6 ms) 45607e9ea640bc3a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations → 200 (5 ms) 1b995f3127f0e75b
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/qr-branding → 200 (5 ms) a42cc83b407dade4
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) ac16428cba4468f4
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (5 ms) c30dce5e42dc965f
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (5 ms) 5c76478e3be15d8b
+# [http] POST /api/auth/login → 200 (321 ms) 8903bcb5ec2e5b84
+# [http] POST /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 201 (7 ms) 6fcec27f8b417a9a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) 6e897188d08c3a4d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (4 ms) 844f609a2e0cb6c6
+# [http] POST /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 201 (6 ms) b1d930cb2459a1f9
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) 2b4947bc7b0118f6
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (9 ms) 58d66f3fa18edb3c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) 5bbe04f6759ddb98
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/activity → 200 (5 ms) d7f0d60efef0fc57
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/dashboard → 200 (8 ms) d77530e5de7c20bc
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations → 200 (5 ms) 37dbe60500e54b30
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rooms → 200 (4 ms) be3fa37f09c5bc28
+# [http] POST /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/blocks → 201 (6 ms) 86b5da27d1793a67
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) f116a2e99869c9c0
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations → 200 (7 ms) 49746f0f10fed214
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reception → 200 (6 ms) 43822f2cd62ddfc9
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (8 ms) 737c2eff6ff9065e
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (10 ms) 86d1ee841247d6f9
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/guests → 200 (15 ms) 3dde8a4ae340bf4a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (16 ms) 50feb682f5721ad0
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (4 ms) f53ca0801a187f5c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/services → 200 (4 ms) bc0eea861736d31d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) d9c152b30effcf8f
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/team → 200 (5 ms) df5d63d8d05f6bae
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (10 ms) 658d63e7b2753684
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/rates → 200 (10 ms) 1716368e31d1f3db
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (6 ms) 7b13fdc7101598c5
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/finance → 200 (9 ms) 624639ac696ea9dc
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/expenses → 200 (6 ms) f72df5cff8d491bb
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (7 ms) 7461f7dbf466ddde
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (15 ms) b1c18cd034e4623a
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (17 ms) 5cc4ab902542593c
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (5 ms) dbd2347eff894a9d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/notifications → 200 (4 ms) ee04d7507418f943
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reservations/pending-count → 200 (4 ms) 3cd5d83e09b3e23d
+# [http] GET /api/venues/aaf9df58-3a5d-464f-bb32-9294160fd1cc/hotel/reports → 200 (7 ms) 4fc5a5763e277f29
+# Subtest: Hôtellerie : destination de connexion et espace autonome autorisé
+ok 12 - Hôtellerie : destination de connexion et espace autonome autorisé
+  ---
+  duration_ms: 14282.602118
+  ...
+# [http] POST /api/auth/login → 200 (345 ms) 6a2c21f3bac3036c
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/profile → 200 (14 ms) 6c9d74bc7059c2f8
+# [http] GET /api/public/hotel/hotel-testeurs → 200 (4 ms) 77d82f551c19a6e0
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations → 201 (16 ms) ad2efbfa791335bd
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/e08f234b-35ac-4982-bdb9-178766e83f11 → 200 (11 ms) ab797ff0a6ff0554
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/e08f234b-35ac-4982-bdb9-178766e83f11/decision → 200 (9 ms) 1ec61030072aa685
+# [http] POST /api/public/hotel/hotel-testeurs/reservations → 201 (5 ms) 7f8d200d63014e8e
+# [http] POST /api/public/hotel/hotel-testeurs/reservations → 201 (5 ms) a329caa346087fc0
+# [http] POST /api/public/hotel/messages/send → 201 (3 ms) 810902e4e2053006
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/guests → 200 (7 ms) 683d2b7078dec040
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/guests/4b088676-ef7f-4587-a6a1-1efd457d8f72 → 200 (8 ms) daecf464a9daed00
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/guests/4b088676-ef7f-4587-a6a1-1efd457d8f72 → 200 (7 ms) 0340fc5ad42db5e8
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/messages → 200 (6 ms) 73ce64bde6fc1e1b
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/messages → 201 (5 ms) 03ad35799675a02a
+# [http] POST /api/public/hotel/messages/read → 200 (2 ms) a638d51ed846b8dd
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/decision → 200 (7 ms) 4639965527773ebd
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849/payment → 201 (6 ms) dc47cd80d7e79cdc
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849/payment → 200 (5 ms) cb0f4d46dfde4b8f
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849/payment → 201 (10 ms) dd9e6dde2f8b452d
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849 → 200 (6 ms) 1f94bf4270a38574
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/dashboard → 200 (8 ms) d63ef36b34fee9d5
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/expenses → 201 (10 ms) bec3cdae81df3d10
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/expenses → 200 (14 ms) d22e7f582f11c700
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/expenses → 200 (6 ms) 8ddac7fd8afeaa40
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/services → 201 (6 ms) 5110167151fcbdd3
+# [http] GET /api/public/hotel/hotel-testeurs → 200 (1 ms) 3bc02f75d7f45718
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/services → 201 (7 ms) fd19eb7948d2782c
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/services → 200 (5 ms) eb70fa2a6605d62c
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849 → 200 (9 ms) f53ed82535260b23
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/rates → 201 (5 ms) e43d190560416750
+# [http] POST /api/public/hotel/hotel-testeurs/quote → 200 (3 ms) 745da8ba5dc86393
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849 → 200 (5 ms) 894394aa8a1db4e9
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reports → 200 (19 ms) c0dd516d71584f7d
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception/af1592cf-83ff-42ba-973c-826ca9481849/arrival → 200 (7 ms) dd4d2ea54492e078
+# [http] POST /api/public/hotel/status → 200 (1 ms) 8e18118a3b15381b
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/dashboard → 200 (7 ms) 8b87c38e4d497fe2
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/blocks → 201 (6 ms) 9da60d73e9b7db17
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/af1592cf-83ff-42ba-973c-826ca9481849/extend → 200 (8 ms) d04626408e51a361
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849 → 200 (5 ms) e98209f7f10c353c
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception/af1592cf-83ff-42ba-973c-826ca9481849/departure → 200 (5 ms) b1573aa8b000e82d
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849/invoice → 201 (6 ms) 4e13a59156af1b51
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/af1592cf-83ff-42ba-973c-826ca9481849/invoice → 200 (4 ms) 72e9b799371398a1
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/rooms → 200 (5 ms) cf2db7dee14b02d1
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/notifications → 200 (5 ms) b3c011c6e908c990
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/notifications/read → 200 (6 ms) bec01f575f512ba2
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/notifications → 200 (4 ms) d9b21540db1f4d3b
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception → 200 (18 ms) 7aade3a6c54bb414
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/team → 201 (336 ms) 2ed59979e979f460
+# [http] POST /api/auth/login → 200 (348 ms) 3c4bf64d894bb917
+# [http] POST /api/auth/change-password → 200 (653 ms) 26ff6c54e97ed506
+# [http] POST /api/auth/login → 200 (330 ms) 5f5e0241c17f5ba5
+# [http] GET /api/hotel/workspaces → 200 (3 ms) 434c7e61ade3e010
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/housekeeping/8575be6e-7d2c-4385-a61b-07af847ae96d/assignment → 200 (5 ms) 6f5957d2726b6a20
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/housekeeping → 200 (3 ms) 724817bc8288e242
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/housekeeping/8575be6e-7d2c-4385-a61b-07af847ae96d → 200 (5 ms) dc6efccc075ddc10
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/team/99dbcc83-724b-4139-8f77-bc8c91f01642 → 200 (5 ms) ee97f4b5bfc5091b
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance → 200 (4 ms) a2154dcef410ccb5
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/guests/4b088676-ef7f-4587-a6a1-1efd457d8f72 → 200 (4 ms) c3061e5d7f95417a
+# [http] POST /api/auth/login → 200 (338 ms) c3e2b372aabb5504
+# [http] GET /api/public/navigation-palette → 200 (12 ms) 996bfa9813a95382
+# [http] GET /api/hotel/workspaces → 200 (21 ms) 72be4c5c03d8d8b7
+# [http] GET /api/public/navigation-palette → 200 (19 ms) a44e7e131a362917
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (24 ms) 558a1ff6786e9242
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception → 200 (23 ms) a892546b3e021f46
+# [http] GET /api/public/settings → 200 (55 ms) b32538c2da0a76f2
+# [http] GET /api/public/settings → 200 (53 ms) eeedced7287833b9
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/services → 200 (19 ms) 3b1e54cad0095375
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception → 200 (8 ms) 391ed3a4482afa08
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/services → 200 (8 ms) a3044492cb56c0fe
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations → 201 (19 ms) 6e1fb6953c1860da
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (7 ms) bfce3a54ff50a62c
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reception → 200 (7 ms) bb4626171d664420
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/services → 200 (5 ms) 5022cddc2095589e
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance → 200 (9 ms) 5b0d7cf7de92ab82
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (17 ms) d67b8b91b554c589
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance/9113d1cd-516b-43ed-8891-cfefadeffa68/payment → 201 (8 ms) c53698771fe1d29d
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (5 ms) 386efb1dad9aa1c5
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/finance → 200 (6 ms) 9e9dd600da5f6b7e
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (9 ms) 70e5709bea9366dc
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/team → 200 (13 ms) 3ebf744d700cf9b0
+# [http] PUT /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/team/99dbcc83-724b-4139-8f77-bc8c91f01642 → 200 (7 ms) 64a96ccca7cb393e
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/pending-count → 200 (5 ms) de43ad491c5d9547
+# [http] GET /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/team → 200 (14 ms) 737dca03fb45596c
+# [http] POST /api/venues/cc08b931-f3a8-4af6-bf39-48ccda792133/hotel/reservations/9113d1cd-516b-43ed-8891-cfefadeffa68/decision → 200 (8 ms) 59cd01e6ae39872d
+# Subtest: Réception : identité client, arrivée et départ, disponibilité et conservation des données
+ok 13 - Réception : identité client, arrivée et départ, disponibilité et conservation des données
+  ---
+  duration_ms: 16166.679821
+  ...
+# [http] POST /api/auth/login → 200 (334 ms) 099ff8e00a492fcc
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/categories → 201 (9 ms) 222a7cee52c7b22b
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/categories/defaults → 200 (6 ms) 02706ad1dd97a91e
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/categories/defaults → 200 (6 ms) 504522fa74a3263a
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/rooms → 200 (8 ms) 9eb698dc881efc8f
+# [http] GET /api/public/hotel/arrival/zMHEkUgkTaG3HO6O0jxrpA → 200 (3 ms) b179d5a1a842cc14
+# [http] PUT /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/profile → 200 (8 ms) 499e4a97cef3bcb5
+# [http] PUT /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/qr-branding → 200 (6 ms) 4fdae451feafcb79
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/qr-branding → 200 (6 ms) 36314aeb970a7c8f
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/qr-branding → 200 (5 ms) 55648b19b1da1a65
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/blocks → 201 (7 ms) 8f4dda80b4a2fbd0
+# [http] POST /api/public/hotel/hotel-demo-qr/reservations → 201 (5 ms) 016d9430a44d224b
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (2 ms) 949cc33f0ce05112
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/reservations/4432b50f-0e4b-43af-9eed-2d1421fea08e/decision → 200 (7 ms) d9bfbf990a29227d
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (2 ms) f5d322e398956bf5
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/reservations/4432b50f-0e4b-43af-9eed-2d1421fea08e/decision → 200 (6 ms) 4101ec341e15f1bc
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (2 ms) 2ddcc449b0c029ed
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/services → 201 (6 ms) 89609d74a7d6443e
+# [http] GET /api/public/hotel/hotel-demo-qr/available-now → 200 (1 ms) 02b7796ae729354f
+# [http] GET /api/public/hotel/hotel-demo-qr/available-now → 200 (1 ms) c188560e1b8e57d4
+# [http] POST /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/reservations/b3eca043-c971-4f68-87b2-d29198e282db/decision → 200 (6 ms) 00537d07e8a6616d
+# [http] GET /api/public/hotel/hotel-demo-qr → 200 (4 ms) fbc5959351f43863
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (9 ms) fe55d9e066bb7cc2
+# [http] GET /api/media/76a7d49d-284a-497b-b2d1-d53fa20959aa → 200 (16 ms) a195456dab71cbcc
+# [http] GET /api/media/79f51091-3d8c-4162-97cb-42f8b084c799 → 200 (25 ms) f715df65d8796589
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (5 ms) 6b92adf73cc60f2a
+# [http] GET /api/public/hotel/hotel-demo-qr/available-now → 200 (3 ms) 08930528c57bb21e
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (3 ms) 6f58c91db49a7ce4
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (3 ms) 4d2c7be9fcb58b6f
+# [http] GET /api/public/navigation-palette → 200 (11 ms) 006c31035a71010c
+# [http] GET /api/public/navigation-palette → 200 (12 ms) ceb9e6a51daa8c90
+# [http] GET /api/public/settings → 200 (19 ms) 9bf2c16488d696d3
+# [http] GET /api/hotel/workspaces → 200 (21 ms) 88ece2f6d076ac3f
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/activity → 200 (12 ms) 19f0b29d8fc6b2ea
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/reservations/pending-count → 200 (19 ms) 336d5cf4eaecd5ab
+# [http] GET /api/public/settings → 200 (30 ms) 38ae10b7711d3413
+# [http] GET /api/venues/130bef11-68ab-4096-95bc-e44de5f32942/hotel/rooms → 200 (14 ms) 7011412af9599839
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (3 ms) 341d0e8f6e382da1
+# [http] POST /api/public/hotel/hotel-demo-qr/reservations → 201 (6 ms) 8bf7ed7025dce88b
+# Subtest: QR des chambres et de l’accueil : destinations lisibles et disponibilités réelles
+ok 14 - QR des chambres et de l’accueil : destinations lisibles et disponibilités réelles
+  ---
+  duration_ms: 3460.811929
+  ...
+# [http] POST /api/auth/login → 200 (374 ms) 70aad9daaa64e787
+# [http] POST /api/auth/login → 200 (334 ms) 7d47b8f8a5b0006d
+# [http] POST /api/auth/login → 200 (331 ms) 5dc5e7063f4daf3f
+# [http] GET /api/public/navigation-palette → 200 (20 ms) d36c41915d44df8c
+# [http] GET /api/public/navigation-palette → 200 (51 ms) a2e6f54856a88ccd
+# [http] GET /api/public/settings → 200 (56 ms) 157cf77a4bfac5e7
+# [http] GET /api/merchant/state → 200 (63 ms) ba2e86e65eb93321
+# [http] GET /api/merchant/me → 200 (9 ms) a1db45e521e2a3fb
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (15 ms) 7ed07da9d338d204
+# [http] GET /api/maintenance/current → 200 (17 ms) ff4f57d43afd203b
+# [http] GET /api/public/settings → 200 (26 ms) 77717ddb5faea462
+# [http] GET /api/messages/unread → 200 (42 ms) d71c9ce1be746cc9
+# [http] GET /api/equipe/etat → 200 (22 ms) 4f526b94dec39488
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/circuit/compteurs → 200 (58 ms) f4b03af1647729c6
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (69 ms) 261e233cbd911f04
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/circuit → 200 (55 ms) ba85175914b69614
+# [http] GET /api/public/settings → 200 (80 ms) 5f93b87e719ac57c
+# [http] GET /api/messages/unread → 200 (28 ms) f1010f5126819a60
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables → 200 (27 ms) 5182ab6b84ad4cb6
+# [http] GET /api/messages/unread → 200 (18 ms) 7c4b1a0e92bb15a6
+# [http] GET /api/messages/unread → 200 (10 ms) 59c1256fb5d05ebb
+# [http] GET /api/messages/unread → 200 (8 ms) 3e63363380ec913a
+# [http] GET /api/messages/unread → 200 (11 ms) 994b347d4c047ccb
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables → 201 (9 ms) c388dcbe65c3b224
+# [http] GET /api/messages/unread → 200 (8 ms) 35be48e66c3cfe72
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables → 200 (9 ms) 48c9cc0d779aaf91
+# [http] PATCH /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables/76650233-768e-4296-993a-d09e33d0c1ab → 200 (9 ms) d9e98e1695c4c5fc
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (10 ms) dd01d5ec3809d680
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-announcements → 200 (10 ms) 1cecf34b98d5ea63
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables → 200 (14 ms) 9b4f767be5574a3b
+# [http] DELETE /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables/76650233-768e-4296-993a-d09e33d0c1ab → 200 (6 ms) a9f8454065cfec82
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (6 ms) 24c228401ff15585
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (5 ms) 4222700ec37509a3
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/tables → 200 (7 ms) fd4f4dc5753dc9ae
+# [http] GET /api/maintenance/current → 200 (12 ms) 407f441375135428
+# [http] GET /api/equipe/etat → 200 (13 ms) 2a0196f69968defd
+# [http] GET /api/messages/unread → 200 (23 ms) a75abb765315a9d8
+# [http] GET /api/messages/unread → 200 (15 ms) 0337336f87289e6b
+# [http] GET /api/merchant/categories → 200 (17 ms) 56cf50e40fa32ada
+# [http] GET /api/messages/unread → 200 (13 ms) 190bbc3de462e137
+# [http] GET /api/messages/unread → 200 (10 ms) 39585436bc8ed8db
+# [http] GET /api/messages/unread → 200 (8 ms) a92105ddee782851
+# [http] POST /api/merchant/categories → 201 (15 ms) 9bdb9fbfde07dd87
+# [http] GET /api/merchant/categories → 200 (13 ms) 5c6eed386643c9a3
+# [http] GET /api/equipe/etat → 200 (8 ms) e21a2e58e4692a79
+# [http] GET /api/maintenance/current → 200 (9 ms) 967b0a5d5c203fcc
+# [http] GET /api/messages/unread → 200 (12 ms) e071324d2a2957bc
+# [http] GET /api/messages/unread → 200 (11 ms) 4eb4a143a3086efb
+# [http] GET /api/merchant/categories → 200 (20 ms) 04fc610ae200cf6e
+# [http] GET /api/merchant/products → 200 (23 ms) f0b18ff1e1dd366b
+# [http] GET /api/messages/unread → 200 (17 ms) 2d37b47d5881cd78
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (6 ms) c218bb25506de1d0
+# [http] GET /api/messages/unread → 200 (10 ms) f85ca7ce153a7912
+# [http] GET /api/messages/unread → 200 (8 ms) b9540a5c9371e3fd
+# [http] POST /api/merchant/products → 201 (17 ms) 2bc21dd974fd345b
+# [http] GET /api/maintenance/current → 200 (4 ms) 3e71ec77e9b9369a
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (5 ms) a2358e1b69c5b6a5
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (5 ms) 7093a0e60120a445
+# [http] GET /api/messages/unread → 200 (8 ms) 0b37f9dbd81618f8
+# [http] GET /api/merchant/products → 200 (43 ms) b57c7135b0789c2d
+# [http] GET /api/merchant/categories → 200 (56 ms) 3ace41ea63e5efb7
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (15 ms) a5ee0f78e2b1bb31
+# [http] GET /api/maintenance/current → 200 (9 ms) 1a69a99ed5bffc0a
+# [http] GET /api/messages/unread → 200 (17 ms) 50090466a501d40f
+# [http] GET /api/equipe/etat → 200 (17 ms) 0e71f778dc0d5f44
+# [http] GET /api/messages/unread → 200 (18 ms) 0b352cbd5c75226c
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/stocks → 200 (16 ms) 1810045af9256360
+# [http] GET /api/merchant/venue → 200 (17 ms) 991aebdd9fe82461
+# [http] GET /api/messages/unread → 200 (11 ms) c43944064c3d9249
+# [http] GET /api/messages/unread → 200 (9 ms) 23a5d34ecdd5fffe
+# [http] GET /api/messages/unread → 200 (9 ms) 52e63519d9a18593
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/stocks/a2525a23-dcba-491e-bee1-0a5fa80c24c8 → 201 (7 ms) ddbe94ac70cd0bd9
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (6 ms) 8b9bee5e7f4b31a5
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (7 ms) ced12f6068bb1d76
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/stocks → 200 (7 ms) 97888ce8669c4523
+# [http] GET /api/merchant/venue → 200 (12 ms) 7afabcee05817c5b
+# [http] GET /api/maintenance/current → 200 (14 ms) 5c47f9410a18d7f4
+# [http] GET /api/messages/unread → 200 (13 ms) 161ef4e970c4fcbe
+# [http] GET /api/equipe/etat → 200 (15 ms) c9ed70174f383cdc
+# [http] GET /api/messages/unread → 200 (16 ms) 12dfec88a0864325
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/staff → 200 (12 ms) 0bb87d387e17762e
+# [http] GET /api/messages/unread → 200 (10 ms) e247f46f62c60eee
+# [http] GET /api/messages/unread → 200 (8 ms) 6de8176682487d4b
+# [http] GET /api/messages/unread → 200 (9 ms) ef1d5b1b9c278b40
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/staff → 201 (346 ms) e629b6acc0c9a240
+# [http] GET /api/maintenance/current → 200 (4 ms) 38bdb4309976a467
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (4 ms) 72c2481c48244576
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (7 ms) bde2ce668ba20566
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/circuit/compteurs → 200 (7 ms) 98c459dd406af501
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/staff → 200 (7 ms) 31be2967b12b03e7
+# [http] GET /api/maintenance/current → 200 (8 ms) bc27a44d02a2f498
+# [http] GET /api/equipe/etat → 200 (7 ms) e9247aee22de24ed
+# [http] GET /api/messages/unread → 200 (16 ms) ffa7a8e99792b720
+# [http] GET /api/messages/unread → 200 (14 ms) 2458f7e1f340b92e
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/stocks → 200 (17 ms) 510a7b6447eed809
+# [http] GET /api/messages/unread → 200 (11 ms) 9ddcc127fa7ebbfd
+# [http] GET /api/merchant/venue → 200 (27 ms) e5f56f430dbfe359
+# [http] GET /api/messages/unread → 200 (8 ms) 1bd1abd6649377ae
+# [http] GET /api/messages/unread → 200 (9 ms) 64749478f61e9675
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/purchase-orders → 200 (13 ms) 6eb0234a54220b8a
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/suppliers → 200 (16 ms) 9dcb810e6b725933
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (18 ms) 510eabd672236c2b
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve/mouvements → 200 (16 ms) 879ff165a666aa5d
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/supplier-offers → 200 (8 ms) 01bd174d780d2f57
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (10 ms) 5506acb0a51dcf26
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve/a2525a23-dcba-491e-bee1-0a5fa80c24c8/inventory → 200 (15 ms) b795399b5fdde277
+# [http] GET /api/messages/unread → 200 (8 ms) 055decf9c0ad95fa
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/suppliers → 200 (7 ms) 803f8bb5443c384e
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/purchase-orders → 200 (14 ms) ea52d79046448ccd
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve/mouvements → 200 (15 ms) d10b1dec17240f7f
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (16 ms) d233f38243b1089f
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/supplier-offers → 200 (8 ms) f35356fdcb65d859
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/reserve → 200 (8 ms) 64bb35db72a0f5d0
+# [http] GET /api/messages/unread → 200 (25 ms) cfc767d6ccbe4518
+# [http] GET /api/maintenance/current → 200 (27 ms) b17e9430fd5e2e8b
+# [http] GET /api/equipe/etat → 200 (29 ms) 64d668f30595c8a1
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits/capabilities → 200 (18 ms) d458e80da41e3d25
+# [http] GET /api/messages/unread → 200 (23 ms) 857f3b8edd3f0ea6
+# [http] GET /api/messages/unread → 200 (16 ms) d67158bbae411ff6
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/transactions → 200 (16 ms) 328798082ac89e1e
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/balances → 200 (17 ms) 303163b4a708cc82
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/types → 200 (22 ms) 12d5ae4e679e2d27
+# [http] GET /api/messages/unread → 200 (9 ms) 526cdfeb48e2e417
+# [http] GET /api/messages/unread → 200 (9 ms) 683d6b6f813a10e1
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/types → 201 (7 ms) 2d00962ff9585b39
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (4 ms) 73e813fa5620244d
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/deposits → 201 (11 ms) 75849279d7438b35
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (4 ms) 81d66df8aa4c4f4c
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/balances → 200 (10 ms) 8a7a93c1d983348c
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/transactions → 200 (11 ms) b15473b42bfed250
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/consignments/types → 200 (13 ms) aecadfc9cb7217a6
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits/catalog → 200 (7 ms) 9076964c794cf03e
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits → 200 (6 ms) c4f6431149740fae
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits → 201 (7 ms) 8245ab84b2436aa5
+# [http] GET /api/maintenance/current → 200 (3 ms) e846b1ffb1312513
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (7 ms) d0b8732257c1018f
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (6 ms) 5e74b8475aeac5f1
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits → 200 (5 ms) f36dc00b034e570e
+# [http] POST /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits/b2054b20-7d88-48f2-b34a-1b3f77be81e6/payments → 201 (6 ms) 922e3f48a37aca4a
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/order-notifications → 200 (6 ms) 8bd9916c4e61af89
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/notifications → 200 (5 ms) 7101650f911f18c6
+# [http] GET /api/venues/f943c549-0636-4a6f-82f1-4b1f069aef05/credits → 200 (7 ms) db620caf31585f55
+# Subtest: Marchant : tables, catégories, produits, stocks et équipe synchronisés à deux sessions
+ok 15 - Marchant : tables, catégories, produits, stocks et équipe synchronisés à deux sessions
+  ---
+  duration_ms: 38887.454141
+  ...
+# Subtest: Badge Hôtel : 0 → 1 → 0, reprise réseau, réponse d’un ancien hôtel ignorée
+ok 16 - Badge Hôtel : 0 → 1 → 0, reprise réseau, réponse d’un ancien hôtel ignorée
+  ---
+  duration_ms: 4.835646
+  ...
+# Subtest: un type futur hérite du socle de capacités sans les fonctions métier
+ok 17 - un type futur hérite du socle de capacités sans les fonctions métier
+  ---
+  duration_ms: 1.829594
+  ...
+# [http] GET /api/public/registration/options → 200 (4 ms) 8064bb39e662b039
+# [http] GET /api/public/registration/options → 200 (2 ms) e3b9fe2019eb82e9
+# [http] POST /api/public/registration → 201 (338 ms) 0eee712cda464a6c
+# [http] POST /api/auth/login → 200 (345 ms) 40943d85bc80ca93
+# [http] POST /api/admin/merchants/de8b6c08-ac03-47c3-bbd3-fbf14b5e7030/status → 200 (9 ms) 2ace0da543abbfc4
+# [http] POST /api/auth/login → 200 (363 ms) bc867245ad329466
+# [http] GET /api/merchant/dashboard → 200 (20 ms) 6ed391e2ae06a299
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/staff → 201 (342 ms) 87ba917fba73ad5a
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/staff → 200 (11 ms) 4a9a687708a2b02d
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/expenses → 201 (10 ms) f994a73f25d11e6f
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/expenses → 201 (17 ms) 6819b3d225e3b2a3
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/expenses → 200 (8 ms) 123fcde92fa7cdb1
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/notifications → 200 (5 ms) 9476d2720d4f106d
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/notifications/4e45d50e-189b-44a4-8aa5-b6f2a45802fb/lire → 200 (6 ms) 556a8be6e1121271
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/notifications → 200 (6 ms) 21adf73a53fc217f
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/manual-receipts → 201 (8 ms) 2bcf7b6e47d15fa7
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/manual-receipts → 200 (10 ms) 6044c45ddc9a429d
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/manual-receipts → 200 (5 ms) d55957d225dabf3e
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/qr-public → 201 (9 ms) cf1eb190372f1606
+# [http] GET /api/public/venue-card/b3y7rvkydx → 200 (1 ms) d58bdb999df2e4b0
+# [http] GET /api/public/navigation-palette → 200 (41 ms) 0a5f79ed7bd8197b
+# [http] GET /api/public/settings → 200 (42 ms) 2087e32b6afee5f7
+# [http] GET /api/public/navigation-palette → 200 (57 ms) 21f26f407dc49ef0
+# [http] GET /api/merchant/state → 200 (63 ms) dae45e585a52a9b9
+# [http] GET /api/merchant/me → 200 (12 ms) 1e048f9bba0620bf
+# [http] GET /api/messages/unread → 200 (22 ms) 433c8df094eb06c0
+# [http] GET /api/maintenance/current → 200 (23 ms) 7d0334baf905227d
+# [http] GET /api/public/settings → 200 (33 ms) 7ba3fd0f3dd87438
+# [http] GET /api/public/settings → 200 (44 ms) 9c18bf0079129ee9
+# [http] GET /api/equipe/etat → 200 (26 ms) 71529dff70d24341
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/notifications → 200 (61 ms) 17ff1cfc16510579
+# [http] GET /api/messages/unread → 200 (30 ms) ecaa24f7a654b83f
+# [http] GET /api/messages/unread → 200 (19 ms) 8b909324a1b1742e
+# [http] GET /api/merchant/dashboard → 200 (48 ms) 5c5eb4911a0b37b1
+# [http] GET /api/messages/unread → 200 (21 ms) 84bb3ceba41d7db1
+# [http] GET /api/messages/unread → 200 (11 ms) e8c2f047314feed9
+# [http] GET /api/messages/unread → 200 (8 ms) 13b26de04b515a8b
+# [http] GET /api/maintenance/current → 200 (11 ms) c0e187ba99769686
+# [http] GET /api/equipe/etat → 200 (12 ms) eca2e49e15cf0d09
+# [http] GET /api/messages/unread → 200 (16 ms) a201438f40078fd9
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/manual-receipts → 200 (8 ms) 78719d259431a14b
+# [http] GET /api/messages/unread → 200 (16 ms) 5690b066d7a8692f
+# [http] GET /api/messages/unread → 200 (13 ms) 6c7730db72e5c3a1
+# [http] GET /api/messages/unread → 200 (8 ms) 5cd8f2d15fa7cf67
+# [http] GET /api/messages/unread → 200 (8 ms) b4963837d206fc97
+# [http] GET /api/equipe/etat → 200 (8 ms) 37b59ceec14c4096
+# [http] GET /api/maintenance/current → 200 (12 ms) 450a086d390630f2
+# [http] GET /api/messages/unread → 200 (12 ms) 5291ecebf95a34c5
+# [http] GET /api/messages/unread → 200 (10 ms) afce420a6bfb5fa9
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/expenses → 200 (12 ms) 5e3aff1c6b01fb11
+# [http] GET /api/messages/unread → 200 (11 ms) 849fb1d1007055ad
+# [http] GET /api/messages/unread → 200 (9 ms) 910182003a136af5
+# [http] GET /api/messages/unread → 200 (11 ms) aa2f707edbe5dea1
+# [http] GET /api/public/venue-card/b3y7rvkydx → 200 (2 ms) e85b48b32a3cf31d
+# [http] GET /api/public/navigation-palette → 200 (13 ms) 987326a89039e8c1
+# [http] GET /api/public/settings → 200 (24 ms) cfb6e33439aed381
+# [http] GET /api/merchant/state → 200 (25 ms) 3972baf234cca3e4
+# [http] GET /api/public/navigation-palette → 200 (23 ms) dd5bf510e7073f5f
+# [http] GET /api/merchant/me → 200 (9 ms) babe7761fed92406
+# [http] GET /api/maintenance/current → 200 (11 ms) 5ffc615b8ba0920f
+# [http] GET /api/public/settings → 200 (14 ms) 052fd6f3b617f1de
+# [http] GET /api/public/settings → 200 (21 ms) 967022d1158a1a5f
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/notifications → 200 (22 ms) fa23ab8fbe2d9e21
+# [http] GET /api/messages/unread → 200 (25 ms) 626127dd9afe9726
+# [http] GET /api/equipe/etat → 200 (16 ms) f20e1f812d752050
+# [http] GET /api/messages/unread → 200 (32 ms) 4ea4c7cbed51d331
+# [http] GET /api/messages/unread → 200 (14 ms) 0a4f9c9a3ec8d3d0
+# [http] GET /api/merchant/dashboard → 200 (21 ms) 17eb6ba30e71a2ba
+# [http] GET /api/messages/unread → 200 (9 ms) 977068c6337af34b
+# [http] GET /api/messages/unread → 200 (8 ms) 5c66d8fd2b5cf743
+# [http] GET /api/messages/unread → 200 (8 ms) dc59482a5dbbe219
+# [http] GET /api/maintenance/current → 200 (10 ms) e5965b0e5af5b840
+# [http] GET /api/equipe/etat → 200 (10 ms) 6a770e9e46eb8ecc
+# [http] GET /api/messages/unread → 200 (16 ms) 013fb92e48197f95
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/manual-receipts → 200 (11 ms) 19b7f8a0cec414f8
+# [http] GET /api/messages/unread → 200 (15 ms) bc18851179d95f8e
+# [http] GET /api/messages/unread → 200 (10 ms) e5126ce92426f806
+# [http] GET /api/messages/unread → 200 (8 ms) 2eeffa7ab50db431
+# [http] GET /api/messages/unread → 200 (9 ms) 43ccb7f2994a0d7f
+# [http] GET /api/maintenance/current → 200 (7 ms) a41e7120ff031b9c
+# [http] GET /api/equipe/etat → 200 (10 ms) 4c8d0727dd99e3bf
+# [http] GET /api/messages/unread → 200 (16 ms) c4330adb1bf9611a
+# [http] GET /api/messages/unread → 200 (9 ms) ca737c3d0186477c
+# [http] GET /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/expenses → 200 (13 ms) 4a7cb9d3650e305c
+# [http] GET /api/messages/unread → 200 (27 ms) d5fbb4a95b5064bf
+# [http] GET /api/messages/unread → 200 (10 ms) 314ef1acc590c880
+# [http] GET /api/messages/unread → 200 (11 ms) b9d432a1b4c65672
+# [http] GET /api/public/venue-card/b3y7rvkydx → 200 (1 ms) 2d70d8c586f6080f
+# [http] POST /api/venues/3f83b309-cbaa-4504-8225-dc977beebdc5/qr-public/revoquer → 200 (8 ms) 69246e06f67a1c06
+# Subtest: catalogue : inscription d’un nouveau type, sans option visible avant activation
+ok 18 - catalogue : inscription d’un nouveau type, sans option visible avant activation
+  ---
+  duration_ms: 4352.582199
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 94978.937049

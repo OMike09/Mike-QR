@@ -32,7 +32,8 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
   app.get('/api/public/registration/options',async context=>{
     context.res.setHeader('Cache-Control','no-store');
     const pays=require('../modules/countries/service'),requis=pays.modeRecette();
-    return {data:{types:registration.TYPES_ETABLISSEMENT,villes:registration.VILLES,maxImageBytes:MAX_BYTES,passwordMinLength:6,
+    const venueTypes=await require('../modules/venues/type-registry').listEnabled(app.pool);
+    return {data:{types:venueTypes.map(t=>t.code),venueTypes,villes:registration.VILLES,maxImageBytes:MAX_BYTES,passwordMinLength:6,
      countryRequired:requis,countries:requis?await pays.paysActifs(app.pool):[]}};
   });
 
@@ -85,7 +86,7 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
           nom: access.displayName },
         etablissement: etablissement && {
           id: etablissement.id, name: etablissement.name, status: etablissement.status,
-          statusMotif: etablissement.status_reason || '', type: etablissement.venue_type,
+          statusMotif: etablissement.status_reason || '', type: etablissement.venue_type, typeLabel:etablissement.type_label, typeProfile:etablissement.type_profile,typeEnabled:etablissement.type_enabled, isOwner:String(etablissement.owner_id)===String(access.userId),
           ville: etablissement.city, logo: etablissement.logo_url, theme: etablissement.theme,
           slug: etablissement.slug,
         },

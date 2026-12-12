@@ -33,6 +33,7 @@ window.APP = (() => {
   /** Rubriques visibles : on n'affiche que ce que le compte peut réellement ouvrir. */
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
+    const commun=etat.etablissement?.typeProfile==='common'&&etat.etablissement?.typeEnabled;
     const toutes = [
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
@@ -53,13 +54,14 @@ window.APP = (() => {
       { cle: 'equipe', titre: 'Mon Équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
       // Phase 6.5 (§3) : le QR public du menu appartient au marchand propriétaire, lui seul le
       // génère et le révoque. La rubrique n'apparaît pas aux autres comptes (serveur compris).
-      { cle: 'qr-public', titre: 'QR Public du Menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
+      { cle: 'qr-public', titre: etat.etablissement?.typeProfile==='common'&&etat.etablissement?.typeEnabled?'QR public de l’établissement':'QR Public du Menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.qrPublic },
       // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
-      { cle:'stocks', titre:'Stocks et Dépenses', vue:()=>APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>peut.stocks||peut.approvisionnement||peut.acheterStock },
+      { cle:'stocks', titre:commun?'Dépenses et justificatifs':'Stocks et Dépenses', vue:()=>commun?APPROVISIONNEMENT.depenses:APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>commun?peut.acheterStock:(peut.stocks||peut.approvisionnement||peut.acheterStock) },
       { cle: 'consignations', titre: 'Consignations et Crédits', vue: () => CREDITS.combined,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
+      { cle:'encaissements-manuels',titre:'Encaissements manuels',vue:()=>VUES.encaissementsManuels,espaces:['marchand'],si:()=>commun&&etat.etablissement?.isOwner },
       { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe || peut.commandes },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
@@ -68,7 +70,8 @@ window.APP = (() => {
         si: () => ESPACE === 'personnel' ? peut.commandes : peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
       { cle: 'compte', titre: 'Mon Compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
-    return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
+    const metier=new Set(['hotellerie','tables','tables-stats','commandes','historique','service-reglages']);
+    return toutes.filter((rubrique) => !(commun&&metier.has(rubrique.cle))).filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
   }
   async function tableauEquipe(conteneur) {

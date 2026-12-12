@@ -13,15 +13,15 @@ window.QR_PUBLIC = (() => {
   /** Distance de lecture sans risque : le QR fait 220 px, l'affiche A5 l'agrandit proprement. */
   const TAILLE_AFFICHE = 220;
 
-  function etatCarte(donnees, { peutGenerer, nomEtablissement }) {
+  function etatCarte(donnees, { peutGenerer, nomEtablissement, commun }) {
     const actif = donnees && donnees.actif;
     if (!actif || !actif.isActive) {
       const dejaRevoque = actif && !actif.isActive;
       return `<div class="carte">
         <h2>QR code public de l’établissement</h2>
-        <p class="petit-texte" style="margin-top:6px">Ce QR ouvre le menu de ${echapper(nomEtablissement || 'votre établissement')}
+        <p class="petit-texte" style="margin-top:6px">Ce QR ouvre ${commun?'la fiche':'le menu'} de ${echapper(nomEtablissement || 'votre établissement')}
           à vos clients, sans qu’ils aient besoin d’installer quoi que ce soit. Il ne contient aucune donnée privée :
-          ni votre nom, ni votre téléphone — seulement l’adresse publique du menu.</p>
+          ni votre nom, ni votre téléphone — seulement l’adresse publique de la page.</p>
         ${dejaRevoque ? '<div class="message avertissement" style="margin-top:12px">Le précédent QR a été révoqué : '
           + `il ne fonctionne plus depuis le ${echapper(UI.dateCourte(actif.revoqueLe))}. Générez-en un nouveau pour vos clients.</div>` : ''}
         ${peutGenerer
@@ -34,7 +34,7 @@ window.QR_PUBLIC = (() => {
         <div id="qr-affiche" style="background:#f1f7f4;padding:16px;border-radius:14px;text-align:center;max-width:100%;min-width:0"></div>
         <div style="flex:1;min-width:min(100%,220px)">
           <h2 style="margin-top:0">Votre QR code public est actif</h2>
-          <p class="petit-texte">Imprimez-le, posez-le sur le comptoir ou sur les tables : vos clients ouvrent le menu
+          <p class="petit-texte">Imprimez-le, posez-le sur le comptoir ou sur les tables : vos clients ouvrent ${commun?'la fiche':'le menu'}
             en le scannant.</p>
           <div class="champ" style="margin-top:10px">
             <label for="qr-url">Adresse publique</label>
@@ -77,15 +77,17 @@ window.QR_PUBLIC = (() => {
     const peutGenerer = Boolean(etat.compte && etat.compte.peut && etat.compte.peut.qrPublic);
     const nom = (etat.etablissement && etat.etablissement.name) || '';
 
+    const commun=etat.etablissement?.typeProfile==='common'&&etat.etablissement?.typeEnabled;
+    const invitation=commun?'Scannez pour voir la fiche de l’établissement':'Scannez pour voir le menu et commander';
     function dessiner() {
-      conteneur.innerHTML = etatCarte(donnees, { peutGenerer, nomEtablissement: nom })
-        + `<div class="carte" style="margin-top:16px">
+      conteneur.innerHTML = etatCarte(donnees, { peutGenerer, nomEtablissement: nom, commun })
+        + (commun?'':`<div class="carte" style="margin-top:16px">
              <h2 style="margin-top:0">À ne pas confondre</h2>
              <ul class="petit-texte" style="margin:8px 0 0 18px;line-height:1.7">
                <li><strong>QR public</strong> (celui ci-dessus) : l’affiche de votre établissement, pour vos clients.</li>
                <li><strong>QR de table</strong> : facultatif, il indique au personnel la table du client. Rubrique « Mes tables ».</li>
              </ul>
-           </div>`;
+           </div>`);
 
       const cible = conteneur.querySelector('#qr-affiche');
       if (cible && donnees.actif) {
@@ -137,7 +139,7 @@ window.QR_PUBLIC = (() => {
   <text x="380" y="70" font-family="system-ui, Arial, sans-serif" font-size="34" font-weight="700"
         text-anchor="middle" fill="#111827">${echapper(nom)}</text>
   <text x="380" y="112" font-family="system-ui, Arial, sans-serif" font-size="20"
-        text-anchor="middle" fill="#4b5563">Scannez pour voir le menu et commander</text>
+        text-anchor="middle" fill="#4b5563">${echapper(invitation)}</text>
   <image x="20" y="170" width="720" height="720" href="data:image/png;base64,${qrPng}"/>
   <text x="380" y="960" font-family="system-ui, Arial, sans-serif" font-size="14"
         text-anchor="middle" fill="#6b7280">${echapper(donnees.actif.url)}</text>
@@ -159,7 +161,7 @@ window.QR_PUBLIC = (() => {
           <style>body{font-family:system-ui,Arial,sans-serif;text-align:center;padding:40px}
           h1{font-size:26px;margin:0 0 6px}p{color:#4b5563;margin:0 0 18px}svg{max-width:80vw;height:auto}
           code{font-size:12px;color:#6b7280;word-break:break-all}</style>
-          <h1>${echapper(nom)}</h1><p>Scannez pour voir le menu et commander</p>
+          <h1>${echapper(nom)}</h1><p>${echapper(invitation)}</p>
           <img style="max-width:80vw" src="/api/venues/${id}/qr-public/image" alt="QR public"><p><code>${echapper(donnees.actif.url)}</code></p>`);
         fenetre.document.close();
         fenetre.focus();
@@ -176,14 +178,14 @@ window.QR_PUBLIC = (() => {
 
       conteneur.querySelector('#partager-qr')?.addEventListener('click', async () => {
         try {
-          await navigator.share({ title: nom, text: `Menu de ${nom}`, url: donnees.actif.url });
+          await navigator.share({ title: nom, text: `${commun?'Fiche':'Menu'} de ${nom}`, url: donnees.actif.url });
         } catch (_) { /* partage annulé : rien à signaler */ }
       });
 
       conteneur.querySelector('#revoquer-qr')?.addEventListener('click', async () => {
         const motif = await demanderMotif({
           titre: 'Révoquer le QR code public',
-          texte: 'Le QR cessera immédiatement de fonctionner : les affiches déjà imprimées ne donneront plus accès au menu. '
+          texte: 'Le QR cessera immédiatement de fonctionner : les affiches déjà imprimées ne donneront plus accès à la page. '
             + 'Aucune donnée n’est supprimée, vous pourrez en générer un nouveau.',
           libelleConfirmation: 'Révoquer',
         });

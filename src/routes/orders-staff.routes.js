@@ -382,7 +382,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
       compte: { id: utilisateur.userId, nom: utilisateur.displayName, roles: utilisateur.roles,
         statut: utilisateur.status,
         motDePasseProvisoire: Boolean(utilisateur.mustChangePassword) },
-      etablissement: etablissement && { id: etablissement.id, name: etablissement.name, slug: etablissement.slug },
+      etablissement: etablissement && { id: etablissement.id, name: etablissement.name, slug: etablissement.slug, typeProfile:etablissement.type_profile, typeEnabled:etablissement.type_enabled },
       permissions: [...utilisateur.permissions].sort(),
       peut: {
         commandes: utilisateur.can('orders.view'),

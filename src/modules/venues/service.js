@@ -20,7 +20,7 @@ function createVenueService({ pool }) {
     if (!access || !venueId) return null;
     const { rows } = await pool.query(
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.currency, v.timezone,
-              v.ordering_enabled, v.owner_id, v.settings,
+              vt.profile AS type_profile,vt.registration_enabled AS type_enabled,v.ordering_enabled, v.owner_id, v.settings,
               -- Plus de QR d'activation (décision A) : le propriétaire est « activé » dès que son
               -- compte est validé. On garde la colonne pour ne pas modifier les appelants.
               (u.status IN ('active', 'activated')) AS owner_activated,
@@ -29,6 +29,7 @@ function createVenueService({ pool }) {
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma
                        WHERE vma.venue_id=v.id AND vma.user_id=$2 AND vma.status='active') AS is_merchant_member
          FROM venues v
+         JOIN venue_types vt ON vt.code=v.venue_type
          JOIN users u ON u.id = v.owner_id
          LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $2 AND vm.status = 'active'
         WHERE v.id = $1 AND v.deleted_at IS NULL AND ($3::uuid IS NULL OR (${portefeuille('u','$3')} ${memePaysLieu('v','u')}))`, [venueId, access.userId,manager(access)]);
@@ -46,11 +47,12 @@ function createVenueService({ pool }) {
   /** Tous les établissements visibles par l'utilisateur (PDG : tous). */
   async function listVenues(access) {
     const { rows } = await pool.query(
-      `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,
+      `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,vt.profile AS type_profile,vt.registration_enabled AS type_enabled,
               (v.owner_id = $1) AS is_owner, vm.role_code AS member_role,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma
                        WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member
          FROM venues v
+         JOIN venue_types vt ON vt.code=v.venue_type
          LEFT JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $1 AND vm.status = 'active'
         WHERE v.deleted_at IS NULL AND ${lieux('v.id','$3')}
           AND ($2::boolean OR $3::uuid IS NOT NULL OR v.owner_id = $1 OR vm.role_code IS NOT NULL
@@ -68,6 +70,7 @@ function createVenueService({ pool }) {
     // Refus uniforme : ne jamais révéler l'existence de l'établissement d'un autre (règle 04.2).
     if (!venue) throw notFound('Établissement introuvable.');
     if (permission && !access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
+    if(venue.type_profile==='common'&&venue.type_enabled&&/^(tables|orders)\./.test(permission||''))throw forbidden('Cette fonction métier ne fait pas partie du profil de cet établissement.','VENUE_FEATURE_DISABLED');
     return venue;
   }
 

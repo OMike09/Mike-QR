@@ -327,7 +327,7 @@ window.APPROVISIONNEMENT = (() => {
     filter.elements.from.value=`${today.slice(0,7)}-01`;filter.elements.to.value=today;
     let key=null,seq=0,selected='',snapshot=null;
     const filters=()=>new URLSearchParams(new FormData(filter)).toString();const lire=q=>API.get(`${endpoint}?${q}`);
-    async function load(initial=null){const id=++seq,q=filters();try{const data=initial||await lire(q);if(id!==seq||!result.isConnected||q!==filters())return;selected=q;snapshot=data;const {rows,totals}=data;
+    async function load(initial=null){const id=++seq,q=filters();try{const data=initial||await lire(q);if(id!==seq||q!==filters())return;selected=q;snapshot=data;const {rows,totals}=data;
       result.innerHTML=`<h3>Totaux par Catégorie</h3>${totals.length?`<ul>${totals.map(t=>`<li>${echapper(t.category)} : ${fcfa(t.total_xof)} (${t.count})</li>`).join('')}</ul>`:'<p>Aucune dépense pour cette période.</p>'}
       <h3>Dernières Dépenses</h3><ul>${rows.map(r=>`<li>${echapper(r.incurred_on)} · ${echapper(r.category)} · ${echapper(r.description)}${r.beneficiary?` · ${echapper(r.beneficiary)}`:''} · ${fcfa(r.amount_xof)} · ${echapper(r.actor_name)}${r.document_reference?` · Justificatif : ${echapper(r.document_reference)}`:''}${r.has_document?` · <a href="${endpoint}/${encodeURIComponent(r.id)}/document" target="_blank" rel="noopener">Voir le Justificatif</a>`:''}</li>`).join('')}</ul>`;
     }catch(e){status.textContent=e.message;}}

@@ -12,11 +12,27 @@ window.VUES = (() => {
     return `<span class="etiquette ${statut === 'active' ? 'actif' : statut === 'pending' ? 'inactif' : ''}">${echapper(info.libelle)}</span>`;
   };
 
+  async function encaissementsManuels(host,etat){
+    const endpoint='/api/venues/'+encodeURIComponent(etat.etablissement.id)+'/manual-receipts';
+    host.innerHTML=`<section class="carte"><h1>Encaissements manuels</h1><p>Enregistrez uniquement un montant déjà reçu. Ce formulaire ne prélève aucun paiement.</p><form class="formulaire"><label class="champ">Référence du reçu<input name="reference" required maxlength="80"></label><label class="champ">Montant reçu (FCFA)<input name="amount" type="number" required min="1" max="1000000000"></label><label><input name="received" type="checkbox" required> Je confirme avoir reçu ce montant</label><button class="bouton" type="submit">Enregistrer</button></form><p role="status"></p></section><section class="carte"><h2>Derniers encaissements</h2><ul data-recettes></ul></section>`;
+    const form=host.querySelector('form'),status=host.querySelector('[role=status]'),list=host.querySelector('[data-recettes]');
+    const paint=rows=>{list.innerHTML=rows.length?rows.map(r=>`<li>${echapper(r.reference)} · ${fcfa(r.amount_xof)} · ${dateHeure(r.created_at)}</li>`).join(''):'<li>Aucun encaissement enregistré.</li>';};
+    const lire=()=>API.get(endpoint,{silencieux:true});
+    form.onsubmit=async ev=>{ev.preventDefault();ev.submitter.disabled=true;const f=new FormData(form);try{await API.post(endpoint,{reference:f.get('reference'),amount:f.get('amount'),received:f.has('received')});form.reset();status.textContent='Encaissement enregistré.';paint(await lire());}catch(err){status.textContent=err.message;}finally{ev.submitter.disabled=false;}};
+    const initial=await lire();paint(initial);window.SuiviVue?.lancer({anchor:list,root:host,lire,initial,afficher:paint});
+  }
+
   // ---------------------------------------------------------------- tableau de bord
   async function tableauDeBord(conteneur) {
     conteneur.innerHTML = chargement('Chargement de vos chiffres…');
     const donnees = await API.get('/api/merchant/dashboard');
     const etab = donnees.etablissement;
+    if(etab.type_profile==='common'&&etab.type_enabled){
+      conteneur.classList.add('dashboard-emeraude');
+      conteneur.innerHTML=`${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label,etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement'})}
+        <section class="carte"><h2>Activité récente</h2>${donnees.activite.length?`<ul>${donnees.activite.map(l=>`<li>${dateHeure(l.occurred_at)} · ${echapper(l.summary)}</li>`).join('')}</ul>`:'<p>Aucune activité enregistrée.</p>'}</section>`;
+      return;
+    }
     let hotel;
     try{const base='/api/venues/'+encodeURIComponent(etab.id)+'/hotel',a=await API.get(base+'/activity');if(a.active&&a.reservations)hotel={...await API.get(base+'/dashboard'),suspended:a.suspended};}catch(err){/* Les données de restauration restent disponibles. */}
     conteneur.classList.add('dashboard-emeraude');
@@ -27,7 +43,7 @@ window.VUES = (() => {
         ${detail ? `<div class="detail">${echapper(detail)}</div>` : ''}
       </a>`;
     conteneur.innerHTML = `
-      ${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[UI.TYPES_ETABLISSEMENT[etab.venue_type]||'Établissement',etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement',detail:`Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.`})}
+      ${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label||UI.TYPES_ETABLISSEMENT[etab.venue_type]||'Établissement',etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement',detail:`Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.`})}
       <div class="indicatifs">
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
         ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes en cours', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
@@ -102,8 +118,8 @@ window.VUES = (() => {
               <input id="nom" name="name" type="text" required maxlength="120" value="${echapper(donnees.name)}"></div>
             <div class="champ"><label for="type">Type</label>
               <select id="type" name="venueType">
-                ${Object.entries(UI.TYPES_ETABLISSEMENT).map(([cle, libelle]) =>
-                  `<option value="${cle}" ${donnees.venue_type === cle ? 'selected' : ''}>${libelle}</option>`).join('')}
+                ${Object.entries({...UI.TYPES_ETABLISSEMENT,...(donnees.type_label?{[donnees.venue_type]:donnees.type_label}:{})}).map(([cle, libelle]) =>
+                  `<option value="${echapper(cle)}" ${donnees.venue_type === cle ? 'selected' : ''}>${echapper(libelle)}</option>`).join('')}
               </select></div>
             <div class="champ"><label for="telephone">Téléphone</label>
               <input id="telephone" name="phone" type="tel" inputmode="tel" value="${echapper(donnees.phone || '')}"
@@ -877,7 +893,7 @@ window.VUES = (() => {
   }
 
   return {
-    tableauDeBord, etablissement, categories, produits, theme, compte,
+    tableauDeBord, encaissementsManuels, etablissement, categories, produits, theme, compte,
     commandes: aVenir('Commandes', 'Le suivi des commandes arrive à la phase suivante.',
       ['Recevoir les commandes passées par les clients', 'Confirmer, préparer, servir', 'Encaisser et suivre les paiements']),
     equipe: aVenir('Mon équipe', 'La gestion des employés arrive à la phase suivante.',

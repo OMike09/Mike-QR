@@ -24,12 +24,12 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
-      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
               u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
-         FROM venues v JOIN users u ON u.id = v.owner_id
+         FROM venues v JOIN venue_types vt ON vt.code=v.venue_type JOIN users u ON u.id = v.owner_id
         WHERE v.deleted_at IS NULL
           AND (v.owner_id = $1 OR ($2::boolean AND true)
                OR EXISTS (SELECT 1 FROM venue_merchant_accounts vma
@@ -39,11 +39,12 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     // Un membre du personnel (venue_members) voit aussi l'établissement, sans en être propriétaire.
     if (!rows.length) {
       const { rows: membre } = await pool.query(
-        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
                 v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
            FROM venues v
+           JOIN venue_types vt ON vt.code=v.venue_type
            JOIN venue_members vm ON vm.venue_id = v.id AND vm.user_id = $1 AND vm.status = 'active'
            JOIN users u ON u.id = v.owner_id
           WHERE v.deleted_at IS NULL ORDER BY v.created_at LIMIT 1`, [access.userId]);
@@ -168,7 +169,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
          FROM orders o WHERE o.venue_id = $1 ORDER BY o.created_at DESC LIMIT 5`, [venue.id]);
     return {
       etablissement: {
-        id: venue.id, name: venue.name, slug: venue.slug, venue_type: venue.venue_type,
+        id: venue.id, name: venue.name, slug: venue.slug, venue_type: venue.venue_type, type_label:venue.type_label, type_profile:venue.type_profile, type_enabled:venue.type_enabled,
         status: venue.status, qr_logo_enabled: venue.qr_logo_enabled, logo_url: venue.logo_url, cover_url: venue.cover_url,
         city: venue.city, theme: venue.theme, phone: venue.phone, address: venue.address,
         description: venue.description,
@@ -219,7 +220,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       ajouter('city', ville);
     }
     if (donnees.venueType !== undefined) {
-      if (!TYPES.includes(String(donnees.venueType))) throw badRequest('Type d’établissement invalide.', 'VENUE_TYPE');
+      if (String(donnees.venueType) !== venue.venue_type && !TYPES.includes(String(donnees.venueType))) throw badRequest('Type d’établissement invalide.', 'VENUE_TYPE');
       if (String(donnees.venueType) !== venue.venue_type && (String(donnees.venueType) === 'hotel' || venue.venue_type === 'hotel')) {
         throw badRequest('L’activité Hôtellerie est gérée séparément après validation.', 'HOTEL_ACTIVITY_REQUIRED');
       }

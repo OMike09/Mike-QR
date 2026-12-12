@@ -30,6 +30,7 @@ function normaliserTelephone(valeur) {
 }
 
 const paysService=require('../countries/service');
+const {findType}=require('../venues/type-registry');
 function createRegistrationService({ pool, media }) {
   /**
    * Crée un compte marchand + son établissement, en attente de validation.
@@ -48,7 +49,7 @@ function createRegistrationService({ pool, media }) {
 
     if (nomEtablissement.length < 2) throw badRequest('Le nom de l’établissement est obligatoire.', 'VENUE_NAME_REQUIRED');
     if (nomEtablissement.length > 120) throw badRequest('Le nom de l’établissement est trop long (120 caractères).', 'VENUE_NAME_LONG');
-    if (!TYPES_ETABLISSEMENT.includes(type)) throw badRequest('Choisissez bar, maquis ou restaurant.', 'VENUE_TYPE');
+    if (!(await findType(pool,type))?.registration_enabled) throw badRequest('Choisissez un type d’établissement ouvert à l’inscription.', 'VENUE_TYPE');
     if (responsable.length < 3) throw badRequest('Indiquez le nom et prénom du responsable.', 'OWNER_NAME_REQUIRED');
     if (telephone === null) throw badRequest('Numéro de téléphone invalide (8 à 10 chiffres, ex. 07 07 00 00 00).', 'PHONE_INVALID');
     if (!telephone) throw badRequest('Le numéro de téléphone est obligatoire.', 'PHONE_REQUIRED');

@@ -89,6 +89,31 @@ function registerProcurementRoutes(app, { venues, procurement }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '') || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value) throw badRequest('Date de dépense invalide.');
     return value;
   };
+  async function caisseCommune(context){
+    const venue=await ouvrir(context,'payments.record');
+    if(!venue.is_owner||venue.status!=='active'||venue.type_profile!=='common'||!venue.type_enabled)
+      throw forbidden('Encaissements manuels réservés au propriétaire d’un établissement de profil commun actif.','VENUE_FEATURE_DISABLED');
+    context.res.setHeader('Cache-Control','no-store');return venue;
+  }
+  app.get('/api/venues/:venueId/manual-receipts',async context=>{
+    const venue=await caisseCommune(context);
+    const {rows}=await app.pool.query('SELECT id,reference,amount_xof,created_at FROM venue_manual_receipts WHERE venue_id=$1 ORDER BY created_at DESC,id LIMIT 100',[venue.id]);
+    return {data:rows};
+  });
+  app.post('/api/venues/:venueId/manual-receipts',async context=>{
+    const venue=await caisseCommune(context),input=context.body||{};
+    const reference=typeof input.reference==='string'?input.reference.trim().toUpperCase():'',amount=Number(input.amount);
+    if(input.received!==true||!reference||reference.length>80||!Number.isInteger(amount)||amount<1||amount>1000000000)throw badRequest('Indiquez une référence unique et confirmez le montant réellement reçu.');
+    return require('../db/pool').withTransaction(app.pool,async db=>{
+      const args=[venue.id,context.auth.access.userId,reference,amount];
+      const {rows:[created]}=await db.query(`INSERT INTO venue_manual_receipts(venue_id,recorded_by,reference,amount_xof) VALUES($1,$2,$3,$4)
+       ON CONFLICT(venue_id,reference) DO NOTHING RETURNING id,reference,amount_xof,created_at`,args);
+      if(!created){const {rows:[r]}=await db.query('SELECT id,reference,amount_xof,created_at FROM venue_manual_receipts WHERE venue_id=$1 AND reference=$2',[venue.id,reference]);if(r.amount_xof!==amount)throw conflict('Cette référence est déjà enregistrée avec un autre montant.');return {data:r};}
+      await db.query(`INSERT INTO audit_log(venue_id,actor_id,action,entity_type,entity_id,summary,request_id) VALUES($1,$2,'receipt.manual_recorded','manual_receipt',$3,'Encaissement manuel enregistré.',$4)`,[venue.id,args[1],created.id,context.requestId||'']);
+      return {data:created,status:201};
+    });
+  });
+
   app.get('/api/venues/:venueId/expenses', async context => {
     const venue=await ouvrir(context,'stock.purchase');
     const today=new Date().toISOString().slice(0,10);
@@ -142,7 +167,11 @@ function registerProcurementRoutes(app, { venues, procurement }) {
       const user=actor(context);
       const {rows:[created]}=await db.query(`INSERT INTO venue_expenses(venue_id,actor_id,category,description,beneficiary,amount_xof,incurred_on,client_key,document_reference,document_image,expense_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
         ON CONFLICT(venue_id,actor_id,client_key) DO NOTHING RETURNING id`,[venue.id,user.userId,category,description,beneficiary,amount,date,key,documentReference,documentImage,kind]);
-      if(created){await db.query(`INSERT INTO audit_log(venue_id,actor_id,actor_label,actor_role,action,entity_type,entity_id,summary,after_data,request_id) VALUES($1,$2,$3,$4,'expense.created','venue_expense',$5,'Dépense enregistrée.',$6::jsonb,$7)`,[venue.id,user.userId,user.displayName||'Personnel',(user.roles||[]).join(','),created.id,JSON.stringify({category,amount,date,kind}),context.requestId||'']);return {data:created,status:201};}
+      if(created){
+        if(venue.type_profile==='common'&&venue.type_enabled)await db.query(`INSERT INTO notifications(user_id,venue_id,kind,title,body,data)
+          SELECT owner_id,id,'expense.created','Dépense enregistrée',$2,jsonb_build_object('expenseId',$3::text)
+          FROM venues WHERE id=$1`,[venue.id,description,created.id]);
+        await db.query(`INSERT INTO audit_log(venue_id,actor_id,actor_label,actor_role,action,entity_type,entity_id,summary,after_data,request_id) VALUES($1,$2,$3,$4,'expense.created','venue_expense',$5,'Dépense enregistrée.',$6::jsonb,$7)`,[venue.id,user.userId,user.displayName||'Personnel',(user.roles||[]).join(','),created.id,JSON.stringify({category,amount,date,kind}),context.requestId||'']);return {data:created,status:201};}
       const {rows:[same]}=await db.query(`SELECT id FROM venue_expenses WHERE venue_id=$1 AND actor_id=$2 AND category=$3 AND description=$4 AND beneficiary=$5 AND amount_xof=$6 AND incurred_on=$7 AND client_key=$8 AND document_reference=$9 AND document_image=$10 AND expense_kind=$11`,[venue.id,user.userId,category,description,beneficiary,amount,date,key,documentReference,documentImage,kind]);
       if(!same)throw conflict('Cette demande d’enregistrement a déjà été utilisée.');return {data:same,status:201};
     });

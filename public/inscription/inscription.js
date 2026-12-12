@@ -42,6 +42,7 @@
   const logo = UI.selecteurImage({ conteneur: el('zone-logo'), libelle: 'Choisir un logo' });
 
   const optionsPays=API.get('/api/public/registration/options').then(o=>{
+    if(Array.isArray(o.venueTypes)){const champ=el('venueType'),previous=champ.value;champ.replaceChildren(...o.venueTypes.map(t=>new Option(t.label,t.code)));if(o.venueTypes.some(t=>t.code===previous))champ.value=previous;}
     if(o.countryRequired){const champ=el('countryCode');for(const p of o.countries)champ.add(new Option(p.name,p.code));champ.required=true;el('bloc-pays-inscription').style.display='';el('city').value='';}
     return o.countryRequired;
   }).catch(()=>null);

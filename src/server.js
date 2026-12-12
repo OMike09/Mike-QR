@@ -247,12 +247,12 @@ function verificateurQr(pool) {
       // d'établissement (kind = 'venue', sans table). Depuis la phase 6.5, une affiche
       // d'établissement est un QR parfaitement légitime : la page doit répondre 200.
       const { rows } = await pool.query(
-        `SELECT 1 FROM qr_codes q JOIN venues v ON v.id = q.venue_id
+        `SELECT (q.kind='venue' AND vt.profile='common' AND vt.registration_enabled) AS fiche FROM qr_codes q JOIN venues v ON v.id = q.venue_id JOIN venue_types vt ON vt.code=v.venue_type
           LEFT JOIN service_points sp ON sp.id = q.service_point_id
           WHERE q.public_code = $1 AND q.is_active AND q.deleted_at IS NULL AND v.deleted_at IS NULL
             AND (q.kind = 'venue'
                  OR (sp.id IS NOT NULL AND sp.deleted_at IS NULL AND sp.is_active))`, [code]);
-      return rows.length > 0;
+      return rows[0]?.fiche ? 'fiche' : rows.length > 0;
     } catch (erreur) {
       console.error('[qr] vérification impossible :', erreur.message);
       return true;
@@ -287,7 +287,8 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
       res.statusCode = 301; res.setHeader('Location', `${demande}/`); return res.end();
     }
     // Dossier sans « index.html » explicite : /admin → /admin/index.html (URL propre).
-    let chemin = estQr ? '/q.html' : estSuivi ? '/suivi.html' : estActivation ? '/activation.html' : demande;
+    const validiteQr=codeQr?await qrEstValide(codeQr):null;
+    let chemin = estQr ? (validiteQr==='fiche'?'/q-fiche.html':'/q.html') : estSuivi ? '/suivi.html' : estActivation ? '/activation.html' : demande;
     if (!estQr && !estSuivi && !estActivation && chemin.endsWith('/') && chemin !== '/') chemin += 'index.html';
     let filePath = path.join(root, chemin);
     if (!filePath.startsWith(root)) { res.statusCode = 403; return res.end('Interdit'); }
@@ -305,7 +306,7 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    if (codeQr && await qrEstValide(codeQr) === false) res.statusCode = 404;
+    if (codeQr && validiteQr === false) res.statusCode = 404;
     res.setHeader('Content-Security-Policy', CSP);
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
     // Le service worker a besoin d'être autorisé à contrôler tout le site.
