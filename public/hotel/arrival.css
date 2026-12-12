@@ -49,4 +49,4 @@
 .hotel-room-tag{display:inline-block;border-radius:999px;padding:.18em .62em;font-size:.76rem;font-weight:700;background:#def1e8;color:#145442}
 @media(max-width:480px){.hotel-arrival-modes .bouton{width:100%}.hotel-room-list .pied .bouton{width:100%}}
 
-.arrival-hero-content .arrival-hotel-logo{display:block;object-fit:contain;background:#fff;border-radius:12px;margin:0 0 .6rem;width:64px;height:64px;padding:5px}
+.arrival-hero-content .arrival-hotel-logo{display:block;object-fit:cover;object-position:center;background:transparent;border-radius:12px;margin:0 0 .6rem;width:64px;height:64px;padding:0}
