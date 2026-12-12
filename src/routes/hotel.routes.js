@@ -10,10 +10,11 @@ const scope=require('../modules/admin/merchant-scope');
 const identifiant=v=>{if(typeof v!=='string'||!/^\w{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)||!/^[a-f0-9]{8}/i.test(v))throw notFound();return v;};
 const texte=(v,max,obligatoire=false)=>{const s=typeof v==='string'?v.trim():'';if(s.length>max||(obligatoire&&!s))throw badRequest('Vérifiez les champs du formulaire.');return s;};
 const entier=(v,min,max)=>{if(v===''||v==null||typeof v==='boolean'||!Number.isSafeInteger(Number(v))||Number(v)<min||Number(v)>max)throw badRequest('Valeur numérique invalide.');return Number(v);};
-const salleSql=`r.id,r.name,r.category_id,r.description,r.equipment,r.capacity,r.nightly_xof,r.hourly_xof,r.state,r.beds,r.room_terms,r.archived_at,r.book_from,r.book_until,
+const salleSql=`r.id,r.name,r.room_number,r.category_id,r.description,r.equipment,r.capacity,r.nightly_xof,r.hourly_xof,r.state,r.beds,r.room_terms,r.archived_at,r.book_from,r.book_until,
  CASE WHEN r.photo_1 IS NOT NULL THEN '/api/media/'||r.photo_1 END AS photo_1,
  CASE WHEN r.photo_2 IS NOT NULL THEN '/api/media/'||r.photo_2 END AS photo_2`;
-function registerHotelRoutes(app,{pool,venues,media,config}){
+function registerHotelRoutes(app,{pool,venues,media,config,orders}){
+ const menuClient=require('../modules/client/service').createClientService({pool});
  const prefix='/api/venues/:venueId/hotel';
  function acteur(c){c.res.setHeader('Cache-Control','no-store');const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden('Changez d’abord votre mot de passe.');return a;}
  async function lieu(c,droit=null,actif=true){const a=acteur(c),v=await venues.getVenueOr404(a,identifiant(c.params.venueId));
@@ -34,13 +35,14 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
    (v.owner_id=$1 OR vm.permissions->'hotel.reservations'='true'::jsonb) IS TRUE AS reservations,
    (vm.permissions->'hotel.cleaning'='true'::jsonb) IS TRUE AS cleaning,
    (v.owner_id=$1 OR vm.permissions->'hotel.finance'='true'::jsonb) IS TRUE AS finance,
-   (v.owner_id=$1 OR vm.permissions->'hotel.gate'='true'::jsonb) IS TRUE AS gate
+   (v.owner_id=$1 OR vm.permissions->'hotel.gate'='true'::jsonb) IS TRUE AS gate,
+   (v.owner_id=$1 OR vm.permissions->'hotel.restaurant'='true'::jsonb) IS TRUE AS restaurant
    FROM hotel_activities h JOIN venues v ON v.id=h.venue_id JOIN users u ON u.id=v.owner_id
    LEFT JOIN venue_members vm ON vm.venue_id=v.id AND vm.user_id=$1 AND vm.status='active'
    WHERE v.deleted_at IS NULL AND v.status='active' AND u.deleted_at IS NULL AND u.status IN ('active','activated')
-   AND (v.owner_id=$1 OR vm.permissions->'hotel.rooms'='true'::jsonb OR vm.permissions->'hotel.reservations'='true'::jsonb OR vm.permissions->'hotel.cleaning'='true'::jsonb OR vm.permissions->'hotel.finance'='true'::jsonb OR vm.permissions->'hotel.gate'='true'::jsonb)
+   AND (v.owner_id=$1 OR vm.permissions->'hotel.rooms'='true'::jsonb OR vm.permissions->'hotel.reservations'='true'::jsonb OR vm.permissions->'hotel.cleaning'='true'::jsonb OR vm.permissions->'hotel.finance'='true'::jsonb OR vm.permissions->'hotel.gate'='true'::jsonb OR vm.permissions->'hotel.restaurant'='true'::jsonb)
    ORDER BY v.name`,[a.userId]);return {data:rows};});
- const hotelDroits=['hotel.rooms','hotel.reservations','hotel.cleaning','hotel.finance','hotel.gate'];
+ const hotelDroits=['hotel.rooms','hotel.reservations','hotel.cleaning','hotel.finance','hotel.gate','hotel.restaurant'];
  const droitsEquipe=d=>{if(!Array.isArray(d)||d.some(x=>!hotelDroits.includes(x)))throw badRequest('Droits hôteliers invalides.');return Object.fromEntries(hotelDroits.map(x=>[x,d.includes(x)]));};
  const fonctionsHotel=Object.freeze({
   reception:{title:'Réceptionniste',rights:['hotel.rooms','hotel.reservations']},
@@ -50,7 +52,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
  function permissionsEquipe(d){
   if(d.job===undefined)return {...droitsEquipe(d.permissions),hotel_title:texte(d.title,100,true)};
   if(typeof d.job!=='string'||!Object.hasOwn(fonctionsHotel,d.job))throw badRequest('Fonction hôtelière invalide.');
-  const f=fonctionsHotel[d.job];return {...droitsEquipe(f.rights),hotel_title:f.title,hotel_job:d.job};
+  const f=fonctionsHotel[d.job];return {...droitsEquipe([...f.rights,...(d.permissions?.includes('hotel.restaurant')?['hotel.restaurant']:[])]),hotel_title:f.title,hotel_job:d.job};
  }
  function proprietaire(v){if(!v.is_owner)throw forbidden('Cette opération est réservée au propriétaire.');}
  app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');const code=texte(c.body?.code,24,true).toUpperCase();
@@ -136,6 +138,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
     if(typeof photo!=='string')throw badRequest('Photo invalide.');return (await media.enregistrer({venueId:v.id,ownerId:a.userId,kind:'hotel_room',dataUrl:photo,db})).id;}));}
    const {rows:[r]}=modif?await db.query(`UPDATE hotel_rooms SET category_id=$2,name=$3,description=$4,equipment=$5,capacity=$6,nightly_xof=$7,hourly_xof=$8,state=$9,photo_1=$10,photo_2=$11 WHERE id=$12 AND venue_id=$1 RETURNING id`,[...valeurs,...photos,id]):await db.query(`INSERT INTO hotel_rooms(venue_id,category_id,name,description,equipment,capacity,nightly_xof,hourly_xof,state,photo_1,photo_2) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,[...valeurs,...photos]);
    await db.query('UPDATE hotel_rooms SET beds=COALESCE($2,beds),room_terms=COALESCE($3,room_terms) WHERE id=$1',[r.id,d.beds==null?null:entier(d.beds,1,100),d.roomTerms==null?null:texte(d.roomTerms,1500)]);
+   if(d.roomNumber!==undefined)await db.query('UPDATE hotel_rooms SET room_number=$2 WHERE id=$1',[r.id,texte(d.roomNumber,24)||null]);
    await trace(db,a,v.id,modif?'hotel.room_updated':'hotel.room_created',r.id,modif?'Chambre modifiée.':'Chambre ajoutée.');return {status:modif?200:201,data:r};});}catch(e){if(e.code==='23505')throw conflict('Ce nom ou numéro de chambre est déjà utilisé.');throw e;}}
  app.post(prefix+'/rooms',c=>sauvegarder(c,false));app.put(prefix+'/rooms/:id',c=>sauvegarder(c,true));
  async function changerEtatChambre(c,state){
@@ -197,6 +200,14 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   if(t.nights<1||t.arrival!==h.check_in.slice(0,5)||t.departure!==h.check_out.slice(0,5)||start<=now&&!t.today)throw badRequest('Pour une nuitée, choisissez aujourd’hui ou une date future et respectez les horaires indiqués par l’hôtel.');
   return {start:start<now?now:start,end,units:t.nights,late:start<=now};
  }
+ async function tarifSejour(db,h,room,kind,debut,unites,tarif){
+  const {rows:[prix]}=await db.query(`WITH jours AS (
+   SELECT (($2::timestamptz AT TIME ZONE $3)::date+i) AS d FROM generate_series(0,CASE WHEN $4='nightly' THEN $5::int-1 ELSE 0 END) i
+  ) SELECT COALESCE(sum(round($6::numeric*(100+COALESCE(r.adjustment_pct,0))/100)),0)::bigint AS montant
+  FROM jours LEFT JOIN LATERAL (SELECT adjustment_pct FROM hotel_price_rules WHERE venue_id=$1 AND kind=$4 AND retired_at IS NULL AND (category_id IS NULL OR category_id=$7::uuid)
+  AND d BETWEEN starts_on AND ends_on AND min_units<=$5 AND (NOT weekend OR EXTRACT(isodow FROM d) IN (6,7)) ORDER BY priority DESC,created_at DESC,id LIMIT 1) r ON true`,[h.id,debut,h.timezone,kind,unites,tarif,room.category_id]);
+  return Number(prix.montant)*(kind==='hourly'?unites:1);
+ }
  async function verifierCreneau(db,h,d,verrou=false,ignore=null){
   const id=identifiant(d?.roomId),kind=d.kind,{start:debut,end:fin,units:unites,late}=await datesReservables(db,h,d);
   const {rows:[room]}=await db.query(`SELECT id,name,nightly_xof,hourly_xof,capacity,category_id,state,book_from,book_until FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL ${verrou?'FOR UPDATE':''}`,[id,h.id]);
@@ -204,12 +215,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   if((room.book_from&&debut<room.book_from)||(room.book_until&&fin>room.book_until))throw conflict('Ce séjour sort de la plage de disponibilité de la chambre.');
   const guestsCount=entier(d.guestsCount??1,1,100);if(guestsCount>room.capacity)throw badRequest('Le nombre de personnes dépasse la capacité de la chambre.');
   const tarif=kind==='nightly'?room.nightly_xof:room.hourly_xof;if(tarif==null)throw badRequest('Cette chambre n’est pas réservable à l’heure.');
-  const {rows:[prix]}=await db.query(`WITH jours AS (
-   SELECT (($2::timestamptz AT TIME ZONE $3)::date+i) AS d FROM generate_series(0,CASE WHEN $4='nightly' THEN $5::int-1 ELSE 0 END) i
-  ) SELECT COALESCE(sum(round($6::numeric*(100+COALESCE(r.adjustment_pct,0))/100)),0)::bigint AS montant
-  FROM jours LEFT JOIN LATERAL (SELECT adjustment_pct FROM hotel_price_rules WHERE venue_id=$1 AND kind=$4 AND retired_at IS NULL AND (category_id IS NULL OR category_id=$7::uuid)
-  AND d BETWEEN starts_on AND ends_on AND min_units<=$5 AND (NOT weekend OR EXTRACT(isodow FROM d) IN (6,7)) ORDER BY priority DESC,created_at DESC,id LIMIT 1) r ON true`,[h.id,debut,h.timezone,kind,unites,tarif,room.category_id]);
-  const montant=Number(prix.montant)*(kind==='hourly'?unites:1);
+  const montant=await tarifSejour(db,h,room,kind,debut,unites,tarif);
   if(montant>2147483647)throw badRequest('Le prix total dépasse le plafond autorisé.');
   if((await db.query(`SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND state IN ('confirmed','completed') AND starts_at<$3 AND ends_at>$2 AND ($4::uuid IS NULL OR id<>$4) LIMIT 1`,[id,debut,fin,ignore])).rowCount)throw conflict('Cette chambre n’est plus disponible pour les dates choisies.','HOTEL_OVERLAP');
   return {roomId:id,roomName:room.name,kind,debut,fin,unites,tarif,guestsCount,late,amountXof:montant};
@@ -227,6 +233,50 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   const image=await rendreQr({pool,venueId:v.id,url:url.href,matrice:encoder(url.href,{niveau:'M'}),format,mode:'simple',taillePixels:720});
   return {raw:image.raw,contentType:format==='svg'?'image/svg+xml; charset=utf-8':'image/png',headers};
  });
+ app.get('/api/public/hotel-room/:room/menu',async c=>{
+  c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room);
+  const {rows:[room]}=await pool.query(`SELECT v.id AS venue_id,v.name AS venue_name,v.slug,v.venue_type,v.status AS venue_status FROM hotel_rooms r JOIN hotel_activities h ON h.venue_id=r.venue_id JOIN venues v ON v.id=r.venue_id JOIN users u ON u.id=v.owner_id WHERE r.id=$1 AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[id]);
+  if(!room)throw notFound();const menu=await menuClient.cataloguePour(room);return {data:{categories:menu.categories}};
+ });
+ app.post('/api/public/hotel-room/:room/orders',async c=>{
+  c.res.setHeader('Cache-Control','no-store');const roomId=identifiant(c.params.room),d=c.body||{},key=identifiant(d.key),ref=texte(d.reference,24,true).toUpperCase(),phone=numero(d.phone);
+  if(!referenceValide(ref)||!Array.isArray(d.items)||!d.items.length||d.items.length>60)throw badRequest('Vérifiez le code du séjour et votre panier.');
+  const items=d.items.map(line=>({productId:identifiant(line?.productId),quantity:entier(line?.quantity,1,99)}));
+  return withTransaction(pool,async db=>{
+   const {rows:[s]}=await db.query(`SELECT s.id,s.venue_id,s.guest_name,r.name,r.room_number FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id JOIN hotel_activities h ON h.venue_id=s.venue_id JOIN venues v ON v.id=s.venue_id JOIN users u ON u.id=v.owner_id WHERE s.room_id=$1 AND s.reference=$2 AND regexp_replace(s.guest_phone,'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g') AND s.state='confirmed' AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.ordering_enabled AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated') FOR UPDATE OF s`,[roomId,ref,phone]);
+   if(!s)throw forbidden('La commande nécessite un séjour en cours et un service de restauration ouvert.');
+   const idempotencyKey=createHash('sha256').update('hotel-room:'+s.id+':'+key).digest('hex');
+   const label=s.room_number?'Chambre n° '+s.room_number+' — '+s.name:'Chambre — '+s.name;
+   const {order,duplicated}=await orders.createOrderWithClient(db,{venueId:s.venue_id,items,customerName:s.guest_name,customerNote:label,createdBy:null,idempotencyKey});
+   if(!duplicated)await db.query('UPDATE orders SET hotel_room_id=$2,table_label=$3 WHERE id=$1',[order.id,roomId,label]);
+   return {status:duplicated?200:201,data:{reference:order.reference,total:order.total_xof}};
+  });
+ });
+ app.get('/api/public/hotel-room/:room/identity',async c=>{
+  c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room);
+  const {rows:[room]}=await pool.query(`SELECT r.name,r.room_number AS number FROM hotel_rooms r JOIN hotel_activities h ON h.venue_id=r.venue_id JOIN venues v ON v.id=r.venue_id JOIN users u ON u.id=v.owner_id WHERE r.id=$1 AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[id]);
+  if(!room)throw notFound();return {data:room};
+ });
+ async function proposerProlongation(c,submit=false){
+  c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room),d=c.body||{},ref=texte(d.reference,24,true).toUpperCase(),phone=numero(d.phone);
+  const day=d.departureDate;if(!referenceValide(ref)||typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)throw badRequest('Indiquez une date de départ et un code de séjour valides.');
+  const {rows:[stay]}=await pool.query(`SELECT s.id,s.venue_id,s.ends_at,s.amount_xof,r.book_until,r.nightly_xof,r.category_id,v.timezone,h.check_out FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id JOIN venues v ON v.id=s.venue_id JOIN hotel_activities h ON h.venue_id=v.id JOIN users u ON u.id=v.owner_id WHERE s.room_id=$1 AND s.reference=$2 AND regexp_replace(s.guest_phone,'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g') AND s.kind='nightly' AND s.state='confirmed' AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL AND r.archived_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND h.suspended_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[id,ref,phone]);
+  if(!stay)throw forbidden('Ce devis nécessite un séjour à la nuitée en cours dans cette chambre.');
+  const {rows:[dates]}=await pool.query(`SELECT ($1::date+$2::time) AT TIME ZONE $3 AS end_at,$1::date-($4::timestamptz AT TIME ZONE $3)::date AS nights`,[day,stay.check_out,stay.timezone,stay.ends_at]);
+  if(dates.nights<1||dates.nights>365||dates.end_at<=new Date()||stay.book_until&&dates.end_at>stay.book_until)throw badRequest('La nouvelle date doit prolonger le séjour dans la plage autorisée.');
+  if((await pool.query(`SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND id<>$2 AND state IN ('confirmed','completed') AND starts_at<$4 AND ends_at>$3 LIMIT 1`,[id,stay.id,stay.ends_at,dates.end_at])).rowCount)throw conflict('Cette chambre n’est pas disponible pour toute la prolongation.','HOTEL_OVERLAP');
+  const extraXof=await tarifSejour(pool,{id:stay.venue_id,timezone:stay.timezone},stay,'nightly',stay.ends_at,dates.nights,stay.nightly_xof);
+  if(extraXof+stay.amount_xof>2147483647)throw badRequest('Le montant maximal est dépassé.');
+  if(!submit)return {data:{departureDate:day,nights:dates.nights,extraXof}};
+  if(d.extraXof!==extraXof)throw conflict('Le supplément a changé. Vérifiez le nouveau tarif avant d’envoyer.');
+  const {rows:[request]}=await pool.query(`INSERT INTO hotel_room_requests(venue_id,stay_id,room_id,kind,message,client_key,departure_date,quoted_extra_xof)
+   SELECT $1,id,room_id,'extension','Demande de prolongation du séjour',$3,$4,$5 FROM hotel_room_schedule WHERE id=$2 AND state='confirmed' AND checked_in_at IS NOT NULL AND checked_out_at IS NULL AND ends_at=$6
+   ON CONFLICT DO NOTHING RETURNING id`,[stay.venue_id,stay.id,identifiant(d.key),day,extraXof,stay.ends_at]);
+  if(!request)throw conflict('Une prolongation est déjà en attente ou le séjour a changé. Contactez la réception.');
+  return {status:201,data:request};
+ }
+ app.post('/api/public/hotel-room/:room/extension-quote',c=>proposerProlongation(c));
+ app.post('/api/public/hotel-room/:room/extension-request',c=>proposerProlongation(c,true));
  app.post('/api/public/hotel-room/:room/requests',async c=>{
   c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room),d=c.body||{},ref=texte(d.reference,24,true).toUpperCase(),message=texte(d.message,500,true),key=identifiant(d.key),phone=ref.length===9?numero(d.phone):null;
   if(!referenceValide(ref)||!['towels','cleaning','assistance','other'].includes(d.kind))throw badRequest('Vérifiez la référence et le type de demande.');
@@ -246,12 +296,32 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   });
  });
  app.get(prefix+'/room-requests',async c=>{const {v}=await lieu(c,'hotel.reservations');
-  return {data:(await pool.query(`SELECT q.id,r.name AS room_name,q.kind,q.message,q.created_at,q.done_at FROM hotel_room_requests q
+  return {data:(await pool.query(`SELECT q.id,r.name AS room_name,q.kind,q.message,q.created_at,q.done_at,q.departure_date::text,q.quoted_extra_xof,q.extension_decision,r.room_number FROM hotel_room_requests q
     JOIN hotel_rooms r ON r.id=q.room_id AND r.venue_id=q.venue_id WHERE q.venue_id=$1 ORDER BY (q.done_at IS NOT NULL),q.created_at DESC LIMIT 100`,[v.id])).rows};
  });
  app.post(prefix+'/room-requests/:id/done',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),id=identifiant(c.params.id);
   const {rows:[r]}=await pool.query(`UPDATE hotel_room_requests SET done_at=COALESCE(done_at,now()),done_by=COALESCE(done_by,$3)
-    WHERE id=$1 AND venue_id=$2 RETURNING id,done_at`,[id,v.id,a.userId]);if(!r)throw notFound();return {data:r};
+    WHERE id=$1 AND venue_id=$2 AND kind<>'extension' RETURNING id,done_at`,[id,v.id,a.userId]);if(!r)throw notFound();return {data:r};
+ });
+ app.post(prefix+'/room-requests/:id/extension-decision',async c=>{
+  const {v,a}=await lieu(c,'hotel.reservations'),id=identifiant(c.params.id),decision=c.body?.decision;
+  if(!['accepted','declined'].includes(decision))throw badRequest('Choisissez d’accepter ou de refuser.');
+  try{return await withTransaction(pool,async db=>{
+   const h=await hotelPrive(db,v);const {rows:[q]}=await db.query("SELECT *,departure_date::text AS day FROM hotel_room_requests WHERE id=$1 AND venue_id=$2 AND kind='extension' FOR UPDATE",[id,v.id]);if(!q)throw notFound();
+   if(q.done_at){if(q.extension_decision!==decision)throw conflict('Cette demande a déjà été traitée.');return {data:{id,decision}};}
+   if(decision==='accepted'){
+    const {rows:[room]}=await db.query('SELECT * FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL FOR UPDATE',[q.room_id,v.id]);
+    const {rows:[s]}=await db.query('SELECT * FROM hotel_room_schedule WHERE id=$1 AND room_id=$2 AND venue_id=$3 FOR UPDATE',[q.stay_id,q.room_id,v.id]);
+    if(!room||!s||s.kind!=='nightly'||s.state!=='confirmed'||!s.checked_in_at||s.checked_out_at)throw conflict('Ce séjour ne peut plus être prolongé.');
+    const {rows:[dates]}=await db.query(`SELECT ($1::date+$2::time) AT TIME ZONE $3 AS end_at,$1::date-($4::timestamptz AT TIME ZONE $3)::date AS nights`,[q.day,h.check_out,h.timezone,s.ends_at]);
+    if(dates.nights<1||dates.nights>365||dates.end_at<=new Date()||room.book_until&&dates.end_at>room.book_until)throw conflict('La nouvelle date de départ n’est plus valable.');
+    const extra=await tarifSejour(db,{id:v.id,timezone:h.timezone},room,'nightly',s.ends_at,dates.nights,room.nightly_xof);
+    if(extra!==q.quoted_extra_xof||extra+s.amount_xof>2147483647)throw conflict('Le tarif a changé. Demandez un nouveau devis au client.');
+    await db.query('UPDATE hotel_room_schedule SET ends_at=$2,amount_xof=amount_xof+$3,updated_at=now() WHERE id=$1',[s.id,dates.end_at,extra]);
+    await trace(db,a,v.id,'hotel.stay_extended',s.id,'Prolongation client acceptée. Départ précédent : '+s.ends_at.toISOString());
+   }
+   await db.query('UPDATE hotel_room_requests SET done_at=now(),done_by=$2,extension_decision=$3 WHERE id=$1',[id,a.userId,decision]);return {data:{id,decision}};
+  });}catch(e){if(e.code==='23P01')throw conflict('La prolongation chevauche un autre séjour ou blocage.','HOTEL_OVERLAP');throw e;}
  });
  app.get(prefix+'/arrival-qr',async c=>{const {v}=await lieu(c,'hotel.rooms');const preview=c.query.get('preview');if(preview)proprietaire(v);const id=c.query.get('room');let room=null;
   if(id){const {rows:[r]}=await pool.query('SELECT id,name FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL',[identifiant(id),v.id]);if(!r)throw notFound('Chambre introuvable.');room=r;}

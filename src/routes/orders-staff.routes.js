@@ -373,7 +373,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
     const utilisateur = besoin(context);
     const venuesUtilisateur = await venues.listVenues(utilisateur);
     const etablissement = await (async () => {
-      const trouve = venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null;
+      const target=context.query.get('restauration');const trouve=target?venuesUtilisateur.find(v=>v.id===target&&v.status==='active'&&v.venue_type==='hotel'):(venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null);
       if (!trouve) return null;
       const { rows } = await app.pool.query('SELECT owner_id FROM venues WHERE id = $1', [trouve.id]);
       return { ...trouve, owner_id: rows[0]?.owner_id || null };
@@ -382,7 +382,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
       compte: { id: utilisateur.userId, nom: utilisateur.displayName, roles: utilisateur.roles,
         statut: utilisateur.status,
         motDePasseProvisoire: Boolean(utilisateur.mustChangePassword) },
-      etablissement: etablissement && { id: etablissement.id, name: etablissement.name, slug: etablissement.slug, typeProfile:etablissement.type_profile, typeEnabled:etablissement.type_enabled },
+      etablissement: etablissement && { id: etablissement.id, name: etablissement.name, slug: etablissement.slug, type:etablissement.venue_type, typeProfile:etablissement.type_profile, typeEnabled:etablissement.type_enabled },
       permissions: [...utilisateur.permissions].sort(),
       peut: {
         commandes: utilisateur.can('orders.view'),

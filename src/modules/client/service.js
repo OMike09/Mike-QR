@@ -80,7 +80,10 @@ function createClientService({ pool, orders, qr }) {
   }
 
   async function parcours(code, visitorKey) {
-    const scan = await qr.resolve(code, visitorKey);
+    return cataloguePour(await qr.resolve(code, visitorKey));
+  }
+
+  async function cataloguePour(scan) {
     const charteDuJour = await charte();
     if (!['active', 'pending'].includes(scan.venue_status || 'active') || scan.venue_deleted_at) {
       throw forbidden('Cet établissement n’accepte pas de commandes pour le moment.', 'VENUE_UNAVAILABLE');
@@ -531,7 +534,7 @@ function createClientService({ pool, orders, qr }) {
   }
 
   return {
-    parcours, suivi, annuler, choisirPaiement, politiqueAnnulation,
+    parcours, cataloguePour, suivi, annuler, choisirPaiement, politiqueAnnulation,
     creerJeton, demandesEnAttente, deciderDemande, METHODES, ANNULATION,
   };
 }

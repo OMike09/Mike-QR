@@ -30,6 +30,10 @@ window.APP = (() => {
   const ESPACE = (document.getElementById('coquille') || {}).dataset
     ? (document.getElementById('coquille').dataset.espace || 'marchand') : 'marchand';
 
+  const hotelRestauration = new URLSearchParams(location.search).get('restauration');
+  const restaurationActive = () => Boolean(hotelRestauration && (etat.etablissement?.isOwner||etat.compte?.roles?.includes('hotel_employee')) && etat.etablissement?.type==='hotel' && hotelRestauration===etat.etablissement.id);
+  const restaurationVues = new Set(['commandes','historique','tables','tables-stats','consignations','produits','categories','service-reglages','parametres']);
+
   /** Rubriques visibles : on n'affiche que ce que le compte peut réellement ouvrir. */
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
@@ -70,7 +74,7 @@ window.APP = (() => {
       { cle: 'compte', titre: 'Mon Compte', horsMenu:true, vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
     const metier=new Set(['tables','tables-stats','commandes','historique','service-reglages']);
-    return toutes.filter((rubrique) => !(commun&&metier.has(rubrique.cle))).filter((rubrique) => rubrique.espaces.includes(ESPACE)
+    return toutes.filter(r=>!restaurationActive()||restaurationVues.has(r.cle)).filter((rubrique) => !(commun&&!restaurationActive()&&metier.has(rubrique.cle))).filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
   }
   async function tableauEquipe(conteneur) {
@@ -144,7 +148,7 @@ window.APP = (() => {
     } else {
       htmlMenu = visibles.map(ligne).join('');
     }
-    menu.innerHTML = htmlMenu
+    menu.innerHTML = (restaurationActive()?`<a href="/hotellerie/?hotel=${encodeURIComponent(hotelRestauration)}#restauration">← Retour à Hôtellerie</a><div class="famille-titre">Restauration</div>`:'') + htmlMenu
       + '<div class="separateur"></div>'
       + `<div data-account-menu hidden></div><button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
@@ -154,7 +158,7 @@ window.APP = (() => {
 
   /** Relit les droits effectifs (ils peuvent changer pendant la session, côté serveur). */
   async function rafraichirDroits() {
-    const etatComplet = await API.get('/api/equipe/etat', { silencieux: true });
+    const etatComplet = await API.get('/api/equipe/etat'+(hotelRestauration?'?restauration='+encodeURIComponent(hotelRestauration):''), { silencieux: true });
     etat.compte = { ...(etat.compte || {}), ...etatComplet.compte, peut: etatComplet.peut,
       permissions: etatComplet.permissions, espace: etatComplet.espace };
     if (!etat.etablissement && etatComplet.etablissement) etat.etablissement = etatComplet.etablissement;
@@ -365,7 +369,7 @@ window.APP = (() => {
       return;
     }
 
-    if (etat.etablissement?.type === 'hotel') { location.replace('/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id)); return; }
+    if (etat.etablissement?.type === 'hotel' && !restaurationActive()) { location.replace('/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id)); return; }
 
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
@@ -403,7 +407,7 @@ window.APP = (() => {
     const demarrage = document.getElementById('demarrage');
     let donnees;
     try {
-      donnees = await API.get('/api/equipe/etat');
+      donnees = await API.get('/api/equipe/etat'+(hotelRestauration?'?restauration='+encodeURIComponent(hotelRestauration):''));
     } catch (erreur) {
       if (erreur.code === 'SESSION' || erreur.status === 401) return;   // redirection déjà lancée
       demarrage.innerHTML = `<div class="carte-publique"><h1>Espace indisponible</h1>
@@ -424,7 +428,7 @@ window.APP = (() => {
       });
       return;
     }
-    if (donnees.compte?.roles?.includes('hotel_employee')) { location.replace('/hotellerie/'); return; }
+    if (donnees.compte?.roles?.includes('hotel_employee') && !(hotelRestauration===donnees.etablissement?.id&&donnees.peut?.commandes)) { location.replace('/hotellerie/'); return; }
     etat.etablissement = donnees.etablissement;
     window.OrderPush?.track(etat.etablissement?.id);
     etat.droitsFrais = true;

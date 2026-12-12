@@ -37,6 +37,10 @@ async function loadUserAccess(pool, userId) {
   const { rows: denied } = await pool.query(
     'SELECT permission_code FROM user_permissions WHERE user_id = $1 AND allowed = false', [userId]);
   const granted = new Set(perms.map((row) => row.permission_code));
+  const restauration=require('./hotel-restaurant').permissions;
+  const restaurationActive=user.roles.includes('hotel_employee')&&(await pool.query(`SELECT 1 FROM venue_members m JOIN hotel_activities h ON h.venue_id=m.venue_id JOIN venues v ON v.id=m.venue_id WHERE m.user_id=$1 AND m.role_code='hotel_employee' AND m.status='active' AND m.permissions->'hotel.restaurant'='true'::jsonb AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL LIMIT 1`,[userId])).rowCount>0;
+  const hotelRestaurantDerived=new Set(restaurationActive?[...restauration].filter(p=>!granted.has(p)):[]);
+  for(const p of hotelRestaurantDerived)granted.add(p);
   const revoked = new Set(denied.map((row) => row.permission_code));
   return {
     userId: user.id,
@@ -48,7 +52,7 @@ async function loadUserAccess(pool, userId) {
     roles: user.roles,
     // Pour le PDG, la liste complète est renvoyée : l'interface n'a pas à deviner ses droits.
     permissions: user.is_platform_admin ? new Set(PERMISSIONS) : granted,
-    revoked,
+    revoked, hotelRestaurantDerived,
     // Vérification utilisée par toutes les routes : aucune route ne teste un rôle « en dur ».
     can(permission) {
       if (user.is_platform_admin) return true;

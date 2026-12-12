@@ -37,6 +37,11 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
    b=await require('playwright').chromium.launch();
    async function pageFor(c,viewport){const ctxt=await b.newContext({viewport});if(c){const [name,value]=c.cookie.split('=');await ctxt.addCookies([{name,value,url:s.base}]);}return ctxt.newPage();}
    desk=await pageFor(reception.c,{width:1440,height:900});await desk.goto(s.base+'/hotellerie/#demandes-chambres');await desk.getByRole('heading',{name:'Demandes des chambres',exact:true}).waitFor();
+   await db.query("UPDATE venue_members SET permissions=permissions||'{\"hotel.restaurant\":true}'::jsonb WHERE venue_id=$1 AND user_id=$2",[v.id,reception.id]);
+   await desk.goto(s.base+'/hotellerie/?recette=restauration#restauration');await desk.getByRole('heading',{name:'Restauration',exact:true}).waitFor();await desk.getByRole('link',{name:'Commandes',exact:true}).click();await desk.getByRole('heading',{name:'Commandes',exact:true}).waitFor();
+   A.equal(await desk.getByRole('link',{name:'Mes Produits',exact:true}).count(),0);
+   A.equal((await reception.c.get('/api/venues/'+v.id+'/credits')).status,403);
+   await desk.goto(s.base+'/hotellerie/#demandes-chambres');await desk.getByRole('heading',{name:'Demandes des chambres',exact:true}).waitFor();
    const keys=await desk.locator('#menu [data-cle]').evaluateAll(a=>a.map(e=>e.dataset.cle));
    A.equal(keys[keys.indexOf('reservations')+1],'reception');
    await desk.goto(s.base+'/hotellerie/#reception');await desk.getByRole('heading',{name:'Départs',exact:true}).waitFor();
@@ -55,7 +60,7 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
    if(process.env.HOTEL_CAPTURE_PREFIX)await guardPage.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-vigile.png',fullPage:true});
    customer=await pageFor(null,{width:390,height:844});await customer.goto(s.base+url.pathname+url.search);await customer.getByRole('heading',{name:'Demandes depuis votre chambre'}).waitFor();
    if(process.env.HOTEL_CAPTURE_PREFIX)await customer.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-client.png'});
-   await customer.getByLabel('Référence de réservation').fill(ref);await customer.getByLabel('Précisez votre demande').fill('Besoin de deux serviettes');await customer.getByRole('button',{name:'Envoyer au personnel'}).click();
+   await customer.getByLabel('Votre code de séjour').fill(ref);await customer.getByLabel('Précisez votre demande').fill('Besoin de deux serviettes');await customer.getByRole('button',{name:'Envoyer au personnel'}).click();
    await customer.getByText('Demande envoyée à la réception.').waitFor();await desk.getByText('Besoin de deux serviettes',{exact:true}).waitFor({timeout:9000});
    if(process.env.HOTEL_CAPTURE_PREFIX)await desk.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-demandes.png'});
    const manager=await pageFor(root,{width:1440,height:900});await manager.goto(s.base+'/hotellerie/#personnel');await manager.getByRole('heading',{name:'Recette housekeeping',exact:true}).waitFor();

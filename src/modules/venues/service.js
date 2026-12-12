@@ -70,6 +70,9 @@ function createVenueService({ pool }) {
     // Refus uniforme : ne jamais révéler l'existence de l'établissement d'un autre (règle 04.2).
     if (!venue) throw notFound('Établissement introuvable.');
     if (permission && !access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
+    if(access.hotelRestaurantDerived?.has(permission)){
+      if(venue.member_role!=='hotel_employee'||venue.member_permissions?.['hotel.restaurant']!==true||!(await pool.query('SELECT 1 FROM hotel_activities WHERE venue_id=$1 AND suspended_at IS NULL',[venueId])).rowCount)throw forbidden('Droit Restauration non attribué pour cet établissement.');
+    }
     if(venue.type_profile==='common'&&venue.type_enabled&&/^(tables|orders)\./.test(permission||''))throw forbidden('Cette fonction métier ne fait pas partie du profil de cet établissement.','VENUE_FEATURE_DISABLED');
     return venue;
   }
