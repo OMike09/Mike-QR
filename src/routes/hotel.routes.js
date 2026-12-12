@@ -117,6 +117,18 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
    await db.query('UPDATE hotel_rooms SET beds=COALESCE($2,beds),room_terms=COALESCE($3,room_terms) WHERE id=$1',[r.id,d.beds==null?null:entier(d.beds,1,100),d.roomTerms==null?null:texte(d.roomTerms,1500)]);
    await trace(db,a,v.id,modif?'hotel.room_updated':'hotel.room_created',r.id,modif?'Chambre modifiée.':'Chambre ajoutée.');return {status:modif?200:201,data:r};});}catch(e){if(e.code==='23505')throw conflict('Ce nom ou numéro de chambre est déjà utilisé.');throw e;}}
  app.post(prefix+'/rooms',c=>sauvegarder(c,false));app.put(prefix+'/rooms/:id',c=>sauvegarder(c,true));
+ app.post(prefix+'/rooms/:id/make-available',async c=>{const {v,a}=await lieu(c,'hotel.rooms'),id=identifiant(c.params.id);
+  return withTransaction(pool,async db=>{
+   const {rows:[r]}=await db.query('SELECT state FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL FOR UPDATE',[id,v.id]);
+   if(!r)throw notFound('Chambre introuvable.');
+   if((await db.query("SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND venue_id=$2 AND state='confirmed' AND checked_in_at IS NOT NULL AND checked_out_at IS NULL LIMIT 1",[id,v.id])).rowCount)
+    throw conflict('Cette chambre est encore occupée. Enregistrez d’abord le départ à la réception.','HOTEL_CHECKOUT_REQUIRED');
+   if(r.state!=='available'){
+    await db.query("UPDATE hotel_rooms SET state='available' WHERE id=$1 AND venue_id=$2",[id,v.id]);
+    await trace(db,a,v.id,'hotel.room_updated',id,'Chambre rendue disponible.');
+   }
+   return {data:{id,state:'available'}};
+  });});
  app.put(prefix+'/rooms/:id/availability',async c=>{const {v,a}=await lieu(c,'hotel.rooms'),id=identifiant(c.params.id),d=c.body||{};
   const date=x=>{if(x==null||x==='')return null;if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)||!Number.isFinite(Date.parse(x)))throw badRequest('Date de disponibilité invalide.');return new Date(x);};
   const from=date(d.from),until=date(d.until);if(from&&until&&from>=until)throw badRequest('La fin doit être après le début.');
@@ -161,7 +173,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   AND d BETWEEN starts_on AND ends_on AND min_units<=$5 AND (NOT weekend OR EXTRACT(isodow FROM d) IN (6,7)) ORDER BY priority DESC,created_at DESC,id LIMIT 1) r ON true`,[h.id,debut,h.timezone,kind,unites,tarif,room.category_id]);
   const montant=Number(prix.montant)*(kind==='hourly'?unites:1);
   if(montant>2147483647)throw badRequest('Le prix total dépasse le plafond autorisé.');
-  if((await db.query(`SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND state IN ('confirmed','completed') AND starts_at<$3 AND ends_at>$2 AND ($4::uuid IS NULL OR id<>$4) LIMIT 1`,[id,debut,fin,ignore])).rowCount)throw conflict('Ce créneau n’est plus disponible.','HOTEL_OVERLAP');
+  if((await db.query(`SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND state IN ('confirmed','completed') AND starts_at<$3 AND ends_at>$2 AND ($4::uuid IS NULL OR id<>$4) LIMIT 1`,[id,debut,fin,ignore])).rowCount)throw conflict('Cette chambre n’est plus disponible pour les dates choisies.','HOTEL_OVERLAP');
   return {roomId:id,roomName:room.name,kind,debut,fin,unites,tarif,guestsCount,late,amountXof:montant};
  }
  // Le QR est un accès public au calendrier, jamais un accès à une réservation ou à un compte.
