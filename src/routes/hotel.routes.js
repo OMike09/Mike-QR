@@ -28,7 +28,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
  const pays=(param)=>`(${param}::uuid IS NULL OR EXISTS (SELECT 1 FROM users g JOIN users m ON m.id=v.owner_id WHERE g.id=${param} AND g.country_code IS NOT DISTINCT FROM m.country_code AND m.country_code IS NOT DISTINCT FROM v.country_code))`;
  async function verifierLieu(db,id,a){await scope.verifierLieu(db,id,a,true);if(!(await db.query(`SELECT 1 FROM venues v WHERE v.id=$1 AND v.deleted_at IS NULL AND ${pays('$2')}`,[id,scope.manager(a)])).rowCount)throw notFound('Établissement introuvable.');}
  app.get('/api/hotel/workspaces',async c=>{const a=acteur(c);
-  const {rows}=await pool.query(`SELECT v.id,v.name,v.slug,v.venue_type,h.suspended_at,(v.owner_id=$1) AS owner,
+  const {rows}=await pool.query(`SELECT v.id,v.name,v.slug,v.venue_type,v.city,v.logo_url,v.cover_url,h.suspended_at,(v.owner_id=$1) AS owner,
    (v.owner_id=$1 OR vm.permissions->'hotel.rooms'='true'::jsonb) IS TRUE AS rooms,
    (v.owner_id=$1 OR vm.permissions->'hotel.reservations'='true'::jsonb) IS TRUE AS reservations,
    (vm.permissions->'hotel.cleaning'='true'::jsonb) IS TRUE AS cleaning,

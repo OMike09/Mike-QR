@@ -27,14 +27,7 @@ window.VUES = (() => {
         ${detail ? `<div class="detail">${echapper(detail)}</div>` : ''}
       </a>`;
     conteneur.innerHTML = `
-      <div class="entete-page">
-        <div>
-          <div class="fil">${echapper(UI.TYPES_ETABLISSEMENT[etab.venue_type] || 'Établissement')} · ${echapper(etab.city || '')}</div>
-          <h1>${echapper(etab.name)}</h1>
-          <p class="petit-texte">${badgeStatut(etab.status)} &nbsp; Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.</p>
-        </div>
-        <a class="bouton secondaire" href="/espace/#/etablissement">Modifier ma fiche</a>
-      </div>
+      ${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[UI.TYPES_ETABLISSEMENT[etab.venue_type]||'Établissement',etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement',detail:`Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.`})}
       <div class="indicatifs">
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
         ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes en cours', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
