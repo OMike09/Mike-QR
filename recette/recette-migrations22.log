@@ -1,0 +1,103 @@
+TAP version 13
+# Subtest: 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+ok 1 - 01.1 — les migrations s’appliquent dans l’ordre et créent le schéma complet
+  ---
+  duration_ms: 753.483788
+  ...
+# Subtest: 01.2 — une migration est idempotente : la relancer ne change rien
+ok 2 - 01.2 — une migration est idempotente : la relancer ne change rien
+  ---
+  duration_ms: 680.672733
+  ...
+# Subtest: 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+ok 3 - 01.3 — modifier une migration déjà appliquée est refusé (dérive de schéma)
+  ---
+  duration_ms: 263.511263
+  ...
+# Subtest: 01.4 — une migration fautive est annulée intégralement (transaction)
+ok 4 - 01.4 — une migration fautive est annulée intégralement (transaction)
+  ---
+  duration_ms: 17.482703
+  ...
+# Subtest: 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+ok 5 - 01.5 — migration 030 met à niveau un schéma 029 peuplé sans altérer ses données
+  ---
+  duration_ms: 837.293221
+  ...
+# Subtest: 01.6 — migrate:status observe les migrations sans modifier le schéma
+ok 6 - 01.6 — migrate:status observe les migrations sans modifier le schéma
+  ---
+  duration_ms: 334.537895
+  ...
+# Subtest: la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+ok 7 - la mise à niveau de la base Live 036 conserve les empreintes et les comptes
+  ---
+  duration_ms: 796.584896
+  ...
+# [http] POST /api/auth/login → 200 (360 ms) b131de9aa85c8b69
+# [http] POST /api/auth/login → 200 (376 ms) c14c29abddb18dcd
+# [http] POST /api/auth/login → 200 (353 ms) 6c9fc953e8994689
+# [http] POST /api/admin/merchants → 201 (353 ms) ee036d2cc2f831b3
+# [http] POST /api/admin/merchants → 201 (347 ms) 9534bb0be7ec06b4
+# [http] POST /api/admin/merchants → 201 (369 ms) b89e4b746952d994
+# [http] GET /api/admin/merchants → 200 (10 ms) c8b7f0b5a06c3ddf
+# [http] GET /api/admin/merchants → 200 (11 ms) bca2c993d06c94e6
+# [http] GET /api/admin/merchants → 200 (7 ms) 6b19087d514fc48c
+# [http] GET /api/admin/dashboard → 200 (963 ms) ecc3e7e325c92bbd
+# [http] GET /api/admin/dashboard → 200 (449 ms) e7c3764ec6d069e5
+# [http] GET /api/admin/dashboard → 200 (9 ms) deead143f5b67573
+# [http] GET /api/admin/inscriptions → 200 (7 ms) 947c41d235d97c66
+# [http] GET /api/admin/activity → 200 (6 ms) 08c28356f42c23da
+# [http] GET /api/admin/merchants → 200 (7 ms) 2e7f899ad4f93da0
+# [http] GET /api/admin/merchants → 200 (6 ms) ced00fbb206c4e7b
+# [http] GET /api/admin/activity/export.csv → 200 (6 ms) 97064e232b5d56b4
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/orders → 200 (7 ms) 97452c4f6fa5f201
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/notifications → 200 (5 ms) 125b307110ba1377
+# [http] GET /api/admin/venues/605a15f5-750c-4d66-9b20-314afc52bc00/stocks → 200 (7 ms) 0dff0396fde61536
+# [http] GET /api/admin/accounts/c3f82792-86dc-4e4a-8acb-bea77d4ef2c8 → 200 (6 ms) faee516d29704195
+# [http] GET /api/messages/contacts → 200 (6 ms) c255b36e8fc9b976
+# [http] GET /api/messages/contacts → 200 (5 ms) edd2f610d07f6b1f
+# [http] GET /api/admin/qr → 200 (7 ms) 6145dc3d6ed56414
+# [http] GET /api/admin/qr → 200 (6 ms) f5fd03cf63a4cb3f
+# [http] POST /api/messages → 200 (19 ms) 9887775010d4f522
+# [http] GET /api/messages → 200 (11 ms) 7f5d93c00410c95a
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/notifications → 200 (6 ms) 665ae14105a51f04
+# [http] PUT /api/admin/merchants/c3f82792-86dc-4e4a-8acb-bea77d4ef2c8/responsable → 200 (7 ms) 386bc4a0e0effda0
+# [http] GET /api/admin/merchants → 200 (7 ms) 552584580eee0e75
+# [http] GET /api/admin/merchants → 200 (7 ms) 25bdd5ef28b796be
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/orders → 200 (7 ms) deb98476e6fbbb17
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/notifications → 200 (4 ms) 7dc959622a24d308
+# [http] GET /api/admin/venues/605a15f5-750c-4d66-9b20-314afc52bc00/stocks → 200 (5 ms) 94bbf2e7009ea371
+# [http] GET /api/admin/accounts/c3f82792-86dc-4e4a-8acb-bea77d4ef2c8 → 200 (5 ms) 9d77d59367f58282
+# [http] GET /api/messages/contacts → 200 (7 ms) 8bf9ebb395ba4001
+# [http] GET /api/messages/contacts → 200 (5 ms) 18825158c3a6df97
+# [http] GET /api/admin/qr → 200 (6 ms) 6aac081ca1de7d65
+# [http] GET /api/admin/qr → 200 (6 ms) dc557e66d3065343
+# [http] GET /api/messages → 200 (13 ms) d118abea0d1a8944
+# [http] POST /api/messages → 200 (9 ms) adf44b01eda1e343
+# [http] GET /api/venues/605a15f5-750c-4d66-9b20-314afc52bc00/notifications → 200 (5 ms) 425967e91994242c
+# [http] POST /api/admin/qr-publics/5b052eab-8e75-442e-82ee-cc374443cced/revoquer → 200 (8 ms) f0579468c64da2d3
+# [http] POST /api/public/registration → 201 (336 ms) 568cb34af2f2e337
+# [http] POST /api/public/registration → 201 (352 ms) 8725dd5649e72c03
+# [http] POST /api/public/registration → 201 (363 ms) 86ea4ff20f3ed089
+# [http] POST /api/public/registration → 201 (578 ms) 302e330213c8a599
+# [http] PUT /api/admin/merchants/00a5a6d9-c109-4ed4-a36b-64cc30e23906/responsable → 200 (5 ms) f038544cb27e1791
+# Subtest: Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+ok 8 - Périmètres marchands et photos privées : création, comptage, transfert, validation et optimisation
+  ---
+  duration_ms: 9176.863959
+  ...
+# Subtest: Migration 070 : seules les créations historiques corroborées sont reprises
+ok 9 - Migration 070 : seules les créations historiques corroborées sont reprises
+  ---
+  duration_ms: 2804.567954
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16025.065863
