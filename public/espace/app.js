@@ -130,7 +130,7 @@ window.APP = (() => {
   function construireMenu() {
     RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
-    const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
+    const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu && !(ESPACE==='personnel'&&VenueFeatures.state(etat.featureFlags,rubrique.cle).staff_hidden&&!VenueFeatures.state(etat.featureFlags,rubrique.cle).admin_disabled));
     const familles = famillesDuProfil(visibles);
     const ligne = (rubrique) => `
       <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
@@ -162,6 +162,7 @@ window.APP = (() => {
     etat.compte = { ...(etat.compte || {}), ...etatComplet.compte, peut: etatComplet.peut,
       permissions: etatComplet.permissions, espace: etatComplet.espace };
     if (!etat.etablissement && etatComplet.etablissement) etat.etablissement = etatComplet.etablissement;
+    etat.featureFlags=await VenueFeatures.load(etat.etablissement?.id);
     RUBRIQUES = rubriques();
     construireMenu();
     return etatComplet;
@@ -221,6 +222,7 @@ window.APP = (() => {
     // Une boîte de dialogue ouverte appartient à la rubrique quittée : on la referme, sinon
     // elle recouvrirait la nouvelle page et bloquerait les clics.
     document.querySelectorAll('dialog[open]').forEach((dialogue) => dialogue.close());
+    const flag=VenueFeatures.state(etat.featureFlags,rubrique.cle);if(flag.admin_disabled||ESPACE==='personnel'&&flag.staff_hidden){conteneur.innerHTML='<p class="message avertissement" role="alert"></p>';conteneur.firstElementChild.textContent=flag.admin_disabled?VenueFeatures.message:'Cette fonctionnalité n’est pas accessible depuis votre compte personnel.';return;}
     marquerMenu(rubrique.cle);
     etat.vueCourante = rubrique.cle;
     // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.

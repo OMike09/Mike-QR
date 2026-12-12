@@ -286,6 +286,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
       maxManagers: corps.maxManagers === undefined ? undefined : corps.maxManagers,
       maxServers: corps.maxServers === undefined ? undefined : corps.maxServers,
       maxMerchants: corps.maxMerchants === undefined ? undefined : corps.maxMerchants,
+      maxHotelStaff: corps.maxHotelStaff,
     }, { actor: { userId: context.auth.access.userId, displayName: context.auth.access.displayName,
       roles: context.auth.access.roles } }) };
   });

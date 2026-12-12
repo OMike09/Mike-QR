@@ -12,6 +12,10 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
   s=await startServer(db);const anon=client(s.base),root=client(s.base);A.equal((await root.post('/api/auth/login',{identifier:'hotel.owner.roles',password:TEST_PASSWORD})).status,200);
   const base='/api/venues/'+v.id+'/hotel',foreign='/api/venues/'+w.id+'/hotel';
   async function staff(job){const username='hotel.recette.'+job;const made=await root.post(base+'/team',{name:'Recette '+job,username,password:TEST_PASSWORD,job,permissions:['hotel.finance']});A.equal(made.status,201,JSON.stringify(made.body));const c=client(s.base);A.equal((await c.post('/api/auth/login',{identifier:username,password:TEST_PASSWORD})).status,200);A.equal((await c.post('/api/auth/change-password',{currentPassword:TEST_PASSWORD,newPassword:'563904'})).status,200);return {id:made.body.data.id,c};}
+  await createUser(db,{username:'quota.pdg',displayName:'PDG quota',admin:true});const pdg=client(s.base);A.equal((await pdg.post('/api/auth/login',{identifier:'quota.pdg',password:TEST_PASSWORD})).status,200);
+  const quotas='/api/admin/venues/'+v.id+'/quotas';A.equal((await pdg.put(quotas,{maxHotelStaff:0})).body.data.hotelStaff.maximum,0);
+  A.equal((await root.post(base+'/team',{name:'Bloqué',username:'quota.blocked',password:TEST_PASSWORD,job:'reception'})).body.code,'HOTEL_STAFF_QUOTA');
+  A.equal((await pdg.put(quotas,{maxHotelStaff:3})).body.data.hotelStaff.maximum,3);
   const reception=await staff('reception'),room=await staff('housekeeping'),guard=await staff('security');
   A.ok((await guard.c.get('/api/hotel/workspaces')).body.data[0].gate);A.equal((await guard.c.get(base+'/guests')).status,403);
   A.equal((await guard.c.post(foreign+'/gate/verify',{code:ref})).status,404);

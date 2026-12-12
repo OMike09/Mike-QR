@@ -10,10 +10,13 @@ const eligible = (user, venue) => `EXISTS(SELECT 1 FROM users mu WHERE mu.id=${u
 const supplierRole = user => `EXISTS(SELECT 1 FROM user_roles mr WHERE mr.user_id=${user} AND mr.role_code='supplier')`;
 const supplierLinked = (user,v) => `EXISTS(SELECT 1 FROM supplier_account_links ml JOIN venue_suppliers ms ON ms.id=ml.supplier_id JOIN users su ON su.id=ml.user_id WHERE ml.user_id=${user} AND ms.venue_id=${v}.id AND ms.status='active' AND su.deleted_at IS NULL AND su.status='active')`;
 const merchant = (user,v) => `(${eligible(user,v)} AND (${v}.owner_id=${user} OR EXISTS(SELECT 1 FROM venue_merchant_accounts mm WHERE mm.user_id=${user} AND mm.venue_id=${v}.id AND mm.status='active'))) `;
-const staff = (user,v) => `EXISTS(SELECT 1 FROM venue_members st JOIN users su ON su.id=st.user_id WHERE st.venue_id=${v}.id AND st.user_id=${user} AND st.status='active' AND st.role_code IN ('waiter','waitress') AND su.deleted_at IS NULL AND su.status IN ('active','activated'))`;
-const pdg = user => `EXISTS(SELECT 1 FROM users u WHERE u.id=${user} AND u.is_platform_admin AND u.deleted_at IS NULL AND u.status IN ('active','activated'))`;
+const staff = (user,v) => `EXISTS(SELECT 1 FROM venue_members st JOIN users su ON su.id=st.user_id WHERE st.venue_id=${v}.id AND st.user_id=${user} AND st.status='active' AND st.role_code IN ('waiter','waitress','hotel_employee') AND su.deleted_at IS NULL AND su.status IN ('active','activated'))`;
+const pdg = user => `EXISTS(SELECT 1 FROM users pa WHERE pa.id=${user} AND pa.is_platform_admin AND pa.deleted_at IS NULL AND pa.status IN ('active','activated'))`;
 const supplierPartner = (user,v) => `(${merchant(user,v)} OR ${pdg(user)})`;
-const pair = (a,b,v) => `(${scope(a,v)} AND ${scope(b,v)} AND ((NOT ${supplierRole(a)} AND NOT ${supplierRole(b)} AND ((${eligible(a,v)} AND (${eligible(b,v)} OR ${staff(b,v)})) OR (${staff(a,v)} AND ${eligible(b,v)}))) OR (${supplierRole(a)} AND NOT ${supplierRole(b)} AND ${supplierLinked(a,v)} AND ${supplierPartner(b,v)}) OR (${supplierRole(b)} AND NOT ${supplierRole(a)} AND ${supplierLinked(b,v)} AND ${supplierPartner(a,v)})))`;
+const pair = (a,b,v) => `(${scope(a,v)} AND ${scope(b,v)} AND ((NOT ${supplierRole(a)} AND NOT ${supplierRole(b)} AND ((${eligible(a,v)} AND (${eligible(b,v)} OR ${staff(b,v)})) OR (${staff(a,v)} AND (${eligible(b,v)} OR ${staff(b,v)})))) OR (${supplierRole(a)} AND NOT ${supplierRole(b)} AND ${supplierLinked(a,v)} AND ${supplierPartner(b,v)}) OR (${supplierRole(b)} AND NOT ${supplierRole(a)} AND ${supplierLinked(b,v)} AND ${supplierPartner(a,v)})))`;
+
+const platformManager = (user,v) => `EXISTS(SELECT 1 FROM users g JOIN user_roles gr ON gr.user_id=g.id AND gr.role_code='platform_manager' JOIN users o ON o.id=${v}.owner_id WHERE g.id=${user} AND g.deleted_at IS NULL AND g.status IN ('active','activated') AND ${portefeuille('o',user)} ${memePaysLieu(v,'o')} AND o.deleted_at IS NULL)`;
+const sendPair = (a,b,v) => `(${pair(a,b,v)} AND (NOT ${merchant(a,v)} OR ${pdg(b)} OR ${platformManager(b,v)}))`;
 
 function registerMessages(app,pool,{auth,sessions,maintenance}){
  const actor=c=>{if(!c.auth||c.auth.access.mustChangePassword)throw unauthorized();c.res.setHeader('Cache-Control','no-store');return c.auth.access.userId;};
@@ -24,7 +27,7 @@ function registerMessages(app,pool,{auth,sessions,maintenance}){
    const {rows}=await pool.query(`SELECT v.id,v.name FROM venues v WHERE v.deleted_at IS NULL AND ${scope('$1','v')} AND ((${supplierRole('$1')} AND ${supplierLinked('$1','v')}) OR (NOT ${supplierRole('$1')} AND (${eligible('$1','v')} OR ${staff('$1','v')}))) ORDER BY v.name LIMIT 200`,[id]);
    if(!venue)return {data:{venues:rows,contacts:[]}};
    if(!rows.some(v=>v.id===venue))throw notFound('Établissement introuvable.');
-   const contacts=await pool.query(`SELECT u.id,u.display_name FROM venues v JOIN users u ON u.id<>$1 WHERE v.id=$2 AND v.deleted_at IS NULL AND ${pair('$1','u.id','v')} ORDER BY u.display_name LIMIT 200`,[id,venue]);
+   const contacts=await pool.query(`SELECT u.id,u.display_name FROM venues v JOIN users u ON u.id<>$1 WHERE v.id=$2 AND v.deleted_at IS NULL AND ${sendPair('$1','u.id','v')} ORDER BY u.display_name LIMIT 200`,[id,venue]);
    return {data:{venues:rows,contacts:contacts.rows}};
  });
  app.get('/api/messages',async c=>{
@@ -98,7 +101,7 @@ function registerMessages(app,pool,{auth,sessions,maintenance}){
    const id=actor(c);const {venueId,recipientId,key}=c.body||{};const image=smallImage(c.body?.image);const body=String(c.body?.body??'').trim()||(image?'Image jointe':'');
    if(c.body?.image&&!image)throw badRequest('Image invalide : PNG, JPEG ou WebP, 100 ko maximum.');
    if(![venueId,recipientId,key].every(x=>uuid.test(x))||id===recipientId||!body||body.length>4000)throw badRequest('Vérifiez le destinataire et le message.');
-   const {rows}=await pool.query(`INSERT INTO internal_messages(venue_id,sender_id,recipient_id,body,client_key,image) SELECT v.id,$1,$2,$4,$5,$6 FROM venues v WHERE v.id=$3 AND v.deleted_at IS NULL AND ${pair('$1','$2','v')} ON CONFLICT(sender_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key WHERE internal_messages.venue_id=EXCLUDED.venue_id AND internal_messages.recipient_id=EXCLUDED.recipient_id AND internal_messages.body=EXCLUDED.body AND internal_messages.image=EXCLUDED.image RETURNING id,created_at`,[id,recipientId,venueId,body,key,image]);
+   const {rows}=await pool.query(`INSERT INTO internal_messages(venue_id,sender_id,recipient_id,body,client_key,image) SELECT v.id,$1,$2,$4,$5,$6 FROM venues v WHERE v.id=$3 AND v.deleted_at IS NULL AND ${sendPair('$1','$2','v')} ON CONFLICT(sender_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key WHERE internal_messages.venue_id=EXCLUDED.venue_id AND internal_messages.recipient_id=EXCLUDED.recipient_id AND internal_messages.body=EXCLUDED.body AND internal_messages.image=EXCLUDED.image RETURNING id,created_at`,[id,recipientId,venueId,body,key,image]);
    if(!rows.length){const hit=await pool.query('SELECT 1 FROM internal_messages WHERE sender_id=$1 AND client_key=$2',[id,key]);if(hit.rowCount)throw conflict('Clé de message déjà utilisée.');throw notFound('Correspondant indisponible pour cet établissement.');}
    return {data:rows[0]};
  });

@@ -1,0 +1,1 @@
+'use strict';document.querySelector('#back').onclick=()=>{if(document.referrer.startsWith(location.origin+'/'))history.back();else location.assign('/compte/');};MessagesInternes.vue(document.querySelector('#chat'));

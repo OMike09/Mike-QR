@@ -179,6 +179,7 @@ function createApplication({ pool }) {
     throw error;
   });
 
+  require('./routes/venue-features.routes').registerVenueFeatures(app,{pool,venues,workspace});
   require('./routes/ticker.routes').registerTicker(app, pool);
   require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
   require("./routes/supplier-accounts.routes").registerSupplierAccounts(app, pool, venues, { auth, sessions });

@@ -9,6 +9,7 @@
   for(const z of zones){z.dataset.ready='1';const label=document.createElement('strong');label.textContent=profile.accountType;const user=document.createElement('small');user.textContent=profile.displayName+(profile.username?' · '+profile.username:'');
    const link=document.createElement('a');link.href='/compte/';link.textContent='Mon Compte';
    if(profile.photoUrl){const photo=document.createElement('img');photo.src=profile.photoUrl;photo.alt='';photo.width=32;photo.height=32;z.append(photo);}
+   if(!document.querySelector('a[data-cle="messages"],a[data-vue="messages"],a[href="#messages"],a[href="#/messages"]')){const chat=document.createElement('a');chat.href='/messagerie/';chat.textContent='Messages';z.append(chat);}
    z.append(label,user,link);z.hidden=false;}
  };
  new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches(selector)||n.querySelector(selector)||n.closest('#etab-carte')))))fill();}).observe(document.body,{subtree:true,childList:true});fill();

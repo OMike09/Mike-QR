@@ -35,6 +35,12 @@ test('Galerie isolée par pays, recherche par marque et copie durable dans un pr
   await db.query("INSERT INTO user_permissions(user_id,permission_code,allowed) VALUES($1,'gallery.publish_country',true)",[idGestion]);
   A.equal((await gestion.post(path+'/admin/country-publish',{...d,countryCode:'CI'})).status,403);
   A.equal((await gestion.post(path+'/admin/country-publish',d)).status,201);
+  A.deepEqual((await marchands.BF.get(path+'/approved-names?q=Produit%20CI')).body.data,[]);
+  A.equal((await gestion.put(path+'/admin/name-approval/'+entries.CI,{countryCode:'ML',approved:true})).status,403);
+  A.equal((await gestion.put(path+'/admin/name-approval/'+entries.CI,{countryCode:'BF',approved:true})).status,200);
+  A.deepEqual((await marchands.BF.get(path+'/approved-names?q=Produit%20CI')).body.data,[{name:'Produit CI'}]);
+  A.deepEqual((await marchands.ML.get(path+'/approved-names?q=Produit%20CI')).body.data,[]);
+
   await db.query("UPDATE user_permissions SET allowed=false WHERE user_id=$1 AND permission_code='gallery.publish_country'",[idGestion]);
   A.equal((await gestion.post(path+'/admin/country-publish',d)).status,403);
   const ciImage='data:image/png;base64,'+(await sharp({create:{width:51,height:50,channels:3,background:'red'}}).png().toBuffer()).toString('base64');

@@ -41,6 +41,23 @@ function registerQrGallery(app,{pool,workspace}){
    if(!modeRecette()||!a.can('gallery.publish_country')||!a.roles.includes('platform_manager'))throw forbidden();
    const pays=await paysSession(a);if(!pays)throw forbidden();return {a,pays};
  }
+ app.get(path+'/approved-names',async c=>{
+  const a=actor(c),country=await paysSession(a),q=(c.query.get('q')||'').trim().slice(0,100);
+  if(!country||!a.roles.includes('merchant')||q.length<2)return {data:[]};
+  const {rows}=await pool.query(`SELECT DISTINCT e.name FROM product_name_country_approvals x JOIN qr_gallery_entries e ON e.id=x.gallery_entry_id WHERE x.country_code=$1 AND e.country_code='CI' AND e.state='published' AND length(e.name)<=100 AND strpos(lower(e.name),lower($2))>0 ORDER BY e.name LIMIT 20`,[country,q]);return {data:rows};
+ });
+ app.get(path+'/admin/name-candidates',async c=>{
+  const {a,pays}=await responsableGalerie(c),country=pays||(await paysObligatoire(pool,c.query.get('country'))).code,q=(c.query.get('q')||'').trim().slice(0,100);
+  if(!a.isPlatformAdmin&&c.query.get('country')&&c.query.get('country')!==country)throw forbidden();if(q.length<2)return {data:[]};
+  return {data:(await pool.query(`SELECT e.id,e.name,EXISTS(SELECT 1 FROM product_name_country_approvals x WHERE x.gallery_entry_id=e.id AND x.country_code=$1) AS approved FROM qr_gallery_entries e WHERE e.country_code='CI' AND e.state='published' AND length(e.name)<=100 AND strpos(lower(e.name),lower($2))>0 ORDER BY e.name,e.id LIMIT 30`,[country,q])).rows};
+ });
+ app.put(path+'/admin/name-approval/:id',async c=>{
+  const {a,pays}=await responsableGalerie(c),d=c.body||{},id=c.params.id;if(!uuid(id)||typeof d.approved!=='boolean')throw badRequest('Validation invalide.');
+  const country=pays||(await paysObligatoire(pool,d.countryCode)).code;if(pays&&d.countryCode&&d.countryCode!==pays)throw forbidden();
+  if(d.approved){const result=await pool.query(`INSERT INTO product_name_country_approvals(gallery_entry_id,country_code,approved_by) SELECT id,$2,$3 FROM qr_gallery_entries WHERE id=$1 AND country_code='CI' AND state='published' AND length(name)<=100 ON CONFLICT (gallery_entry_id,country_code) DO UPDATE SET approved_by=excluded.approved_by,approved_at=now()`,[id,country,a.userId]);if(!result.rowCount)throw notFound();}
+  else await pool.query('DELETE FROM product_name_country_approvals WHERE gallery_entry_id=$1 AND country_code=$2',[id,country]);
+  return {data:{approved:d.approved,countryCode:country}};
+ });
  app.get(path+'/admin/context',async c=>{
    const {a,pays}=await responsableGalerie(c);
    return {data:{multi:modeRecette(),countryCode:pays,isAdmin:a.isPlatformAdmin}};

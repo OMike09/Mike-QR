@@ -12,6 +12,7 @@ const { withTransaction } = require('../../db/pool');
 const GROUPE = { venue_manager: 'managers', waiter: 'servers', waitress: 'servers' };
 const LIBELLES = {
   managers: { plusieurs: 'Gérants', max: 'max_managers' },
+  hotelStaff: { plusieurs: 'Membres du personnel hôtelier', max: 'max_hotel_staff' },
   servers: { plusieurs: 'Serveurs', max: 'max_servers' },
   merchants: { plusieurs: 'Comptes Marchand', max: 'max_merchants' },
 };
@@ -31,7 +32,8 @@ function creerQuotasService({ pool }) {
 
   async function etat(venueId) {
     const { rows } = await pool.query(
-      `SELECT v.max_managers, v.max_servers, v.max_merchants,
+      `SELECT v.max_managers, v.max_servers, v.max_merchants,v.max_hotel_staff,
+              (SELECT count(*)::int FROM venue_members m WHERE m.venue_id=v.id AND m.status<>'removed' AND m.role_code='hotel_employee') AS hotel_staff_utilises,
               (SELECT count(*)::int FROM venue_members m
                 WHERE m.venue_id=v.id AND m.status <> 'removed' AND m.role_code='venue_manager') AS managers_utilises,
               (SELECT count(*)::int FROM venue_members m
@@ -49,6 +51,7 @@ function creerQuotasService({ pool }) {
         : `${used} ${LIBELLES[groupe].plusieurs} sur ${max} autorisés`,
     });
     return {
+      hotelStaff: formater('hotelStaff',ligne.hotel_staff_utilises,ligne.max_hotel_staff),
       managers: formater('managers', ligne.managers_utilises, ligne.max_managers),
       servers: formater('servers', ligne.servers_utilises, ligne.max_servers),
       merchants: formater('merchants', merchantsUsed, ligne.max_merchants),
@@ -96,8 +99,8 @@ function creerQuotasService({ pool }) {
     }
   }
 
-  async function definir(venueId, { maxManagers, maxServers, maxMerchants }, { actor } = {}) {
-    for (const [name, value] of [['maxManagers', maxManagers], ['maxServers', maxServers], ['maxMerchants', maxMerchants]]) {
+  async function definir(venueId, { maxManagers, maxServers, maxMerchants, maxHotelStaff }, { actor } = {}) {
+    for (const [name, value] of [['maxManagers', maxManagers], ['maxServers', maxServers], ['maxMerchants', maxMerchants], ['maxHotelStaff',maxHotelStaff]]) {
       if (value !== undefined && value !== null
           && (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 500)) {
         throw badRequest(`${name} doit être un entier entre 0 et 500, ou vide pour « aucune limite ».`, 'QUOTA_INVALID');
@@ -105,12 +108,12 @@ function creerQuotasService({ pool }) {
     }
     const result = await withTransaction(pool, async (client) => {
       const { rows } = await client.query(
-        'SELECT id,name,max_managers,max_servers,max_merchants FROM venues WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [venueId]);
+        'SELECT id,name,max_managers,max_servers,max_merchants,max_hotel_staff FROM venues WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [venueId]);
       if (!rows.length) throw notFound('Établissement introuvable.', 'VENUE_NOT_FOUND');
       const before = rows[0];
       const fields = []; const values = [];
-      for (const [input, column] of [['maxManagers','max_managers'],['maxServers','max_servers'],['maxMerchants','max_merchants']]) {
-        const value = ({ maxManagers, maxServers, maxMerchants })[input];
+      for (const [input, column] of [['maxManagers','max_managers'],['maxServers','max_servers'],['maxMerchants','max_merchants'],['maxHotelStaff','max_hotel_staff']]) {
+        const value = ({ maxManagers, maxServers, maxMerchants, maxHotelStaff })[input];
         if (value === undefined) continue;
         values.push(value === null || value === '' ? null : Number(value));
         fields.push(`${column}=$${values.length}`);
@@ -127,7 +130,7 @@ function creerQuotasService({ pool }) {
         [venueId, actor?.userId || null, actor?.displayName || 'Administration', String(venueId),
           `Quotas de ${before.name} modifiés : Marchands ${afficher(before.max_merchants)} → ${afficher(apres(maxMerchants, before.max_merchants))}, `
             + `gérants ${afficher(before.max_managers)} → ${afficher(apres(maxManagers, before.max_managers))}, `
-            + `serveurs ${afficher(before.max_servers)} → ${afficher(apres(maxServers, before.max_servers))}.`,
+            + `serveurs ${afficher(before.max_servers)} → ${afficher(apres(maxServers, before.max_servers))} ; personnel hôtelier ${afficher(before.max_hotel_staff)} → ${afficher(apres(maxHotelStaff,before.max_hotel_staff))}.`,
           '']);
       return true;
     });

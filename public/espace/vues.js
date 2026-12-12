@@ -29,12 +29,10 @@ window.VUES = (() => {
     const etab = donnees.etablissement;
     if(etab.type_profile==='common'&&etab.type_enabled){
       conteneur.classList.add('dashboard-emeraude');
-      conteneur.innerHTML=`${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label,etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement'})}
+      conteneur.innerHTML=`${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label,etab.city].filter(Boolean).join(' · ')})}
         <section class="carte"><h2>Activité récente</h2>${donnees.activite.length?`<ul>${donnees.activite.map(l=>`<li>${dateHeure(l.occurred_at)} · ${echapper(l.summary)}</li>`).join('')}</ul>`:'<p>Aucune activité enregistrée.</p>'}</section>`;
       return;
     }
-    let hotel;
-    try{const base='/api/venues/'+encodeURIComponent(etab.id)+'/hotel',a=await API.get(base+'/activity');if(a.active&&a.reservations)hotel={...await API.get(base+'/dashboard'),suspended:a.suspended};}catch(err){/* Les données de restauration restent disponibles. */}
     conteneur.classList.add('dashboard-emeraude');
     const indicateur = (valeur, libelle, detail, lien, cle) => `
       <a class="indicatif" href="${lien}" data-indicateur="${cle}">
@@ -43,7 +41,7 @@ window.VUES = (() => {
         ${detail ? `<div class="detail">${echapper(detail)}</div>` : ''}
       </a>`;
     conteneur.innerHTML = `
-      ${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label||UI.TYPES_ETABLISSEMENT[etab.venue_type]||'Établissement',etab.city].filter(Boolean).join(' · '),href:'/espace/#/etablissement',detail:`Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.`})}
+      ${FicheBandeau(etab,{status:badgeStatut(etab.status),subtitle:[etab.type_label||UI.TYPES_ETABLISSEMENT[etab.venue_type]||'Établissement',etab.city].filter(Boolean).join(' · '),detail:`Chiffres lus dans la base à ${dateHeure(donnees.genereLe)}.`})}
       <div class="indicatifs">
         ${indicateur(donnees.commandesNouvelles, 'Nouvelles commandes', 'À confirmer', '#/commandes?etape=nouvelle', 'commandes-nouvelles')}
         ${donnees.commandesConfirmees != null ? indicateur(donnees.commandesConfirmees, 'Commandes en cours', 'Acceptées et en cours de service', '#/commandes?etape=acceptee', 'commandes-confirmees') : ''}
@@ -61,7 +59,6 @@ window.VUES = (() => {
         ${indicateur(donnees.produits, 'Produits au menu', `${donnees.produitsDisponibles} disponible(s)`, '#/produits', 'produits')}
         ${indicateur(donnees.categories, 'Catégories', 'Organisation du menu', '#/categories', 'categories')}
       </div>
-      ${hotel?`<section class="carte"><div class="entete-carte"><h2>Hôtellerie${hotel.suspended?' · suspendue':''}</h2><a href="#/hotellerie">Gérer l’activité</a></div><div class="indicatifs">${indicateur(hotel.rooms,'Chambres',`${hotel.available} disponible(s)`,'#/hotellerie','hotel-rooms')}${indicateur(hotel.pending,'Demandes de séjour','À examiner','#/hotellerie','hotel-pending')}${indicateur(hotel.confirmed,'Séjours confirmés','Hors restauration','#/hotellerie','hotel-confirmed')}${hotel.paid_xof!=null?indicateur(fcfa(hotel.paid_xof),'Encaissements hôteliers','Ne sont pas inclus dans les ventes de restauration','#/hotellerie','hotel-cash'):''}</div></section>`:''}
       <div class="deux-colonnes">
         <section class="carte">
           <div class="entete-carte"><h2>Dernières commandes</h2><a href="#/commandes" class="petit-texte">Voir tout</a></div>
@@ -465,7 +462,7 @@ window.VUES = (() => {
       const { dialogue } = modale({
         titre: estEdition ? 'Modifier le produit' : 'Nouveau produit',
         corps: `<div class="champ"><label for="p-nom">Nom du produit</label>
-            <input id="p-nom" type="text" maxlength="100" value="${echapper(produit?.name || '')}" placeholder="Ex. Poulet braisé"></div>
+            <input id="p-nom" list="p-noms-valides" autocomplete="off" type="text" maxlength="100" value="${echapper(produit?.name || '')}" placeholder="Ex. Poulet braisé"><datalist id="p-noms-valides"></datalist><small>Les noms validés dans votre pays sont proposés pendant la saisie.</small></div>
           <div class="grille-deux">
             <div class="champ"><label for="p-prix">Prix (FCFA)</label>
               <input id="p-prix" type="number" inputmode="numeric" min="0" step="1" value="${produit ? produit.price_xof : ''}" placeholder="2500">
@@ -607,6 +604,9 @@ window.VUES = (() => {
       });
       brancherApercuStock(dialogue, produit);
       const cadre = dialogue.querySelector('[data-apercu-client]');
+      const nameInput=dialogue.querySelector('#p-nom'),suggestions=dialogue.querySelector('#p-noms-valides');let nameTimer, nameVersion=0;
+      nameInput.addEventListener('input',()=>{const q=nameInput.value.trim(),ver=++nameVersion;clearTimeout(nameTimer);suggestions.replaceChildren();if(q.length<2)return;
+        nameTimer=setTimeout(async()=>{try{const rows=await API.get('/api/qr-gallery/approved-names?q='+encodeURIComponent(q),{silencieux:true});if(ver===nameVersion&&suggestions.isConnected)suggestions.replaceChildren(...rows.map(r=>new Option(r.name,r.name)));}catch{}},250);});
       const selection = dialogue.querySelector('[data-picked-gallery]');
       let urlGalerie = '';
       const cadrage = () => ({ fit: dialogue.querySelector('#p-fit').value,
@@ -801,6 +801,7 @@ window.VUES = (() => {
       if(members){const card=document.createElement('section');card.className='carte';card.innerHTML='<h2>Autorisations de crédit</h2><p>Le remboursement nécessite aussi la consultation.</p>';conteneur.append(card);for(const m of members){const f=document.createElement('form');f.className='filtres';f.innerHTML=`<strong>${echapper(m.display_name)}</strong> <label><input type="checkbox" name="view" ${m.view?'checked':''}> Consulter</label> <label><input type="checkbox" name="create" ${m.create?'checked':''}> Créer</label> <label><input type="checkbox" name="pay" ${m.pay?'checked':''}> Rembourser</label> <button type="submit" class="bouton secondaire">Enregistrer</button> <span role="status"></span>`;card.append(f);f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button'),out=f.querySelector('[role=status]');b.disabled=true;try{await API.post(url,{userId:m.id,view:f.elements.view.checked,create:f.elements.create.checked,pay:f.elements.pay.checked});out.textContent='Enregistré.';}catch(err){out.textContent=err.message;}finally{b.disabled=false;}};}}
     }
     if(document.getElementById('coquille')?.dataset.espace==='marchand') await ContextVocabulary.mount(conteneur,'/api/merchant/context-vocabulary');
+    if(etat.etablissement?.isOwner)VenueFeatures.panel(conteneur,etat.etablissement.id,'staff').catch(()=>{});
     const son=conteneur.querySelector('[data-son-commandes]');
     if(son && window.CIRCUIT){
       const retour=conteneur.querySelector('[data-etat-son-commandes]');

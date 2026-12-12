@@ -411,6 +411,7 @@ window.Comptes = (() => {
             <label class="champ"><span>Serveurs autorisés</span>
               <input id="quota-servers" type="number" min="0" max="500" step="1" value="${q.servers.maximum === null ? '' : q.servers.maximum}" placeholder="aucune limite">
               <small>${echapper(q.servers.texte)}${q.servers.restants === null ? '' : ` · ${q.servers.restants} place(s) libre(s)`}</small></label>
+            <label class="champ"><span>Personnel hôtelier autorisé</span><input id="quota-hotel-staff" type="number" min="0" max="500" step="1" value="${q.hotelStaff.maximum ?? ''}" placeholder="aucune limite"><small>${echapper(q.hotelStaff.texte)}</small></label>
           </div>
           <div id="message-quota" class="message" role="status"></div>
           <button type="button" class="principal" id="enregistrer-quota">Enregistrer les limites</button>
@@ -425,18 +426,20 @@ window.Comptes = (() => {
             ${comptes.map((c) => `<tr><td>${echapper(c.display_name)}${c.is_owner ? ' (propriétaire)' : ''}<br><span class="aide">${echapper(c.username || c.email || '')}</span></td>
               <td>${echapper(c.account_status)}</td><td>${echapper(c.user_status)}</td><td>${c.is_owner ? '—' : `<button type="button" class="petit" data-statut-marchand="${c.id}" data-statut="${c.account_status === 'suspended' ? 'active' : 'suspended'}">${c.account_status === 'suspended' ? 'Réactiver' : 'Suspendre'}</button> <button type="button" class="petit danger" data-statut-marchand="${c.id}" data-statut="removed">Retirer</button>`}</td></tr>`).join('')}
             </tbody></table></div>` : '<p class="aide">Aucun compte associé.</p>'}</div>`;
+        VenueFeatures.panel(detail,id,'admin').catch(()=>{});
         detail.querySelector('#enregistrer-quota').addEventListener('click', async () => {
           const lire = (champ) => champ.value.trim() === '' ? null : Number(champ.value);
           const maxMerchants = lire(detail.querySelector('#quota-merchants'));
           const maxManagers = lire(detail.querySelector('#quota-managers'));
           const maxServers = lire(detail.querySelector('#quota-servers'));
+          const maxHotelStaff=lire(detail.querySelector('#quota-hotel-staff'));
           const zoneMessage = detail.querySelector('#message-quota');
-          if ([maxMerchants,maxManagers,maxServers].some((v) => v !== null && (!Number.isInteger(v) || v < 0 || v > 500))) {
+          if ([maxMerchants,maxManagers,maxServers,maxHotelStaff].some((v) => v !== null && (!Number.isInteger(v) || v < 0 || v > 500))) {
             message(zoneMessage, 'Indiquez un entier entre 0 et 500, ou laissez vide pour aucune limite.', 'erreur'); return;
           }
           try {
-            const r = await API.put(`/api/admin/venues/${id}/quotas`, { maxMerchants,maxManagers,maxServers });
-            for (const [identifiant, quota] of [['#quota-merchants',r.merchants],['#quota-managers',r.managers],['#quota-servers',r.servers]]) {
+            const r = await API.put(`/api/admin/venues/${id}/quotas`, { maxMerchants,maxManagers,maxServers,maxHotelStaff });
+            for (const [identifiant, quota] of [['#quota-merchants',r.merchants],['#quota-managers',r.managers],['#quota-servers',r.servers],['#quota-hotel-staff',r.hotelStaff]]) {
               const champ = detail.querySelector(identifiant);
               champ.value = quota.maximum === null ? '' : quota.maximum;
               const resumeQuota = champ.parentElement.querySelector('small');
