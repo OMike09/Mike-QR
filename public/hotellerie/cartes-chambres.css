@@ -16,3 +16,5 @@
 .hotel-state-card .pastille-statut.disponible{color:#0f6b4c;background:#e3f5ec}
 .hotel-state-card .pastille-statut.occupee{color:#a01f19;background:#fde8e6}
 .hotel-state-card .pastille-statut.desactivee{color:#4b5563;background:#eceff3}
+
+.hotel-room-qr{width:min(36rem,calc(100vw - 2rem));max-height:90vh;overflow:auto}.hotel-room-qr img{display:block;margin:1rem auto;max-width:100%;height:auto}

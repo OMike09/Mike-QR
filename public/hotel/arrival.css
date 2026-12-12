@@ -43,10 +43,15 @@
 .hotel-room-list .produit .nom{font:700 1.35rem/1.22 system-ui,sans-serif;overflow-wrap:anywhere;margin:3px 0}
 .hotel-room-list .produit .desc{color:var(--texte-doux,#4b6355);font-size:.98rem;line-height:1.45;margin:5px 0 0;white-space:pre-line}
 .hotel-room-list .produit .pied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
-.hotel-room-list .produit .prix{font-size:1.55rem;font-weight:800;color:var(--accent-fort,#0b6045);white-space:nowrap}
+.hotel-room-list .produit .prix{font-size:1.55rem;font-weight:800;color:var(--prix,#b91c1c);white-space:nowrap}
 .hotel-room-unit,.hotel-room-hourly,.hotel-room-meta{color:var(--texte-doux,#4b6355);font-size:.85rem}
 .hotel-room-hourly{display:block}.hotel-room-more{margin-top:8px}.hotel-room-more summary{cursor:pointer}.hotel-room-more .photo{margin-top:6px}
 .hotel-room-tag{display:inline-block;border-radius:999px;padding:.18em .62em;font-size:.76rem;font-weight:700;background:#def1e8;color:#145442}
 @media(max-width:480px){.hotel-arrival-modes .bouton{width:100%}.hotel-room-list .pied .bouton{width:100%}}
 
 .arrival-hero-content .arrival-hotel-logo{display:block;object-fit:cover;object-position:center;background:transparent;border-radius:12px;margin:0 0 .6rem;width:64px;height:64px;padding:0}
+
+.hotel-quote:not([hidden]){display:grid;gap:.35rem;padding:1rem;border:1px solid #e5d6d1;border-radius:1rem;background:#fff9f6}.hotel-quote strong{color:#a32121;font-size:clamp(2rem,7vw,3.5rem);line-height:1.1;font-weight:850}.hotel-quote p{margin:0}
+.hotel-booking,.hotel-confirm{max-width:42rem;margin:1rem auto;border-radius:1.2rem;background:var(--carte,#fff);box-shadow:0 10px 35px #16322a12}
+.hotel-kicker{font-weight:750;letter-spacing:.035em;color:var(--accent-fort,#165c46);margin:0 0 .45rem}
+.hotel-booking fieldset{border:1px solid var(--bord,#d9e6df);border-radius:.85rem;min-width:0;padding:.85rem;margin:.65rem 0}.hotel-booking legend{font-weight:750;padding:0 .35rem}.hotel-booking .hotel-actions>*{min-height:44px}.hotel-pending{background:#fff1cc;color:#6a4800;border-radius:.5rem;padding:.6rem .85rem;font-weight:700}.hotel-reference{display:grid;gap:.45rem;justify-items:start;background:#f1f8f4;color:#164536;padding:1rem;border-radius:.85rem}.hotel-reference strong{font:750 clamp(1.35rem,6vw,2.1rem) ui-monospace,monospace;letter-spacing:.08em}

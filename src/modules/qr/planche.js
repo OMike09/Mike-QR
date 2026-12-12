@@ -41,13 +41,13 @@ function pageTable(venue, ligne, numero) {
   // Bandeau d'en-tête.
   operateurs.push('0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 96} ${A4.largeur - marge * 2} 3 re f`, '0 0 0 rg');
   operateurs.push('BT /F2 20 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 76} Td (${textePdf(venue.name)}) Tj ET`);
-  operateurs.push('BT /F1 11 Tf 0.42 0.45 0.52 rg', `${marge} ${A4.hauteur - 116} Td (${textePdf('Menu et commande à table')}) Tj ET`);
+  operateurs.push('BT /F1 11 Tf 0.42 0.45 0.52 rg', `${marge} ${A4.hauteur - 116} Td (${textePdf(ligne.roomService?'Demandes pendant le séjour':'Menu et commande à table')}) Tj ET`);
 
   // Numéro de table, très gros : convention visible « TABLE 01 », « TABLE 02 », etc.
-  const libelle = libelleTable(ligne.label, ligne.number);
+  const libelle = ligne.roomService?String(ligne.label).slice(0,28):libelleTable(ligne.label, ligne.number);
   operateurs.push('BT /F2 44 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 190} Td (${textePdf(libelle)}) Tj ET`);
   const numeroTable = `TABLE ${String(ligne.number).padStart(2, '0')}`;
-  const sousTitre = libelle === numeroTable ? numeroTable : `${numeroTable} — ${libelle}`;
+  const sousTitre = ligne.roomService?'QR des demandes de la chambre':libelle === numeroTable ? numeroTable : `${numeroTable} — ${libelle}`;
   operateurs.push('BT /F1 13 Tf 0.42 0.45 0.52 rg',
     `${marge} ${A4.hauteur - 214} Td (${textePdf(sousTitre)}) Tj ET`);
 
@@ -55,7 +55,7 @@ function pageTable(venue, ligne, numero) {
   const cote = 320;
   const origineX = centre - cote / 2;
   const origineY = A4.hauteur - 250 - cote;
-  const { modules, taille } = encoder(ligne.url, { niveau: 'H' });
+  const { modules, taille } = encoder(ligne.url, { niveau: ligne.roomService?'M':'H' });
   const margeModules = 4;
   const total = taille + margeModules * 2;
   const module = cote / total;
@@ -107,7 +107,7 @@ function pageTable(venue, ligne, numero) {
   }), 'f');
 
   // Consigne + URL (utile si l'appareil photo ne fonctionne pas).
-  operateurs.push('BT /F2 15 Tf 0.06 0.09 0.16 rg', `${marge} ${origineY - 48} Td (${textePdf('Scannez pour consulter le menu et commander')}) Tj ET`);
+  operateurs.push('BT /F2 15 Tf 0.06 0.09 0.16 rg', `${marge} ${origineY - 48} Td (${textePdf(ligne.roomService?'Scannez pour contacter la réception':'Scannez pour consulter le menu et commander')}) Tj ET`);
   if(ligne.logo){
     const {size,offset,width}=ligne.logo, side=cote*size/width;
     operateurs.push(`q ${side} 0 0 ${side} ${origineX+cote*offset/width} ${origineY+cote-(cote*offset/width)-side} cm /Logo Do Q`);

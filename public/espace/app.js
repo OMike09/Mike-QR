@@ -38,7 +38,6 @@ window.APP = (() => {
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
       { cle: 'etablissement', titre: 'Mon Établissement', vue: () => VUES.etablissement, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('venue.update') },
-      { cle: 'hotellerie', titre: 'Hôtellerie', vue: () => HotelMerchant.afficher, espaces: ['marchand', 'personnel'], si: () => peut.qrPublic || etat.compte?.permissions?.some(code => code === 'hotel.rooms' || code === 'hotel.reservations') },
       { cle: 'categories', titre: 'Catégories', vue: () => VUES.categories, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'produits', titre: 'Mes Produits', vue: () => VUES.produits, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.permissions?.includes('catalog.manage') },
       { cle: 'tables', titre: 'Mes Tables', vue: () => TABLES.vue, espaces: ['marchand', 'personnel'], si: () => peut.tables },
@@ -68,9 +67,9 @@ window.APP = (() => {
         espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
       { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand', 'personnel'],
         si: () => ESPACE === 'personnel' ? peut.commandes : peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
-      { cle: 'compte', titre: 'Mon Compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
+      { cle: 'compte', titre: 'Mon Compte', horsMenu:true, vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
-    const metier=new Set(['hotellerie','tables','tables-stats','commandes','historique','service-reglages']);
+    const metier=new Set(['tables','tables-stats','commandes','historique','service-reglages']);
     return toutes.filter((rubrique) => !(commun&&metier.has(rubrique.cle))).filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
   }
@@ -147,7 +146,7 @@ window.APP = (() => {
     }
     menu.innerHTML = htmlMenu
       + '<div class="separateur"></div>'
-      + `<button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
+      + `<div data-account-menu hidden></div><button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
           <span>Se déconnecter</span></button>`;
     window.MessagesInternes?.badge();

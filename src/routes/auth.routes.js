@@ -6,6 +6,7 @@
 const { badRequest, unauthorized, forbidden } = require('../http/http');
 
 function registerAuthRoutes(app, { auth, sessions, audit, config }) {
+  require("../modules/auth/profile").registerProfile(app);
   const loginIp = (context) => context.ip;
 
   app.post('/api/auth/login', async (context) => {

@@ -39,6 +39,14 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
    desk=await pageFor(reception.c,{width:1440,height:900});await desk.goto(s.base+'/hotellerie/#demandes-chambres');await desk.getByRole('heading',{name:'Demandes des chambres',exact:true}).waitFor();
    const keys=await desk.locator('#menu [data-cle]').evaluateAll(a=>a.map(e=>e.dataset.cle));
    A.equal(keys[keys.indexOf('reservations')+1],'reception');
+   await desk.goto(s.base+'/hotellerie/#reception');await desk.getByRole('heading',{name:'Départs',exact:true}).waitFor();
+   const finder=desk.getByRole('searchbox',{name:'Filtrer par référence'}),depart=desk.getByRole('button',{name:'Enregistrer le départ'});
+   await depart.waitFor();await finder.fill('HT-NOT123');await depart.waitFor({state:'hidden'});await finder.fill(ref);await depart.waitFor();
+   if(process.env.SCREENS24)await desk.screenshot({path:process.env.SCREENS24+'-arrivees.png',fullPage:true});
+   const staffPage=await pageFor(root,{width:1440,height:900});await staffPage.goto(s.base+'/hotellerie/#personnel');await staffPage.getByRole('heading',{name:'Comptes du personnel'}).waitFor();
+   await staffPage.getByRole('heading',{name:'Affectations d’entretien'}).waitFor();await staffPage.getByRole('button',{name:'Créer un compte hôtelier'}).waitFor();
+   if(process.env.SCREENS24)await staffPage.screenshot({path:process.env.SCREENS24+'-personnel.png',fullPage:true});
+
    await desk.goto(s.base+'/hotellerie/#accueil');await desk.getByRole('heading',{name:'Hôtel des Lagunes',exact:true}).waitFor();
    if(process.env.HOTEL_CAPTURE_PREFIX)await desk.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-reception.png',fullPage:true});
    await desk.goto(s.base+'/hotellerie/#demandes-chambres');await desk.getByRole('heading',{name:'Demandes des chambres',exact:true}).waitFor();

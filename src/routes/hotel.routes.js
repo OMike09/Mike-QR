@@ -1,9 +1,10 @@
 'use strict';
-const {randomBytes,createHash}=require('node:crypto');
+const {randomBytes,randomInt,createHash}=require('node:crypto');
 const {badRequest,forbidden,notFound,unauthorized,conflict}=require('../http/http');
 const {withTransaction}=require('../db/pool');
 const {hashPassword,validatePassword}=require('../modules/security/passwords');
 const {encoder}=require('../modules/qr/encodeur');
+const {planchePdf}=require('../modules/qr/planche');
 const {rendreQr}=require('../modules/qr/logo');
 const scope=require('../modules/admin/merchant-scope');
 const identifiant=v=>{if(typeof v!=='string'||!/^\w{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)||!/^[a-f0-9]{8}/i.test(v))throw notFound();return v;};
@@ -53,7 +54,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
  }
  function proprietaire(v){if(!v.is_owner)throw forbidden('Cette opération est réservée au propriétaire.');}
  app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');const code=texte(c.body?.code,24,true).toUpperCase();
-  if(!/^HT-[0-9A-F]{16}$/.test(code))throw badRequest('Vérifiez la référence de réservation.');
+  if(!referenceValide(code))throw badRequest('Vérifiez la référence de réservation.');
   return withTransaction(pool,async db=>{
    const {rows:[r]}=await db.query(`SELECT s.id FROM hotel_room_schedule s JOIN hotel_activities h ON h.venue_id=s.venue_id
       WHERE s.venue_id=$1 AND s.reference=$2 AND s.kind<>'block' AND s.state='confirmed' AND h.suspended_at IS NULL
@@ -165,7 +166,19 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   await trace(db,a,v.id,'hotel.room_archived',id,'Chambre archivée sans effacer son historique.');return {data:{id}};});});
  const jeton=()=>randomBytes(24).toString('base64url');
  const empreinte=t=>createHash('sha256').update(t).digest('hex');
- const reference=()=>`HT-${randomBytes(8).toString('hex').toUpperCase()}`;
+ const referenceValide=x=>/^HT-(?:[A-Z0-9]{6}|[0-9A-F]{16})$/.test(x);
+ async function reference(db){
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  for(let n=0;n<32;n++){
+   const code=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
+   if(!/[A-Z]/.test(code)||!/[0-9]/.test(code))continue;
+   const ref='HT-'+code;
+   const {rows:[lock]}=await db.query('SELECT pg_try_advisory_xact_lock(hashtext($1),2401) AS ok',[ref]);
+   if(lock.ok&&!(await db.query('SELECT 1 FROM hotel_room_schedule WHERE reference=$1',[ref])).rowCount)return ref;
+  }
+  throw conflict('Impossible de créer une référence. Réessayez.');
+ }
+
  const numero=v=>{const n=texte(v,32,true).replace(/[ .()\-]/g,'');if(!/^\+?\d{8,15}$/.test(n))throw badRequest('Indiquez un numéro de téléphone valide.');return n;};
  async function clientHotel(db,venue,name,phone){const {rows:[g]}=await db.query(`INSERT INTO hotel_guests(venue_id,name,phone) VALUES($1,$2,$3) ON CONFLICT(venue_id,phone) DO UPDATE SET phone=EXCLUDED.phone RETURNING id`,[venue,name,phone]);return g.id;}
  function periode(d,{futur=false}={}){
@@ -206,19 +219,22 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
  app.put(prefix+'/qr-branding',async c=>{const {v,a}=await lieu(c);proprietaire(v);const source=c.body?.source;if(!['simple','logo','photo'].includes(source))throw badRequest('Choisissez une option valide.');return withTransaction(pool,async db=>{await db.query('UPDATE hotel_activities SET qr_image_source=$2 WHERE venue_id=$1',[v.id,source]);await trace(db,a,v.id,'hotel.qr_branding_updated',v.id,'Personnalisation du QR hôtelier modifiée.');return {data:{source}};});});
  app.get(prefix+'/rooms/:id/service-qr',async c=>{
   const {v}=await lieu(c,'hotel.rooms'),id=identifiant(c.params.id);
-  if(!(await pool.query('SELECT 1 FROM hotel_rooms WHERE venue_id=$1 AND id=$2 AND archived_at IS NULL',[v.id,id])).rowCount)throw notFound();
+  const {rows:[room]}=await pool.query('SELECT name FROM hotel_rooms WHERE venue_id=$1 AND id=$2 AND archived_at IS NULL',[v.id,id]);if(!room)throw notFound();
   const url=new URL('/chambre/',config.publicBaseUrl);url.searchParams.set('r',Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
-  const image=await rendreQr({pool,venueId:v.id,url:url.href,matrice:encoder(url.href,{niveau:'M'}),format:'png',mode:'simple',taillePixels:720});
-  return {raw:image.raw,contentType:'image/png',headers:{'Cache-Control':'private, no-store'}};
+  const format=c.query.get('format')||'png';if(!['png','svg','pdf'].includes(format))throw badRequest('Format de QR invalide.');
+  const headers={'Cache-Control':'private, no-store'};
+  if(format==='pdf')return {raw:planchePdf(v,[{label:room.name,url:url.href,roomService:true}]),contentType:'application/pdf',headers};
+  const image=await rendreQr({pool,venueId:v.id,url:url.href,matrice:encoder(url.href,{niveau:'M'}),format,mode:'simple',taillePixels:720});
+  return {raw:image.raw,contentType:format==='svg'?'image/svg+xml; charset=utf-8':'image/png',headers};
  });
  app.post('/api/public/hotel-room/:room/requests',async c=>{
-  c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room),d=c.body||{},ref=texte(d.reference,24,true).toUpperCase(),message=texte(d.message,500,true),key=identifiant(d.key);
-  if(!/^HT-[0-9A-F]{16}$/.test(ref)||!['towels','cleaning','assistance','other'].includes(d.kind))throw badRequest('Vérifiez la référence et le type de demande.');
+  c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room),d=c.body||{},ref=texte(d.reference,24,true).toUpperCase(),message=texte(d.message,500,true),key=identifiant(d.key),phone=ref.length===9?numero(d.phone):null;
+  if(!referenceValide(ref)||!['towels','cleaning','assistance','other'].includes(d.kind))throw badRequest('Vérifiez la référence et le type de demande.');
   return withTransaction(pool,async db=>{
    const {rows:[stay]}=await db.query(`SELECT s.id,s.venue_id FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
     JOIN hotel_activities h ON h.venue_id=s.venue_id JOIN venues v ON v.id=s.venue_id JOIN users u ON u.id=v.owner_id
-    WHERE s.room_id=$1 AND s.reference=$2 AND s.state='confirmed' AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL
-     AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated') FOR UPDATE OF s`,[id,ref]);
+    WHERE s.room_id=$1 AND s.reference=$2 AND ($3::text IS NULL OR regexp_replace(s.guest_phone,'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g')) AND s.state='confirmed' AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL
+     AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated') FOR UPDATE OF s`,[id,ref,phone]);
    if(!stay)throw forbidden('Cette demande nécessite un séjour en cours dans cette chambre. Contactez la réception.');
    const {rows:[existing]}=await db.query('SELECT id,kind,message FROM hotel_room_requests WHERE stay_id=$1 AND client_key=$2',[stay.id,key]);
    if(existing){if(existing.kind!==d.kind||existing.message!==message)throw conflict('Cette demande a déjà été envoyée.');return {data:{id:existing.id}};}
@@ -274,7 +290,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
   if(!/^\+?\d{8,15}$/.test(tel.replace(/[ .()\-]/g,'')))throw badRequest('Indiquez un numéro de téléphone valide.');
   return withTransaction(pool,async db=>{const h=await hotelPublic(db,c.params.slug),q=await verifierCreneau(db,h,d,true);const token=jeton(),guest=await clientHotel(db,h.id,nom,tel);
    const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,guest_name,guest_phone,status_token_hash,amount_xof,guest_id,guests_count,guest_requests,price_terms,confirm_by)
-     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour')) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,reference(),q.kind,q.debut,q.fin,nom,tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late)]);
+     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour')) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,nom,tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late)]);
    await db.query(`INSERT INTO audit_log(actor_label,action,entity_type,entity_id,summary,venue_id) VALUES('Réservation publique','hotel.booking_requested','hotel',$1,'Nouvelle demande de réservation.',$2)`,[r.id,h.id]);
    const {id:_internal,...publicResult}=r;return {status:201,data:{...publicResult,token}};});});
  app.post('/api/public/hotel/status',async c=>{c.res.setHeader('Cache-Control','no-store');const token=c.body?.token;if(typeof token!=='string'||!/^[a-zA-Z0-9_-]{32}$/.test(token))throw notFound('Demande introuvable.');
@@ -284,7 +300,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
  app.post(prefix+'/reservations',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),d=c.body||{},name=texte(d.guestName,120,true),phone=numero(d.guestPhone);
   try{return await withTransaction(pool,async db=>{const h=await hotelPrive(db,v),q=await verifierCreneau(db,h,d,true),guest=await clientHotel(db,v.id,name,phone);
    const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,guest_name,guest_phone,amount_xof,guest_id,guests_count,guest_requests,price_terms)
-   VALUES($1,$2,$3,$4,'confirmed',$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id,reference,amount_xof`,[v.id,q.roomId,reference(),q.kind,q.debut,q.fin,name,phone,q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms]);
+   VALUES($1,$2,$3,$4,'confirmed',$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id,reference,amount_xof`,[v.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,name,phone,q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms]);
    await trace(db,a,v.id,'hotel.reservation_decision',r.id,'Réservation de réception confirmée.');return {status:201,data:r};});}catch(e){if(e.code==='23P01')throw conflict('Ce créneau est déjà occupé.');throw e;}});
  app.put(prefix+'/reservations/:id',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),id=identifiant(c.params.id),d=c.body||{},target=identifiant(d.roomId);
   try{return await withTransaction(pool,async db=>{const h=await hotelPrive(db,v);
@@ -322,7 +338,7 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
    await trace(db,a,v.id,'hotel.reservation_decision',id,({confirmed:'Réservation confirmée.',refused:'Réservation refusée.',cancelled:'Réservation annulée.',completed:'Séjour terminé.'})[etat]);return {data:{id,state:etat}};});}catch(e){if(e.code==='23P01')throw conflict('Un autre séjour ou blocage occupe ce créneau.','HOTEL_OVERLAP');throw e;}});
  app.post(prefix+'/blocks',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),d=c.body||{},room=identifiant(d.roomId),[debut,fin]=periode(d,{futur:true});
   try{return await withTransaction(pool,async db=>{if(!(await db.query('SELECT 1 FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL FOR UPDATE',[room,v.id])).rowCount)throw notFound('Chambre introuvable.');
-   const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,reason) VALUES($1,$2,$3,'block','confirmed',$4,$5,$6) RETURNING id`,[v.id,room,reference(),debut,fin,texte(d.reason,1000,true)]);await trace(db,a,v.id,'hotel.room_blocked',r.id,'Créneau de chambre bloqué.');return {status:201,data:r};});}catch(e){if(e.code==='23P01')throw conflict('Un autre séjour ou blocage occupe ce créneau.','HOTEL_OVERLAP');throw e;}});
+   const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,reason) VALUES($1,$2,$3,'block','confirmed',$4,$5,$6) RETURNING id`,[v.id,room,await reference(db),debut,fin,texte(d.reason,1000,true)]);await trace(db,a,v.id,'hotel.room_blocked',r.id,'Créneau de chambre bloqué.');return {status:201,data:r};});}catch(e){if(e.code==='23P01')throw conflict('Un autre séjour ou blocage occupe ce créneau.','HOTEL_OVERLAP');throw e;}});
 
  app.get(prefix+'/reception',async c=>{const {v}=await lieu(c,'hotel.reservations');const jour=c.query.get('day')||new Intl.DateTimeFormat('fr-CA',{timeZone:v.timezone,dateStyle:'short'}).format(new Date());
   if(!/^\d{4}-\d{2}-\d{2}$/.test(jour)||!Number.isFinite(Date.parse(jour))||new Date(jour).toISOString().slice(0,10)!==jour)throw badRequest('Choisissez une date valide.');
