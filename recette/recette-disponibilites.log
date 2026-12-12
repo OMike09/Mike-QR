@@ -1,0 +1,82 @@
+TAP version 13
+# [http] POST /api/auth/login → 200 (351 ms) 5ccd5b0726a3fa43
+# [http] POST /api/auth/login → 200 (334 ms) a11e35e5a8d6a6e5
+# [http] POST /api/auth/login → 200 (342 ms) 8f95e2b99644d0c8
+# [http] POST /api/auth/login → 200 (332 ms) d9b41f2f73f47d28
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/activity/request → 201 (11 ms) 3bc28edc299d350d
+# [http] GET /api/admin/hotel/requests → 200 (5 ms) 0cd5d13fe063e03b
+# [http] GET /api/admin/hotel/requests → 200 (5 ms) 58f08147fc0cbfd1
+# [http] POST /api/admin/hotel/requests/d4bcb042-1848-46b3-b2af-194d5efb7385/decision → 200 (5 ms) 991bfc638055614b
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/categories → 201 (5 ms) 9826e52edff13ca3
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms → 201 (8 ms) 6c870fe40b4830fc
+# [http] GET /api/public/hotel/bar-hotel-api → 200 (3 ms) 01dd3073b76faea9
+# [http] GET /api/media/3dfa6662-f2c3-4312-93f3-b8c454d18caa → 200 (2 ms) ea86666177cc5590
+# [http] GET /api/admin/hotel/venues → 200 (3 ms) cfb6c0de46c51fff
+# [http] POST /api/admin/hotel/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/status → 200 (4 ms) dda35ee2af78b6e3
+# [http] POST /api/admin/hotel/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/status → 200 (3 ms) cf98d967c5c77284
+# [http] PUT /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/staff/128d2d37-e52d-484b-bbc6-e94e835b4bb8/permissions → 200 (19 ms) c44461fd6c679ee6
+# [http] GET /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms → 200 (6 ms) 00de9394b8399515
+# [http] PUT /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms/6dd73d1d-99d2-4e5d-ad92-d3dc9bde3198/availability → 200 (7 ms) e61e0521b3763424
+# [http] PUT /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms/6dd73d1d-99d2-4e5d-ad92-d3dc9bde3198/availability → 200 (6 ms) ab8fd2caf6e2f687
+# [http] POST /api/public/hotel/bar-hotel-api/quote → 200 (3 ms) 5101fed31cbd9e37
+# [http] POST /api/public/hotel/bar-hotel-api/reservations → 201 (6 ms) fa6de5963dc683ee
+# [http] POST /api/public/hotel/bar-hotel-api/reservations → 201 (11 ms) c43ff5c3029dc496
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/reservations/6ff5c8ce-4a43-4c22-91d8-2e27fee4c88e/decision → 200 (8 ms) 89f8e6608de608b7
+# [http] POST /api/public/hotel/status → 200 (1 ms) 13e54ad78fddad6a
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/reservations/6ff5c8ce-4a43-4c22-91d8-2e27fee4c88e/receipt → 201 (7 ms) 4f2328c7c7a48612
+# [http] GET /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/dashboard → 200 (11 ms) 79870bc9d73747d0
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/reservations/6ff5c8ce-4a43-4c22-91d8-2e27fee4c88e/decision → 200 (8 ms) 6d0f6afbd97efb22
+# [http] POST /api/public/hotel/bar-hotel-api/quote → 200 (4 ms) a7f59d6fa35dfaa1
+# [http] PUT /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/staff/128d2d37-e52d-484b-bbc6-e94e835b4bb8/permissions → 200 (11 ms) 0cb5f1cbacabc4ec
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/blocks → 201 (7 ms) db1626639836dc69
+# [http] POST /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/reservations/829cbe81-d9aa-47b5-9b2e-557271376a98/decision → 200 (9 ms) 9437a9f3e366c41d
+# [http] PUT /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms/6dd73d1d-99d2-4e5d-ad92-d3dc9bde3198 → 200 (11 ms) c78bc5e2bbaeee92
+# [http] DELETE /api/venues/c540f2c8-bfcf-4cd0-8016-b36d2103d5e9/hotel/rooms/6dd73d1d-99d2-4e5d-ad92-d3dc9bde3198 → 200 (5 ms) b3bef5070f19f116
+# Subtest: Hôtellerie : demande Bar, accord, chambres, droits, réservations concurrentes et suivi privé
+ok 1 - Hôtellerie : demande Bar, accord, chambres, droits, réservations concurrentes et suivi privé
+  ---
+  duration_ms: 4108.095782
+  ...
+# [http] POST /api/auth/login → 200 (353 ms) 36def4a53f1ed7c9
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/categories → 201 (11 ms) 7863458d13694362
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/categories/defaults → 200 (8 ms) 46b3bee283b69ed7
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/categories/defaults → 200 (7 ms) 14ad8e8400d362df
+# [http] GET /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/rooms → 200 (7 ms) a5bee61b1f5d392b
+# [http] GET /api/public/hotel/arrival/M1pDQXkmQBG7bJOFs9pBhA → 200 (6 ms) b16bdaba637d584d
+# [http] PUT /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/profile → 200 (11 ms) 2dfc0171f222002c
+# [http] PUT /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/qr-branding → 200 (8 ms) 5b0418bfeb1565c6
+# [http] GET /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/qr-branding → 200 (7 ms) 9fc29c2bec01e823
+# [http] GET /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/qr-branding → 200 (6 ms) 81bcf3200cba0f89
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/blocks → 201 (8 ms) 17cfa5ece56a310b
+# [http] POST /api/public/hotel/hotel-demo-qr/reservations → 201 (6 ms) adf5c015d2004adc
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (3 ms) c8885337c9bef690
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/reservations/6196589e-460a-42f0-a038-b510ea5b885d/decision → 200 (8 ms) 1c59690efd770bcc
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (2 ms) b2cb5c44e6382431
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/reservations/6196589e-460a-42f0-a038-b510ea5b885d/decision → 200 (7 ms) 1942881c74904a49
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (1 ms) 9f5537989e8f7f8d
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/services → 201 (6 ms) db39960d98af920b
+# [http] GET /api/public/hotel/hotel-demo-qr/available-now → 200 (3 ms) 314ed9132d9fdfa6
+# [http] GET /api/public/hotel/hotel-demo-qr/available-now → 200 (2 ms) d61e4ffcb5adac7f
+# [http] POST /api/venues/b55feec7-d94d-49f7-85f6-44d0b38c68de/hotel/reservations/f8bb2a9f-68cf-4c12-a99a-8259fcce8502/decision → 200 (6 ms) 454483b70c7bfd82
+# [http] POST /api/public/hotel/hotel-demo-qr/availability → 200 (2 ms) 9c3c37b9d4f9dd17
+# [http] POST /api/public/hotel/hotel-demo-qr/reservations → 201 (5 ms) 70364b8f9d4f7fd2
+# Subtest: QR des chambres et de l’accueil : destinations lisibles et disponibilités réelles
+ok 2 - QR des chambres et de l’accueil : destinations lisibles et disponibilités réelles
+  ---
+  duration_ms: 2418.900732
+  ...
+# [http] GET /api/public/hotel/hotel-cre-neau/available-now → 200 (7 ms) 0c5a6abdc9776744
+# Subtest: Disponible maintenant couvre toute la nuit, sans occupation, blocage futur ou fenêtre trop courte
+ok 3 - Disponible maintenant couvre toute la nuit, sans occupation, blocage futur ou fenêtre trop courte
+  ---
+  duration_ms: 1121.728357
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8191.346952

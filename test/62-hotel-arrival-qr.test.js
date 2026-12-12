@@ -41,7 +41,7 @@ test('QR des chambres et de l’accueil : destinations lisibles et disponibilit�
   A.deepEqual(await availability(),['101']);
   A.equal((await merchant.post(path+'/services',{name:'Petit-déjeuner portail',amountXof:3000})).status,201);
   const getNow=async()=>{const r=await anon.get(pub+'/available-now');A.equal(r.status,200,JSON.stringify(r.body));return r.body.data.rooms.map(x=>x.name);};
-  A.deepEqual(await getNow(),['101','102','105']);
+  A.deepEqual(await getNow(),['101','105']); // Le blocage à venir interrompt la nuit.
   const activeBlock=await db.query("INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at) VALUES($1,$2,'BLOC-NOW','block','confirmed',now()-interval '15 minutes',now()+interval '30 minutes') RETURNING id",[v.id,rooms[1].id]);
   A.deepEqual(await getNow(),['101','105']);
   A.equal((await merchant.post(path+'/reservations/'+activeBlock.rows[0].id+'/decision',{state:'cancelled'})).status,200);

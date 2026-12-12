@@ -181,11 +181,14 @@ function registerHotelRoutes(app,{pool,venues,media,config}){
    const {rows:[r]}=await pool.query('SELECT v.slug,r.id FROM hotel_rooms r JOIN venues v ON v.id=r.venue_id WHERE r.id=$1 AND v.deleted_at IS NULL',[id]);if(!r)throw notFound('QR hôtel introuvable.');await hotelPublic(pool,r.slug);return {data:{slug:r.slug,roomId:r.id}};
  });
  app.get('/api/public/hotel/:slug/available-now',async c=>{c.res.setHeader('Cache-Control','no-store');const h=await hotelPublic(pool,c.params.slug);
+  const {rows:[slot]}=await pool.query(`WITH local_day AS (SELECT (now() AT TIME ZONE $1)::date AS day)
+   SELECT day::text AS arrival_day,(day+1)::text AS departure_day,
+   GREATEST(now(),(day+$2::time) AT TIME ZONE $1) AS starts_at,((day+1+$3::time) AT TIME ZONE $1) AS ends_at FROM local_day`,[h.timezone,h.check_in,h.check_out]);
   const {rows}=await pool.query(`SELECT ${salleSql},cat.name AS category FROM hotel_rooms r LEFT JOIN hotel_room_categories cat ON cat.id=r.category_id AND cat.venue_id=r.venue_id
    WHERE r.venue_id=$1 AND r.archived_at IS NULL AND r.state='available'
-   AND (r.book_from IS NULL OR r.book_from<=now()) AND (r.book_until IS NULL OR r.book_until>now())
-   AND NOT EXISTS(SELECT 1 FROM hotel_room_schedule s WHERE s.room_id=r.id AND s.state IN ('confirmed','completed') AND s.starts_at<=now() AND s.ends_at>now())
-   ORDER BY r.name,r.id`,[h.id]);return {data:{rooms:rows}};});
+   AND (r.book_from IS NULL OR r.book_from<=now()) AND (r.book_until IS NULL OR r.book_until>=$2)
+   AND NOT EXISTS(SELECT 1 FROM hotel_room_schedule s WHERE s.room_id=r.id AND s.state IN ('confirmed','completed') AND s.starts_at<$2 AND s.ends_at>now())
+   ORDER BY r.name,r.id`,[h.id,slot.ends_at]);return {data:{rooms:rows,slot}};});
  app.post('/api/public/hotel/:slug/availability',async c=>{c.res.setHeader('Cache-Control','no-store');const h=await hotelPublic(pool,c.params.slug),d=c.body||{},kind=d.kind;
   const {start,end}=await datesReservables(pool,h,d),count=entier(d.guestsCount??1,1,100);
   const {rows}=await pool.query(`SELECT ${salleSql},cat.name AS category FROM hotel_rooms r LEFT JOIN hotel_room_categories cat ON cat.id=r.category_id AND cat.venue_id=r.venue_id
