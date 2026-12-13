@@ -772,6 +772,7 @@ window.VUES = (() => {
         </div>
       </div>`;
     conteneur.innerHTML = style;
+    if(document.getElementById('coquille')?.dataset.espace==='marchand'&&etat.etablissement?.isOwner&&etat.compte?.roles?.includes('merchant'))void window.JekoSetup?.mount(conteneur,etat.etablissement?.id);
     const qrSettings=conteneur.querySelector('[data-qr-logo-settings]');
     if (document.getElementById('coquille')?.dataset.espace === 'marchand' && etat.etablissement?.id) await (async()=>{
       try {

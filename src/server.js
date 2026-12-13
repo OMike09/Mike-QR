@@ -186,6 +186,7 @@ function createApplication({ pool }) {
     if(!(await pool.query(`SELECT 1 FROM venues v JOIN hotel_activities h ON h.venue_id=v.id WHERE v.id=$1 AND v.owner_id=$2 AND v.venue_type='hotel' AND v.status='active' AND v.deleted_at IS NULL AND h.suspended_at IS NULL`,[id,a.userId])).rowCount)throw new HttpError(404,'Hôtel introuvable.');
     a.workspaceHotelId=id;
   });
+  require('./routes/jeko-setup.routes').registerJekoSetup(app,{venues});
   require('./routes/venue-features.routes').registerVenueFeatures(app,{pool,venues,workspace});
   require('./routes/ticker.routes').registerTicker(app, pool);
   require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
