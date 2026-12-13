@@ -6,14 +6,18 @@ window.MessagesInternes=(()=>{
  function remember(on){try{const k=preference();if(k)localStorage.setItem(k,on?'1':'0');}catch{}}
  async function openAudio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Son non pris en charge.');audio ||=new C();await audio.resume();}
  document.addEventListener('pointerdown',()=>{if(enabled()&&audio?.state!=='running')openAudio().catch(()=>{});},true);
- function notify(){let el=document.querySelector('[data-message-toast]');if(!el){el=document.createElement('div');el.dataset.messageToast='';el.setAttribute('role','status');Object.assign(el.style,{position:'fixed',inset:'auto 1rem 1rem auto',zIndex:'5000',background:'#123b34',color:'#fff',padding:'.8rem 1rem',borderRadius:'.65rem',maxWidth:'calc(100vw - 2rem)'});document.body.append(el);}el.textContent='Nouveau message reçu';el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},5000);}
+ function notify(text){let el=document.querySelector('[data-message-toast]');if(!el){el=document.createElement('div');el.dataset.messageToast='';el.setAttribute('role','status');Object.assign(el.style,{position:'fixed',inset:'auto 1rem 1rem auto',zIndex:'5000',background:'#123b34',color:'#fff',padding:'.8rem 1rem',borderRadius:'.65rem',maxWidth:'calc(100vw - 2rem)'});document.body.append(el);}el.textContent=text||'Nouveau message reçu';el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},5000);}
 
+ function signal(text){notify(text);if(enabled()&&audio?.state==='running'){
+   try{const osc=audio.createOscillator(),gain=audio.createGain();osc.frequency.value=700;gain.gain.value=.07;osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.13);}catch{}
+ }}
+ function bindSound(button,onError){
+   const label=()=>button.textContent=enabled()?'Désactiver le son':'Activer le son';label();
+   button.onclick=async()=>{try{if(enabled()){remember(false);if(audio?.state==='running')await audio.suspend();}else{await openAudio();remember(true);}label();}catch(e){onError(e);}};
+ }
  function affiche(count){
    if(!Number.isInteger(count)||count<0)return;
-   const arrived=latestCount!==undefined&&count>latestCount;if(arrived)notify();
-   if(arrived&&audio?.state==='running'){
-     const osc=audio.createOscillator(),gain=audio.createGain();osc.frequency.value=700;gain.gain.value=.07;osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.13);
-   }
+   if(latestCount!==undefined&&count>latestCount)signal();
    latestCount=count;
    for(const b of document.querySelectorAll('[data-badge-messages]')){
      b.textContent=String(count);b.hidden=count===0;
@@ -45,8 +49,7 @@ window.MessagesInternes=(()=>{
   const chat=host.querySelector('.md-chat'),form=host.querySelector('[data-compose]'),list=host.querySelector('[data-list]'),status=host.querySelector('[data-status]');let key,seq=0,previous='',active=null,older=0,threadSeq=0,contactSeq=0;
   const empty=host.querySelector('[data-chat-empty]'),avatar=host.querySelector('[data-chat-avatar]'),history=host.querySelector('.md-chat-history'),target=host.querySelector('.md-chat-target');
   const initials=name=>String(name).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
-  const sound=host.querySelector('[data-sound]');sound.textContent=enabled()||audio?.state==='running'?'Désactiver le son':'Activer le son';
-  sound.onclick=async()=>{try{if(enabled()||audio?.state==='running'){if(audio?.state==='running')await audio.suspend();remember(false);sound.textContent='Activer le son';}else{await openAudio();remember(true);sound.textContent='Désactiver le son';}}catch(e){status.textContent=e.message;}};
+  bindSound(host.querySelector('[data-sound]'),e=>status.textContent=e.message);
   async function contacts(){const n=++contactSeq,v=form.elements.venue.value;const data=await API.get(`${endpoint}/contacts${v?'?venue='+encodeURIComponent(v):''}`);if(n===contactSeq)form.elements.recipient.replaceChildren(new Option('Choisir…',''),...data.contacts.map(x=>new Option(x.display_name,x.id)));return data.venues;}
   const threads=host.querySelector('[data-threads]'), search=host.querySelector('[data-thread-search]'), back=host.querySelector('[data-thread-back]'), header=host.querySelector('[data-thread-title]');
   const more=document.createElement('button');more.type='button';more.textContent='Afficher les Messages Précédents';more.hidden=true;list.before(more);
@@ -99,5 +102,5 @@ window.MessagesInternes=(()=>{
   window.addEventListener('messages-change',refresh);
   const timer=setInterval(()=>{if(list.isConnected) refresh();else {clearInterval(timer);window.removeEventListener('messages-change',refresh);}},12000);
  }
- return {vue,badge,arreter(){stopped=true;revision++;stream?.close();stream=null;}};
+ return {vue,badge,signal,bindSound,arreter(){stopped=true;revision++;stream?.close();stream=null;}};
 })();

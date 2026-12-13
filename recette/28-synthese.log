@@ -1,0 +1,18 @@
+recette/28-admin-hors-multipays.log:{"username":"audit.pdg","multi":false,"gallery":true,"singleAccount":true,"photoAndPassword":true}
+recette/28-admin-hors-multipays.log:{"username":"audit.ci","multi":false,"gallery":false,"singleAccount":true,"photoAndPassword":true}
+recette/28-admin-hors-multipays.log:{"username":"audit.sans.pays","multi":false,"gallery":false,"singleAccount":true,"photoAndPassword":true}
+recette/28-admin-multipays.log:{"username":"audit.pdg","multi":true,"gallery":true,"singleAccount":true,"photoAndPassword":true}
+recette/28-admin-multipays.log:{"username":"audit.ci","multi":true,"gallery":true,"singleAccount":true,"photoAndPassword":true}
+recette/28-admin-multipays.log:{"username":"audit.sans.pays","multi":true,"gallery":false,"singleAccount":true,"photoAndPassword":true}
+recette/28-ogevent.log:{"sent":201,"unreadOg":1,"unreadStandard":0,"buttonText":"Messages1","visibleBadge":1}
+recette/28-ogevent.log:{"toast":true,"soundPreference":true,"webAudioOscillator":true,"conversation":"message visible après ouverture"}
+ok 1 - OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+ok 2 - Messagerie : un rattachement historique hors pays ne permet ni lecture ni écriture
+ok 3 - Intitulé de compte par rôle
+ok 4 - Mon Compte : identité, photo privée, retrait et mot de passe depuis le navigateur
+ok 5 - Messagerie : échanges entre agents hôtel, marchand limité aux administrateurs et gestionnaires
+ok 6 - Fonctions : désactivation administrative, masquage personnel et périmètre du gestionnaire
+# tests 6
+# pass 6
+# fail 0
+# skipped 0

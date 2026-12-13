@@ -1389,42 +1389,8 @@ window.Vues = (() => {
         </dl>
       </div>
 
-      <div class="bloc">
-        <div class="bloc-entete"><h2>Changer mon mot de passe</h2></div>
-        <form class="formulaire" id="formulaire-mdp">
-          ${champMotDePasse({ id: 'mdp-actuel', label: 'Mot de passe actuel', autocomplete: 'current-password' })}
-          ${champMotDePasse({ id: 'mdp-nouveau', label: 'Nouveau mot de passe', aide: '6 chiffres exactement. Vous restez connecté.' })}
-          ${champMotDePasse({ id: 'mdp-confirmation', label: 'Confirmer le nouveau mot de passe' })}
-          <p class="message" id="message-mdp" role="status"></p>
-          <div><button type="submit" class="principal">Enregistrer mon mot de passe</button></div>
-        </form>
-      </div>
-
       `;
-    brancherOeils(document);
-
-    document.getElementById('formulaire-mdp').addEventListener('submit', async (evenement) => {
-      evenement.preventDefault();
-      const zoneMessage = document.getElementById('message-mdp');
-      const actuel = document.getElementById('mdp-actuel').value;
-      const nouveau = document.getElementById('mdp-nouveau').value;
-      const confirmation = document.getElementById('mdp-confirmation').value;
-      if (!actuel || !nouveau) { message(zoneMessage, 'Renseignez les deux premiers champs.'); return; }
-      if (nouveau !== confirmation) { message(zoneMessage, 'La confirmation ne correspond pas au nouveau mot de passe.'); return; }
-      if (!/^[0-9]{6}$/.test(nouveau)) { message(zoneMessage, 'Le nouveau mot de passe doit faire exactement 6 chiffres.'); return; }
-      const bouton = evenement.currentTarget.querySelector('button[type=submit]');
-      bouton.disabled = true;
-      try {
-        await API.post('/api/auth/change-password', { currentPassword: actuel, newPassword: nouveau });
-        message(zoneMessage, 'Mot de passe modifié. Vous allez être redirigé vers la connexion.', 'succes');
-        setTimeout(() => window.location.assign('/'), 1200);
-      } catch (erreur) {
-        message(zoneMessage, erreur.message, 'erreur');
-        bouton.disabled = false;
-      }
-    });
   }
-
 
   // ==========================================================================================
   // DEMANDES D'INSCRIPTION (§6 de l'intervention complémentaire)

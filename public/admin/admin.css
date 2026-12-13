@@ -406,3 +406,5 @@ body.modale-ouverte { overflow: hidden; }
   outline: 2px solid #0e766d; outline-offset: 2px;
   box-shadow: 0 0 0 2px #fff;
 }
+
+#nav .og-message-badge:not([hidden]){margin-inline-start:auto;background:#b91c1c;color:white;border-radius:999px;padding:.1rem .45rem;font-size:.8em}

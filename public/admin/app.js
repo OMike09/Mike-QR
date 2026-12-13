@@ -5,7 +5,7 @@
 window.Admin = (() => {
   'use strict';
 
-  const etat = { moi: null, permissions: new Set(), isAdmin: false, mustChangePassword: false };
+  const etat = { moi: null, permissions: new Set(), isAdmin: false, mustChangePassword: false, galerie: false };
 
   const $ = (selecteur) => document.querySelector(selecteur);
   const zone = () => $('#zone');
@@ -19,6 +19,7 @@ window.Admin = (() => {
       const adminSeulement = lien.dataset.admin === 'true';
       const visible = (!permission || detient(permission))
         && (!adminSeulement || etat.isAdmin)
+        && (lien.dataset.vue !== 'qr-gallery' || etat.galerie)
         && (lien.dataset.vue !== 'gestionnaires' || detient('managers.view'));
       lien.hidden = !visible;
     });
@@ -118,10 +119,10 @@ window.Admin = (() => {
     // Point 3 : personnalisation par le PDG (couleurs et formes, par interface ou globalement).
     'apparence': { titre: 'Apparence', rendu: () => VueApparence.vue() },
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
-    'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
+    'mon-compte': { titre: 'Droits et accès', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
     'hotellerie': { titre: 'Hôtellerie', rendu: () => HotelAdmin.afficher(zone()) },
-    'qr-gallery': { titre: 'QR Gallerie', rendu: () => AdminGallery.view(zone()) },
+    'qr-gallery': { titre: 'QR Gallerie', rendu: () => { if(etat.galerie)return AdminGallery.view(zone()); zone().textContent='QR Galerie indisponible pour ce compte dans ce mode.'; } },
     'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
     'messages-ogevent': { titre: 'Messages OrgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
     'ogevent': { titre: 'OrgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
@@ -278,6 +279,10 @@ window.Admin = (() => {
     etat.moi = moi.user;
     etat.permissions = new Set(moi.permissions || []);
     etat.isAdmin = Boolean(moi.user.isPlatformAdmin);
+    etat.galerie = etat.isAdmin;
+    if (!etat.galerie && !moi.user.mustChangePassword && etat.permissions.has('gallery.publish_country')) {
+      try { await API.get('/api/qr-gallery/admin/context'); etat.galerie = true; } catch (_) { /* Le serveur ne délègue pas la galerie à cette session. */ }
+    }
     peindreIdentite();
     appliquerDroits();
 
@@ -296,6 +301,7 @@ window.Admin = (() => {
     } catch (_) { /* on garde le thème par défaut */ }
 
     window.MAINTENANCE_NOTICE?.demarrer();
+    if(etat.isAdmin) window.OgConversation?.watch();
     demarrerFluxDemandes();
     await rendre();
   }
