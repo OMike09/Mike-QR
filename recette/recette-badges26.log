@@ -1,0 +1,81 @@
+TAP version 13
+# [http] POST /api/auth/login → 200 (378 ms) 21645693ca33de74
+# [http] GET /api/messages/contacts → 200 (15 ms) 8a2ab0fe65dea6f4
+# [http] GET /api/messages → 200 (16 ms) 5a5372933ad48d64
+# [http] GET /api/messages/conversations → 200 (25 ms) 0b2c41f5d82af8a5
+# [http] GET /api/messages/unread → 200 (13 ms) a4f70d50ff34e6ea
+# [http] POST /api/messages/conversations/read → 200 (14 ms) 0c50c962a13c8302
+# [http] POST /api/messages/conversations/read → 200 (14 ms) 7f5ea367aa9816d4
+# [http] POST /api/messages/conversations/read → 200 (12 ms) ca33b49141e4b393
+# [http] POST /api/messages → 200 (14 ms) e3cf2c072bc41fd2
+# [http] POST /api/messages/7ad904d5-2de6-480f-b267-1ff446458658/read → 200 (13 ms) 83e9e661a5d3e825
+# [http] GET /api/messages → 200 (12 ms) 6468bbadac588ec1
+# Subtest: Messagerie : un rattachement historique hors pays ne permet ni lecture ni écriture
+ok 1 - Messagerie : un rattachement historique hors pays ne permet ni lecture ni écriture
+  ---
+  duration_ms: 9295.31393
+  ...
+# Subtest: Intitulé de compte par rôle
+ok 2 - Intitulé de compte par rôle
+  ---
+  duration_ms: 2.050425
+  ...
+# [http] POST /api/auth/login → 200 (350 ms) 98eb5a08e4b4a253
+# [http] POST /api/auth/login → 200 (352 ms) 5654da5dd3d47aa1
+# [http] GET /api/auth/profile → 200 (7 ms) 0e98011d05facebb
+# [http] GET /api/public/navigation-palette → 200 (17 ms) d600aec15a9c6f46
+# [http] GET /api/hotel/workspaces → 200 (28 ms) f3431104505c2af7
+# [http] GET /api/auth/profile → 200 (49 ms) ac56dd0b71e06ae3
+# [http] GET /api/public/navigation-palette → 200 (54 ms) 47e4148576639330
+# [http] GET /api/public/settings → 200 (57 ms) 021788cc1f0c14bf
+# [http] GET /api/public/settings → 200 (20 ms) a6613e74d7da9c5a
+# [http] GET /api/venues/f1e8dae5-9d2d-4f32-a7cc-92176e8ba1ac/feature-controls → 200 (34 ms) d5209c3f53262436
+# [http] GET /api/venues/f1e8dae5-9d2d-4f32-a7cc-92176e8ba1ac/hotel/reservations/pending-count → 200 (11 ms) 02deefca38172553
+# [http] GET /api/venues/f1e8dae5-9d2d-4f32-a7cc-92176e8ba1ac/hotel/dashboard → 200 (22 ms) e7461011964f40c6
+# [http] GET /api/auth/profile → 200 (11 ms) 73172acf12de95b6
+# [http] PUT /api/auth/profile/photo → 200 (19 ms) eef6a28a7953ae01
+# [http] GET /api/auth/profile → 200 (5 ms) 6d1a256c20acb6ac
+# [http] DELETE /api/auth/profile/photo → 200 (7 ms) 1416e541f66ada85
+# [http] GET /api/auth/profile → 200 (5 ms) 7b7ef0affe43c4f4
+# [http] POST /api/auth/change-password → 200 (677 ms) 10f66842d11b726d
+# [http] GET /api/auth/profile → 200 (5 ms) 69a4e55de009e879
+# Subtest: Mon Compte : identité, photo privée, retrait et mot de passe depuis le navigateur
+ok 3 - Mon Compte : identité, photo privée, retrait et mot de passe depuis le navigateur
+  ---
+  duration_ms: 3967.281766
+  ...
+# [http] POST /api/auth/login → 200 (356 ms) 96d344cf3da832c6
+# [http] POST /api/auth/login → 200 (339 ms) 50c29d03290c3b5a
+# [http] POST /api/auth/login → 200 (338 ms) 2266464278f25730
+# [http] POST /api/auth/login → 200 (374 ms) ae2ab6cc9f7bc102
+# [http] POST /api/messages → 200 (19 ms) dd18a5451d783694
+# [http] GET /api/messages → 200 (16 ms) 76749881957a4c84
+# [http] POST /api/messages → 200 (11 ms) 966be7f5507f77a3
+# [http] GET /api/messages/contacts → 200 (18 ms) cb8c9ee244d6ab9d
+# [http] GET /api/public/navigation-palette → 200 (20 ms) a6bd3e303eee3c92
+# [http] GET /api/hotel/workspaces → 200 (23 ms) 7ce19bc2b9d86c93
+# [http] GET /api/auth/profile → 200 (44 ms) b7877eb1e4e7d5e0
+# [http] GET /api/public/settings → 200 (46 ms) f0e22b64b1ec45a6
+# [http] GET /api/public/navigation-palette → 200 (48 ms) 9ac303502149025b
+# [http] GET /api/venues/16f22a08-0a90-4b55-96e9-4e61aed2b15b/feature-controls → 200 (17 ms) 16ee46ec77272d55
+# [http] GET /api/public/settings → 200 (18 ms) a0f96bc7822e7b86
+# [http] GET /api/messages/unread → 200 (18 ms) 71c39a5f6b48b666
+# [http] POST /api/messages → 200 (13 ms) 044eea7dfea7587f
+# [http] GET /api/auth/profile → 200 (17 ms) 383b3c7adc767aa5
+# [http] GET /api/messages/contacts → 200 (10 ms) 58f27ea751d56190
+# [http] GET /api/messages/contacts → 200 (14 ms) 9d9532708ee3fadb
+# [http] GET /api/messages/conversations → 200 (16 ms) 71097e220fa58277
+# Subtest: Messagerie : échanges entre agents hôtel, marchand limité aux administrateurs et gestionnaires
+ok 4 - Messagerie : échanges entre agents hôtel, marchand limité aux administrateurs et gestionnaires
+  ---
+  duration_ms: 8759.186622
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22557.318937
