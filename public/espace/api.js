@@ -13,6 +13,8 @@ window.API = (() => {
 
   async function appel(chemin, { methode = 'GET', corps = null, silencieux = false } = {}) {
     const options = { method: methode, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
+    const hotel=new URLSearchParams(location.search).get('restauration');
+    if(hotel&&location.pathname==='/espace/'&&/^\/api\/(merchant|qr-gallery|equipe\/etat)(?:[/?]|$)/.test(chemin))options.headers['X-Klean-Hotel']=hotel;
     if (corps !== null) {
       options.headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(corps);

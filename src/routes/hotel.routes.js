@@ -235,8 +235,8 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  });
  app.get('/api/public/hotel-room/:room/menu',async c=>{
   c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room);
-  const {rows:[room]}=await pool.query(`SELECT v.id AS venue_id,v.name AS venue_name,v.slug,v.venue_type,v.status AS venue_status FROM hotel_rooms r JOIN hotel_activities h ON h.venue_id=r.venue_id JOIN venues v ON v.id=r.venue_id JOIN users u ON u.id=v.owner_id WHERE r.id=$1 AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[id]);
-  if(!room)throw notFound();const menu=await menuClient.cataloguePour(room);return {data:{categories:menu.categories}};
+  const {rows:[room]}=await pool.query(`SELECT v.id AS venue_id,v.name AS venue_name,v.slug,v.venue_type,v.ordering_enabled,v.status AS venue_status FROM hotel_rooms r JOIN hotel_activities h ON h.venue_id=r.venue_id JOIN venues v ON v.id=r.venue_id JOIN users u ON u.id=v.owner_id WHERE r.id=$1 AND r.archived_at IS NULL AND h.suspended_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[id]);
+  if(!room)throw notFound();const menu=await menuClient.cataloguePour(room);return {data:{categories:menu.categories,orderingEnabled:menu.venue.orderingEnabled}};
  });
  app.post('/api/public/hotel-room/:room/orders',async c=>{
   c.res.setHeader('Cache-Control','no-store');const roomId=identifiant(c.params.room),d=c.body||{},key=identifiant(d.key),ref=texte(d.reference,24,true).toUpperCase(),phone=numero(d.phone);
@@ -249,8 +249,14 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    const label=s.room_number?'Chambre n° '+s.room_number+' — '+s.name:'Chambre — '+s.name;
    const {order,duplicated}=await orders.createOrderWithClient(db,{venueId:s.venue_id,items,customerName:s.guest_name,customerNote:label,createdBy:null,idempotencyKey});
    if(!duplicated)await db.query('UPDATE orders SET hotel_room_id=$2,table_label=$3 WHERE id=$1',[order.id,roomId,label]);
-   return {status:duplicated?200:201,data:{reference:order.reference,total:order.total_xof}};
+   const trackingToken=await menuClient.creerJeton(db,order.id);
+   return {status:duplicated?200:201,data:{reference:order.reference,total:order.total_xof,trackingToken}};
   });
+ });
+ app.post('/api/public/hotel-room/:room/extension-status',async c=>{
+  c.res.setHeader('Cache-Control','no-store');const room=identifiant(c.params.room),key=identifiant(c.body?.key);
+  const {rows:[r]}=await pool.query(`SELECT q.departure_date::text AS "departureDate",q.quoted_extra_xof AS "extraXof",COALESCE(q.extension_decision,'pending') AS status FROM hotel_room_requests q JOIN hotel_rooms r ON r.id=q.room_id AND r.venue_id=q.venue_id WHERE q.room_id=$1 AND q.client_key=$2 AND q.kind='extension' AND r.archived_at IS NULL`,[room,key]);
+  if(!r)throw notFound();return {data:r};
  });
  app.get('/api/public/hotel-room/:room/identity',async c=>{
   c.res.setHeader('Cache-Control','no-store');const id=identifiant(c.params.room);
@@ -294,6 +300,10 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
     VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,[stay.venue_id,stay.id,id,d.kind,message,key]);
    return {status:201,data:request};
   });
+ });
+ app.get(prefix+'/public-ordering',async c=>{const {v}=await lieu(c);proprietaire(v);return {data:{enabled:v.ordering_enabled}};});
+ app.put(prefix+'/public-ordering',async c=>{const {v,a}=await lieu(c);proprietaire(v);const enabled=c.body?.enabled;if(typeof enabled!=='boolean')throw badRequest('Réglage invalide.');
+  return withTransaction(pool,async db=>{await db.query('UPDATE venues SET ordering_enabled=$2 WHERE id=$1',[v.id,enabled]);await trace(db,a,v.id,'hotel.public_ordering',v.id,enabled?'Commandes publiques ouvertes.':'Nouvelles commandes publiques suspendues.');return {data:{enabled}};});
  });
  app.get(prefix+'/room-requests',async c=>{const {v}=await lieu(c,'hotel.reservations');
   return {data:(await pool.query(`SELECT q.id,r.name AS room_name,q.kind,q.message,q.created_at,q.done_at,q.departure_date::text,q.quoted_extra_xof,q.extension_decision,r.room_number FROM hotel_room_requests q

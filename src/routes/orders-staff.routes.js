@@ -374,7 +374,7 @@ function registerOrdersStaffRoutes(app, { venues, orders, staff, quotas = null, 
     const utilisateur = besoin(context);
     const venuesUtilisateur = await venues.listVenues(utilisateur);
     const etablissement = await (async () => {
-      const target=context.query.get('restauration');const trouve=target?venuesUtilisateur.find(v=>v.id===target&&v.status==='active'&&v.venue_type==='hotel'):(venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null);
+      const target=utilisateur.workspaceHotelId||context.query.get('restauration');const trouve=target?venuesUtilisateur.find(v=>v.id===target&&v.status==='active'&&v.venue_type==='hotel'):(venuesUtilisateur.find((v) => v.status === 'active') || venuesUtilisateur[0] || null);
       if (!trouve) return null;
       const { rows } = await app.pool.query('SELECT owner_id FROM venues WHERE id = $1', [trouve.id]);
       return { ...trouve, owner_id: rows[0]?.owner_id || null };
