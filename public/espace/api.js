@@ -37,6 +37,7 @@ window.API = (() => {
       throw new ErreurAPI(donnees.error || `Erreur ${reponse.status}.`, donnees.code || 'ERREUR',
         reponse.status, donnees.details || null);
     }
+    if(!silencieux)window.KleanConfirmation?.response(reponse,donnees,methode,chemin);
     return donnees.data !== undefined ? donnees.data : donnees;
   }
 

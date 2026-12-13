@@ -1,0 +1,52 @@
+ok 1 - 08.1 — le manifeste est valide et complet pour iPhone/Android/ordinateur
+ok 2 - 08.2 — chaque icône est un vrai PNG de la bonne dimension
+ok 3 - 08.3 — le service worker ne met JAMAIS en cache les appels API
+ok 4 - 08.4 — les fichiers PWA sont servis avec les bons types et en-têtes
+ok 5 - 08.5 — l’écran de connexion contient le bouton afficher/masquer, accessible
+ok 6 - 08.6 — l’interface n’affiche de succès qu’après une réponse serveur 2xx
+ok 7 - 08.7 — une URL de QR publique sert l’interface client, sans adresse technique
+ok 8 - 08.8 — la page hors ligne existe et ne promet rien qui n’ait été enregistré
+ok 9 - 08.9 — la politique de sécurité du contenu interdit les scripts tiers
+ok 10 - 08.10 — le menu public affiche les prix en italique, dans la couleur choisie par le PDG
+ok 11 - 13.1 — deux inscriptions autonomes : comptes « en attente », aucun accès aux fonctions
+ok 12 - 13.2 — règles d’inscription tenues par le serveur (doublon, mot de passe faible, téléphone)
+ok 13 - 13.3 — un compte en attente ne peut pas se connecter : le motif est affiché
+ok 14 - 13.4 — suivi public de la demande : statut et motif lisibles sans session
+ok 15 - 13.5 — validation par un gestionnaire autorisé ; refus motivé enregistré et communiqué
+ok 16 - 13.6 — connexion marchand : redirection vers son espace, jamais vers l’administration
+ok 17 - 13.7 — tableau de bord : chiffres réels, à zéro sur un établissement neuf, puis exacts
+ok 18 - 13.8 — fiche établissement : modification persistante, images en base
+ok 19 - 13.9 — une image non conforme est refusée, et le refus est explicite
+ok 20 - 13.10 — catégories : création, modification, image, masquage, réactivation, ordre, archivage
+ok 21 - 13.11 — produits : prix FCFA entier, photo, catégorie, disponibilité, menu QR
+ok 22 - 13.12 — modification du prix, masquage, réactivation et archivage d’un produit
+ok 23 - 13.13 — couleurs : imposées par le PDG, le marchand ne peut pas les changer
+ok 24 - 13.14 — isolation : aucun accès croisé par URL, corps ou identifiant deviné
+ok 25 - 13.15 — déconnexion : la session est fermée côté serveur et l’accès est refusé ensuite
+ok 26 - 13.16 — compte suspendu : connexion refusée avec motif, sessions ouvertes coupées
+ok 27 - 13.17 — un marchand ne peut jamais valider son propre compte ni ceux des autres
+ok 28 - 13.18 — pages publiques servies, aucune 404 sur les accès directs
+ok 29 - 13.19 — les images d’un établissement non validé restent privées
+ok 30 - 38.0 — état du compte et chargement de l’interface d’approvisionnement dans les deux espaces
+ok 31 - 38.1 — réception partielle idempotente, solde de réserve et transfert de stock atomiques
+ok 32 - 38.2 — isolation, droits dédiés et validation des fournisseurs/achats
+ok 33 - 38.3 — une réception refuse les dépassements, réutilise les clés dans leur périmètre et préserve les pièces
+ok 34 - 38.4 — deux transferts concurrents ne peuvent pas consommer deux fois la même réserve
+ok 35 - dépenses : cloisonnement, rejeu sans doublon et rapport de période
+ok 36 - les réceptions partielles alimentent le rapport sans double saisie
+ok 37 - le portail fournisseur ne voit que les réceptions de sa fiche liée
+ok 38 - offre : publication, proposition, sélection atomique, réserve à la réception seulement
+ok 39 - inventaire de réserve : écrit une correction motivée sans toucher au stock de vente
+ok 40 - OgEvent : 100 QR reconnus, prestations indépendantes, simultanéité et contrôle des accès
+ok 41 - Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour actif
+ok 42 - Intitulé de compte par rôle
+ok 43 - Mon Compte : identité, photo privée, retrait et mot de passe depuis le navigateur
+ok 44 - Fonctions : désactivation administrative, masquage personnel et périmètre du gestionnaire
+ok 45 - Jèko : préparation propriétaire, isolation par établissement et aucun encaissement
+ok 46 - Hôtel : conservation des affectations, trois chambres et personnel partagé avec la réception
+ok 47 - Confirmations visibles : marchand, PDG, gestionnaire, fournisseur, OrgEvent et compte commun
+ok 48 - Aucun signe de succès sur erreur, scan, session, lecture ou résultat non confirmé
+# tests 48
+# pass 48
+# fail 0
+# skipped 0

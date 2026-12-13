@@ -1,6 +1,6 @@
 (() => {
   const statut=document.getElementById('statut'),rows=document.getElementById('livraisons'),form=document.getElementById('password');
-  async function api(path,data){const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});if(r.status===401){location.assign('/');throw Error('Session expirée.');}const b=await r.json();if(!r.ok)throw Error(b.error||'Action impossible.');return b.data;}
+  async function api(path,data){const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});if(r.status===401){location.assign('/');throw Error('Session expirée.');}const b=await r.json();if(!r.ok)throw Error(b.error||'Action impossible.');window.KleanConfirmation?.response(r,b,data?'POST':'GET',path);return b.data;}
   window.API={get:path=>api(path),post:(path,data)=>api(path,data)};
   const messages=document.getElementById('messages'),messagerie=document.getElementById('messagerie');
   function route(){

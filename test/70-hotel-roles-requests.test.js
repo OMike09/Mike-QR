@@ -53,7 +53,7 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
    await depart.waitFor();await finder.fill('HT-NOT123');await depart.waitFor({state:'hidden'});await finder.fill(ref);await depart.waitFor();
    if(process.env.SCREENS24)await desk.screenshot({path:process.env.SCREENS24+'-arrivees.png',fullPage:true});
    const staffPage=await pageFor(root,{width:1440,height:900});await staffPage.goto(s.base+'/hotellerie/#personnel');await staffPage.getByRole('heading',{name:'Comptes du personnel'}).waitFor();
-   await staffPage.getByRole('heading',{name:'Affectations d’entretien'}).waitFor();await staffPage.getByRole('button',{name:'Créer un compte hôtelier'}).waitFor();
+   await staffPage.getByRole('heading',{name:'Affectations des chambres'}).waitFor();await staffPage.getByRole('button',{name:'Créer un compte hôtelier'}).waitFor();
    if(process.env.SCREENS24)await staffPage.screenshot({path:process.env.SCREENS24+'-personnel.png',fullPage:true});
 
    await desk.goto(s.base+'/hotellerie/#accueil');await desk.getByRole('heading',{name:'Hôtel des Lagunes',exact:true}).waitFor();
@@ -75,7 +75,7 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
   A.equal((await reception.c.post(base+'/reception/'+stay.id+'/departure',{})).status,200);
   A.equal((await anon.post(endpoint,{...payload,key:randomUUID()})).status,403);
   A.equal((await room.c.get(base+'/housekeeping')).body.data[0].state,'cleaning');
-  if(keeper){await keeper.getByText('À nettoyer',{exact:true}).waitFor({timeout:9000});if(process.env.HOTEL_CAPTURE_PREFIX)await keeper.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-entretien.png',fullPage:true});await keeper.getByRole('button',{name:'Marquer disponible'}).click({timeout:9000});await desk.locator('[data-hotel-room="'+r.id+'"] [data-state="available"]').waitFor({timeout:9000});}
+  if(keeper){await keeper.getByText('À nettoyer',{exact:true}).waitFor({timeout:9000});if(process.env.HOTEL_CAPTURE_PREFIX)await keeper.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-entretien.png',fullPage:true});await keeper.getByRole('button',{name:'Marquer disponible'}).click({timeout:9000});await keeper.locator('[data-klean-confirmation]').getByText('Action enregistrée.',{exact:true}).waitFor();await desk.locator('[data-hotel-room="'+r.id+'"] [data-state="available"]').waitFor({timeout:9000});}
   else A.equal((await room.c.put(base+'/housekeeping/'+r.id,{state:'available'})).status,200);
   for(const c of [root,reception.c])A.equal((await c.get(base+'/rooms')).body.data.rooms.find(y=>y.id===r.id).state,'available');
  }finally{await b?.close();await s?.close();await db.end();}

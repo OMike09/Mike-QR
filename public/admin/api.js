@@ -33,6 +33,7 @@ window.API = (() => {
     let donnees = null;
     try { donnees = texte ? JSON.parse(texte) : null; } catch (_) { donnees = { error: texte.slice(0, 200) }; }
     if (!reponse.ok) throw new ApiError(reponse.status, donnees);
+    window.KleanConfirmation?.response(reponse,donnees,methode,chemin);
     return donnees?.data;
   }
 
