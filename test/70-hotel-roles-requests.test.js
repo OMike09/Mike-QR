@@ -75,7 +75,7 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
   A.equal((await reception.c.post(base+'/reception/'+stay.id+'/departure',{})).status,200);
   A.equal((await anon.post(endpoint,{...payload,key:randomUUID()})).status,403);
   A.equal((await room.c.get(base+'/housekeeping')).body.data[0].state,'cleaning');
-  if(keeper){await keeper.getByText('À nettoyer',{exact:true}).waitFor({timeout:9000});if(process.env.HOTEL_CAPTURE_PREFIX)await keeper.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-entretien.png',fullPage:true});await keeper.getByRole('button',{name:'Marquer disponible'}).click({timeout:9000});await keeper.locator('[data-klean-confirmation]').getByText('Action enregistrée.',{exact:true}).waitFor();await desk.locator('[data-hotel-room="'+r.id+'"] [data-state="available"]').waitFor({timeout:9000});}
+  if(keeper){await keeper.getByText('À nettoyer',{exact:true}).waitFor({timeout:9000});if(process.env.HOTEL_CAPTURE_PREFIX)await keeper.screenshot({path:process.env.HOTEL_CAPTURE_PREFIX+'-entretien.png',fullPage:true});await keeper.getByRole('button',{name:'Marquer disponible'}).click({timeout:9000});await keeper.locator('[data-klean-confirmation]').getByText('Action enregistrée.',{exact:true}).waitFor();await keeper.getByText('Chambre marquée disponible.',{exact:true}).waitFor();await desk.locator('[data-hotel-room="'+r.id+'"] [data-state="available"]').waitFor({timeout:9000});}
   else A.equal((await room.c.put(base+'/housekeeping/'+r.id,{state:'available'})).status,200);
   for(const c of [root,reception.c])A.equal((await c.get(base+'/rooms')).body.data.rooms.find(y=>y.id===r.id).state,'available');
  }finally{await b?.close();await s?.close();await db.end();}

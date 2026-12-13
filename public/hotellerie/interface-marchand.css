@@ -9,3 +9,18 @@
 #hotel-main .hotel-calendar section { border-color: var(--bord); }
 #hotel-main .hotel-panel img { background: var(--fond-2); }
 .hotel-reception-filter,.hotel-team-heading,.hotel-stay-heading{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}.hotel-reception-filter{justify-content:flex-start;align-items:end}.hotel-reception-filter label{flex:1 1 12rem}.hotel-stay-group{margin-block:1rem;padding:.85rem;background:var(--fond,#f6faf8);border:1px solid var(--bord,#dce9e3);border-radius:.85rem}.hotel-stay{margin:.5rem 0}.hotel-stay[hidden]{display:none}.hotel-stay-heading h3,.hotel-team-heading h2,.hotel-member h3{margin:.25rem 0}.hotel-state-chip{display:inline-block;background:#e1f5e9;color:#174e37;padding:.25rem .6rem;border-radius:999px;font-size:.82rem;font-weight:750}.hotel-member{display:grid;gap:.4rem;justify-items:start}.hotel-assignments [data-assign]{align-items:end;justify-content:space-between;border-top:1px solid var(--bord,#dce9e3);padding:.65rem 0}.hotel-assignments [data-assign]>label{flex:1 1 14rem}
+
+/* Le texte et le symbole rendent le résultat compréhensible même sans les couleurs. */
+[data-gate-result]:not([hidden]){padding:.8rem 1rem;border:1px solid currentColor;border-radius:.65rem}
+[data-gate-result="valid"]{background:#dcfce7;color:#14532d}
+[data-gate-result="invalid"]{background:#fee2e2;color:#991b1b}
+
+.hotel-reservation-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.hotel-reservation-tools form{flex:0 1 25rem;max-width:100%;margin:0}
+.hotel-code-input{display:flex;align-items:center;gap:.5rem}
+.hotel-code-input input{min-width:0;flex:1}
+
+/* Contrôle vigile : code lisible d’un coup d’œil, même sur téléphone. */
+.hotel-code-input{display:flex;width:100%;box-sizing:border-box;gap:0;padding:0 .7rem;border:2px solid currentColor;border-radius:.85rem;font:700 clamp(1.65rem,7vw,2.75rem)/1.15 ui-monospace,monospace;cursor:text}
+.hotel-code-input:focus-within{outline:3px solid #4285d4;outline-offset:3px}
+.hotel-code-input input{width:100%;min-width:0;min-height:4.75rem;margin:0;padding:.65rem .25rem;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-transform:uppercase;outline:none}

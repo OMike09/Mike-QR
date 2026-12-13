@@ -1,0 +1,9 @@
+ok 1 - Réception : identité client, arrivée et départ, disponibilité et conservation des données
+ok 2 - Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour actif
+ok 3 - Hôtel : conservation des affectations, trois chambres et personnel partagé avec la réception
+ok 4 - Arrivée Hôtel : refus expliqué sous le bouton et arrivée valide persistée
+ok 5 - Vigile : code futur valide en vert, refus en rouge, aucune modification du séjour
+# tests 5
+# pass 5
+# fail 0
+# skipped 0

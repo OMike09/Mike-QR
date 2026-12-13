@@ -1,0 +1,11 @@
+ok 1 - Réception : identité client, arrivée et départ, disponibilité et conservation des données
+ok 2 - Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour actif
+ok 3 - Jèko : préparation propriétaire, isolation par établissement et aucun encaissement
+ok 4 - Hôtel : conservation des affectations, trois chambres et personnel partagé avec la réception
+ok 5 - Arrivée Hôtel : refus expliqué sous le bouton et arrivée valide persistée
+ok 6 - Vigile : code futur valide en vert, refus en rouge, aucune modification du séjour
+ok 7 - Recherche exacte hors période, code désactivé à l’occupation et réactivation propriétaire seulement
+# tests 7
+# pass 7
+# fail 0
+# skipped 0

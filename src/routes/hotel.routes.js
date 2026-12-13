@@ -55,17 +55,17 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   const f=fonctionsHotel[d.job];return {...droitsEquipe([...f.rights,...(d.permissions?.includes('hotel.restaurant')?['hotel.restaurant']:[])]),hotel_title:f.title,hotel_job:d.job};
  }
  function proprietaire(v){if(!v.is_owner)throw forbidden('Cette opération est réservée au propriétaire.');}
- app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');const code=texte(c.body?.code,24,true).toUpperCase();
-  if(!referenceValide(code))throw badRequest('Vérifiez la référence de réservation.');
+ app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');const code=codeReservation(c.body?.code);
+  if(!referenceValide(code))return {data:{valid:false}};
   return withTransaction(pool,async db=>{
-   const {rows:[r]}=await db.query(`SELECT s.id FROM hotel_room_schedule s JOIN hotel_activities h ON h.venue_id=s.venue_id
-      WHERE s.venue_id=$1 AND s.reference=$2 AND s.kind<>'block' AND s.state='confirmed' AND h.suspended_at IS NULL
-        AND s.checked_out_at IS NULL AND ((s.starts_at<=now() AND now()<s.ends_at) OR s.checked_in_at IS NOT NULL)`,[v.id,code]);
+   const {rows:[r]}=await db.query(`SELECT s.id FROM hotel_room_schedule s JOIN hotel_activities h ON h.venue_id=s.venue_id JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
+      WHERE r.archived_at IS NULL AND s.venue_id=$1 AND s.reference=$2 AND s.kind<>'block' AND s.state='confirmed' AND h.suspended_at IS NULL
+        AND s.checked_out_at IS NULL AND s.ends_at>now() AND NOT s.gate_disabled`,[v.id,code]);
    if(r)await trace(db,a,v.id,'hotel.gate_verified',r.id,'Référence vérifiée à l’entrée.');
    return {data:{valid:Boolean(r)}};
   });});
  app.get(prefix+'/team',async c=>{const {v}=await lieu(c);proprietaire(v);
-  const [{rows:members},{rows:rooms}]=await Promise.all([pool.query(`SELECT m.user_id,u.display_name,u.username,m.status,m.permissions FROM venue_members m JOIN users u ON u.id=m.user_id WHERE m.venue_id=$1 AND m.role_code='hotel_employee' AND m.status<>'removed' AND u.deleted_at IS NULL ORDER BY u.display_name`,[v.id]),pool.query('SELECT r.id,r.name,h.user_id FROM hotel_rooms r LEFT JOIN hotel_housekeeping h ON h.room_id=r.id WHERE r.venue_id=$1 AND r.archived_at IS NULL ORDER BY r.name',[v.id])]);return {data:{members,rooms}};});
+  const [{rows:members},{rows:rooms}]=await Promise.all([pool.query(`SELECT m.user_id,u.display_name,u.username,m.status,m.permissions FROM venue_members m JOIN users u ON u.id=m.user_id WHERE m.venue_id=$1 AND m.role_code='hotel_employee' AND m.status<>'removed' AND u.deleted_at IS NULL ORDER BY u.display_name`,[v.id]),pool.query(`SELECT r.id,r.name,ARRAY(SELECT h.user_id FROM hotel_housekeeping h WHERE h.venue_id=r.venue_id AND h.room_id=r.id ORDER BY h.user_id) AS user_ids FROM hotel_rooms r WHERE r.venue_id=$1 AND r.archived_at IS NULL ORDER BY r.name,r.id`,[v.id])]);return {data:{members,rooms}};});
  app.post(prefix+'/team',async c=>{const {v,a}=await lieu(c);proprietaire(v);const d=c.body||{},permissions=permissionsEquipe(d),name=texte(d.name,120,true),username=texte(d.username,40,true),password=d.password;
   if(!/^[A-Za-z0-9._-]{2,40}$/.test(username))throw badRequest('Identifiant invalide.');const check=validatePassword(password);if(!check.ok)throw badRequest(check.message);
   const hash=await hashPassword(password);
@@ -75,12 +75,35 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    await db.query("INSERT INTO venue_members(venue_id,user_id,role_code,status,permissions,joined_at) VALUES($1,$2,'hotel_employee','active',$3::jsonb,now())",[v.id,u.id,JSON.stringify(permissions)]);await trace(db,a,v.id,'hotel.staff_created',u.id,'Compte hôtelier créé.');return {status:201,data:{id:u.id}};});}catch(e){if(e.code==='23505')throw conflict('Cet identifiant est déjà utilisé.');throw e;}});
  app.put(prefix+'/team/:id',async c=>{const {v,a}=await lieu(c);proprietaire(v);const id=identifiant(c.params.id),d=c.body||{},permissions=permissionsEquipe(d);
  if(!['active','suspended'].includes(d.status))throw badRequest('État du compte invalide.');return withTransaction(pool,async db=>{const {rowCount}=await db.query("UPDATE venue_members SET status=$3,permissions=permissions||$4::jsonb,updated_at=now() WHERE venue_id=$1 AND user_id=$2 AND role_code='hotel_employee' AND status<>'removed'",[v.id,id,d.status,JSON.stringify(permissions)]);if(!rowCount)throw notFound();await trace(db,a,v.id,'hotel.staff_updated',id,'Droits hôteliers mis à jour.');return {data:{id}};});});
- app.put(prefix+'/housekeeping/:id/assignment',async c=>{const {v,a}=await lieu(c);proprietaire(v);const room=identifiant(c.params.id),employee=c.body?.userId?identifiant(c.body.userId):null;
- return withTransaction(pool,async db=>{if(!(await db.query('SELECT id FROM hotel_rooms WHERE venue_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE',[v.id,room])).rowCount)throw notFound();
-  if(employee){if(!(await db.query("SELECT 1 FROM venue_members WHERE venue_id=$1 AND user_id=$2 AND status='active' AND permissions->'hotel.cleaning'='true'::jsonb",[v.id,employee])).rowCount)throw badRequest('Choisissez un agent d’entretien autorisé.');
-   await db.query('INSERT INTO hotel_housekeeping(venue_id,room_id,user_id) VALUES($1,$2,$3) ON CONFLICT(room_id) DO UPDATE SET user_id=EXCLUDED.user_id,assigned_at=now()',[v.id,room,employee]);}
-  else await db.query('DELETE FROM hotel_housekeeping WHERE venue_id=$1 AND room_id=$2',[v.id,room]);await trace(db,a,v.id,'hotel.cleaning_assignment',room,'Affectation d’entretien mise à jour.');return {data:{id:room}};});});
- app.get(prefix+'/housekeeping',async c=>{const {v,a}=await lieu(c,'hotel.cleaning');return {data:(await pool.query('SELECT r.id,r.name,r.state FROM hotel_rooms r JOIN hotel_housekeeping h ON h.room_id=r.id WHERE r.venue_id=$1 AND h.user_id=$2 AND r.archived_at IS NULL ORDER BY r.name',[v.id,a.userId])).rows};});
+ async function affecter(db,v,a,room,users,replace){
+  if(!(await db.query('SELECT id FROM hotel_rooms WHERE venue_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE',[v.id,room])).rowCount)throw notFound();
+  if(users.length!==(await db.query(`SELECT m.user_id FROM venue_members m JOIN users u ON u.id=m.user_id
+   WHERE m.venue_id=$1 AND m.user_id=ANY($2::uuid[]) AND m.role_code='hotel_employee' AND m.status='active'
+   AND u.deleted_at IS NULL AND u.status IN ('active','activated')
+   AND (m.permissions->'hotel.cleaning'='true'::jsonb OR m.permissions->'hotel.reservations'='true'::jsonb)`,[v.id,users])).rowCount)throw badRequest('Choisissez uniquement des membres actifs de l’entretien ou de la réception.');
+  if(replace)await db.query('DELETE FROM hotel_housekeeping WHERE venue_id=$1 AND room_id=$2 AND NOT(user_id=ANY($3::uuid[]))',[v.id,room,users]);
+  await db.query('INSERT INTO hotel_housekeeping(venue_id,room_id,user_id) SELECT $1,$2,u FROM unnest($3::uuid[]) AS u ON CONFLICT(room_id,user_id) DO NOTHING',[v.id,room,users]);
+  await trace(db,a,v.id,'hotel.cleaning_assignment',room,'Affectation de chambre mise à jour.');
+ }
+ const roomKey=value=>identifiant(value).toLowerCase();
+ const agents=value=>{if(!Array.isArray(value)||value.length>250)throw badRequest('Liste de personnel invalide.');return [...new Set(value.map(roomKey))];};
+ app.put(prefix+'/housekeeping/assignments',async c=>{const {v,a}=await lieu(c);proprietaire(v);const list=c.body?.assignments;
+  if(!Array.isArray(list)||!list.length||list.length>250)throw badRequest('Sélectionnez entre 1 et 250 chambres.');
+  const changes=list.map(x=>[roomKey(x?.roomId),agents(x?.userIds)]).sort(([x],[y])=>x.localeCompare(y));
+  if(new Set(changes.map(([r])=>r)).size!==changes.length)throw badRequest('Une chambre figure plusieurs fois.');
+  return withTransaction(pool,async db=>{for(const [r,u] of changes)await affecter(db,v,a,r,u,true);return {data:{count:changes.length}};});
+ });
+ // Client historique : un utilisateur ajoute une affectation, sans écraser les autres.
+ app.put(prefix+'/housekeeping/:id/assignment',async c=>{const {v,a}=await lieu(c);proprietaire(v);const room=roomKey(c.params.id),u=c.body?.userId;
+  if(!u)throw badRequest('Rechargez cette page pour modifier les affectations.');
+  return withTransaction(pool,async db=>{await affecter(db,v,a,room,[roomKey(u)],false);return {data:{id:room}};});
+ });
+ app.get(prefix+'/housekeeping',async c=>{const {v,a}=await lieu(c);
+  const staff=Boolean(v.member_role)&&!scope.manager(a)&&!a.isPlatformAdmin;
+  const cleaning=staff&&v.member_permissions?.['hotel.cleaning']===true;
+  if(!v.is_owner&&!cleaning&&!(staff&&v.member_permissions?.['hotel.reservations']===true))throw forbidden('Vous ne disposez pas de ce droit hôtelier.');
+  return {data:(await pool.query('SELECT r.id,r.name,r.state,$3::boolean AS can_clean FROM hotel_rooms r JOIN hotel_housekeeping h ON h.room_id=r.id WHERE r.venue_id=$1 AND h.venue_id=$1 AND h.user_id=$2 AND r.archived_at IS NULL ORDER BY r.name,r.id',[v.id,a.userId,cleaning])).rows};
+ });
  app.put(prefix+'/housekeeping/:id',async c=>{const {v,a}=await lieu(c,'hotel.cleaning');const room=identifiant(c.params.id),state=c.body?.state;if(!['available','cleaning'].includes(state))throw badRequest('État d’entretien invalide.');
  return withTransaction(pool,async db=>{const {rows:[r]}=await db.query('SELECT r.state FROM hotel_rooms r JOIN hotel_housekeeping h ON h.room_id=r.id WHERE r.venue_id=$1 AND r.id=$2 AND h.user_id=$3 AND r.archived_at IS NULL FOR UPDATE OF r,h',[v.id,room,a.userId]);if(!r)throw notFound();if(!['available','cleaning'].includes(r.state))throw conflict('Cette chambre ne peut pas être traitée par l’entretien.');
  if((await db.query("SELECT 1 FROM hotel_room_schedule WHERE room_id=$1 AND kind<>'block' AND state='confirmed' AND checked_in_at IS NULL AND starts_at<=now() AND ends_at>now() LIMIT 1",[room])).rowCount&&state==='cleaning')throw conflict('Une arrivée est prévue sur le créneau en cours.');
@@ -169,6 +192,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   await trace(db,a,v.id,'hotel.room_archived',id,'Chambre archivée sans effacer son historique.');return {data:{id}};});});
  const jeton=()=>randomBytes(24).toString('base64url');
  const empreinte=t=>createHash('sha256').update(t).digest('hex');
+ const codeReservation=value=>{const code=typeof value==='string'?value.trim().toUpperCase():'';return code.startsWith('HT-')?code:'HT-'+code;};
  const referenceValide=x=>/^HT-(?:[A-Z0-9]{6}|[0-9A-F]{16})$/.test(x);
  async function reference(db){
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -400,9 +424,28 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    if(s.amount_xof+extra>2147483647)throw badRequest('Le montant maximal est dépassé.');
    await db.query('UPDATE hotel_room_schedule SET ends_at=$2,amount_xof=amount_xof+$3,updated_at=now() WHERE id=$1',[id,end,extra]);
    await trace(db,a,v.id,'hotel.stay_extended',id,'Séjour prolongé. Départ précédent : '+s.ends_at.toISOString());return {data:{id,endsAt:end}};});}catch(e){if(e.code==='23P01')throw conflict('La prolongation chevauche un autre séjour ou blocage.');throw e;}});
- app.get(prefix+'/reservations',async c=>{const {v}=await lieu(c,'hotel.reservations');const [debut,fin]=periode({startsAt:c.query.get('from'),endsAt:c.query.get('to')});
+ app.get(prefix+'/reservations',async c=>{const {v}=await lieu(c,'hotel.reservations');
+  const lookup=c.query.get('code');const code=lookup===null?null:codeReservation(lookup);
+  if(code!==null&&!referenceValide(code))throw badRequest('Saisissez un code de réservation valide (HT-…).');
+  const [debut,fin]=code?[null,null]:periode({startsAt:c.query.get('from'),endsAt:c.query.get('to')});
   const filtre=c.query.get('state')||'',client=texte(c.query.get('q'),120),room=c.query.get('room')?identifiant(c.query.get('room')):null;
-  return {data:(await pool.query(`SELECT s.id,s.reference,s.kind,CASE WHEN s.state='pending' AND s.confirm_by<=now() THEN 'expired' ELSE s.state END AS state,s.starts_at,s.ends_at,s.guest_name,s.guest_phone,s.guests_count,s.guest_requests,s.checked_in_at,s.amount_xof,s.reason,CASE WHEN $7::boolean THEN (SELECT amount_xof FROM hotel_receipts cr WHERE cr.reservation_id=s.id) END AS received_xof,r.name AS room_name,s.room_id FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id WHERE s.venue_id=$1 AND s.starts_at<$3 AND s.ends_at>$2 AND ($4='' OR $4='expired' AND s.state='pending' AND s.confirm_by<=now() OR $4<>'expired' AND s.state=$4 AND NOT (s.state='pending' AND COALESCE(s.confirm_by<=now(),false))) AND ($5='' OR strpos(lower(s.guest_name),lower($5))>0) AND ($6::uuid IS NULL OR s.room_id=$6) ORDER BY s.starts_at LIMIT 1000`,[v.id,debut,fin,filtre,client,room,Boolean(v.is_owner)])).rows};});
+  return {data:(await pool.query(`SELECT s.id,s.reference,s.kind,CASE WHEN s.state='pending' AND s.confirm_by<=now() THEN 'expired' ELSE s.state END AS state,s.starts_at,s.ends_at,s.guest_name,s.guest_phone,s.guests_count,s.guest_requests,s.checked_in_at,s.amount_xof,s.reason,CASE WHEN $7::boolean THEN (SELECT amount_xof FROM hotel_receipts cr WHERE cr.reservation_id=s.id) END AS received_xof,r.name AS room_name,s.room_id,
+  (s.state='confirmed' AND s.checked_out_at IS NULL AND s.ends_at>now() AND NOT s.gate_disabled AND r.archived_at IS NULL AND h.suspended_at IS NULL) AS gate_valid
+  FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id JOIN hotel_activities h ON h.venue_id=s.venue_id
+  WHERE s.venue_id=$1 AND (($8::text IS NOT NULL AND s.reference=$8 AND s.kind<>'block') OR ($8::text IS NULL AND s.starts_at<$3 AND s.ends_at>$2 AND ($4='' OR $4='expired' AND s.state='pending' AND s.confirm_by<=now() OR $4<>'expired' AND s.state=$4 AND NOT (s.state='pending' AND COALESCE(s.confirm_by<=now(),false))) AND ($5='' OR strpos(lower(s.guest_name),lower($5))>0) AND ($6::uuid IS NULL OR s.room_id=$6))) ORDER BY s.starts_at LIMIT 1000`,[v.id,debut,fin,filtre,client,room,Boolean(v.is_owner),code])).rows};});
+ app.put(prefix+'/settings/gate-code',async c=>{const {v,a}=await lieu(c);proprietaire(v);const code=codeReservation(c.body?.code);
+  if(!referenceValide(code))throw badRequest('Saisissez un code de réservation valide (HT-…).');
+  return withTransaction(pool,async db=>{
+   const {rows:[stay]}=await db.query(`SELECT s.id,s.gate_disabled,(s.state='confirmed' AND s.checked_out_at IS NULL AND s.ends_at>now() AND r.archived_at IS NULL AND h.suspended_at IS NULL) AS eligible
+     FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id JOIN hotel_activities h ON h.venue_id=s.venue_id WHERE s.venue_id=$1 AND s.reference=$2 AND s.kind<>'block' FOR UPDATE OF s`,[v.id,code]);
+   if(!stay)throw notFound('Aucune réservation ne correspond à ce code dans cet hôtel.');
+   if(!stay.eligible)throw conflict('Seul un code de réservation confirmée et non terminée peut être réactivé.');
+   if(!stay.gate_disabled)return {data:{changed:false}};
+   await db.query('UPDATE hotel_room_schedule SET gate_disabled=false WHERE id=$1',[stay.id]);
+   await trace(db,a,v.id,'hotel.gate_reactivated',stay.id,'Code de contrôle réactivé par le marchand propriétaire.');
+   return {data:{changed:true}};
+  });
+ });
  app.post(prefix+'/reservations/:id/decision',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),id=identifiant(c.params.id),d=c.body||{},etat=d.state;
   if(!['confirmed','refused','cancelled','completed'].includes(etat))throw badRequest('Décision invalide.');
   try{return await withTransaction(pool,async db=>{if(etat==='confirmed'&&!(await db.query('SELECT 1 FROM hotel_activities WHERE venue_id=$1 AND suspended_at IS NULL FOR SHARE',[v.id])).rowCount)throw conflict('L’activité Hôtellerie est suspendue.');
@@ -420,11 +463,27 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   try{return await withTransaction(pool,async db=>{if(!(await db.query('SELECT 1 FROM hotel_rooms WHERE id=$1 AND venue_id=$2 AND archived_at IS NULL FOR UPDATE',[room,v.id])).rowCount)throw notFound('Chambre introuvable.');
    const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,reason) VALUES($1,$2,$3,'block','confirmed',$4,$5,$6) RETURNING id`,[v.id,room,await reference(db),debut,fin,texte(d.reason,1000,true)]);await trace(db,a,v.id,'hotel.room_blocked',r.id,'Créneau de chambre bloqué.');return {status:201,data:r};});}catch(e){if(e.code==='23P01')throw conflict('Un autre séjour ou blocage occupe ce créneau.','HOTEL_OVERLAP');throw e;}});
 
+ function obstacleArrivee(r,etat,timezone,now){
+    if(r.checked_in_at)return conflict('L’arrivée a déjà été enregistrée. Retrouvez le séjour dans Départs.','HOTEL_ARRIVAL_ALREADY_RECORDED');
+    const horaire=date=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:timezone}).format(date);
+    if(now<r.starts_at)return conflict(`L’arrivée ne peut pas être enregistrée avant le ${horaire(r.starts_at)} (heure de l’hôtel).`,'HOTEL_ARRIVAL_TOO_EARLY');
+    if(now>=r.ends_at)return conflict(`La réservation a pris fin le ${horaire(r.ends_at)} (heure de l’hôtel).`,'HOTEL_ARRIVAL_ENDED');
+    if(etat!=='available'){
+     const messages={cleaning:'La chambre est encore en nettoyage. Marquez-la disponible une fois prête.',occupied:'La chambre est occupée. Vérifiez le départ du séjour précédent.',unavailable:'La chambre est indisponible. Vérifiez son état dans Mes chambres.'};
+     return conflict(messages[etat]||'La chambre n’est pas prête pour l’arrivée.','HOTEL_ARRIVAL_ROOM_NOT_READY');
+    }
+    return null;
+ }
  app.get(prefix+'/reception',async c=>{const {v}=await lieu(c,'hotel.reservations');const jour=c.query.get('day')||new Intl.DateTimeFormat('fr-CA',{timeZone:v.timezone,dateStyle:'short'}).format(new Date());
   if(!/^\d{4}-\d{2}-\d{2}$/.test(jour)||!Number.isFinite(Date.parse(jour))||new Date(jour).toISOString().slice(0,10)!==jour)throw badRequest('Choisissez une date valide.');
-  const {rows}=await pool.query(`SELECT s.id,s.reference,s.guest_name,s.guest_phone,s.guests_count,s.guest_requests,s.starts_at,s.ends_at,s.checked_in_at,s.checked_out_at,s.state,r.name AS room_name
+  const {rows}=await pool.query(`SELECT s.id,s.reference,s.guest_name,s.guest_phone,s.guests_count,s.guest_requests,s.starts_at,s.ends_at,s.checked_in_at,s.checked_out_at,s.state,r.name AS room_name,r.state AS room_state,r.archived_at
   FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id WHERE s.venue_id=$1 AND s.kind<>'block' AND s.state IN ('confirmed','completed')
-  AND ((s.starts_at AT TIME ZONE $3)::date=$2::date OR (s.ends_at AT TIME ZONE $3)::date=$2::date OR s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL) ORDER BY s.starts_at LIMIT 500`,[v.id,jour,v.timezone]);return {data:{day:jour,timezone:v.timezone,stays:rows}};});
+  AND ((s.starts_at AT TIME ZONE $3)::date=$2::date OR (s.ends_at AT TIME ZONE $3)::date=$2::date OR s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL) ORDER BY s.starts_at LIMIT 500`,[v.id,jour,v.timezone]);const now=new Date();const stays=rows.map(({room_state,archived_at,...r})=>{
+   if(r.state!=='confirmed')return {...r,reception_hint:'Le séjour est terminé.'};
+   if(r.checked_in_at)return {...r,reception_hint:'Le départ met la chambre en nettoyage.'};
+   const refus=archived_at?conflict('Cette chambre est archivée.'):obstacleArrivee(r,room_state,v.timezone,now);
+   return {...r,reception_hint:refus?.message||'L’arrivée fera passer la chambre à Occupée.'};
+  });return {data:{day:jour,timezone:v.timezone,stays}};});
  app.post(prefix+'/reception/:id/:action',async c=>{const {v,a}=await lieu(c,'hotel.reservations'),id=identifiant(c.params.id),action=c.params.action;
   if(!['arrival','departure'].includes(action))throw notFound();
   return withTransaction(pool,async db=>{
@@ -434,7 +493,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    if(r.kind==='block'||r.state!=='confirmed'||room.archived_at)throw conflict('Ce séjour n’est pas ouvert à la réception.');
    const now=new Date();
    if(action==='arrival'){
-    if(r.checked_in_at||now<r.starts_at||now>=r.ends_at||room.state!=='available')throw conflict('Arrivée impossible : vérifiez le créneau et l’état de la chambre.');
+    const refus=obstacleArrivee(r,room.state,v.timezone,now);if(refus)throw refus;
     await db.query('UPDATE hotel_room_schedule SET checked_in_at=now(),updated_at=now() WHERE id=$1',[id]);await db.query("UPDATE hotel_rooms SET state='occupied' WHERE id=$1",[room.id]);
    }else{
     if(!r.checked_in_at||r.checked_out_at)throw conflict('Aucune arrivée active pour ce séjour.');
