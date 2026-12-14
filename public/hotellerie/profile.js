@@ -6,6 +6,7 @@ window.HotelProfile={async show(root,base,h){
  <div class="grille-deux"><div class="champ"><label for="hotel-public-name">Nom de l’établissement</label><input id="hotel-public-name" name="name" maxlength="120" value="${e(d.public_name||h.name)}"></div>
  <div class="champ"><label for="hotel-public-type">Type</label><input id="hotel-public-type" value="Hôtel" readonly></div>
  <div class="champ"><label for="hotel-public-phone">Téléphone</label><input id="hotel-public-phone" name="phone" type="tel" value="${e(d.public_phone)}"></div></div>
+ <div class="champ"><label for="hotel-directory-type">Type dans l’annuaire</label><select id="hotel-directory-type" name="directoryType"><option value="hotel" ${d.directory_type!=='residence'?'selected':''}>Hôtel</option><option value="residence" ${d.directory_type==='residence'?'selected':''}>Résidence meublée</option></select></div>
  <div class="champ"><label for="hotel-public-address">Adresse</label><input id="hotel-public-address" name="address" maxlength="300" value="${e(d.public_address)}"></div>
  <div class="champ"><label for="hotel-presentation">Présentation</label><textarea id="hotel-presentation" name="presentation" maxlength="3000">${e(d.presentation)}</textarea></div>
  <div class="grille-deux"><div class="champ"><label>Logo</label><div data-logo></div>${h.venue_type!=='hotel'?'<p class="petit-texte">Logo partagé avec les autres activités de cet établissement.</p>':''}</div><div class="champ"><label>Photo de couverture</label><div data-cover></div></div></div>

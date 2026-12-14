@@ -1,0 +1,16 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id),box=$('catalogue'),status=$('status'),out=$('results'),legend=$('legend'),form=box.querySelector('form');let expires=0,serial=0;
+ const money=new Intl.NumberFormat('fr-CI');
+ const tint=label=>{const k=label.normalize('NFD').replace(/\p{Diacritic}/gu,'').trim().toLowerCase();const n=['standard','confort','suite','studio','appartement'].indexOf(k);if(n>=0)return n;return k==='non classee'?5:Array.from(k).reduce((hash,c)=>(hash*31+c.codePointAt(0))>>>0,0)%6;};
+ const create=(tag,text,cls)=>{const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x;};
+ const chip=(label,n)=>create('span','● '+label+(n==null?'':' · '+n),'l'+tint(label));
+ const hide=message=>{box.hidden=true;out.replaceChildren();legend.replaceChildren();status.textContent=message;};
+ async function search(){const turn=++serial;status.textContent='Recherche…';try{const r=await fetch('/api/public/hotel-directory/venues?'+new URLSearchParams(new FormData(form)),{cache:'no-store'});const j=await r.json();if(turn!==serial)return;if(!r.ok)throw Error(j.error||'Recherche indisponible.');const d=j.data;expires=Date.parse(d.expiresAt);if(expires<=Date.now())return hide('Le pass a expiré.');
+  $('pass').textContent='Pass test · '+d.watermark+' · Expire à '+new Date(expires).toLocaleTimeString('fr-CI',{hour:'2-digit',minute:'2-digit'});legend.replaceChildren(...Array.from(new Set(d.rows.flatMap(r=>r.categories.map(c=>c.label)))).sort().map(l=>chip(l)));
+  out.replaceChildren(...d.rows.map(r=>{const a=create('article','');a.append(create('h2',r.name),create('p',[r.directory_type==='residence'?'Résidence meublée':'Hôtel',r.city,r.address].filter(Boolean).join(' · ')),create('p','À partir de '+money.format(r.price)+' F CFA / nuit','price'));
+   const counts=create('div','','counts');counts.append(...r.categories.map(c=>chip(c.label,c.count)));const l=create('a','Voir et réserver','open');l.href='/hotel/?'+new URLSearchParams({e:r.slug,annuaire:'1'});a.append(counts,l);return a;}));box.hidden=false;status.textContent=d.rows.length?'':'Aucun établissement disponible ne correspond à ces filtres.';
+ }catch(e){if(turn===serial)hide(e.message);}}
+ form.onsubmit=e=>{e.preventDefault();void search();};$('back').onclick=()=>history.length>1?history.back():location.assign('/');
+ window.addEventListener('pageshow',()=>void search());const timer=setInterval(()=>{if(!document.hidden){if(expires&&Date.now()>=expires)hide('Le pass a expiré.');else if(!box.hidden)void search();}},15000);window.addEventListener('pagehide',e=>{serial++;hide('');if(!e.persisted)clearInterval(timer);});
+})();

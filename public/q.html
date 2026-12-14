@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/client.css?v=79">
+<link rel="stylesheet" href="/annuaire-hotels/entree.css?v=1">
 <script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
 <link rel="stylesheet" href="/product-photo.css?v=126">
@@ -26,7 +27,7 @@
       <div>
         <h1 id="lieu">Chargement…</h1>
         <p class="sous-titre" id="statut">Lecture de votre QR code…</p>
-        <div class="table-badge" id="table" hidden></div>
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap"><div class="table-badge" id="table" hidden></div><button type="button" class="table-badge" id="hotel-directory-entry" hidden>Réserver une chambre</button></div><p id="hotel-directory-entry-status" role="status"></p>
       </div>
     </div>
   </header>
@@ -109,5 +110,6 @@
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
 <script src="/client.js?v=125" defer></script>
+<script src="/annuaire-hotels/entree.js?v=1" defer></script>
 </body>
 </html>
