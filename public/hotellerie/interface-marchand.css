@@ -45,3 +45,7 @@
 .hotel-period-heading h3{margin:0 auto 0 0}
 .hotel-archive{width:min(47rem,calc(100% - 2rem));max-height:85vh;border:1px solid #cbd5e1;border-radius:1rem;padding:1.2rem;color:#17243a;background:#fff}
 .hotel-archive::backdrop{background:#12233a80}
+
+.hotel-calendar .hotel-day-button{background:#d9f1ff;color:#113b59;border:1px solid #86c7e8}
+.hotel-calendar .hotel-day-button:hover,.hotel-calendar .hotel-day-button[aria-pressed=true]{background:#bfe6fb}
+.hotel-day-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;padding:.1em .3em;border-radius:999px;background:#b91c1c;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}

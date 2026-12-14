@@ -1,7 +1,7 @@
 'use strict';
 window.OgConversation={watch(){
  let count=0,latest,busy=false,timer;
- const paint=()=>document.querySelectorAll('[data-message-count]').forEach(b=>{b.textContent=count||'';b.hidden=!count;b.setAttribute('aria-label',`${count} message(s) non lu(s)`);});
+ const paint=()=>document.querySelectorAll('[data-message-count]').forEach(b=>{b.textContent=count||'';b.hidden=!count;b.setAttribute('aria-label',`${count} ${Number(count)===1?'message non lu':'messages non lus'}`);});
  async function check(){if(busy)return;busy=true;try{
   const r=await fetch('/api/ogevent/messages/inbox',{cache:'no-store'});if(!r.ok)return;
   const {data}=await r.json(),incoming=BigInt(data.latestIncoming||'0');

@@ -280,7 +280,7 @@ window.Comptes = (() => {
       if (!decision) return;
       try {
         const r = await API.post(`/api/admin/accounts/${id}/sessions/revoquer`, { motif: decision.motif || '' });
-        message(zoneMessage, `${r.sessionsFermees} session(s) fermée(s).`, 'succes');
+        message(zoneMessage, `${r.sessionsFermees} ${Number(r.sessionsFermees)===1?'session fermée':'sessions fermées'}.`, 'succes');
       } catch (erreur) { message(zoneMessage, erreur.message, 'erreur'); }
     });
 
