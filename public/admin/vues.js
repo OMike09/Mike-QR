@@ -1299,6 +1299,15 @@ window.Vues = (() => {
       ['brand.name', 'brand.logo_url', 'brand.accent_color', 'brand.background_color', 'brand.price_color',
         'contact.email', 'contact.phone', 'contact.address'],
       'Apparence enregistrée.');
+    if(onglet==='general'&&peutGeneral){
+      const pane=document.querySelector('#panneau-parametres'),box=document.createElement('section');box.className='carte';
+      box.innerHTML='<h3>Accès client aux hôtels et résidences</h3><p><strong>Circuit fermé</strong> — aucun accès client ni paiement dans cette version.</p><p role="status">Chargement des réglages…</p>';pane?.append(box);
+      const note=box.querySelector('[role=status]');
+      try{const d=await API.get('/api/admin/hotel-directory/preparation');if(box.isConnected){
+        const f=document.createElement('form');f.className='formulaire';f.innerHTML=`<label class="champ"><span>Durée du pass en minutes</span><input name="minutes" type="number" min="1" max="10080" required value="${echapper(d.pass_minutes)}"></label><label class="champ"><span>Tarif unique (F CFA)${d.canSetPrice?'':' — réglé par le PDG'}</span><input name="price" type="number" min="1" max="1000000" ${d.canSetPrice?'':'readonly'} value="${echapper(d.price_xof??'')}"></label><button class="principal">Enregistrer la préparation</button>`;box.insertBefore(f,note);note.textContent='';
+        f.onsubmit=async ev=>{ev.preventDefault();const button=f.querySelector('button');button.disabled=true;try{const data={passMinutes:Number(f.elements.minutes.value)};if(d.canSetPrice)data.priceXof=f.elements.price.value===''?null:Number(f.elements.price.value);await API.put('/api/admin/hotel-directory/preparation',data);note.textContent='Réglages enregistrés. Le circuit reste fermé.';}catch(err){note.textContent=err.message;}finally{button.disabled=false;}};
+      }}catch(err){note.textContent=err.message;}
+    }
     brancher('formulaire-general', 'message-general', ['commerce.price_style', 'commerce.currency'], 'Réglages enregistrés.');
     brancher('formulaire-securite', 'message-securite',
       ['security.session_idle_minutes', 'security.session_max_hours'],

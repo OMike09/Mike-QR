@@ -29,6 +29,17 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  // Le périmètre hôtelier exige le portefeuille ET la concordance des pays, même hors mode multipays.
  const pays=(param)=>`(${param}::uuid IS NULL OR EXISTS (SELECT 1 FROM users g JOIN users m ON m.id=v.owner_id WHERE g.id=${param} AND g.country_code IS NOT DISTINCT FROM m.country_code AND m.country_code IS NOT DISTINCT FROM v.country_code))`;
  async function verifierLieu(db,id,a){await scope.verifierLieu(db,id,a,true);if(!(await db.query(`SELECT 1 FROM venues v WHERE v.id=$1 AND v.deleted_at IS NULL AND ${pays('$2')}`,[id,scope.manager(a)])).rowCount)throw notFound('Établissement introuvable.');}
+ function accesAnnuaire(c){const a=acteur(c);if(!a.isPlatformAdmin&&!(scope.manager(a)&&a.can('settings.general')))throw forbidden('Réglages réservés au PDG ou à un gestionnaire autorisé.');return a;}
+ const annuaire='/api/admin/hotel-directory/preparation';
+ app.get(annuaire,async c=>{const a=accesAnnuaire(c);const {rows:[r]}=await pool.query('SELECT price_xof,pass_minutes FROM hotel_directory_preparation WHERE singleton');return {data:{...r,enabled:false,canSetPrice:a.isPlatformAdmin}};});
+ app.put(annuaire,async c=>{const a=accesAnnuaire(c),d=c.body||{};
+  if(d.enabled!==undefined&&d.enabled!==false)throw badRequest('Le circuit ne peut pas être ouvert dans cette version.');
+  const minutes=entier(d.passMinutes,1,10080),setPrice=Object.hasOwn(d,'priceXof');
+  if(setPrice&&!a.isPlatformAdmin)throw forbidden('Seul le PDG peut fixer le tarif unique.');
+  const price=setPrice&&d.priceXof!==null?entier(d.priceXof,1,1000000):null;
+  const {rows:[r]}=await pool.query('UPDATE hotel_directory_preparation SET pass_minutes=$1,price_xof=CASE WHEN $2 THEN $3 ELSE price_xof END,updated_by=$4,updated_at=now() WHERE singleton RETURNING price_xof,pass_minutes',[minutes,setPrice,price,a.userId]);
+  return {data:{...r,enabled:false,canSetPrice:a.isPlatformAdmin}};
+ });
  app.get('/api/hotel/workspaces',async c=>{const a=acteur(c);
   const {rows}=await pool.query(`SELECT v.id,v.name,v.slug,v.venue_type,v.city,v.logo_url,CASE WHEN h.photo_1 IS NOT NULL THEN '/api/media/' || h.photo_1::text END AS cover_url,h.suspended_at,(v.owner_id=$1) AS owner,
    CASE WHEN v.owner_id=$1 THEN NULL ELSE NULLIF(btrim(vm.permissions->>'hotel_title'),'') END AS staff_title,
@@ -425,14 +436,16 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    if(s.amount_xof+extra>2147483647)throw badRequest('Le montant maximal est dépassé.');
    await db.query('UPDATE hotel_room_schedule SET ends_at=$2,amount_xof=amount_xof+$3,updated_at=now() WHERE id=$1',[id,end,extra]);
    await trace(db,a,v.id,'hotel.stay_extended',id,'Séjour prolongé. Départ précédent : '+s.ends_at.toISOString());return {data:{id,endsAt:end}};});}catch(e){if(e.code==='23P01')throw conflict('La prolongation chevauche un autre séjour ou blocage.');throw e;}});
- app.get(prefix+'/reservations/completed',async c=>{const {v}=await lieu(c,'hotel.reservations');c.res.setHeader('Cache-Control','no-store');
+ const historiqueReservations=state=>async c=>{const {v}=await lieu(c,'hotel.reservations');c.res.setHeader('Cache-Control','no-store');
   const q=texte(c.query.get('q'),120),offset=entier(c.query.get('offset')??0,0,2147483597);
   const {rows}=await pool.query(`SELECT s.id,s.reference,s.starts_at,s.ends_at,s.guest_name,s.amount_xof,r.name AS room_name
    FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
-   WHERE s.venue_id=$1 AND s.state='completed' AND s.kind<>'block' AND ($2='' OR strpos(lower(s.reference),lower($2))>0 OR strpos(lower(s.guest_name),lower($2))>0 OR strpos(lower(r.name),lower($2))>0)
-   ORDER BY s.ends_at DESC,s.id DESC LIMIT 51 OFFSET $3`,[v.id,q,offset]);
+   WHERE s.venue_id=$1 AND s.state=$4 AND s.kind<>'block' AND ($2='' OR strpos(lower(s.reference),lower($2))>0 OR strpos(lower(s.guest_name),lower($2))>0 OR strpos(lower(r.name),lower($2))>0)
+   ORDER BY s.ends_at DESC,s.id DESC LIMIT 51 OFFSET $3`,[v.id,q,offset,state]);
   return {data:{rows:rows.slice(0,50),more:rows.length>50}};
- });
+ };
+ app.get(prefix+'/reservations/completed',historiqueReservations('completed'));
+ app.get(prefix+'/reservations/cancelled',historiqueReservations('cancelled'));
  app.get(prefix+'/reservations',async c=>{const {v}=await lieu(c,'hotel.reservations');
   const lookup=c.query.get('code');const code=lookup===null?null:codeReservation(lookup);
   if(code!==null&&!referenceValide(code))throw badRequest('Saisissez un code de réservation valide (HT-…).');

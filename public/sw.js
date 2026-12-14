@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v105.00';
+const VERSION = 'md-v105.02';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -30,7 +30,7 @@ const PRECACHE = [
   '/icons/qria-192.png?v=117', '/icons/qria-512.png?v=117', '/icons/qria-maskable-512.png?v=117', '/icons/qria-touch-180.png?v=117', '/icons/qria-favicon-32.png?v=117',
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
-  '/hotellerie/', '/activites/', '/hotellerie/interface-marchand.css?v=33', '/hotellerie/workspace.css?v=2', '/hotel/hotel.css?v=3', '/hotel/arrival.css?v=6', '/hotel/date.js?v=1', '/hotel/admin.js?v=6', '/hotel/merchant.js?v=32', '/hotel/public.js?v=27-accords', '/product-photo.css?v=126', '/product-photo.js?v=125', '/actions.css?v=114', '/equipe/', '/espace/', '/espace/espace.css?v=112', '/espace/theme.js', '/espace/api.js?v=28', '/espace/ui.js?v=129',
+  '/hotellerie/', '/activites/', '/hotellerie/interface-marchand.css?v=33', '/hotellerie/workspace.css?v=2', '/hotel/hotel.css?v=3', '/hotel/arrival.css?v=6', '/hotel/date.js?v=1', '/hotel/admin.js?v=6', '/hotel/merchant.js?v=33', '/hotel/public.js?v=27-accords', '/product-photo.css?v=126', '/product-photo.js?v=125', '/actions.css?v=114', '/equipe/', '/espace/', '/espace/espace.css?v=112', '/espace/theme.js', '/espace/api.js?v=28', '/espace/ui.js?v=129',
   '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=142', '/jeko-setup.js?v=1', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
   '/espace/equipe.js?v=129', '/espace/app.js?v=142',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
@@ -40,7 +40,7 @@ const PRECACHE = [
   '/qr-code.js', '/espace/qr.js?v=128', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
   '/espace/consignation.js?v=106', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=111', '/context-vocabulary.js?v=114', '/admin/qr-gallery.js?v=126', '/maintenance-notice.js',
   // Administration : le tableau statique reste ouvrable hors ligne, mais ses données restent API-only.
-  '/admin/', '/admin/admin.css?v=112', '/admin/api.js?v=1', '/admin/ui.js', '/admin/vues.js?v=128',
+  '/admin/', '/admin/admin.css?v=112', '/admin/api.js?v=1', '/admin/ui.js', '/admin/vues.js?v=129',
   '/navigation-retour.js?v=64', '/messages.js?v=69', '/messages.css?v=69', '/espace/order-push.js?v=77', '/supplier-offers.js?v=96', '/ticker.js', '/admin/ticker.js', '/admin/supplier-accounts.js', '/admin/comptes.js?v=124', '/admin/apparence.js?v=65', '/admin/maintenance.js', '/admin/app.js?v=131', '/familles.js', '/palette.css',
 ];
 
