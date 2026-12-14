@@ -32,6 +32,7 @@
     </div>
   </header>
 
+<div style="display:flex;justify-content:center;padding:6px 12px 10px"><a class="bouton-secondaire" data-suivi-entree href="/suivre.html" style="width:auto;text-align:center;padding:10px 14px">Suivre une commande ou une réservation</a></div>
   <div class="barre-recherche" id="zone-recherche" hidden>
     <input type="search" id="recherche" placeholder="Rechercher un plat, une boisson…"
            autocomplete="off" enterkeyhint="search" aria-label="Rechercher un produit">
@@ -47,7 +48,7 @@
 </section>
 
 <!-- ---------- écran 2 : récapitulatif ---------- -->
-<section class="ecran" id="ecran-session-table"><div class="qr-table-notice"><h1>Accès à la table</h1><p id="table-session-message" role="status"></p><button type="button" class="bouton-secondaire" id="table-session-retry" hidden>Réessayer</button></div></section>
+<section class="ecran" id="ecran-session-table"><div class="qr-table-notice"><h1>Accès à la table</h1><p id="table-session-message" role="status"></p><button type="button" class="bouton-secondaire" id="table-session-retry" hidden>Réessayer</button><div style="display:flex;justify-content:center;padding:6px 12px 10px"><a class="bouton-secondaire" data-suivi-entree href="/suivre.html" style="width:auto;text-align:center;padding:10px 14px">Suivre une commande ou une réservation</a></div></div></section>
 <section class="ecran" id="ecran-recap">
   <header class="entete-vue">
     <button type="button" class="retour" id="retour-recap" aria-label="Revenir au menu">←</button>
@@ -108,11 +109,11 @@
   </div>
 </section>
 
-<details class="qr-table-notice"><summary>Suivre une commande ou une réservation</summary><form id="suivi-code"><label for="code-prive">Collez votre code privé de suivi</label><input id="code-prive" required maxlength="140" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="bouton-secondaire">Vérifier le statut</button><p role="status"></p></form></details>
+
 <script src="/charte.js"></script>
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
-<script src="/client.js?v=128" defer></script>
+<script src="/client.js?v=129" defer></script>
 <script src="/annuaire-hotels/entree.js?v=3" defer></script>
 </body>
 </html>

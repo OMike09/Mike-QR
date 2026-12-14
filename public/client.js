@@ -909,10 +909,6 @@
   });
 })();
 
- document.getElementById('suivi-code')?.addEventListener('submit',e=>{
-  e.preventDefault();const f=e.currentTarget,code=f.querySelector('input').value.trim();
-  const hotel=/^RES-([a-zA-Z0-9_-]{32})$/.exec(code),commande=/^CMD-([a-zA-Z0-9_-]{16,128})$/.exec(code);
-  if(hotel)location.assign('/hotel/#suivi='+encodeURIComponent(hotel[1]));
-  else if(commande)location.assign('/suivi/'+encodeURIComponent(commande[1]));
-  else f.querySelector('[role=status]').textContent='Collez le code privé complet, avec CMD- ou RES-.';
- });
+for(const link of document.querySelectorAll('[data-suivi-entree]')){
+ const path=location.pathname;if(/^\/q\/[a-zA-Z0-9-]{3,60}\/?$/.test(path))link.href='/suivre.html?'+new URLSearchParams({retour:path});
+}

@@ -1,99 +1,30 @@
 TAP version 13
-# [http] POST /api/auth/login → 200 (384 ms) 31f1d1f300d0b0bf
-# [http] POST /api/auth/login → 200 (354 ms) 863f3aa2ee0abe8e
-# [http] POST /api/public/registration → 201 (346 ms) 0591f13d4574688a
-# Subtest: 24.1 — un dossier complet est accepté et reste EN ATTENTE
-ok 1 - 24.1 — un dossier complet est accepté et reste EN ATTENTE
+# Subtest: Les actualisations gardent les cartes et leurs photos ; le stock reste à jour
+ok 1 - Les actualisations gardent les cartes et leurs photos ; le stock reste à jour
   ---
-  duration_ms: 2725.083486
+  duration_ms: 8.178309
   ...
-# [http] POST /api/public/registration → 201 (340 ms) 344367820091e1a0
-# Subtest: 24.2 — tant que la demande n’est pas validée, la connexion est refusée avec un message clair
-ok 2 - 24.2 — tant que la demande n’est pas validée, la connexion est refusée avec un message clair
+# Subtest: Les trois espaces masquent la bande du nom et conservent un bouton de navigation
+ok 2 - Les trois espaces masquent la bande du nom et conservent un bouton de navigation
   ---
-  duration_ms: 688.350384
+  duration_ms: 6.994715
   ...
-# [http] POST /api/public/registration → 201 (346 ms) 155edd5e6783afa0
-# Subtest: 24.3 — anti-doublons : un e-mail déjà utilisé est refusé
-ok 3 - 24.3 — anti-doublons : un e-mail déjà utilisé est refusé
+# Subtest: À 390 px, ni nom ni fond blanc au défilement ; les photos visibles restent en place au changement de stock
+ok 3 - À 390 px, ni nom ni fond blanc au défilement ; les photos visibles restent en place au changement de stock
   ---
-  duration_ms: 690.59282
+  duration_ms: 370.636173
   ...
-# [http] GET /api/admin/inscriptions → 200 (9 ms) e20c0fefecd9a948
-# Subtest: 24.4 — la rubrique liste les demandes et ses compteurs sont exacts
-ok 4 - 24.4 — la rubrique liste les demandes et ses compteurs sont exacts
+# Subtest: Page centrée : lien QR sans formulaire, retour sûr, codes invalides et deux destinations de suivi
+ok 4 - Page centrée : lien QR sans formulaire, retour sûr, codes invalides et deux destinations de suivi
   ---
-  duration_ms: 13.219151
+  duration_ms: 567.01851
   ...
-# [http] POST /api/public/registration → 201 (347 ms) 43152d10d08e9334
-# Subtest: 24.5 — un compte sans le droit « marchands » ne peut pas instruire
-ok 5 - 24.5 — un compte sans le droit « marchands » ne peut pas instruire
-  ---
-  duration_ms: 367.719289
-  ...
-# [http] POST /api/public/registration → 201 (344 ms) 143e54a3f4818d31
-# Subtest: 24.6 — refuser exige un motif : sans motif, rien ne change
-ok 6 - 24.6 — refuser exige un motif : sans motif, rien ne change
-  ---
-  duration_ms: 356.951799
-  ...
-# [http] POST /api/public/registration → 201 (334 ms) d374c93b65b91c1e
-# [http] POST /api/admin/merchants/5ba18c9e-c0ec-46fb-87ff-b2900d09e169/correction → 200 (6 ms) 85a88c8d96667a78
-# Subtest: 24.7 — corriger : motif obligatoire, puis le marchand voit LE motif à la connexion
-ok 7 - 24.7 — corriger : motif obligatoire, puis le marchand voit LE motif à la connexion
-  ---
-  duration_ms: 686.648056
-  ...
-# [http] POST /api/public/registration → 201 (332 ms) e956ea1ae52010b4
-# [http] POST /api/admin/merchants/c66d7779-7917-4b7f-a42a-f9af6a2d7d72/validation → 200 (8 ms) 1dbb289e0dee8c8e
-# [http] POST /api/auth/login → 200 (347 ms) bf50c3343ee1e29a
-# Subtest: 24.8 — valider ouvre le compte ET l’établissement, et le marchand entre
-ok 8 - 24.8 — valider ouvre le compte ET l’établissement, et le marchand entre
-  ---
-  duration_ms: 695.093185
-  ...
-# [http] POST /api/public/registration → 201 (358 ms) 3ff731fc7fd3f12a
-# [http] POST /api/admin/merchants/cf267cb1-ff94-4f7a-a0e9-34c18b02242c/refus → 200 (8 ms) bacb7c89224e6dc6
-# Subtest: 24.9 — refuser conserve la trace : rien n’est supprimé
-ok 9 - 24.9 — refuser conserve la trace : rien n’est supprimé
-  ---
-  duration_ms: 372.738932
-  ...
-# [http] POST /api/auth/login → 200 (358 ms) eb0baf4c1994b46e
-# [http] POST /api/auth/login → 200 (402 ms) 21a3568ddd03988f
-# [http] POST /api/auth/login → 200 (347 ms) d9116e317cff06df
-# [http] POST /api/admin/merchants → 201 (368 ms) 6a5933254fd7869d
-# [http] POST /api/auth/login → 200 (337 ms) 4cbdf384e9ea94fd
-# [http] POST /api/admin/merchants → 201 (354 ms) bf5b46171fc866f1
-# [http] POST /api/auth/login → 200 (343 ms) 068796f211c89f98
-# [http] POST /api/venues → 200 (7 ms) a5f7a2d505a5cf6a
-# [http] POST /api/public/registration → 201 (353 ms) fddb9beb38903815
-# [http] POST /api/admin/merchants/0c9d03d2-6a48-4e96-b14f-d3a20baeeb7c/validation → 200 (12 ms) 3dd35ae211e00c4e
-# Subtest: Ouverture assistée immédiate ; dépôt particulier en attente et validation par le PDG
-ok 10 - Ouverture assistée immédiate ; dépôt particulier en attente et validation par le PDG
-  ---
-  duration_ms: 5316.045294
-  ...
-# [http] POST /api/auth/login → 200 (402 ms) c425ecf94a173f54
-# [http] GET /api/admin/dashboard/orders-confirmed → 200 (21 ms) 21d8ecde169e4ea8
-# [http] GET /api/admin/dashboard → 200 (70 ms) e7a4fb667f539edd
-# [http] GET /api/admin/ogevent/applications → 200 (14 ms) 6a67d37881884885
-# [http] GET /api/admin/dashboard/orders-confirmed → 200 (9 ms) 31411024cbdc337c
-# [http] POST /api/auth/login → 200 (349 ms) fb37266e5324d980
-# [http] GET /api/admin/dashboard/orders-confirmed → 200 (6 ms) f84030e40f7a6cd9
-# [http] GET /api/admin/dashboard → 200 (1184 ms) 3d30326da0a09160
-# [http] GET /api/admin/dashboard/orders-confirmed → 200 (11 ms) b4d7295d88d0db65
-# Subtest: Indicateurs commandes : deux colonnes à 360 px, liste confirmée et périmètre gestionnaire
-ok 11 - Indicateurs commandes : deux colonnes à 360 px, liste confirmée et périmètre gestionnaire
-  ---
-  duration_ms: 6272.054782
-  ...
-1..11
-# tests 11
+1..4
+# tests 4
 # suites 0
-# pass 11
+# pass 4
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 19093.56103
+# duration_ms 1673.13071
