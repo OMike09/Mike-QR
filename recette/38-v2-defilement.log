@@ -1,0 +1,15 @@
+TAP version 13
+# Subtest: Le contrôle du pass ne déplace pas la liste ; un filtre reste applicable et un pass révoqué ferme la liste
+ok 1 - Le contrôle du pass ne déplace pas la liste ; un filtre reste applicable et un pass révoqué ferme la liste
+  ---
+  duration_ms: 1256.883824
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1854.462251

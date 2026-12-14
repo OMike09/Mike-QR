@@ -1,0 +1,114 @@
+TAP version 13
+# [http] POST /api/auth/login → 200 (369 ms) e353a767f3265b41
+# [http] POST /api/auth/login → 200 (352 ms) 0c0bad06322ab652
+# [http] POST /api/auth/login → 200 (341 ms) 9e37f1e760364044
+# [http] GET /api/admin/hotel-directory/preparation → 200 (12 ms) c9f62c7673446740
+# [http] GET /api/public/hotel-directory/status → 200 (5 ms) e31580d1533f962f
+# [http] GET /api/public/navigation-palette → 200 (60 ms) 0aae5151b09d4c71
+# [http] GET /api/auth/profile → 200 (67 ms) 0d8e108a60c34a18
+# [http] GET /api/public/navigation-palette → 200 (102 ms) 30f2e34c87f63522
+# [http] GET /api/public/settings → 200 (148 ms) 1f9d1185c17d649f
+# [http] GET /api/public/settings → 200 (158 ms) f6f44e85227e7df3
+# [http] GET /api/messages/unread → 200 (133 ms) ee62ca04d0cb1917
+# [http] GET /api/auth/me → 200 (7 ms) e608277d0baf905d
+# [http] GET /api/public/settings → 200 (21 ms) 70a6ca617881d71d
+# [http] GET /api/messages/unread → 200 (27 ms) f587619a0f2e202a
+# [http] GET /api/maintenance/current → 200 (44 ms) 0c8f00e9d786d3a2
+# [http] GET /api/admin/settings → 200 (55 ms) a71e4d2f7ccc57bc
+# [http] GET /api/admin/hotel-directory/preparation → 200 (6 ms) 58132a574850509d
+# [http] GET /api/admin/qr-table-policy → 200 (10 ms) c7fdd90076afece8
+# [http] PUT /api/admin/hotel-directory/preparation → 200 (26 ms) 1494681a010a7128
+# [http] GET /api/public/hotel-directory/status → 200 (3 ms) 3b870dddf6e265b2
+# [http] GET /api/public/hotel-directory/status → 200 (4 ms) af0667633ccb2b24
+# [http] GET /api/public/hotel-directory/status → 200 (9 ms) 537745223d7d17ec
+# [http] GET /api/messages/unread → 200 (15 ms) 7247de9d060dd907
+# [http] GET /api/public/hotel-directory/status → 200 (5 ms) 5f73a2e2175d79be
+# [http] GET /api/public/hotel-directory/status → 200 (11 ms) 564f09d4ab8b8505
+# [http] GET /api/public/settings → 200 (19 ms) cde394a7bae11c2b
+# [http] GET /api/public/hotel-directory/status → 200 (38 ms) 1c0aefb6fb8908af
+# [http] GET /api/public/qr/pubdirbar → 200 (81 ms) 5ebb7d19bce61ddc
+# [http] POST /api/public/hotel-directory/pass → 200 (10 ms) c6c76f333f5cfd6f
+# [http] GET /api/public/hotel-directory/venues → 200 (26 ms) fa5de096f2f13489
+# [http] GET /api/public/hotel-directory/status → 200 (5 ms) 9fd1407a270b8923
+# [http] GET /api/public/settings → 200 (5 ms) 8c578cdfdc654486
+# [http] GET /api/public/hotel-directory/status → 200 (8 ms) 588129145bb3c45c
+# [http] GET /api/public/qr/pubdirrestaurant → 200 (45 ms) 34881aa928737e60
+# [http] POST /api/public/hotel-directory/pass → 200 (7 ms) 7865f4822de0f8f4
+# [http] GET /api/public/hotel-directory/venues → 200 (5 ms) 5ee3c39d80104cbd
+# [http] GET /api/public/hotel-directory/status → 200 (2 ms) 8dec86344740fb7b
+# [http] GET /api/public/settings → 200 (7 ms) 44e364711231503e
+# [http] GET /api/public/qr/pubdirmaquis → 200 (9 ms) 59857c20d5b0a1f7
+# [http] GET /api/public/hotel-directory/status → 200 (3 ms) 3f5ae4c981170820
+# [http] POST /api/public/hotel-directory/pass → 200 (5 ms) 6321064b15de9801
+# [http] GET /api/public/hotel-directory/venues → 200 (6 ms) 047fa4970981bc72
+# [http] GET /api/public/hotel-directory/status → 200 (2 ms) 35cf4a575eb78b4a
+# [http] GET /api/public/hotel-directory/status → 200 (11 ms) e1a15aec0e10098f
+# [http] GET /api/public/settings → 200 (10 ms) fd69928a04da4cca
+# [http] GET /api/public/hotel-directory/status → 200 (30 ms) 366a9c31ded02fa1
+# [http] GET /api/public/qr/directorybar → 200 (59 ms) 589d15e2de252ebd
+# [http] POST /api/public/hotel-directory/pass → 200 (5 ms) 9f5ede278ba3d962
+# [http] POST /api/public/qr/directorybar/activity → 200 (3 ms) 9a62d992f73f84ea
+# [http] GET /api/public/hotel-directory/venues → 200 (3 ms) 24fc081b37a42f05
+# [http] GET /api/public/hotel-directory/venues → 200 (5 ms) 9c0d64d4e16793ae
+# [http] GET /api/public/hotel-directory/venues → 200 (4 ms) 6d5bda8602cc89f3
+# [http] GET /api/public/hotel/directory-hotel → 200 (5 ms) e4a26a94d4cfe3b9
+# [http] GET /api/public/hotel-directory/venues → 200 (3 ms) 2a82a70650033a24
+# [http] POST /api/public/hotel/directory-hotel/reservations → 201 (14 ms) 25268dace467ee3d
+# [http] POST /api/public/hotel/status → 200 (3 ms) 9843460b772636be
+# [http] GET /api/venues/98068e60-45c5-44b1-8b2c-1346da2adbf8/hotel/reservations → 200 (12 ms) 05a05ed5c29715d3
+# [http] POST /api/public/hotel-directory/pass → 200 (4 ms) cfa55fcd8b1f317f
+# [http] GET /api/public/hotel-directory/venues → 200 (4 ms) c4094a8840d58dd3
+# [http] POST /api/public/hotel-directory/pass → 200 (4 ms) 8db9dc76d51aed1e
+# [http] GET /api/public/hotel-directory/venues → 200 (3 ms) e594ca2673674c25
+# [http] PUT /api/admin/hotel-directory/preparation → 200 (4 ms) 9dcb30c344ec47ab
+# [http] PUT /api/admin/hotel-directory/preparation → 200 (4 ms) fd0ae6c04a57c0cd
+# Subtest: Annuaire gratuit activable : droits, QR, pass de session, filtres et demande réelle unique
+ok 1 - Annuaire gratuit activable : droits, QR, pass de session, filtres et demande réelle unique
+  ---
+  duration_ms: 8280.638909
+  ...
+# [http] POST /api/auth/login → 200 (350 ms) f30be21912bc3659
+# [http] POST /api/auth/login → 200 (376 ms) ccf2af1307f0fd7a
+# [http] POST /api/auth/login → 200 (345 ms) 614548893c2d9e65
+# [http] GET /api/admin/qr-table-policy → 200 (8 ms) aab19e0f265d9ddc
+# [http] PUT /api/admin/hotel-directory/preparation → 200 (4 ms) 6d7202dbdb1d8708
+# [http] GET /api/public/hotel-directory/status → 200 (19 ms) 214baf1916c8f68f
+# [http] GET /api/public/qr/tabletest38 → 200 (135 ms) 6cbabfa7e3f292b8
+# [http] GET /api/public/hotel-directory/status → 200 (119 ms) a2fb1212e970abe8
+# [http] GET /api/public/settings → 200 (167 ms) e50bbc31b1423ae0
+# [http] GET /api/public/hotel-directory/status → 200 (4 ms) 86727e68c349843b
+# [http] GET /api/public/settings → 200 (3 ms) 13e9dfc78cb99092
+# [http] GET /api/public/hotel-directory/status → 200 (6 ms) 91942e20e14929f8
+# [http] GET /api/public/hotel-directory/status → 200 (2 ms) 9ddcfad9f2c02ffc
+# [http] GET /api/public/settings → 200 (5 ms) 51c3e2f4cf5f04b6
+# [http] GET /api/public/qr/publictest38 → 200 (11 ms) 48ffeab6b92101cf
+# [http] GET /api/public/hotel-directory/status → 200 (5 ms) f9c3d5e89ac47f28
+# [http] GET /api/public/qr/tabletest38 → 200 (8 ms) 868878153e0bcc0a
+# [http] POST /api/public/qr/tabletest38/activity → 200 (2 ms) b89137ec48c59043
+# [http] POST /api/public/qr/tabletest38/orders → 201 (15 ms) 02a295fc34782d3f
+# [http] POST /api/public/qr/tabletest38/orders → 200 (6 ms) f72b37290980fea3
+# [http] GET /api/public/hotel-directory/status → 200 (6 ms) 4455d498fd5a4581
+# [http] GET /api/public/settings → 200 (9 ms) f8d81cb53be828fc
+# [http] GET /api/public/hotel-directory/status → 200 (10 ms) 35a191ced85fe034
+# [http] GET /api/public/qr/tabletest38 → 200 (22 ms) 9cbe5e416ad12292
+# [http] GET /api/public/settings → 200 (2 ms) d3aac85bda1dc1ca
+# [http] GET /api/public/settings → 200 (2 ms) abbb9f02483cedbd
+# [http] GET /api/public/qr/publictest38 → 200 (7 ms) 94d9942492dd1cca
+# [http] GET /api/public/settings → 200 (2 ms) f34b876c9722db37
+# [http] PUT /api/admin/qr-table-policy → 200 (17 ms) 538adc3fb72febc0
+# [http] GET /api/public/qr/tabletest38 → 200 (15 ms) d75b31fb786d388a
+# [http] GET /api/public/qr/tabletest38 → 200 (18 ms) 59016abd20dcd089
+# Subtest: QR table : quota, expiration, activité, libération à la commande et réglage délégué
+ok 2 - QR table : quota, expiration, activité, libération à la commande et réglage délégué
+  ---
+  duration_ms: 10598.666798
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19797.128051
