@@ -21,12 +21,18 @@ test('Recherche exacte hors période, code désactivé à l’occupation et réa
   A.equal((await rec.get(base+'/reservations?code=HT-OUT123')).body.data.length,0);A.equal((await gate.get(base+'/reservations?code=HT-FAR123')).status,403);
   b=await chromium.launch();const pageFor=async(c,url)=>{const p=await b.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(10000);const [name,value]=c.cookie.split('=');await p.context().addCookies([{name,value,url:s.base}]);await p.goto(s.base+'/hotellerie/#'+url);return p;};
   const p=await pageFor(rec,'reservations');await p.getByRole('button',{name:'Ajouter une réservation'}).waitFor();await p.getByRole('searchbox',{name:'Code de réservation'}).fill('HT-FAR123');await p.getByRole('button',{name:'Rechercher',exact:true}).click();await p.getByText('Réservation trouvée.',{exact:true}).waitFor();const card=p.locator('[data-detail-card]');await card.getByText('Chambre 2 · HT-FAR123',{exact:true}).waitFor();await card.getByText('Code d’entrée valide.',{exact:true}).waitFor();A.equal(await card.count(),1);
-  A.equal((await rec.post(base+'/reception/'+active.id+'/arrival',{})).status,200);
+  await p.getByRole('searchbox',{name:'Code de réservation'}).fill('HT-ACT123');await p.getByRole('button',{name:'Rechercher',exact:true}).click();await card.getByText('Chambre 2 · HT-ACT123',{exact:true}).waitFor();
+  A.deepEqual(await card.locator('.hotel-actions button').allTextContents().then(a=>a.slice(0,3)),['Arrivée','Départ','Annuler']);
+  await card.getByRole('button',{name:'Arrivée',exact:true}).click();await card.getByText('Arrivée et remise de clé enregistrées. Chambre occupée.',{exact:true}).waitFor();
+  const prior=(await row('SELECT ends_at FROM hotel_room_schedule WHERE id=$1',[active.id])).ends_at;
+  await card.getByText('Prolonger le séjour',{exact:true}).click();await card.getByRole('button',{name:'Enregistrer la prolongation'}).click();await card.getByText('Prolongation enregistrée.',{exact:true}).waitFor();
+  A.ok(Math.abs((await row('SELECT ends_at FROM hotel_room_schedule WHERE id=$1',[active.id])).ends_at-prior-3600000)<1000);
+
   A.equal(await verify('ACT123'),false);A.equal(await verify('FAR123'),true);
   A.equal((await rec.put(reactivate,{code:'ACT123'})).status,403);A.equal((await gate.put(reactivate,{code:'ACT123'})).status,403);A.equal((await own.put(reactivate,{code:'OUT123'})).status,404);A.equal((await own.put(reactivate,{code:'END123'})).status,409);
   const settings=await pageFor(own,'parametres');await settings.getByLabel('Code à réactiver').fill('HT-ACT123');settings.once('dialog',d=>d.accept());await settings.getByRole('button',{name:'Réactiver le code'}).click();await settings.getByText('Code réactivé.',{exact:true}).waitFor();A.equal(await verify('ACT123'),true);
   A.equal((await row('SELECT state FROM hotel_rooms WHERE id=$1',[r])).state,'occupied');
-  A.equal((await rec.post(base+'/reception/'+active.id+'/departure',{})).status,200);A.equal(await verify('ACT123'),false);A.equal((await own.put(reactivate,{code:'ACT123'})).status,409);
+  p.once('dialog',d=>d.accept());await card.getByRole('button',{name:'Départ',exact:true}).click();await card.getByText('Départ enregistré. Chambre en nettoyage.',{exact:true}).waitFor();A.equal(await verify('ACT123'),false);A.equal((await own.put(reactivate,{code:'ACT123'})).status,409);
   A.equal((await own.post(base+'/rooms/'+r2+'/state',{state:'occupied'})).status,200);A.equal(await verify('MAN123'),false);
   A.equal((await own.post(base+'/rooms/'+r2+'/state',{state:'available'})).status,200);A.equal(await verify('MAN123'),false);
   A.equal(Number((await row("SELECT count(*)::int AS n FROM audit_log WHERE action='hotel.gate_reactivated' AND venue_id=$1",[v])).n),1);

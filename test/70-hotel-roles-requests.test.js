@@ -19,7 +19,7 @@ test('Personnel Hôtel, contrôle à l’entrée et demandes QR d’un séjour a
   const reception=await staff('reception'),room=await staff('housekeeping'),guard=await staff('security');
   A.ok((await guard.c.get('/api/hotel/workspaces')).body.data[0].gate);A.equal((await guard.c.get(base+'/guests')).status,403);
   A.equal((await guard.c.post(foreign+'/gate/verify',{code:ref})).status,404);
-  A.deepEqual((await guard.c.post(base+'/gate/verify',{code:ref})).body.data,{valid:true});
+  const verdict=(await guard.c.post(base+'/gate/verify',{code:ref})).body.data;A.equal(verdict.valid,true);A.deepEqual(Object.keys(verdict.stay).sort(),['ends_at','room_name','starts_at','timezone']);
   A.equal((await room.c.post(base+'/gate/verify',{code:ref})).status,403);
   A.equal((await reception.c.get(base+'/expenses')).status,403);
   A.equal((await root.put(base+'/housekeeping/'+r.id+'/assignment',{userId:room.id})).status,200);

@@ -55,14 +55,14 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   const f=fonctionsHotel[d.job];return {...droitsEquipe([...f.rights,...(d.permissions?.includes('hotel.restaurant')?['hotel.restaurant']:[])]),hotel_title:f.title,hotel_job:d.job};
  }
  function proprietaire(v){if(!v.is_owner)throw forbidden('Cette opération est réservée au propriétaire.');}
- app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');const code=codeReservation(c.body?.code);
+ app.post(prefix+'/gate/verify',async c=>{const {v,a}=await lieu(c,'hotel.gate');c.res.setHeader('Cache-Control','no-store');const code=codeReservation(c.body?.code);
   if(!referenceValide(code))return {data:{valid:false}};
   return withTransaction(pool,async db=>{
-   const {rows:[r]}=await db.query(`SELECT s.id FROM hotel_room_schedule s JOIN hotel_activities h ON h.venue_id=s.venue_id JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
+   const {rows:[r]}=await db.query(`SELECT s.id,s.starts_at,s.ends_at,r.name AS room_name FROM hotel_room_schedule s JOIN hotel_activities h ON h.venue_id=s.venue_id JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
       WHERE r.archived_at IS NULL AND s.venue_id=$1 AND s.reference=$2 AND s.kind<>'block' AND s.state='confirmed' AND h.suspended_at IS NULL
         AND s.checked_out_at IS NULL AND s.ends_at>now() AND NOT s.gate_disabled`,[v.id,code]);
    if(r)await trace(db,a,v.id,'hotel.gate_verified',r.id,'Référence vérifiée à l’entrée.');
-   return {data:{valid:Boolean(r)}};
+   return {data:r?{valid:true,stay:{room_name:r.room_name,starts_at:r.starts_at,ends_at:r.ends_at,timezone:v.timezone}}:{valid:false}};
   });});
  app.get(prefix+'/team',async c=>{const {v}=await lieu(c);proprietaire(v);
   const [{rows:members},{rows:rooms}]=await Promise.all([pool.query(`SELECT m.user_id,u.display_name,u.username,m.status,m.permissions FROM venue_members m JOIN users u ON u.id=m.user_id WHERE m.venue_id=$1 AND m.role_code='hotel_employee' AND m.status<>'removed' AND u.deleted_at IS NULL ORDER BY u.display_name`,[v.id]),pool.query(`SELECT r.id,r.name,ARRAY(SELECT h.user_id FROM hotel_housekeeping h WHERE h.venue_id=r.venue_id AND h.room_id=r.id ORDER BY h.user_id) AS user_ids FROM hotel_rooms r WHERE r.venue_id=$1 AND r.archived_at IS NULL ORDER BY r.name,r.id`,[v.id])]);return {data:{members,rooms}};});
