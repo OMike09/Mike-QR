@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v104.97';
+const VERSION = 'md-v104.98';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -32,7 +32,7 @@ const PRECACHE = [
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/hotellerie/', '/activites/', '/hotellerie/interface-marchand.css?v=31', '/hotellerie/workspace.css?v=2', '/hotel/hotel.css?v=2', '/hotel/arrival.css?v=6', '/hotel/date.js?v=1', '/hotel/admin.js?v=6', '/hotel/merchant.js?v=30', '/hotel/public.js?v=25-messages', '/product-photo.css?v=126', '/product-photo.js?v=125', '/actions.css?v=114', '/equipe/', '/espace/', '/espace/espace.css?v=112', '/espace/theme.js', '/espace/api.js?v=28', '/espace/ui.js?v=129',
   '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=142', '/jeko-setup.js?v=1', '/espace/commandes.js', '/espace/vues-commandes.js?v=79',
-  '/espace/equipe.js?v=129', '/espace/app.js?v=141',
+  '/espace/equipe.js?v=129', '/espace/app.js?v=142',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
   '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=120',

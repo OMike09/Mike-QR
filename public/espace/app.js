@@ -131,7 +131,9 @@ window.APP = (() => {
     RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
     const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu && !(ESPACE==='personnel'&&VenueFeatures.state(etat.featureFlags,rubrique.cle).staff_hidden&&!VenueFeatures.state(etat.featureFlags,rubrique.cle).admin_disabled));
-    const familles = famillesDuProfil(visibles);
+    const bas = ['messages','parametres'].map(cle=>visibles.find(r=>r.cle===cle)).filter(Boolean);
+    const travail = visibles.filter(r=>!bas.includes(r));
+    const familles = famillesDuProfil(travail);
     const ligne = (rubrique) => `
       <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
@@ -140,17 +142,17 @@ window.APP = (() => {
     // §7 : le menu est regroupé en familles. Un écran non déclaré n'est jamais perdu (famille « Autres »).
     let htmlMenu;
     if (familles) {
-      const groupes = window.grouperEnFamilles(visibles, familles);
+      const groupes = window.grouperEnFamilles(travail, familles);
       const connues = new Set(familles.flatMap((f) => f.vues));
       htmlMenu = groupes.map((groupe) => `<div class="famille"><div class="famille-titre">${echapper(groupe.titre)}</div>`
         + groupe.rubriques.map((r) => ligne({ ...r, famille: connues.has(r.cle) ? groupe.cle : null })).join('')
         + '</div>').join('');
     } else {
-      htmlMenu = visibles.map(ligne).join('');
+      htmlMenu = travail.map(ligne).join('');
     }
     menu.innerHTML = (restaurationActive()?`<a href="/hotellerie/?hotel=${encodeURIComponent(hotelRestauration)}#restauration">← Retour à Hôtellerie</a><div class="famille-titre">Restauration</div>`:'') + htmlMenu
       + '<div class="separateur"></div>'
-      + `<div data-account-menu hidden></div><button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
+      + `<div data-account-menu hidden>${bas.map(ligne).join('')}</div><button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
           <span>Se déconnecter</span></button>`;
     window.MessagesInternes?.badge();
