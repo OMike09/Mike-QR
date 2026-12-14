@@ -408,3 +408,16 @@ body.modale-ouverte { overflow: hidden; }
 }
 
 #nav .og-message-badge:not([hidden]){margin-inline-start:auto;background:#b91c1c;color:white;border-radius:999px;padding:.1rem .45rem;font-size:.8em}
+
+/* Boutons des commandes uniquement : conserver deux colonnes sur téléphone. */
+.grille-commandes{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.grille-commandes .indicateur{min-width:0;min-height:105px;overflow-wrap:anywhere;border-radius:13px}
+.grille-commandes .libelle{font-weight:750;text-transform:none;letter-spacing:normal;color:inherit}
+.grille-commandes .indicateur .valeur{color:#aa202d}
+.grille-commandes .commandes-prioritaires{background:#fff0dc;color:#713e14;border-color:#f4d8b0}
+.grille-commandes .commandes-confirmees{background:#def2e7;color:#164537;border-color:#cee4d6}
+.grille-commandes .commandes-toutes{background:#e6effa;color:#294770;border-color:#ccdef2}
+.grille-commandes .commandes-payees{background:#eee9fa;color:#50376c;border-color:#dcd1f1}
+.grille-commandes .detail,.grille-commandes .fleche{color:inherit}
+.grille-commandes a:focus-visible{outline:3px solid var(--accent,#146149);outline-offset:2px}
+@media(max-width:720px){.grille-commandes{grid-template-columns:repeat(2,minmax(0,1fr))}.grille-commandes .indicateur{padding:11px}.grille-commandes .valeur{font-size:1.35rem}}

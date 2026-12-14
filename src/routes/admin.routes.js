@@ -105,6 +105,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
               WHERE q.deleted_at IS NULL AND ${lieux('q.venue_id','$2')} ORDER BY q.created_at DESC LIMIT $1`,
       'orders': commandes(),
       'orders-open': commandes(EN_ATTENTE),
+      'orders-confirmed': commandes("o.status IN ('confirmed','preparing','ready')"),
       'orders-paid': commandes(VALIDEE_PAYEE),
     };
     const sql = requetes[metric];
@@ -131,11 +132,12 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
 
   /**
    * Création d'un marchand par l'administration (PDG ou gestionnaire autorisé).
-   * Le compte naît « en attente » ; l'étape suivante est la génération de son QR d'activation.
+   * Si un établissement est renseigné, le compte et le lieu sont ouverts immédiatement.
    */
   app.post('/api/admin/merchants', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'merchants.validate');
+    if(!access.isPlatformAdmin&&!access.roles.includes('platform_manager'))throw forbidden('Création réservée au PDG ou à un gestionnaire autorisé.', 'MISSING_PERMISSION');
     const corps = context.body || {};
     const { validatePassword, hashPassword } = require('../modules/security/passwords');
     const nom = String(corps.displayName || '').trim();

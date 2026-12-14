@@ -8,7 +8,7 @@
 //  - une suspension révoque les sessions ouvertes : l'accès est coupé immédiatement ;
 //  - une « suppression » est un ARCHIVAGE : aucune commande, aucun paiement, aucun historique supprimé.
 
-const { badRequest, conflict, notFound } = require('../../http/http');
+const { badRequest, conflict, notFound, forbidden } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
 const {manager,portefeuille}=require('./merchant-scope');
 
@@ -116,6 +116,7 @@ function createMerchantService({ pool }) {
           FOR UPDATE`, [merchantId,manager(actor)]);
       if (!rows.length) throw notFound('Marchand introuvable.');
       const avant = rows[0];
+      if (status==='active' && ['pending','correction','refused'].includes(avant.status) && !actor.isPlatformAdmin) throw forbidden('La validation d’une demande d’ouverture est réservée au PDG.','ADMIN_ONLY');
       if (avant.status === status) throw conflict('Le compte est déjà dans ce statut.', 'STATUS_UNCHANGED');
       // Un compte refusé ne peut pas être « réactivé » : il faut d'abord le repasser par la validation.
       if (avant.status === 'refused' && status !== 'pending') {
@@ -222,8 +223,8 @@ function createMerchantService({ pool }) {
       }
       const { rows } = await client.query(
         `INSERT INTO users (email, username, display_name, phone, password_hash, status, must_change_password,merchant_manager_id)
-         VALUES ($1,$2,$3,$4,$5,'pending',true,$6) RETURNING id, display_name, status`,
-        [email || null, username || null, displayName, phone || '', passwordHash,manager(actor)]);
+         VALUES ($1,$2,$3,$4,$5,$7,true,$6) RETURNING id, display_name, status`,
+        [email || null, username || null, displayName, phone || '', passwordHash,manager(actor),venueName?'active':'pending']);
       const user = rows[0];
       if(code)await client.query("UPDATE users SET country_code=$2 WHERE id=$1",[user.id,code]);
       await client.query(`INSERT INTO user_roles (user_id, role_code, granted_by) VALUES ($1,'merchant',$2)`, [user.id, actor.userId]);
@@ -232,7 +233,7 @@ function createMerchantService({ pool }) {
         const slug = `${venueName}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
           .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || `etablissement-${user.id.slice(0, 8)}`;
         venue = (await client.query(
-          `INSERT INTO venues (owner_id, name, slug, city, status) VALUES ($1,$2,$3,$4,'pending') RETURNING id, name`,
+          `INSERT INTO venues (owner_id, name, slug, city, status) VALUES ($1,$2,$3,$4,'active') RETURNING id, name, status`,
           [user.id, venueName, `${slug}-${user.id.slice(0, 4)}`, city])).rows[0];
       }
       if(code&&venue)await client.query("UPDATE venues SET country_code=$2 WHERE id=$1",[venue.id,code]);
@@ -240,7 +241,7 @@ function createMerchantService({ pool }) {
         `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)
          VALUES ($1,$2,$3,'merchant.created','user',$4,$5,$6)`,
         [actor.userId, actor.displayName, (actor.roles || []).join(''), user.id,
-          `Marchand « ${displayName} » créé par l'administration (en attente de validation).`, requestId]);
+          `Marchand « ${displayName} » créé par l'administration${venue ? ' avec ouverture immédiate de son établissement' : ' sans établissement, en attente de validation'}.`, requestId]);
       return { ...user, venue,...(code?{countryCode:code}:{}) };
     });
   }

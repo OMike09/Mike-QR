@@ -67,9 +67,13 @@ window.Vues = (() => {
     zone().innerHTML = `${demandesOg?`<section class="bloc"><h2>Demandes OrgEvent</h2><p><a href="#/ogevent?creation=1">Ouvrir un compte OrgEvent</a></p><p role="status">${demandesOg.filter(x=>x.status==='pending').length} demande(s) en attente</p>${demandesOg.filter(x=>x.status==='pending').map(x=>`<p><a href="#/compte-fiche/${x.id}">${echapper(x.name)} — ${echapper(x.manager)}</a></p>`).join('')}</section>`:''}
       <p class="aide">Chiffres calculés à l'instant depuis la base (${echapper(dateHeure(d.generatedAt))}). Les indicateurs avec une flèche ouvrent la liste correspondante.</p>
 
-      <div class="grille-indicateurs">
+      ${d.orders?`<section aria-labelledby="titre-commandes-dashboard"><h2 id="titre-commandes-dashboard">Commandes</h2><div class="grille-indicateurs grille-commandes">
         ${d.orders?carte('Commandes en attente', d.orders.pending, `${d.orders.pending_24h} reçue(s) dans les dernières 24 h`, '#/tableau-de-bord/commandes-en-attente', 'commandes-prioritaires'):''}
-        ${d.orders?.confirmed != null ? carte('Commandes confirmées', d.orders.confirmed, 'Acceptées et en cours de service') : ''}
+        ${d.orders?.confirmed != null ? carte('Commandes confirmées', d.orders.confirmed, 'Acceptées et en cours de service', '#/tableau-de-bord/commandes-confirmees', 'commandes-confirmees') : ''}
+        ${d.orders?carte('Toutes les commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes','commandes-toutes'):''}
+        ${d.orders?.paid!==undefined?carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees','commandes-payees'):''}
+      </div></section>`:''}
+      <div class="grille-indicateurs">
         ${carte('Marchands', d.merchants.total, `${d.merchants.active} actifs · ${d.merchants.pending} en attente`, peut('merchants.view') ? '#/marchands' : null)}
         ${carte('En attente de validation', d.merchants.pending, 'Inscriptions à traiter', peut('merchants.view') ? '#/marchands?statut=pending' : null, 'alerte')}
         ${carte('Marchands actifs', d.merchants.active, 'Comptes en service', peut('merchants.view') ? '#/marchands?statut=active' : null)}
@@ -77,8 +81,6 @@ window.Vues = (() => {
         ${carte('Gestionnaires', d.managers.total, `${d.managers.active} actif(s)`, peut('managers.view') ? '#/gestionnaires' : null)}
         ${carte('QR codes', d.qr.total, `${d.qr.active} actif(s)`, peut('qr.view_all') ? '#/qr' : null)}
         ${carte('Scans de QR', d.qr.scans, `${d.qr.rawScans} scans bruts (rechargements inclus)`, peut('qr.view_all') ? '#/qr' : null, 'accent')}
-        ${d.orders?carte('Commandes', d.orders.total, `${d.orders.pending} en attente`, '#/tableau-de-bord/commandes'):''}
-        ${d.orders?.paid!==undefined?carte('Validées et payées', d.orders.paid, argent(d.orders.revenue), '#/tableau-de-bord/commandes-payees'):''}
       </div>
 
       <div class="bloc">
@@ -120,11 +122,11 @@ window.Vues = (() => {
 
   const TITRES_INDICATEURS = {
     'commandes': 'Toutes les commandes', 'commandes-en-attente': 'Commandes en attente',
-    'commandes-payees': 'Commandes validées et payées',
+    'commandes-payees': 'Commandes validées et payées', 'commandes-confirmees': 'Commandes confirmées',
   };
 
   async function listeIndicateur(metric) {
-    const endpoint = ({commandes:'orders','commandes-en-attente':'orders-open','commandes-payees':'orders-paid'})[metric];
+    const endpoint = ({commandes:'orders','commandes-en-attente':'orders-open','commandes-payees':'orders-paid','commandes-confirmees':'orders-confirmed'})[metric];
     if (!Object.hasOwn(TITRES_INDICATEURS,metric)) throw new Error('Indicateur inconnu.');
     const lignes = await API.get(`/api/admin/dashboard/${endpoint}?limit=200`);
     const colonnes = endpoint.startsWith('orders')
@@ -239,7 +241,7 @@ window.Vues = (() => {
     boite.innerHTML = `
       <form class="modale-corps" id="form-nouveau-marchand">
         <h2>Nouveau marchand</h2>
-        <p class="aide">Le compte est créé en attente de validation. Après validation, le marchand pourra se connecter avec son mot de passe provisoire et devra le changer.</p>
+        <p class="aide">Si vous renseignez un établissement, il ouvre immédiatement, sans demande de validation. Le responsable devra changer son mot de passe provisoire à la première connexion. Sans établissement, le compte reste en attente.</p>
         <div class="duo">
           <label class="champ"><span>Nom du responsable *</span><input name="displayName" required minlength="3" maxlength="80" autocomplete="name"></label>
           <label class="champ"><span>Téléphone</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="07 07 00 00 00"></label>
@@ -298,7 +300,7 @@ window.Vues = (() => {
     const [photos,gestionnaires,options] = await Promise.all([API.get(`/api/admin/merchants/${id}/photos`),Admin.etat.isAdmin?API.get('/api/admin/managers'):null,peut('merchants.reset_access')?API.get('/api/public/registration/options').catch(()=>null):null]);
     if(window.location.hash!==navigation)return;
     const actions = [];
-    if (peut('merchants.validate') && f.status==='pending') actions.push('<button type="button" class="principal" data-action="active">Valider l’inscription</button>');
+    if (Admin.etat.isAdmin && peut('merchants.validate') && ['pending','correction'].includes(f.status)) actions.push('<button type="button" class="principal" data-action="active">Valider l’inscription</button>');
     if (peut('merchants.validate') && f.status==='refused') actions.push('<button type="button" class="principal" data-action="pending">Remettre en attente</button>');
     if (peut('merchants.refuse') && f.status !== 'refused') actions.push('<button type="button" class="danger" data-action="refused">Refuser</button>');
     if (peut('merchants.suspend') && f.status === 'active') actions.push('<button type="button" class="danger" data-action="suspended">Suspendre</button>');
@@ -1467,7 +1469,7 @@ window.Vues = (() => {
     const lire=()=>API.get('/api/admin/inscriptions?'+filtres);
     const [donnees,options]=charge||await Promise.all([lire(),Admin.etat.isAdmin?API.get('/api/public/registration/options'):null]);
     const { demandes: liste, compteurs } = donnees;
-    const peutValider = peut('merchants.validate');
+    const peutValider = Admin.etat.isAdmin && peut('merchants.validate');
     const peutRefuser = peut('merchants.refuse');
     const peutSuspendre = peut('merchants.suspend');
 

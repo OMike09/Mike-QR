@@ -25,6 +25,7 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
     if (!access.can('platform.manage_venues') && !access.roles.includes('merchant')) {
       throw require('../http/http').forbidden('Permission manquante pour créer un établissement.', 'MISSING_PERMISSION');
     }
+    const direct=access.isPlatformAdmin||(access.roles.includes('platform_manager')&&access.can('platform.manage_venues'));
     const { name, slug, venueType = 'maquis', city = 'Abidjan' } = context.body || {};
     if (!name || String(name).trim().length < 2) throw badRequest('Le nom de l’établissement est obligatoire.');
     const cleanSlug = String(slug || name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -32,9 +33,9 @@ function registerVenueRoutes(app, { venues, audit, catalog, tables }) {
     if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(cleanSlug)) throw badRequest('Le lien public de l’établissement est invalide.');
     try {
       const { rows } = await context.app.pool.query(
-        `INSERT INTO venues (owner_id, name, slug, venue_type, city) VALUES ($1,$2,$3,$4,$5)
+        `INSERT INTO venues (owner_id, name, slug, venue_type, city, status) VALUES ($1,$2,$3,$4,$5,$6)
          RETURNING id, name, slug, venue_type, status, city, created_at`,
-        [access.userId, String(name).trim().slice(0, 160), cleanSlug, venueType, city]);
+        [access.userId, String(name).trim().slice(0, 160), cleanSlug, venueType, city, direct?'active':'pending']);
       await audit.record({ actor: actor(context), venueId: rows[0].id, action: 'venue.created', entityType: 'venue',
         entityId: rows[0].id, summary: `Établissement « ${rows[0].name} » créé.`, ip: context.ip, requestId: context.requestId });
       return { data: rows[0] };
