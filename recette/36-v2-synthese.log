@@ -1,0 +1,11 @@
+ok 1 - 31.1 — le PDG lit, enregistre et journalise les réglages globaux de stock
+ok 2 - 31.2 — seules des valeurs entières valides et des seuils cohérents sont acceptées
+ok 3 - 31.3 — un gestionnaire délégué ne voit pas les valeurs ni ne peut les modifier
+ok 4 - 31.4 — les nouveaux produits prennent les seuils PDG, sans réécrire les produits existants
+ok 5 - 31.5 — les niveaux peuvent être désactivés à zéro, mais jamais en-dessous de zéro
+ok 6 - 31.6 — seul le PDG peut couper l’alerte livrée; le blocage du dépassement reste fixe
+ok 7 - Annuaire gratuit activable : droits, QR, pass de session, filtres et demande réelle unique
+# tests 7
+# pass 7
+# fail 0
+# skipped 0

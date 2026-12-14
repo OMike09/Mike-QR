@@ -44,17 +44,17 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  });
  function directoryHeaders(c){c.res.setHeader('Cache-Control','private, no-store');c.res.setHeader('X-Robots-Tag','noindex, nofollow');}
  async function sourceDirectory(db,code){if(typeof code!=='string'||!/^[A-Za-z0-9]{4,24}$/.test(code))return null;
-  return (await db.query(`SELECT v.id FROM qr_codes q JOIN venues v ON v.id=q.venue_id JOIN service_points t ON t.id=q.service_point_id AND t.venue_id=v.id JOIN users u ON u.id=v.owner_id
-   WHERE q.public_code=$1 AND q.kind='table' AND q.is_active AND q.deleted_at IS NULL AND (q.expires_at IS NULL OR q.expires_at>now()) AND t.is_active AND t.deleted_at IS NULL AND v.status='active' AND v.deleted_at IS NULL AND v.venue_type IN ('bar','restaurant','maquis') AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[code])).rows[0];}
+  return (await db.query(`SELECT v.id FROM qr_codes q JOIN venues v ON v.id=q.venue_id LEFT JOIN service_points t ON t.id=q.service_point_id AND t.venue_id=v.id JOIN users u ON u.id=v.owner_id
+   WHERE q.public_code=$1 AND (q.kind='venue' AND q.service_point_id IS NULL OR q.kind='table' AND t.id IS NOT NULL AND t.is_active AND t.deleted_at IS NULL) AND q.is_active AND q.deleted_at IS NULL AND (q.expires_at IS NULL OR q.expires_at>now()) AND v.status='active' AND v.deleted_at IS NULL AND v.venue_type IN ('bar','restaurant','maquis') AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[code])).rows[0];}
  async function directoryMode(db,lock=false){return (await db.query('SELECT enabled,pass_minutes,revision FROM hotel_directory_preparation WHERE singleton'+(lock?' FOR SHARE':''))).rows[0];}
  async function directoryPass(db,c,lock=false){directoryHeaders(c);const mode=await directoryMode(db,lock);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');
-  const token=c.cookies[passCookie];if(typeof token!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(token))throw forbidden('Ouvrez un pass depuis le QR de votre table.');
+  const token=c.cookies[passCookie];if(typeof token!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(token))throw forbidden('Ouvrez un pass depuis le QR de votre établissement ou de votre table.');
   const {rows:[pass]}=await db.query('SELECT token_hash,expires_at,used_at,revision FROM hotel_directory_test_passes WHERE token_hash=$1'+(lock?' FOR UPDATE':''),[empreinte(token)]);
-  if(!pass||pass.used_at||pass.revision!==mode.revision||pass.expires_at<=new Date())throw forbidden('Ce pass est terminé ou expiré. Revenez au menu de votre table.');return pass;
+  if(!pass||pass.used_at||pass.revision!==mode.revision||pass.expires_at<=new Date())throw forbidden('Ce pass est terminé ou expiré. Revenez au menu ouvert par le QR.');return pass;
  }
  app.get(directory+'/status',async c=>{directoryHeaders(c);const mode=await directoryMode(pool);return {data:{enabled:!!(mode?.enabled&&await sourceDirectory(pool,c.query.get('qr')))}};});
  app.post(directory+'/pass',async c=>{directoryHeaders(c);return withTransaction(pool,async db=>{
-  const mode=await directoryMode(db,true);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');const source=await sourceDirectory(db,c.body?.qr);if(!source)throw notFound('QR de table introuvable.');
+  const mode=await directoryMode(db,true);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');const source=await sourceDirectory(db,c.body?.qr);if(!source)throw notFound('QR d’établissement ou de table introuvable.');
   const prior=c.cookies[passCookie];if(typeof prior==='string'&&/^[A-Za-z0-9_-]{32}$/.test(prior)){
    const {rows:[p]}=await db.query(`SELECT expires_at FROM hotel_directory_test_passes WHERE token_hash=$1 AND revision=$2 AND used_at IS NULL AND expires_at>now()`,[empreinte(prior),mode.revision]);if(p)return {data:{expiresAt:p.expires_at}};
   }
