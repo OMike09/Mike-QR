@@ -30,9 +30,14 @@ window.APP = (() => {
   const ESPACE = (document.getElementById('coquille') || {}).dataset
     ? (document.getElementById('coquille').dataset.espace || 'marchand') : 'marchand';
 
+  const hotelRestauration = new URLSearchParams(location.search).get('restauration');
+  const restaurationActive = () => Boolean(hotelRestauration && (etat.etablissement?.isOwner||etat.compte?.roles?.includes('hotel_employee')) && etat.etablissement?.type==='hotel' && hotelRestauration===etat.etablissement.id);
+  const restaurationVues = new Set(['commandes','historique','tables','tables-stats','consignations','produits','categories','service-reglages','parametres']);
+
   /** Rubriques visibles : on n'affiche que ce que le compte peut réellement ouvrir. */
   function rubriques() {
     const peut = (etat.compte && etat.compte.peut) || {};
+    const commun=etat.etablissement?.typeProfile==='common'&&etat.etablissement?.typeEnabled;
     const toutes = [
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => VUES.tableauDeBord, espaces: ['marchand'], si: () => peut.qrPublic || etat.compte?.roles?.includes('merchant') },
       { cle: 'tableau-de-bord', titre: 'Tableau de Bord', vue: () => tableauEquipe, espaces: ['marchand', 'personnel'], si: () => !peut.qrPublic && !etat.compte?.roles?.includes('merchant') },
@@ -52,22 +57,24 @@ window.APP = (() => {
       { cle: 'equipe', titre: 'Mon Équipe', vue: () => VUES_EQUIPE.vue, espaces: ['marchand', 'personnel'], si: () => peut.equipe },
       // Phase 6.5 (§3) : le QR public du menu appartient au marchand propriétaire, lui seul le
       // génère et le révoque. La rubrique n'apparaît pas aux autres comptes (serveur compris).
-      { cle: 'qr-public', titre: 'QR Public du Menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
+      { cle: 'qr-public', titre: etat.etablissement?.typeProfile==='common'&&etat.etablissement?.typeEnabled?'QR public de l’établissement':'QR Public du Menu', vue: () => QR_PUBLIC.vue, espaces: ['marchand', 'personnel'],
         si: () => peut.qrPublic },
       // Phase 6.5 (§5) : stocks et ruptures. Lecture pour qui détient stock.view, gestes d'ajustement
       // seulement pour qui détient stock.adjust (le serveur le revérifie de toute façon).
-      { cle:'stocks', titre:'Stocks et Dépenses', vue:()=>APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>peut.stocks||peut.approvisionnement||peut.acheterStock },
+      { cle:'stocks', titre:commun?'Dépenses et justificatifs':'Stocks et Dépenses', vue:()=>commun?APPROVISIONNEMENT.depenses:APPROVISIONNEMENT.combined, espaces:['marchand','personnel'], si:()=>commun?peut.acheterStock:(peut.stocks||peut.approvisionnement||peut.acheterStock) },
       { cle: 'consignations', titre: 'Consignations et Crédits', vue: () => CREDITS.combined,
         espaces: ['marchand', 'personnel'], si: () => peut.consignations },
+      { cle:'encaissements-manuels',titre:'Encaissements manuels',vue:()=>VUES.encaissementsManuels,espaces:['marchand'],si:()=>commun&&etat.etablissement?.isOwner },
       { cle: 'messages', titre: 'Messages', vue: () => MessagesInternes.vue, espaces: ['marchand','personnel'], si: () => ESPACE === 'marchand' || peut.equipe || peut.commandes },
       // Réglages qui changent le TRAVAIL du personnel : stock visible, téléphone, son.
       { cle: 'service-reglages', titre: 'Service des Commandes', vue: () => VUES_REGLAGES_SERVICE.vue(),
         espaces: ['marchand', 'personnel'], horsMenu: ESPACE === 'marchand', si: () => peut.parametres || peut.commandes },
       { cle: 'parametres', titre: 'Paramètres', vue: () => VUES.theme, espaces: ['marchand', 'personnel'],
         si: () => ESPACE === 'personnel' ? peut.commandes : peut.gererTables || peut.equipe || peut.parametres || peut.commandes },
-      { cle: 'compte', titre: 'Mon Compte', vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
+      { cle: 'compte', titre: 'Mon Compte', horsMenu:true, vue: () => VUES.compte, espaces: ['marchand', 'personnel'] },
     ];
-    return toutes.filter((rubrique) => rubrique.espaces.includes(ESPACE)
+    const metier=new Set(['tables','tables-stats','commandes','historique','service-reglages']);
+    return toutes.filter(r=>!restaurationActive()||restaurationVues.has(r.cle)).filter((rubrique) => !(commun&&!restaurationActive()&&metier.has(rubrique.cle))).filter((rubrique) => rubrique.espaces.includes(ESPACE)
       && (!rubrique.si || rubrique.si()));
   }
   async function tableauEquipe(conteneur) {
@@ -80,9 +87,9 @@ window.APP = (() => {
     if (peut.commandes && etablissement?.id) {
       try {
         const compteurs = await API.get(`/api/venues/${encodeURIComponent(etablissement.id)}/orders/compteurs`);
-        nouvelles = Number(compteurs.nouvelle ?? compteurs.compteurs?.nouvelle ?? 0);
-        const acceptees = compteurs.acceptee ?? compteurs.compteurs?.acceptee;
-        if (acceptees != null) confirmees = Number(acceptees);
+        nouvelles = Number(compteurs.nouvelles ?? 0);
+        confirmees = [compteurs.acceptees, compteurs.en_preparation, compteurs.pretes]
+          .reduce((total, valeur) => total + Number(valeur ?? 0), 0);
       } catch (_) { /* le lien de service reste utilisable si les compteurs sont indisponibles */ }
     }
     const liens = [[peut.commandes,'commandes','Consulter les commandes'],[peut.tables,'tables','Voir les tables'],
@@ -91,7 +98,7 @@ window.APP = (() => {
     conteneur.innerHTML = `<div class="entete-page"><div><h1>Tableau de bord · ${role}</h1>
       <p>${echapper(etablissement?.name || '')}</p></div></div><section class="carte">
       ${nouvelles !== null ? `<p class="compteur-service">Nouvelles commandes : <strong>${nouvelles}</strong></p>` : ''}
-      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes confirmées : <strong>${confirmees}</strong></a></p>` : ''}
+      ${confirmees !== null ? `<p><a class="bouton secondaire" href="#/commandes?etape=acceptee">Commandes en cours : <strong>${confirmees}</strong></a></p>` : ''}
       <div class="actions-fiche">${liens.filter(([accord])=>accord).map(([, route, libelle])=>
         `<a class="bouton secondaire" href="#/${route}">${libelle}</a>`).join('')}</div>
       ${liens.some(([accord])=>accord) ? '' : '<p>Aucune action de service n’est autorisée pour votre compte.</p>'}</section>`;
@@ -123,8 +130,10 @@ window.APP = (() => {
   function construireMenu() {
     RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
-    const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu);
-    const familles = famillesDuProfil(visibles);
+    const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu && !(ESPACE==='personnel'&&VenueFeatures.state(etat.featureFlags,rubrique.cle).staff_hidden&&!VenueFeatures.state(etat.featureFlags,rubrique.cle).admin_disabled));
+    const bas = ['messages','parametres'].map(cle=>visibles.find(r=>r.cle===cle)).filter(Boolean);
+    const travail = visibles.filter(r=>!bas.includes(r));
+    const familles = famillesDuProfil(travail);
     const ligne = (rubrique) => `
       <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
@@ -133,17 +142,17 @@ window.APP = (() => {
     // §7 : le menu est regroupé en familles. Un écran non déclaré n'est jamais perdu (famille « Autres »).
     let htmlMenu;
     if (familles) {
-      const groupes = window.grouperEnFamilles(visibles, familles);
+      const groupes = window.grouperEnFamilles(travail, familles);
       const connues = new Set(familles.flatMap((f) => f.vues));
       htmlMenu = groupes.map((groupe) => `<div class="famille"><div class="famille-titre">${echapper(groupe.titre)}</div>`
         + groupe.rubriques.map((r) => ligne({ ...r, famille: connues.has(r.cle) ? groupe.cle : null })).join('')
         + '</div>').join('');
     } else {
-      htmlMenu = visibles.map(ligne).join('');
+      htmlMenu = travail.map(ligne).join('');
     }
-    menu.innerHTML = htmlMenu
+    menu.innerHTML = (restaurationActive()?`<a href="/hotellerie/?hotel=${encodeURIComponent(hotelRestauration)}#restauration">← Retour à Hôtellerie</a><div class="famille-titre">Restauration</div>`:'') + htmlMenu
       + '<div class="separateur"></div>'
-      + `<button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
+      + `<div data-account-menu hidden>${bas.map(ligne).join('')}</div><button class="bouton discret" type="button" id="deconnexion" data-deconnexion style="justify-content:flex-start;width:100%">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M15 12H4m4-4-4 4 4 4"/><path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/></svg>
           <span>Se déconnecter</span></button>`;
     window.MessagesInternes?.badge();
@@ -151,10 +160,11 @@ window.APP = (() => {
 
   /** Relit les droits effectifs (ils peuvent changer pendant la session, côté serveur). */
   async function rafraichirDroits() {
-    const etatComplet = await API.get('/api/equipe/etat', { silencieux: true });
+    const etatComplet = await API.get('/api/equipe/etat'+(hotelRestauration?'?restauration='+encodeURIComponent(hotelRestauration):''), { silencieux: true });
     etat.compte = { ...(etat.compte || {}), ...etatComplet.compte, peut: etatComplet.peut,
       permissions: etatComplet.permissions, espace: etatComplet.espace };
     if (!etat.etablissement && etatComplet.etablissement) etat.etablissement = etatComplet.etablissement;
+    etat.featureFlags=await VenueFeatures.load(etat.etablissement?.id);
     RUBRIQUES = rubriques();
     construireMenu();
     return etatComplet;
@@ -171,9 +181,7 @@ window.APP = (() => {
       <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
     document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
     document.title = `${etab.name || 'Espace marchand'} — Klean Services`;
-    if (etat.compte) {
-      document.getElementById('pied-barre').textContent = `${etat.compte.displayName || ''}`;
-    }
+
   }
 
   /** Mouvement du menu sur téléphone : le bouton reste utilisable, le voile ferme. */
@@ -214,6 +222,7 @@ window.APP = (() => {
     // Une boîte de dialogue ouverte appartient à la rubrique quittée : on la referme, sinon
     // elle recouvrirait la nouvelle page et bloquerait les clics.
     document.querySelectorAll('dialog[open]').forEach((dialogue) => dialogue.close());
+    const flag=VenueFeatures.state(etat.featureFlags,rubrique.cle);if(flag.admin_disabled||ESPACE==='personnel'&&flag.staff_hidden){conteneur.innerHTML='<p class="message avertissement" role="alert"></p>';conteneur.firstElementChild.textContent=flag.admin_disabled?VenueFeatures.message:'Cette fonctionnalité n’est pas accessible depuis votre compte personnel.';return;}
     marquerMenu(rubrique.cle);
     etat.vueCourante = rubrique.cle;
     // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.
@@ -362,6 +371,8 @@ window.APP = (() => {
       return;
     }
 
+    if (etat.etablissement?.type === 'hotel' && !restaurationActive()) { location.replace('/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id)); return; }
+
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
 
@@ -398,7 +409,7 @@ window.APP = (() => {
     const demarrage = document.getElementById('demarrage');
     let donnees;
     try {
-      donnees = await API.get('/api/equipe/etat');
+      donnees = await API.get('/api/equipe/etat'+(hotelRestauration?'?restauration='+encodeURIComponent(hotelRestauration):''));
     } catch (erreur) {
       if (erreur.code === 'SESSION' || erreur.status === 401) return;   // redirection déjà lancée
       demarrage.innerHTML = `<div class="carte-publique"><h1>Espace indisponible</h1>
@@ -419,6 +430,7 @@ window.APP = (() => {
       });
       return;
     }
+    if (donnees.compte?.roles?.includes('hotel_employee') && !(hotelRestauration===donnees.etablissement?.id&&donnees.peut?.commandes)) { location.replace('/hotellerie/'); return; }
     etat.etablissement = donnees.etablissement;
     window.OrderPush?.track(etat.etablissement?.id);
     etat.droitsFrais = true;

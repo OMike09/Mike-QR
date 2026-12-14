@@ -1,0 +1,9 @@
+[data-account-menu]:not([hidden]){display:grid;gap:.22rem;padding:.6rem .7rem;margin:.35rem 0;color:inherit;overflow-wrap:anywhere;font-size:.85rem}[data-account-menu] small{opacity:.85}[data-account-menu] a{color:inherit;text-decoration:underline;font-weight:700}[data-account-menu] img{border-radius:50%;object-fit:cover}
+
+.account-sidebar-avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;background:var(--carte,#e6efeb);color:var(--texte,#153a33);font-weight:700}
+#menu a[data-cle]:not([hidden]),#menu a[data-vue]:not([hidden]),#menu>button[data-deconnexion]:not([hidden]),[data-account-menu] .account-nav-item,[data-account-menu]+button[data-logout]{border-radius:10px;min-height:42px;display:flex;align-items:center;gap:.55rem;box-sizing:border-box}
+[data-account-menu] .account-nav-item{padding:.55rem .7rem;text-decoration:none;border:1px solid currentColor}
+[data-account-menu] .account-nav-item:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Les chiffres des messages non lus restent rouges dans tous les espaces. */
+[data-badge-messages],.md-chat-unread,.og-message-badge{background:#fff1f2!important;color:#991b1b!important;font-weight:800}

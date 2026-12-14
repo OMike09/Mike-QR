@@ -5,7 +5,7 @@
 window.Admin = (() => {
   'use strict';
 
-  const etat = { moi: null, permissions: new Set(), isAdmin: false, mustChangePassword: false };
+  const etat = { moi: null, permissions: new Set(), isAdmin: false, mustChangePassword: false, galerie: false };
 
   const $ = (selecteur) => document.querySelector(selecteur);
   const zone = () => $('#zone');
@@ -19,6 +19,7 @@ window.Admin = (() => {
       const adminSeulement = lien.dataset.admin === 'true';
       const visible = (!permission || detient(permission))
         && (!adminSeulement || etat.isAdmin)
+        && (lien.dataset.vue !== 'qr-gallery' || etat.galerie)
         && (lien.dataset.vue !== 'gestionnaires' || detient('managers.view'));
       lien.hidden = !visible;
     });
@@ -84,12 +85,6 @@ window.Admin = (() => {
     });
   }
 
-  function peindreIdentite() {
-    $('#nom-utilisateur').textContent = etat.moi.displayName;
-    $('#role-utilisateur').textContent = etat.isAdmin ? 'Administrateur général' : 'Gestionnaire de plateforme';
-    $('#avatar').textContent = (etat.moi.displayName || '?').split(/\s+/).map((mot) => mot[0]).slice(0, 2).join('').toUpperCase();
-  }
-
   function appliquerBranding(branding) {
     if (!branding) return;
     // La charte du PDG prime : elle fixe accent, fond et couleur des prix partout.
@@ -105,22 +100,26 @@ window.Admin = (() => {
 
   // ---------------------------------------------------------------- navigation
   const ROUTES = {
-    'tableau-de-bord': { titre: 'Tableau de Bord', rendu: () => Vues.tableauDeBord() },
+    'tableau-de-bord': { titre: 'Tableau de Bord', rendu: ([indicateur]) => indicateur ? Vues.listeIndicateur(indicateur) : Vues.tableauDeBord() },
     'marchands': { titre: 'Marchands', rendu: (parametres) => Vues.marchands(parametres) },
     'marchands-fiche': { titre: 'Fiche marchand', rendu: (parametres) => Vues.ficheMarchand(parametres[0]) },
     'demandes': { titre: 'Demandes d’Inscription', rendu: () => Vues.demandes() },
-    'gestionnaires': { titre: 'Gestionnaires', rendu: () => Vues.gestionnaires() },
+    'gestionnaires': { titre: 'Gestionnaires', rendu: ([cible]) => Vues.gestionnaires(cible) },
     'fournisseurs': { titre: 'Comptes Fournisseurs', rendu: () => SupplierAccounts.vue(zone()) },
     consignations: { titre: "Consignations", rendu: () => AdminConsignments.vue(zone()) },
     'qr': { titre: 'Codes QR et Scans', rendu: () => Vues.qr() },
-    'annonces': { titre: 'Annonces', rendu: (parametres) => Vues.annonces(parametres) },
     'messages': { titre: 'Messages', rendu: () => MessagesInternes.vue(zone()) },
     'historique': { titre: 'Historique', rendu: (parametres) => Vues.historique(parametres) },
     // Point 3 : personnalisation par le PDG (couleurs et formes, par interface ou globalement).
     'apparence': { titre: 'Apparence', rendu: () => VueApparence.vue() },
     'parametres': { titre: 'Paramètres', rendu: (parametres) => Vues.parametres(parametres) },
-    'mon-compte': { titre: 'Mon Compte', rendu: () => Vues.monCompte() },
+    'mon-compte': { titre: 'Droits et accès', rendu: () => Vues.monCompte() },
     // Phase 6.5 : contrôle des comptes, QR publics (consultation/révocation), quotas de personnel.
+    'hotellerie': { titre: 'Hôtellerie', rendu: () => HotelAdmin.afficher(zone()) },
+    'qr-gallery': { titre: 'QR Gallerie', rendu: () => { if(etat.galerie)return AdminGallery.view(zone()); zone().textContent='QR Galerie indisponible pour ce compte dans ce mode.'; } },
+    'context-vocabulary': { titre: 'Vocabulaire', rendu: () => etat.isAdmin && (zone().replaceChildren(),ContextVocabulary.mount(zone(),'/api/admin/context-vocabulary')) },
+    'messages-ogevent': { titre: 'Messages OrgEvent', rendu: () => { if(!etat.isAdmin)return; const root=document.createElement('div');zone().replaceChildren(root);window.OgConversation.mount(root); } },
+    'ogevent': { titre: 'OrgEvent (Organisateur d’événements)', rendu: () => Comptes.ogevent() },
     'comptes': { titre: 'Tous les Comptes', rendu: () => Comptes.vue() },
     'compte-fiche': { titre: 'Fiche du compte', rendu: (parametres) => Comptes.fiche(parametres[0]) },
     'qr-publics': { titre: 'QR codes publics', rendu: () => Comptes.qrPublics() },
@@ -151,13 +150,14 @@ window.Admin = (() => {
     if (detient('stats.view_platform')) return null;
     if (detient('merchants.view')) return '#/marchands';
     if (detient('qr.view_all')) return '#/qr';
-    if (detient('announcements.manage')) return '#/annonces';
     if (detient('maintenance.manage')) return '#/maintenance';
     if (detient('audit.view')) return '#/historique';
     return '#/mon-compte';
   }
 
+  let renduVersion=0;
   async function rendre() {
+    const version=++renduVersion,hash=window.location.hash;
     let { nom, parametres } = lireRoute();
     if (nom === 'tableau-de-bord') {
       const ailleurs = accueilSelonDroits();
@@ -174,8 +174,9 @@ window.Admin = (() => {
     zone().innerHTML = '<p class="chargement">Chargement…</p>';
     try {
       await route.rendu(parametres);
-      window.NavigationRetour?.rendered();
+      if(version===renduVersion&&hash===window.location.hash)window.NavigationRetour?.rendered();
     } catch (erreur) {
+      if(version!==renduVersion||hash!==window.location.hash)return;
       if (erreur?.code === 'PASSWORD_CHANGE_REQUIRED') {
         // Le serveur vient de refuser la requête : on affiche l'écran de changement, sans insister.
         afficherChangementImpose();
@@ -238,18 +239,6 @@ window.Admin = (() => {
     // En cas de coupure, EventSource se reconnecte et reçoit à nouveau le compteur durable.
   }
 
-  // ---------------------------------------------------------------- annonces non lues
-  async function rafraichirAnnonces() {
-    try {
-      const donnees = await API.get('/api/manager/me');
-      const nonLues = (donnees.announcements || []).filter((a) => !a.read);
-      const pastille = $('#pastille-annonces');
-      pastille.textContent = String(nonLues.length);
-      pastille.hidden = nonLues.length === 0;
-      $('#cloche').title = nonLues.length ? `${nonLues.length} annonce(s) non lue(s)` : 'Aucune annonce non lue';
-    } catch (_) { /* la cloche est un confort */ }
-  }
-
   /** Écran unique tant que le changement de mot de passe imposé n'a pas eu lieu : aucune donnée
    *  d'administration n'est demandée ni affichée (le serveur la refuserait de toute façon). */
   async function afficherChangementImpose() {
@@ -284,7 +273,11 @@ window.Admin = (() => {
     etat.moi = moi.user;
     etat.permissions = new Set(moi.permissions || []);
     etat.isAdmin = Boolean(moi.user.isPlatformAdmin);
-    peindreIdentite();
+    etat.galerie = etat.isAdmin;
+    if (!etat.galerie && !moi.user.mustChangePassword && etat.permissions.has('gallery.publish_country')) {
+      try { await API.get('/api/qr-gallery/admin/context'); etat.galerie = true; } catch (_) { /* Le serveur ne délègue pas la galerie à cette session. */ }
+    }
+    
     appliquerDroits();
 
     etat.mustChangePassword = Boolean(moi.user.mustChangePassword);
@@ -302,8 +295,8 @@ window.Admin = (() => {
     } catch (_) { /* on garde le thème par défaut */ }
 
     window.MAINTENANCE_NOTICE?.demarrer();
+    if(etat.isAdmin) window.OgConversation?.watch();
     demarrerFluxDemandes();
-    rafraichirAnnonces();
     await rendre();
   }
 
@@ -314,7 +307,6 @@ window.Admin = (() => {
     $('#nav').addEventListener('click', e => {if(e.target.closest('a[data-vue]')) fermerMenu();});
     document.addEventListener('keydown', (evenement) => { if (evenement.key === 'Escape') fermerMenu(); });
     $('#deconnexion').addEventListener('click', e => NavigationRetour.logout(e.currentTarget));
-    $('#cloche').addEventListener('click', () => { window.location.hash = '#/mon-compte'; });
     const reseau = () => {
       const horsLigne = !navigator.onLine;
       $('#hors-ligne').classList.toggle('visible', horsLigne);
@@ -325,7 +317,7 @@ window.Admin = (() => {
     demarrer();
   });
 
-  return { etat, rendre, rafraichirAnnonces, zone: () => zone(), fermerMenu,
+  return { etat, rendre, zone: () => zone(), fermerMenu,
     // Utilisé par les vues pour décider d'un affichage : le serveur reste seul juge des droits.
     estAdministrateur: () => Boolean(etat.isAdmin) };
 })();
