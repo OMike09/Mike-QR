@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/client.css?v=79">
-<link rel="stylesheet" href="/annuaire-hotels/entree.css?v=1">
+<link rel="stylesheet" href="/annuaire-hotels/entree.css?v=2">
 <script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
 <link rel="stylesheet" href="/product-photo.css?v=126">
@@ -27,7 +27,7 @@
       <div>
         <h1 id="lieu">Chargement…</h1>
         <p class="sous-titre" id="statut">Lecture de votre QR code…</p>
-        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap"><div class="table-badge" id="table" hidden></div><button type="button" class="table-badge" id="hotel-directory-entry" hidden>Réserver un séjour</button></div><p id="hotel-directory-entry-status" role="status"></p>
+        <div class="qr-hotel-actions"><div class="table-badge" id="table" hidden></div><span class="table-badge" id="qr-public-badge" hidden>QR public</span><button type="button" class="table-badge" id="hotel-directory-entry" hidden>Rési/Hotel</button></div><p id="hotel-directory-entry-status" role="status"></p>
       </div>
     </div>
   </header>
@@ -47,6 +47,7 @@
 </section>
 
 <!-- ---------- écran 2 : récapitulatif ---------- -->
+<section class="ecran" id="ecran-session-table"><div class="qr-table-notice"><h1>Accès à la table</h1><p id="table-session-message" role="status"></p><button type="button" class="bouton-secondaire" id="table-session-retry" hidden>Réessayer</button></div></section>
 <section class="ecran" id="ecran-recap">
   <header class="entete-vue">
     <button type="button" class="retour" id="retour-recap" aria-label="Revenir au menu">←</button>
@@ -101,7 +102,7 @@
       <div class="ticket-ligne discret" id="confirme-heure"></div>
     </div>
     <a class="bouton-principal" id="confirme-suivi" href="#">Suivre ma commande</a>
-    <button type="button" class="bouton-secondaire" id="confirme-retour">Commander autre chose</button>
+    <p id="confirme-table-fin" hidden>Table libérée. Scannez de nouveau le QR pour une autre commande.</p><button type="button" class="bouton-secondaire" id="confirme-retour">Commander autre chose</button>
     <p class="discret centre">Conservez cette page ou le lien de suivi : il est le seul moyen de retrouver votre commande sans compte.</p>
   </div>
 </section>
@@ -109,7 +110,7 @@
 <script src="/charte.js"></script>
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
-<script src="/client.js?v=125" defer></script>
-<script src="/annuaire-hotels/entree.js?v=2" defer></script>
+<script src="/client.js?v=126" defer></script>
+<script src="/annuaire-hotels/entree.js?v=3" defer></script>
 </body>
 </html>

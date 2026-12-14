@@ -11,6 +11,6 @@
   out.replaceChildren(...d.rows.map(r=>{const a=create('article','');a.append(create('h2',r.name),create('p',[r.directory_type==='residence'?'Résidence meublée':'Hôtel',r.city,r.address].filter(Boolean).join(' · ')),create('p','À partir de '+money.format(r.price)+' F CFA / nuit','price'));
    const counts=create('div','','counts');counts.append(...r.categories.map(c=>chip(c.label,c.count)));const l=create('a','Voir et réserver','open');l.href='/hotel/?'+new URLSearchParams({e:r.slug,annuaire:'1'});a.append(counts,l);return a;}));box.hidden=false;status.textContent=d.rows.length?'':'Aucun établissement disponible ne correspond à ces filtres.';
  }catch(e){if(turn===serial)hide(e.message);}}
- form.onsubmit=e=>{e.preventDefault();void search();};$('back').onclick=()=>history.length>1?history.back():location.assign('/');
+ form.onsubmit=e=>{e.preventDefault();void search();};$('back').onclick=()=>{let origin='';try{origin=sessionStorage.getItem('klean.directory.source')||'';}catch{}if(/^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(origin))location.assign(origin+'?reprise=1');else if(history.length>1)history.back();else location.assign('/');};
  window.addEventListener('pageshow',()=>void search());const timer=setInterval(()=>{if(!document.hidden){if(expires&&Date.now()>=expires)hide('Le pass a expiré.');else if(!box.hidden)void search();}},15000);window.addEventListener('pagehide',e=>{serial++;hide('');if(!e.persisted)clearInterval(timer);});
 })();

@@ -592,8 +592,23 @@
     return chiffres.length >= 8 && chiffres.length <= 15 && new Set(chiffres).size >= 3;
   }
 
+  let tableManaged=false, tableFinished=false, tableDeadline=0, lastTouch=0, touching=false, pendingTouch=null;
+  function tableState(active){document.documentElement.dataset.qrMenuReady=active?'1':'0';document.dispatchEvent(new Event('qr-menu-state'));}
+  function stopTable(text,retry=false){tableFinished=true;clearTimeout(pendingTouch);tableState(false);definirTexte('#table-session-message',text);definirMasque('#table-session-retry',!retry);afficher('ecran-session-table');}
+  function checkIdle(){if(tableManaged&&!tableFinished&&tableDeadline&&Date.now()>=tableDeadline&&!etat.envoiEnCours)stopTable('Session terminée après une minute sans activité. Scannez à nouveau le QR de votre table pour commander.');}
+  function noteActivity(){if(!tableManaged||tableFinished||document.hidden)return;checkIdle();if(tableFinished)return;
+    tableDeadline=Date.now()+60000;clearTimeout(pendingTouch);pendingTouch=setTimeout(async()=>{
+      if(touching||tableFinished||document.hidden)return;touching=true;lastTouch=Date.now();
+      try{await api(`/api/public/qr/${encodeURIComponent(code)}/activity`,{method:'POST',body:{}});}
+      catch(err){if(err.code==='TABLE_SESSION_EXPIRED'&&!etat.envoiEnCours)stopTable(err.message);}
+      finally{touching=false;}
+    },Math.max(0,900-(Date.now()-lastTouch)));
+  }
+  for(const event of ['pointerdown','touchstart','keydown','input','wheel'])document.addEventListener(event,noteActivity,{passive:true});
+  setInterval(checkIdle,1000);document.addEventListener('visibilitychange',checkIdle);
+
   async function envoyerCommande() {
-    if (etat.envoiEnCours) return;           // anti-double-appui
+    if (etat.envoiEnCours || tableFinished) return;           // anti-double-appui
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
 
     // TÉLÉPHONE OBLIGATOIRE (point 4) : on le vérifie ICI, avant tout appel réseau, pour que le
@@ -633,6 +648,7 @@
 
     try {
       const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}/orders`, { method: 'POST', body: corps });
+      if(tableManaged){tableFinished=true;clearTimeout(pendingTouch);tableState(false);$('#confirme-retour').hidden=true;definirMasque('#confirme-table-fin',false);}
       // Succès UNIQUEMENT sur réponse du serveur. La commande EXISTE : un défaut d'affichage ne doit
       // jamais faire croire à un échec ni permettre un second envoi (la clé reste posée jusque-là).
       try {
@@ -645,7 +661,7 @@
       sauverPanier();
       etat.cleEnvoi = null;
     } catch (erreur) {
-      afficherErreurEnvoi(erreur, corps);
+      if(erreur.code==='TABLE_SESSION_EXPIRED')stopTable(erreur.message);else afficherErreurEnvoi(erreur, corps);
     } finally {
       etat.envoiEnCours = false;
       bouton.disabled = false;
@@ -729,7 +745,7 @@
 
   async function rechargerMenu({ garderPanier = false, automatique = false } = {}) {
     const generation = ++generationMenu;
-    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}${automatique ? '?actualisation=1' : ''}`, {
+    const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}${automatique || new URLSearchParams(location.search).get('reprise')==='1' ? '?actualisation=1' : ''}`, {
       signal: automatique && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
     });
     if (generation !== generationMenu || (automatique && (etat.envoiEnCours || etat.cleEnvoi))) return etat.donnees;
@@ -739,6 +755,7 @@
     const recapOuvert = automatique && $('#ecran-recap').classList.contains('actif');
     const tiroirOuvert = automatique && $('#tiroir') && !$('#tiroir').hidden;
     etat.donnees = donnees;
+    if(!automatique){tableManaged=donnees.tableSession===true;tableDeadline=tableManaged?Date.now()+60000:0;}
     appliquerTheme(donnees);
     $('#lieu').textContent = donnees.venue.name;
     $('#statut').textContent = donnees.venue.orderingEnabled
@@ -758,6 +775,7 @@
     } else {
       badge.hidden = true;
     }
+    if(!automatique)tableState(true);
     if (donnees.venue.logoUrl) {
       const logo = $('#logo');
       logo.src = donnees.venue.logoUrl;
@@ -794,11 +812,11 @@
   }
 
   async function actualiserMenuOuvert() {
-    if (!etat.donnees || synchroMenu || document.hidden || navigator.onLine === false
+    if (tableFinished || !etat.donnees || synchroMenu || document.hidden || navigator.onLine === false
         || etat.envoiEnCours || etat.cleEnvoi) return;
     synchroMenu = true;
     try { await rechargerMenu({ garderPanier: true, automatique: true }); }
-    catch (_) { /* Panne passagère : garder le menu et réessayer au prochain passage. */ }
+    catch (err) { if(err.code==='TABLE_SESSION_EXPIRED')stopTable(err.message); }
     finally {
       synchroMenu = false;
       if (signalMenuEnAttente) { signalMenuEnAttente = false; void actualiserMenuOuvert(); }
@@ -832,6 +850,7 @@
       document.addEventListener('visibilitychange', actualiserMenuOuvert);
       if (!donnees.categories.length) message('La carte de cet établissement est vide pour le moment.', 'info');
     } catch (erreur) {
+      if(erreur.code==='TABLE_SESSION_BUSY'||erreur.code==='TABLE_SESSION_EXPIRED'){stopTable(erreur.message,erreur.code==='TABLE_SESSION_BUSY');return;}
       const messages = {
         NOT_FOUND: 'Ce QR code n’existe pas ou a été retiré. Demandez le QR de votre table au personnel.',
         VENUE_UNAVAILABLE: 'Cet établissement n’accepte pas de commandes pour le moment.',
@@ -858,7 +877,9 @@
     });
     $('#retour-recap').addEventListener('click', () => { afficher('ecran-menu'); afficherBarrePanier(); });
     $('#envoyer').addEventListener('click', envoyerCommande);
+    $('#table-session-retry').onclick=()=>location.reload();
     $('#confirme-retour').addEventListener('click', () => {
+      if(tableFinished)return;
       afficher('ecran-menu');
       rechargerMenu().catch(() => {});
     });

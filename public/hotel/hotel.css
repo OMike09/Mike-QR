@@ -8,3 +8,6 @@
 .hotel-room-card .hotel-photo-strip>img{flex:0 0 100%;width:100%;min-width:100%;max-width:none;scroll-snap-align:start;object-fit:cover}
 .hotel-room-card .hotel-photo-strip:focus-visible{outline:3px solid #176b58;outline-offset:2px}
 .hotel-photo-hint{margin:.5rem 1rem 0;color:#375c51;font-size:.85rem}
+
+/* Galerie de la carte : les deux points suivent le défilement horizontal. */
+.hotel-photo-frame{position:relative}.hotel-photo-dots{position:absolute;z-index:1;inset-inline:0;bottom:.55rem;display:flex;justify-content:center;gap:.12rem;pointer-events:none}.hotel-photo-dots button{pointer-events:auto;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#132a24b8;cursor:pointer}.hotel-photo-dots button::before{content:'';width:8px;height:8px;border-radius:50%;border:1px solid white;background:transparent}.hotel-photo-dots button[aria-pressed=true]::before{background:#fff}.hotel-photo-dots button:focus-visible{outline:2px solid #ffd088}.hotel-photo-failed{background:#edf4ef}.hotel-directory-back{display:inline-block;margin:0 0 .65rem;padding:.4rem .7rem;border-radius:.55rem;background:#fff2e1;color:#6a3512;font-weight:750;text-decoration:none}

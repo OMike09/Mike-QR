@@ -4,6 +4,7 @@
 // Le client final n'a que deux routes publiques, plus bas, et n'a jamais de session.
 
 const { unauthorized, forbidden, notFound, badRequest } = require('../http/http');
+const leases=require('../modules/qr/table-leases');
 const { withTransaction } = require('../db/pool');
 const { encoder } = require('../modules/qr/encodeur');
 const sharp = require('sharp');
@@ -322,14 +323,23 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   // identifiant accepté est le JETON de suivi, remis une fois à la création.
   const client = createClientService({ pool: app.pool, orders, qr });
 
+  const policyPath='/api/admin/qr-table-policy';
+  const policyActor=c=>{c.res.setHeader('Cache-Control','no-store');const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword||!a.isPlatformAdmin&&!(a.roles?.includes('platform_manager')&&a.can('settings.general')))throw forbidden();return a;};
+  app.get(policyPath,async c=>{policyActor(c);return {data:(await app.pool.query('SELECT connection_limit FROM qr_table_policy WHERE singleton')).rows[0]};});
+  app.put(policyPath,async c=>{const a=policyActor(c),n=c.body?.connectionLimit;if(!Number.isInteger(n)||n<1||n>20)throw badRequest('Choisissez de 1 à 20 connexions par table.');
+    const {rows:[data]}=await app.pool.query('UPDATE qr_table_policy SET connection_limit=$1 WHERE singleton RETURNING connection_limit',[n]);await audit.record({actor:a,action:'qr.table_connection_limit',entityType:'setting',summary:'Limite de connexions simultanées par table : '+n,ip:c.ip,requestId:c.requestId});return {data};});
+  app.post('/api/public/qr/:code/activity',async c=>{c.res.setHeader('Cache-Control','no-store');const scan=await qr.resolve(c.params.code,null,{compter:false});const id=leases.table(scan);if(id)await withTransaction(app.pool,db=>leases.touch(db,id,c.cookies.md_visitor));return {data:{ok:true}};});
   app.get('/api/public/qr/:code', async (context) => {
     // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
     let visiteur = context.cookies['md_visitor'];
     if (!visiteur || !/^[a-f0-9]{32}$/.test(visiteur)) {
       visiteur = require('crypto').randomBytes(16).toString('hex');
-      context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true });
+      context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true, secure: config.cookieSecure });
     }
-    return { data: await client.parcours(context.params.code, visiteur) };
+    context.res.setHeader('Cache-Control','no-store');
+    const scan=await qr.resolve(context.params.code,null,{compter:false}),id=leases.table(scan);
+    if(id)await withTransaction(app.pool,db=>leases.acquire(db,id,visiteur,context.query.get('actualisation')!=='1'));
+    const data=await client.parcours(context.params.code,visiteur);return {data:{...data,tableSession:!!id}};
   });
 
   // Flux public des annonces : EventSource se reconnecte seul après une coupure. À la reprise,
@@ -370,6 +380,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     }
     // Aucun compte : la commande est rattachée à la table du QR, créée par le QR (created_by NULL).
     const result = await withTransaction(context.app.pool, async (db) => {
+      const leaseId=leases.table(scan),lease=leaseId?await leases.beforeOrder(db,leaseId,context.cookies.md_visitor,idempotencyKey):null;
       const creee = await orders.createOrderWithClient(db, {
         venueId: scan.venue_id, items: context.body?.items || [], servicePointId: scan.service_point_id,
         qrCodeId: scan.id, customerName: context.body?.customerName, customerPhone: context.body?.customerPhone,
@@ -379,6 +390,8 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       if (methode) {
         await db.query(`UPDATE orders SET client_payment_method = $2 WHERE id = $1`, [creee.order.id, methode]);
       }
+      if(lease&&lease.replay!==Boolean(creee.duplicated))throw badRequest('Cette commande ne peut pas être rejouée.');
+      if(lease&&!lease.replay)await leases.afterOrder(db,leaseId,lease.hash,idempotencyKey);
       return { ...creee, jeton };
     });
     const { rows: [detail] } = await context.app.pool.query(

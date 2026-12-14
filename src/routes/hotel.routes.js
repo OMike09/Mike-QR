@@ -7,6 +7,7 @@ const {encoder}=require('../modules/qr/encodeur');
 const {planchePdf}=require('../modules/qr/planche');
 const {rendreQr}=require('../modules/qr/logo');
 const scope=require('../modules/admin/merchant-scope');
+const tableLeases=require('../modules/qr/table-leases');
 const identifiant=v=>{if(typeof v!=='string'||!/^\w{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)||!/^[a-f0-9]{8}/i.test(v))throw notFound();return v;};
 const texte=(v,max,obligatoire=false)=>{const s=typeof v==='string'?v.trim():'';if(s.length>max||(obligatoire&&!s))throw badRequest('Vérifiez les champs du formulaire.');return s;};
 const entier=(v,min,max)=>{if(v===''||v==null||typeof v==='boolean'||!Number.isSafeInteger(Number(v))||Number(v)<min||Number(v)>max)throw badRequest('Valeur numérique invalide.');return Number(v);};
@@ -44,7 +45,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  });
  function directoryHeaders(c){c.res.setHeader('Cache-Control','private, no-store');c.res.setHeader('X-Robots-Tag','noindex, nofollow');}
  async function sourceDirectory(db,code){if(typeof code!=='string'||!/^[A-Za-z0-9]{4,24}$/.test(code))return null;
-  return (await db.query(`SELECT v.id FROM qr_codes q JOIN venues v ON v.id=q.venue_id LEFT JOIN service_points t ON t.id=q.service_point_id AND t.venue_id=v.id JOIN users u ON u.id=v.owner_id
+  return (await db.query(`SELECT v.id,q.kind,q.service_point_id FROM qr_codes q JOIN venues v ON v.id=q.venue_id LEFT JOIN service_points t ON t.id=q.service_point_id AND t.venue_id=v.id JOIN users u ON u.id=v.owner_id
    WHERE q.public_code=$1 AND (q.kind='venue' AND q.service_point_id IS NULL OR q.kind='table' AND t.id IS NOT NULL AND t.is_active AND t.deleted_at IS NULL) AND q.is_active AND q.deleted_at IS NULL AND (q.expires_at IS NULL OR q.expires_at>now()) AND v.status='active' AND v.deleted_at IS NULL AND v.venue_type IN ('bar','restaurant','maquis') AND u.deleted_at IS NULL AND u.status IN ('active','activated')`,[code])).rows[0];}
  async function directoryMode(db,lock=false){return (await db.query('SELECT enabled,pass_minutes,revision FROM hotel_directory_preparation WHERE singleton'+(lock?' FOR SHARE':''))).rows[0];}
  async function directoryPass(db,c,lock=false){directoryHeaders(c);const mode=await directoryMode(db,lock);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');
@@ -54,7 +55,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  }
  app.get(directory+'/status',async c=>{directoryHeaders(c);const mode=await directoryMode(pool);return {data:{enabled:!!(mode?.enabled&&await sourceDirectory(pool,c.query.get('qr')))}};});
  app.post(directory+'/pass',async c=>{directoryHeaders(c);return withTransaction(pool,async db=>{
-  const mode=await directoryMode(db,true);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');const source=await sourceDirectory(db,c.body?.qr);if(!source)throw notFound('QR d’établissement ou de table introuvable.');
+  const mode=await directoryMode(db,true);if(!mode?.enabled)throw notFound('Le service de recherche est fermé.');const source=await sourceDirectory(db,c.body?.qr);if(!source)throw notFound('QR d’établissement ou de table introuvable.');if(source.kind==='table')await tableLeases.requireLive(db,source.service_point_id,c.cookies.md_visitor);
   const prior=c.cookies[passCookie];if(typeof prior==='string'&&/^[A-Za-z0-9_-]{32}$/.test(prior)){
    const {rows:[p]}=await db.query(`SELECT expires_at FROM hotel_directory_test_passes WHERE token_hash=$1 AND revision=$2 AND used_at IS NULL AND expires_at>now()`,[empreinte(prior),mode.revision]);if(p)return {data:{expiresAt:p.expires_at}};
   }
