@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Hôtellerie — Klean Services</title>
-  <link rel="icon" href="/icons/qria-192.png?v=116" sizes="192x192">
+  <link rel="icon" href="/icons/qria-192.png?v=117" sizes="192x192">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/espace/espace.css?v=112">
 <link rel="stylesheet" href="/palette.css">
 <script src="/charte.js"></script>
 <link rel="apple-touch-icon" href="/icons/qria-touch-180.png?v=116">
 <link rel="stylesheet" href="/messages.css?v=69">
-<script defer src="/logo-officiel.js?v=116"></script>
+<script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/navigation-mike.css?v=102">
 <script defer src="/navigation-palette.js?v=102"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
@@ -34,21 +34,21 @@
 <script defer src="/hotellerie/team.js?v=28"></script>
 <script defer src="/hotellerie/reservation-sound.js?v=1"></script>
 <script defer src="/hotellerie/reservation-badge.js?v=2"></script>
-<script defer src="/hotellerie/workspace.js?v=36"></script>
-<link rel="stylesheet" href="/hotellerie/interface-marchand.css?v=30">
+<script defer src="/hotellerie/workspace.js?v=37"></script>
+<link rel="stylesheet" href="/hotellerie/interface-marchand.css?v=31">
 <style>.hotel-reservation-badge:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;padding:0 .35em;border-radius:1em;background:#b91c1c;color:#fff;font-size:.8em;font-weight:700;margin-inline-start:auto;flex-shrink:0}.hotel-actions .hotel-reservation-badge{margin-inline-start:.5em}</style>
 <link rel="stylesheet" href="/fiche-bandeau.css?v=2">
 <script defer src="/fiche-bandeau.js?v=2"></script>
 <style>[data-indicateur="occupied"] .valeur,.hotel-occupied-list{color:#b91c1c;font-weight:700}</style>
 <style>.hotel-room-state{display:flex;flex-wrap:wrap;gap:.4rem;flex-basis:100%;margin:.3rem 0}.hotel-room-state button[aria-pressed=true]{outline:2px solid currentColor;opacity:1}.hotel-room-state button{min-height:44px}</style>
 <link rel="stylesheet" href="/hotellerie/cartes-chambres.css?v=2">
-<link rel="stylesheet" href="/compte/menu.css?v=3"><script defer src="/compte/menu.js?v=4"></script><script src="/venue-features.js?v=1"></script><script defer src="/jeko-setup.js?v=1"></script><link rel="stylesheet" href="/confirmation-action.css?v=1"><script src="/confirmation-action.js?v=1"></script></head>
+<link rel="stylesheet" href="/compte/menu.css?v=3"><script defer src="/messages.js?v=69"></script><script src="/venue-features.js?v=1"></script><script defer src="/jeko-setup.js?v=1"></script><link rel="stylesheet" href="/confirmation-action.css?v=1"><script src="/confirmation-action.js?v=1"></script></head>
 <body>
   <a href="#contenu" class="evitement">Aller au contenu</a>
 
   <!-- Écran de chargement : remplacé par la vue courante dès que l'état du compte est connu. -->
   <div id="demarrage" class="page-publique" style="justify-content:center">
-    <img src="/icons/qria-192.png?v=116" width="56" height="56" alt="">
+    <img src="/icons/qria-192.png?v=117" width="56" height="56" alt="">
     <div class="chargement" role="status" aria-live="polite">Ouverture de votre espace hôtelier…</div>
   </div>
 
@@ -57,14 +57,21 @@
     <div class="voile" id="voile" hidden></div>
     <aside data-navigation-mike class="barre" id="barre" aria-label="Navigation de l’espace hôtelier">
       <div class="marque">
-        <img src="/icons/qria-192.png?v=116" width="32" height="32" alt="">
+        <img src="/icons/qria-192.png?v=117" width="32" height="32" alt="">
         Klean Services
       </div>
       <div class="etab-carte" id="etab-carte"></div>
       <label id="hotel-choice" hidden>Choisir l’établissement<select id="hotel-select" hidden></select></label>
       <nav class="menu" id="menu" aria-label="Navigation hôtelière"></nav>
-      <div data-account-menu hidden></div><button type="button" class="bouton secondaire" data-logout>Se déconnecter</button>
-      <div class="petit-texte" id="pied-barre" style="padding:0 6px"></div>
+      <div class="hotel-account-footer">
+        <nav class="menu" aria-label="Compte et communication">
+          <a href="/messagerie/"><span>Messages</span><span data-badge-messages hidden></span></a>
+          <a href="/compte/">Mon compte</a>
+          <a id="hotel-settings-link" href="#parametres" hidden>Paramètres</a>
+        </nav>
+        <p id="hotel-account-role" class="hotel-account-role"></p>
+        <button type="button" class="bouton secondaire" data-logout>Se déconnecter</button>
+      </div>
     </aside>
 
     <div style="min-width:0">

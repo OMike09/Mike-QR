@@ -179,9 +179,7 @@ window.APP = (() => {
       <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
     document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
     document.title = `${etab.name || 'Espace marchand'} — Klean Services`;
-    if (etat.compte) {
-      document.getElementById('pied-barre').textContent = `${etat.compte.displayName || ''}`;
-    }
+
   }
 
   /** Mouvement du menu sur téléphone : le bouton reste utilisable, le voile ferme. */

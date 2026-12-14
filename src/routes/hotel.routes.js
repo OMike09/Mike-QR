@@ -31,6 +31,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  async function verifierLieu(db,id,a){await scope.verifierLieu(db,id,a,true);if(!(await db.query(`SELECT 1 FROM venues v WHERE v.id=$1 AND v.deleted_at IS NULL AND ${pays('$2')}`,[id,scope.manager(a)])).rowCount)throw notFound('Établissement introuvable.');}
  app.get('/api/hotel/workspaces',async c=>{const a=acteur(c);
   const {rows}=await pool.query(`SELECT v.id,v.name,v.slug,v.venue_type,v.city,v.logo_url,CASE WHEN h.photo_1 IS NOT NULL THEN '/api/media/' || h.photo_1::text END AS cover_url,h.suspended_at,(v.owner_id=$1) AS owner,
+   CASE WHEN v.owner_id=$1 THEN NULL ELSE NULLIF(btrim(vm.permissions->>'hotel_title'),'') END AS staff_title,
    (v.owner_id=$1 OR vm.permissions->'hotel.rooms'='true'::jsonb) IS TRUE AS rooms,
    (v.owner_id=$1 OR vm.permissions->'hotel.reservations'='true'::jsonb) IS TRUE AS reservations,
    (vm.permissions->'hotel.cleaning'='true'::jsonb) IS TRUE AS cleaning,

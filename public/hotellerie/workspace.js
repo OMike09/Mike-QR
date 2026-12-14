@@ -7,6 +7,7 @@
  const e=UI.echapper, money=n=>new Intl.NumberFormat('fr',{style:'currency',currency:'XOF'}).format(n||0);
  document.querySelector('[data-logout]').onclick=async()=>{try{await API.post('/api/auth/logout',{});location.replace('/');}catch(err){root.textContent=err.message;}};
  try{
+ void API.get('/api/auth/profile').then(p=>{document.documentElement.dataset.messageAccount=p.username||'';window.MessagesInternes?.badge();}).catch(()=>{});
  const hotels=await API.get('/api/hotel/workspaces');if(!hotels.length){loading.textContent='Aucun espace hôtelier autorisé pour ce compte.';return;}
  for(const h of hotels)select.add(new Option(h.name,h.id));select.hidden=hotels.length<2;document.querySelector('#hotel-choice').hidden=hotels.length<2;
  const wanted=new URLSearchParams(location.search).get('hotel');if(hotels.some(h=>h.id===wanted))select.value=wanted;
@@ -26,10 +27,14 @@
  stopBadge?.();
  const h=hotels.find(x=>x.id===select.value),base='/api/venues/'+encodeURIComponent(h.id)+'/hotel';document.querySelector('#etab-carte').innerHTML=`${h.logo_url?`<img src="${e(h.logo_url)}" alt="" width="40" height="40">`:`<div class="vignette-vide" style="display:grid;place-items:center;background:var(--accent);color:var(--sur-accent);font-weight:700">${e(h.name.slice(0,1).toUpperCase())}</div>`}<div style="min-width:0"><div id="hotel-name" class="nom">${e(h.name)}</div><div class="type">Hôtellerie</div></div>`;document.querySelector('#nom-etab-mobile').textContent=h.name;document.title=h.name+' — Klean Services';
  const flags=await VenueFeatures.load(h.id);
+ const role=h.owner?'Marchand propriétaire':h.staff_title||(h.reservations?'Réceptionniste':h.gate?'Vigile':h.cleaning?'Entretien':'Personnel hôtelier');
+ document.querySelector('#hotel-account-role').textContent='Rôle : '+role;
+ const settingsLink=document.querySelector('#hotel-settings-link');settingsLink.hidden=!h.owner;settingsLink.onclick=()=>open(false);
  const items=[['accueil','Tableau de bord',true],['chambres','Mes chambres',h.rooms],['reservations','Réservations',h.reservations],['calendrier','Calendrier des disponibilités',h.reservations],['clients','Clients',h.reservations],['services','Services de l’hôtel',h.owner],['restauration','Restauration',h.restaurant&&!h.suspended_at],['personnel','Personnel',h.owner],['entree','Contrôle à l’entrée',h.gate],['demandes-chambres','Demandes des chambres',h.reservations],['entretien',h.cleaning?'Entretien':'Chambres affectées',h.cleaning||(!h.owner&&h.reservations)],['tarifs','Tarifs et promotions',h.owner],['paiements','Paiements et recettes',h.finance],['depenses','Dépenses',h.finance],['rapports','Rapports et statistiques',h.finance],['notifications','Notifications',h.reservations],['mon-hotel','Mon Hôtel',h.owner],['parametres','Paramètres',h.owner]].filter(x=>x[2]);
  if(h.reservations&&location.hash==='#reception')history.replaceState(null,'','#reservations');
  const current=items.some(x=>x[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
- nav.innerHTML=items.filter(([key])=>{const f=VenueFeatures.state(flags,key);return h.owner||!f.staff_hidden||f.admin_disabled;}).map(([key,label])=>`<a href="#${key}" data-cle="${key}"${key===current?' aria-current="page"':''}>${icon(key)}<span>${label}</span>${key==='reservations'?badge:''}</a>`).join('')+(h.owner&&h.venue_type!=='hotel'?'<a href="/activites/">Changer d’activité</a>':'');
+ settingsLink.setAttribute('aria-current',current==='parametres'?'page':'false');
+ nav.innerHTML=items.filter(([key])=>{if(key==='parametres')return false;const f=VenueFeatures.state(flags,key);return h.owner||!f.staff_hidden||f.admin_disabled;}).map(([key,label])=>`<a href="#${key}" data-cle="${key}"${key===current?' aria-current="page"':''}>${icon(key)}<span>${label}</span>${key==='reservations'?badge:''}</a>`).join('')+(h.owner&&h.venue_type!=='hotel'?'<a href="/activites/">Changer d’activité</a>':'');
  if(h.reservations)stopBadge=HotelReservationBadge.watch(base,()=>document.querySelectorAll('[data-reservation-badge]'));
  root.innerHTML='<p>Chargement…</p>';
  try{

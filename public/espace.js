@@ -25,7 +25,7 @@
     const reponse = await fetch('/api/auth/me', { credentials: 'same-origin' });
     if (reponse.status === 401) { window.location.assign('/'); return; }
     const { data } = await reponse.json();
-    $('#bonjour').textContent = `Bonjour ${data.user.displayName}`;
+    $('#bonjour').textContent = 'Mon espace';
     $('#role').textContent = data.user.isPlatformAdmin
       ? 'Administrateur général de la plateforme'
       : `Rôles : ${(data.user.roles || []).join(', ') || 'aucun'}`;

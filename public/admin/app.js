@@ -85,12 +85,6 @@ window.Admin = (() => {
     });
   }
 
-  function peindreIdentite() {
-    $('#nom-utilisateur').textContent = etat.moi.displayName;
-    $('#role-utilisateur').textContent = etat.isAdmin ? 'Administrateur général' : 'Gestionnaire de plateforme';
-    $('#avatar').textContent = (etat.moi.displayName || '?').split(/\s+/).map((mot) => mot[0]).slice(0, 2).join('').toUpperCase();
-  }
-
   function appliquerBranding(branding) {
     if (!branding) return;
     // La charte du PDG prime : elle fixe accent, fond et couleur des prix partout.
@@ -283,7 +277,7 @@ window.Admin = (() => {
     if (!etat.galerie && !moi.user.mustChangePassword && etat.permissions.has('gallery.publish_country')) {
       try { await API.get('/api/qr-gallery/admin/context'); etat.galerie = true; } catch (_) { /* Le serveur ne délègue pas la galerie à cette session. */ }
     }
-    peindreIdentite();
+    
     appliquerDroits();
 
     etat.mustChangePassword = Boolean(moi.user.mustChangePassword);
