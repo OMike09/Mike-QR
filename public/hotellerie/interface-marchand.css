@@ -31,3 +31,5 @@
 .hotel-reference{background:#eaf2ff;color:#17458a;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 .hotel-code-input{color:#17458a;background:#eaf2ff}
 .hotellerie [name=reference],.hotel-reservation-tools input[name=code]{color:#17458a}
+
+.hotel-unread-badge{display:inline-flex;justify-content:center;align-items:center;min-width:1.45em;padding:.12em .32em;border-radius:999px;background:#fff1f2;color:#991b1b;font-weight:800;font-variant-numeric:tabular-nums}.hotel-unread-badge[hidden]{display:none}

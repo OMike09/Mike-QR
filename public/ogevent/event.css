@@ -2,3 +2,6 @@
 @media print{.card-buttons{display:none!important}}
 .og-message-badge{margin-inline-start:.55rem;background:#b91c1c;color:white;border-radius:999px;padding:.1rem .45rem}
 @media(max-width:600px){body>header{flex-wrap:wrap}body>main,#panel,#panel form,#panel fieldset,#panel label{min-width:0;max-width:100%;box-sizing:border-box}#panel form{grid-template-columns:minmax(0,1fr)}#panel input:not([type=checkbox]):not([type=radio]),#panel select,#panel textarea{min-width:0;max-width:100%;box-sizing:border-box}}
+
+/* Les chiffres des messages non lus restent rouges dans tous les espaces. */
+[data-badge-messages],.md-chat-unread,.og-message-badge{background:#fff1f2!important;color:#991b1b!important;font-weight:800}
