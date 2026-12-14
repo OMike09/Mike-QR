@@ -168,20 +168,21 @@
     });
   }
 
-  function blocProduit(produit) {
+  function blocProduit(produit, conserverPhoto, immediate=false) {
     const article = document.createElement('article');
     article.className = `produit${produit.available ? '' : ' indisponible'}`;
     article.dataset.produit = produit.id;
 
+    if(!conserverPhoto){
     const photo = document.createElement('div');
     photo.className = produit.imageUrl ? 'photo product-photo-frame' : 'photo';
     if (produit.imageUrl) {
       const img = document.createElement('img');
-      window.ProductPhoto.apply(img,produit.imageFraming);
+      window.ProductPhoto?.apply?.(img,produit.imageFraming);
       img.addEventListener('error',()=>{const placeholder=document.createElement('span');placeholder.className='sans-photo';placeholder.textContent='Photo indisponible';photo.classList.remove('product-photo-frame');img.replaceWith(placeholder);},{once:true});
-      img.src = produit.imageUrl;
       img.alt = produit.name;
-      img.loading = 'lazy';
+      img.loading = immediate ? 'eager' : 'lazy';
+      img.src = produit.imageUrl;
       img.decoding = 'async';
       photo.appendChild(img);
     } else {
@@ -196,6 +197,9 @@
       photo.appendChild(vide);
     }
 
+    photo.dataset.photoSignature=JSON.stringify([produit.imageUrl||null,produit.imageFraming||null,produit.name]);
+    article.append(photo);
+    }
     const infos = document.createElement('div');
     const nom = document.createElement('div');
     nom.className = 'nom';
@@ -244,7 +248,7 @@
       pied.appendChild(construireCompteur(produit.id));
     }
     infos.appendChild(pied);
-    article.append(photo, infos);
+    article.append(infos);
     return article;
   }
 
@@ -286,10 +290,12 @@
 
   function afficherMenu() {
     const zone = $('#menu');
-    zone.innerHTML = '';
+    const anciens=new Map(Array.from(zone.children).map(n=>[n.dataset.cleMenu,n]));
+    const noeuds=[];
     const liste = produitsAffiches();
     const aucun = $('#aucun-resultat');
     if (!liste.length) {
+      zone.replaceChildren();
       aucun.hidden = false;
       aucun.textContent = etat.recherche
         ? `Aucun produit ne correspond à « ${etat.recherche} ».`
@@ -299,16 +305,27 @@
     aucun.hidden = true;
     // Groupes lisibles : catégorie en titre quand on affiche « Tout » sans recherche.
     let derniereCategorie = null;
-    liste.forEach((produit) => {
+    liste.forEach((produit,index) => {
       if (!etat.categorie && !etat.recherche && produit.categorieNom !== derniereCategorie) {
         derniereCategorie = produit.categorieNom;
-        const titre = document.createElement('h2');
+        const cle='categorie:'+String(produit.categorieId);
+        const titre = anciens.get(cle)||document.createElement('h2');
+        titre.dataset.cleMenu=cle;
         titre.className = 'groupe-categorie';
         titre.textContent = derniereCategorie;
-        zone.appendChild(titre);
+        noeuds.push(titre);
       }
-      zone.appendChild(blocProduit(produit));
+      const cle='produit:'+produit.id, old=anciens.get(cle), signature=JSON.stringify([produit,etat.panier.get(produit.id)||0]);
+      if(old?.dataset.signature===signature){noeuds.push(old);return;}
+      const photo=old?.firstElementChild;
+      const same=photo?.dataset.photoSignature===JSON.stringify([produit.imageUrl||null,produit.imageFraming||null,produit.name]);
+      const node=blocProduit(produit,same,index<2);
+      if(old){if(same)old.lastElementChild.remove();else old.replaceChildren();
+       old.append(...node.children);old.className=node.className;old.dataset.signature=signature;noeuds.push(old);
+      }else{node.dataset.cleMenu=cle;node.dataset.signature=signature;noeuds.push(node);}
     });
+    const garder=new Set(noeuds);for(const n of [...zone.children])if(!garder.has(n))n.remove();
+    noeuds.forEach((n,i)=>{if(zone.children[i]!==n)zone.insertBefore(n,zone.children[i]||null);});
   }
 
 
@@ -782,11 +799,11 @@
     if(!automatique)tableState(true);
     if (donnees.venue.logoUrl) {
       const logo = $('#logo');
-      logo.src = donnees.venue.logoUrl;
+      if(logo.getAttribute('src')!==donnees.venue.logoUrl)logo.src = donnees.venue.logoUrl;
       logo.hidden = false;
     }
     if (donnees.venue.coverUrl) {
-      $('#couverture-img').src = donnees.venue.coverUrl;
+      if($('#couverture-img').getAttribute('src')!==donnees.venue.coverUrl)$('#couverture-img').src = donnees.venue.coverUrl;
       definirMasque('#couverture', false);
     }
     definirMasque('#zone-recherche', !donnees.categories.length);
