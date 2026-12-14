@@ -686,6 +686,10 @@
       lienSuivi.setAttribute('href', lien);
       lienSuivi.hidden = !donnees.trackingToken;
     }
+    definirMasque('#confirme-code', !donnees.trackingToken);
+    definirTexte('#confirme-code-texte', donnees.trackingToken ? 'CMD-'+donnees.trackingToken : '');
+    definirTexte('#copier-code-etat', '');
+    $('#copier-code').onclick=async()=>{try{await navigator.clipboard.writeText('CMD-'+donnees.trackingToken);definirTexte('#copier-code-etat','Code copié.');}catch{definirTexte('#copier-code-etat','Sélectionnez le code pour le copier.');}};
     if (donnees.trackingToken) {
       memoriserSuivi({
         token: donnees.trackingToken, numero: donnees.orderNumber, total: donnees.total,
@@ -887,3 +891,11 @@
     demarrer();
   });
 })();
+
+ document.getElementById('suivi-code')?.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.currentTarget,code=f.querySelector('input').value.trim();
+  const hotel=/^RES-([a-zA-Z0-9_-]{32})$/.exec(code),commande=/^CMD-([a-zA-Z0-9_-]{16,128})$/.exec(code);
+  if(hotel)location.assign('/hotel/#suivi='+encodeURIComponent(hotel[1]));
+  else if(commande)location.assign('/suivi/'+encodeURIComponent(commande[1]));
+  else f.querySelector('[role=status]').textContent='Collez le code privé complet, avec CMD- ou RES-.';
+ });

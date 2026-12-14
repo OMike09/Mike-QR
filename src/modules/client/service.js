@@ -260,10 +260,11 @@ function createClientService({ pool, orders, qr }) {
        ON CONFLICT (order_id) DO NOTHING RETURNING order_id`, [orderId, sha256(jeton)]);
     if (rows.length) return jeton;
     const { rows: recentes } = await client.query(
-      `UPDATE order_tracking_tokens t SET token_hash = $2, revoked_at = NULL
-         FROM orders o
-        WHERE t.order_id = $1 AND o.id = t.order_id AND o.created_at > now() - interval '30 minutes'
-        RETURNING t.order_id`, [orderId, sha256(jeton)]);
+      `INSERT INTO order_tracking_replay_tokens (order_id,token_hash)
+       SELECT t.order_id,$2 FROM order_tracking_tokens t JOIN orders o ON o.id=t.order_id
+       WHERE t.order_id=$1 AND t.revoked_at IS NULL AND o.created_at>now()-interval '30 minutes'
+       AND (SELECT count(*) FROM order_tracking_replay_tokens a WHERE a.order_id=t.order_id)<16
+       RETURNING order_id`,[orderId,sha256(jeton)]);
     return recentes.length ? jeton : null;
   }
 
@@ -271,7 +272,7 @@ function createClientService({ pool, orders, qr }) {
     const { rows } = await pool.query(
       `SELECT t.order_id, o.venue_id, o.reference, o.created_at
          FROM order_tracking_tokens t JOIN orders o ON o.id = t.order_id
-        WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, [sha256(String(jeton || ''))]);
+        WHERE t.revoked_at IS NULL AND (t.token_hash=$1 OR t.order_id=(SELECT order_id FROM order_tracking_replay_tokens WHERE token_hash=$1))`, [sha256(String(jeton || ''))]);
     return rows[0] || null;
   }
 

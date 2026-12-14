@@ -22,6 +22,8 @@ test('QR table : quota, expiration, activité, libération à la commande et ré
   A.equal((await first.request.post(s.base+route+'/activity',{data:{}})).status(),200);A.ok((await read()).expires_at>expiry);
   const payload={idempotencyKey:'recette38-unique',customerPhone:'0708123456',items:[{productId:prod.id,quantity:1}]};A.equal((await second.request.post(s.base+route+'/orders',{data:payload})).status(),409);
   const ordered=await first.request.post(s.base+route+'/orders',{data:payload});A.equal(ordered.status(),201,await ordered.text());A.equal((await first.request.post(s.base+route+'/orders',{data:payload})).status(),200);
+  const token=(await ordered.json()).data.trackingToken;A.ok(token);
+  await pub.getByText('Suivre une commande ou une réservation',{exact:true}).click();await pub.getByLabel('Collez votre code privé de suivi').fill('CMD-'+token);await pub.getByRole('button',{name:'Vérifier le statut'}).click();await pub.waitForURL('**/suivi/'+token);A.equal((await pub.request.get(s.base+'/api/public/suivi/'+token)).status(),200);
   await second.reload();await second.getByRole('button',{name:'Rési/Hotel',exact:true}).waitFor();
   await db.query("UPDATE qr_table_leases SET expires_at=now()-interval '1 second' WHERE service_point_id=$1",[t.id]);await second.getByText(/Votre accès à la table est terminé/).waitFor();
   A.equal((await mgr.put(policy,{connectionLimit:2})).body.data.connection_limit,2);const c1=client(s.base),c2=client(s.base),c3=client(s.base);const concurrent=await Promise.all([c1,c2,c3].map(c=>c.get(route)));A.deepEqual(concurrent.map(r=>r.status).sort(),[200,200,409]);
