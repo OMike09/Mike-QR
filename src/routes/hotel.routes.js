@@ -425,6 +425,14 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
    if(s.amount_xof+extra>2147483647)throw badRequest('Le montant maximal est dépassé.');
    await db.query('UPDATE hotel_room_schedule SET ends_at=$2,amount_xof=amount_xof+$3,updated_at=now() WHERE id=$1',[id,end,extra]);
    await trace(db,a,v.id,'hotel.stay_extended',id,'Séjour prolongé. Départ précédent : '+s.ends_at.toISOString());return {data:{id,endsAt:end}};});}catch(e){if(e.code==='23P01')throw conflict('La prolongation chevauche un autre séjour ou blocage.');throw e;}});
+ app.get(prefix+'/reservations/completed',async c=>{const {v}=await lieu(c,'hotel.reservations');c.res.setHeader('Cache-Control','no-store');
+  const q=texte(c.query.get('q'),120),offset=entier(c.query.get('offset')??0,0,2147483597);
+  const {rows}=await pool.query(`SELECT s.id,s.reference,s.starts_at,s.ends_at,s.guest_name,s.amount_xof,r.name AS room_name
+   FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id
+   WHERE s.venue_id=$1 AND s.state='completed' AND s.kind<>'block' AND ($2='' OR strpos(lower(s.reference),lower($2))>0 OR strpos(lower(s.guest_name),lower($2))>0 OR strpos(lower(r.name),lower($2))>0)
+   ORDER BY s.ends_at DESC,s.id DESC LIMIT 51 OFFSET $3`,[v.id,q,offset]);
+  return {data:{rows:rows.slice(0,50),more:rows.length>50}};
+ });
  app.get(prefix+'/reservations',async c=>{const {v}=await lieu(c,'hotel.reservations');
   const lookup=c.query.get('code');const code=lookup===null?null:codeReservation(lookup);
   if(code!==null&&!referenceValide(code))throw badRequest('Saisissez un code de réservation valide (HT-…).');

@@ -38,3 +38,10 @@
 .hotel-account-footer .menu [hidden]{display:none!important}
 .hotel-account-role{margin:0;padding:.2rem .6rem;font-weight:700;color:inherit;overflow-wrap:anywhere}
 .hotel-account-footer [data-logout]{width:100%}
+
+.hotel-day-button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:.25rem;margin:.35rem 0;font-size:.85rem}
+.hotel-day-button[aria-pressed=true]{outline:2px solid #1d4ed8;outline-offset:1px}
+.hotel-period-heading{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:1rem}
+.hotel-period-heading h3{margin:0 auto 0 0}
+.hotel-archive{width:min(47rem,calc(100% - 2rem));max-height:85vh;border:1px solid #cbd5e1;border-radius:1rem;padding:1.2rem;color:#17243a;background:#fff}
+.hotel-archive::backdrop{background:#12233a80}

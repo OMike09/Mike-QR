@@ -3,3 +3,8 @@
 .hotel-calendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem;margin:1rem 0}.hotel-calendar section{min-width:0;border:1px solid #cbdad3;border-radius:.6rem;padding:.55rem}.hotel-slot{display:block;padding:.25rem;margin:.35rem 0;border-radius:.3rem;background:#eaf2ef;color:#18392d;overflow-wrap:anywhere}.hotel-slot[data-etat=confirmed]{background:#cfeedd}.hotel-slot[data-etat=pending]{background:#fff0c9}.hotel-slot[data-etat=cancelled],.hotel-slot[data-etat=refused]{background:#f1e3e3}
 
 .hotel-unread-badge{display:inline-flex;justify-content:center;align-items:center;min-width:1.45em;padding:.12em .32em;border-radius:999px;background:#fff1f2;color:#991b1b;font-weight:800;font-variant-numeric:tabular-nums}.hotel-unread-badge[hidden]{display:none}
+
+.hotel-room-card .hotel-photo-strip{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin}
+.hotel-room-card .hotel-photo-strip>img{flex:0 0 100%;width:100%;min-width:100%;max-width:none;scroll-snap-align:start;object-fit:cover}
+.hotel-room-card .hotel-photo-strip:focus-visible{outline:3px solid #176b58;outline-offset:2px}
+.hotel-photo-hint{margin:.5rem 1rem 0;color:#375c51;font-size:.85rem}
