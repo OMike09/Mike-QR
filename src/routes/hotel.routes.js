@@ -2,7 +2,7 @@
 const {randomBytes,randomInt,createHash}=require('node:crypto');
 const {badRequest,forbidden,notFound,unauthorized,conflict}=require('../http/http');
 const {withTransaction}=require('../db/pool');
-const {hashPassword,validatePassword}=require('../modules/security/passwords');
+const {hashPassword,validatePassword,verifyPassword}=require('../modules/security/passwords');
 const {encoder}=require('../modules/qr/encodeur');
 const {planchePdf}=require('../modules/qr/planche');
 const {rendreQr}=require('../modules/qr/logo');
@@ -478,11 +478,12 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  app.get('/api/public/hotel/:slug',async c=>{c.res.setHeader('Cache-Control','no-store');if(c.query.get('annuaire')==='1')await directoryPass(pool,c);const h=await hotelPublic(pool,c.params.slug);
   const {rows}=await pool.query(`SELECT ${salleSql},r.model_variant_id,m.id AS model_id,m.name AS model_name,x.label AS variant_label, cat.name AS category FROM hotel_rooms r LEFT JOIN hotel_room_variants x ON x.id=r.model_variant_id AND x.venue_id=r.venue_id LEFT JOIN hotel_room_models m ON m.id=x.model_id AND m.venue_id=r.venue_id LEFT JOIN hotel_room_categories cat ON cat.id=r.category_id AND cat.venue_id=r.venue_id WHERE r.venue_id=$1 AND r.archived_at IS NULL AND r.state='available' ORDER BY r.name LIMIT 500`,[h.id]);return {data:{name:h.hotel_name,logoUrl:h.logo_url,coverUrl:h.photo_1?'/api/media/'+h.photo_1:null,presentation:h.presentation,address:h.address,phone:h.phone,latitude:h.latitude,longitude:h.longitude,photos:[h.photo_1,h.photo_2].filter(Boolean).map(id=>'/api/media/'+id),slug:h.slug,timezone:h.timezone,checkIn:h.check_in.slice(0,5),checkOut:h.check_out.slice(0,5),rooms:rows,terms:h.cancellation_terms,services:(await pool.query('SELECT name,description,conditions,amount_xof FROM hotel_services WHERE venue_id=$1 AND active ORDER BY name',[h.id])).rows}};});
  app.post('/api/public/hotel/:slug/quote',async c=>{c.res.setHeader('Cache-Control','no-store');if(c.query.get('annuaire')==='1')await directoryPass(pool,c);const h=await hotelPublic(pool,c.params.slug);return {data:await verifierCreneau(pool,h,c.body)};});
- app.post('/api/public/hotel/:slug/reservations',async c=>{c.res.setHeader('Cache-Control','no-store');const d=c.body||{},nom=texte(d.guestName,120,true),tel=numero(d.guestPhone);
+ app.post('/api/public/hotel/:slug/reservations',async c=>{c.res.setHeader('Cache-Control','no-store');const d=c.body||{},nom=texte(d.guestName,120,true),masque=d.hidePhone===true,tel=numero(d.guestPhone);
   if(!/^\+?\d{8,15}$/.test(tel.replace(/[ .()\-]/g,'')))throw badRequest('Indiquez un numéro de téléphone valide.');
-  return withTransaction(pool,async db=>{const pass=c.query.get('annuaire')==='1'?await directoryPass(db,c,true):null;const h=await hotelPublic(db,c.params.slug),q=await verifierCreneau(db,h,d,true);const token=jeton(),guest=await clientHotel(db,h.id,nom,tel);
+  return withTransaction(pool,async db=>{const pass=c.query.get('annuaire')==='1'?await directoryPass(db,c,true):null;const h=await hotelPublic(db,c.params.slug),q=await verifierCreneau(db,h,d,true);const token=jeton(),guest=masque?null:await clientHotel(db,h.id,nom,tel);
    const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,guest_name,guest_phone,status_token_hash,amount_xof,guest_id,guests_count,guest_requests,price_terms,confirm_by)
-     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour')) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,nom,tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late)]);
+     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour')) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,nom,masque?'':tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late)]);
+   if(masque)await db.query('INSERT INTO hotel_reservation_private_phones(reservation_id,phone) VALUES($1,$2)',[r.id,tel]);
    await db.query(`INSERT INTO audit_log(actor_label,action,entity_type,entity_id,summary,venue_id) VALUES('Réservation publique','hotel.booking_requested','hotel',$1,'Nouvelle demande de réservation.',$2)`,[r.id,h.id]);
    if(pass)await db.query('UPDATE hotel_directory_test_passes SET used_at=now() WHERE token_hash=$1',[pass.token_hash]);
    const {id:_internal,...publicResult}=r;return {status:201,data:{...publicResult,token}};});});
@@ -523,12 +524,24 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  };
  app.get(prefix+'/reservations/completed',historiqueReservations('completed'));
  app.get(prefix+'/reservations/cancelled',historiqueReservations('cancelled'));
+ app.post(prefix+'/reservations/:id/private-phone',async c=>{
+  const {v,a}=await lieu(c,'hotel.reservations');proprietaire(v);const id=identifiant(c.params.id),password=c.body?.password;
+  if(typeof password!=='string'||password.length<1||password.length>72)throw badRequest('Saisissez votre mot de passe.');
+  const attempt=await pool.query(`INSERT INTO hotel_phone_reauth_limits AS l(user_id,window_start,attempts) VALUES($1,now(),1)
+   ON CONFLICT(user_id) DO UPDATE SET window_start=CASE WHEN l.window_start<=now()-interval '15 minutes' THEN now() ELSE l.window_start END,
+   attempts=CASE WHEN l.window_start<=now()-interval '15 minutes' THEN 1 ELSE l.attempts+1 END
+   WHERE l.attempts<5 OR l.window_start<=now()-interval '15 minutes' RETURNING attempts`,[a.userId]);
+  if(!attempt.rowCount)throw conflict('Trop de tentatives. Réessayez dans 15 minutes.','HOTEL_PHONE_REAUTH_LIMIT');
+  const {rows:[u]}=await pool.query("SELECT password_hash FROM users WHERE id=$1 AND deleted_at IS NULL AND status IN ('active','activated')",[a.userId]);
+  if(!u?.password_hash||!await verifyPassword(password,u.password_hash))throw forbidden('Mot de passe incorrect.','HOTEL_PHONE_REAUTH_FAILED');
+  return withTransaction(pool,async db=>{const {rows:[r]}=await db.query(`SELECT p.phone FROM hotel_reservation_private_phones p JOIN hotel_room_schedule s ON s.id=p.reservation_id JOIN venues v ON v.id=s.venue_id WHERE s.id=$1 AND s.venue_id=$2 AND v.owner_id=$3 AND v.deleted_at IS NULL`,[id,v.id,a.userId]);if(!r)throw notFound('Numéro masqué indisponible.');await trace(db,a,v.id,'hotel.private_phone_viewed',id,'Consultation du numéro masqué par le propriétaire.');return {data:{phone:r.phone}};});
+ });
  app.get(prefix+'/reservations',async c=>{const {v}=await lieu(c,'hotel.reservations');
   const lookup=c.query.get('code');const code=lookup===null?null:codeReservation(lookup);
   if(code!==null&&!referenceValide(code))throw badRequest('Saisissez un code de réservation valide (HT-…).');
   const [debut,fin]=code?[null,null]:periode({startsAt:c.query.get('from'),endsAt:c.query.get('to')});
   const filtre=c.query.get('state')||'',client=texte(c.query.get('q'),120),room=c.query.get('room')?identifiant(c.query.get('room')):null;
-  return {data:(await pool.query(`SELECT s.id,s.reference,s.kind,CASE WHEN s.state='pending' AND s.confirm_by<=now() THEN 'expired' ELSE s.state END AS state,s.starts_at,s.ends_at,s.guest_name,s.guest_phone,s.guests_count,s.guest_requests,s.checked_in_at,s.amount_xof,s.reason,
+  return {data:(await pool.query(`SELECT s.id,s.reference,s.kind,CASE WHEN s.state='pending' AND s.confirm_by<=now() THEN 'expired' ELSE s.state END AS state,s.starts_at,s.ends_at,s.guest_name,s.guest_phone,EXISTS(SELECT 1 FROM hotel_reservation_private_phones p WHERE p.reservation_id=s.id) AS phone_masked,s.guests_count,s.guest_requests,s.checked_in_at,s.amount_xof,s.reason,
   ((SELECT count(*) FROM hotel_guest_messages m WHERE m.stay_id=s.id AND m.author_kind='guest' AND (rd.read_at IS NULL OR m.created_at>rd.read_at)) + CASE WHEN rd.read_at IS NULL AND s.status_token_hash IS NOT NULL AND btrim(COALESCE(s.guest_requests,''))<>'' THEN 1 ELSE 0 END)::int AS unread_messages,CASE WHEN $7::boolean THEN (SELECT amount_xof FROM hotel_receipts cr WHERE cr.reservation_id=s.id) END AS received_xof,r.name AS room_name,s.room_id,
   (s.state='confirmed' AND s.checked_out_at IS NULL AND s.ends_at>now() AND NOT s.gate_disabled AND r.archived_at IS NULL AND h.suspended_at IS NULL) AS gate_valid
   FROM hotel_room_schedule s JOIN hotel_rooms r ON r.id=s.room_id AND r.venue_id=s.venue_id JOIN hotel_activities h ON h.venue_id=s.venue_id LEFT JOIN hotel_staff_message_reads rd ON rd.stay_id=s.id AND rd.user_id=$9
