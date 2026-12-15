@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/palette.css">
 <link rel="stylesheet" href="/espace/espace.css">
-<link rel="stylesheet" href="/admin/admin.css?v=112">
+<link rel="stylesheet" href="/admin/admin.css?v=113">
 <script src="/charte.js"></script>
 <script src="/familles.js" defer></script>
 <link rel="stylesheet" href="/messages.css?v=69">
@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="/emeraude.css?v=119">
 <link rel="stylesheet" href="/product-photo.css?v=126">
 <link rel="stylesheet" href="/hotel/hotel.css?v=1"><script src="/hotel/admin.js?v=6" defer></script>
-<link rel="stylesheet" href="/compte/menu.css?v=3"><script defer src="/compte/menu.js?v=6"></script><script src="/venue-features.js?v=1"></script><link rel="stylesheet" href="/confirmation-action.css?v=1"><script src="/confirmation-action.js?v=1"></script></head>
+<link rel="stylesheet" href="/compte/menu.css?v=3"><script defer src="/compte/menu.js?v=6"></script><script src="/venue-features.js?v=2"></script><link rel="stylesheet" href="/confirmation-action.css?v=1"><script src="/confirmation-action.js?v=1"></script><script defer src="/reservation-codes-nav.js?v=3"></script><style>html:not(.orgevent-actif) :is(a[href*="/ogevent"],a[href*="messages-ogevent"],a[href*="ogevent=initial"],#choose-ogevent,#signup-ogevent,[data-org-module],label[for="mode-connexion"],#mode-connexion){display:none!important}</style><script defer src="/orgevent-disponibilite.js?v=1"></script><script defer src="/agents/lien-admin.js?v=1"></script></head>
 <body class="admin">
 
 <div class="voile" id="voile" hidden></div>
@@ -58,6 +58,7 @@
     <a href="#/messages" data-vue="messages" data-famille="communication"><span>Messages</span> <span data-badge-messages hidden style="background:#b91c1c;color:white"></span></a>
     <a href="#/historique" data-vue="historique" data-perm="audit.view" data-famille="activites"><span class="ico">🕘</span> Historique</a>
     <a href="#/apparence" data-vue="apparence" data-famille="apparence"><span class="ico">🎨</span> Apparence</a>
+    <a href="/agents/?gestion=1" id="platform-agents-link" data-perm="merchants.validate" hidden>Agents Klean Services</a>
     <a href="#/parametres" data-vue="parametres" data-famille="parametres"><span class="ico">⚙</span> Paramètres</a>
     <a href="#/mon-compte" data-vue="mon-compte" data-famille="parametres"><span class="ico">🔑</span> Droits et accès</a>
   </nav>
@@ -110,8 +111,8 @@
 <script src="/pwa-install.js" defer></script>
 <script src="/ticker.js" defer></script>
 <script src="/admin/ticker.js" defer></script>
-<script src="/admin/vues.js?v=128" defer></script>
-<script src="/admin/comptes.js?v=126" defer></script>
+<script src="/admin/vues.js?v=137" defer></script>
+<script src="/admin/comptes.js?v=127" defer></script>
 <script src="/admin/apparence.js?v=65" defer></script>
 <script src="/admin/maintenance.js" defer></script>
 <script src="/maintenance-notice.js" defer></script>

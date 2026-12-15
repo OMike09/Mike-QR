@@ -8,7 +8,11 @@
 
 const { badRequest, forbidden, notFound, unauthorized, conflict } = require('../http/http');
 
-function registerAdminRoutes(app, { merchants, managers, announcements, settings, activity, stats, qrDirectory, audit, config,
+const {manager,lieux,verifierLieu,portefeuille}=require('../modules/admin/merchant-scope');
+const {withTransaction}=require('../db/pool');
+const { EN_ATTENTE, VALIDEE_PAYEE, MONTANT } = require('../modules/admin/stats');
+
+function registerAdminRoutes(app, { merchants, managers, settings, activity, stats, qrDirectory, audit, config,
   publicQr = null, stock = null, apparence = null }) {
   // Changement de mot de passe imposé : tant qu'il n'a pas eu lieu, seul l'accès à son propre
   // compte (et la déconnexion) reste possible. Le contrôle est ici, côté serveur : l'interface
@@ -18,7 +22,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
       throw forbidden('Votre mot de passe doit être changé avant de continuer.', 'PASSWORD_CHANGE_REQUIRED');
     }
   };
-  const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
+  const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles,isPlatformAdmin:context.auth.access.isPlatformAdmin });
   const need = (context, permission) => {
     if (!context.auth) throw unauthorized();
     if (!context.auth.access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
@@ -29,12 +33,36 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     if (!context.auth.access.isPlatformAdmin) throw forbidden(message, 'ADMIN_ONLY');
   };
 
+  const paysAdmin=require('../modules/countries/admin');
+  const modePays=require('../modules/countries/service').modeRecette;
+  const gardePays=c=>{changerMotDePasseDAbord(c);adminOnly(c);if(!modePays())throw notFound();c.res.setHeader('Cache-Control','no-store');};
+  app.get('/api/admin/countries',async c=>{gardePays(c);return {data:await paysAdmin.liste(app.pool)};});
+  app.get('/api/admin/countries/managers',async c=>{gardePays(c);return {data:await paysAdmin.gestionnaires(app.pool)};});
+  app.put('/api/admin/countries/:countryCode/routing',async c=>{gardePays(c);return {data:await paysAdmin.reglerRoutage(app.pool,{countryCode:c.params.countryCode,managerId:c.body?.managerId,actor:actor(c)})};});
+  app.put('/api/admin/managers/:managerId/country',async c=>{gardePays(c);return {data:await paysAdmin.affecterPays(app.pool,{managerId:c.params.managerId,countryCode:c.body?.countryCode,actor:actor(c)})};});
+
+  const regularisation=require('../modules/countries/reconciliation');
+  const gardeRegularisation=c=>{changerMotDePasseDAbord(c);adminOnly(c);if(modePays())throw notFound();c.res.setHeader('Cache-Control','no-store');};
+  app.get('/api/admin/country-reconciliation',async c=>{gardeRegularisation(c);return {data:await regularisation.inventory(app.pool)};});
+  app.put('/api/admin/country-reconciliation/:type/:id',async c=>{gardeRegularisation(c);return {data:await regularisation.qualify(app.pool,{type:c.params.type,id:c.params.id,data:c.body,actor:actor(c)})};});
+
   // ------------------------------------------------------------------ tableau de bord
   app.get('/api/admin/dashboard', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'stats.view_platform');
-    const [tableau, serie] = await Promise.all([stats.dashboard(), stats.dailySeries(Number(context.query.get('days') || 7))]);
-    return { data: { ...tableau, series: serie } };
+    const access=need(context,'stats.view_platform'),responsable=manager(access);
+    const multi=modePays();let range=multi?{multi}:null;const from=context.query.get('from'),to=context.query.get('to');
+    if(multi&&(from!==null||to!==null)){
+      const jour=x=>{if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return NaN;const t=Date.parse(x+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===x?t:NaN;};
+      const a=jour(from),b=jour(to);if(!Number.isFinite(a)||!Number.isFinite(b)||b<a||b-a>=90*86400000)throw badRequest('Indiquez une période valide de 90 jours maximum.','DASHBOARD_INVALID_PERIOD');range={multi,from,to};
+    }
+    const [tableau,serie]=await Promise.all([stats.dashboard(responsable),stats.dailySeries(Number(context.query.get('days')||7),responsable,range)]);
+    if(!multi)return {data:{...tableau,series:serie}};
+    const droits={orders:access.isPlatformAdmin||access.can('orders.view'),payments:access.isPlatformAdmin||access.can('payments.view'),audit:access.isPlatformAdmin||access.can('audit.view')};
+    if(!droits.orders){tableau.orders=null;for(const j of serie)j.commandes=0;}
+    else if(!droits.payments){delete tableau.orders.revenue;delete tableau.orders.paid;}
+    if(!droits.audit)tableau.recentActivity=[];
+    const periodMetrics=await stats.indicateursPeriode(responsable,serie,droits);
+    return {data:{...tableau,series:serie,periodControls:true,periodMetrics}};
   });
 
   // ------------------------------------------------------------------ détail d'un indicateur
@@ -43,52 +71,59 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     changerMotDePasseDAbord(context);
     const access = need(context, 'stats.view_platform');
     const { metric } = context.params;
-    const limite = Math.min(200, Number(context.query.get('limit') || 50));
+    if(modePays()&&!access.isPlatformAdmin){
+      if(metric.startsWith('orders')&&!access.can('orders.view'))throw forbidden();
+      if(metric==='orders-paid'&&!access.can('payments.view'))throw forbidden();
+    }
+    const limite = Math.max(1, Math.min(200, Math.trunc(Number(context.query.get('limit')) || 50)));
+    const commandes = (filtre = 'TRUE') => `SELECT o.id, o.reference, o.status, ${!modePays()||access.isPlatformAdmin||access.can('payments.view')?'o.payment_status,':''}
+      ${!modePays()||access.isPlatformAdmin||access.can('payments.view')?`(${VALIDEE_PAYEE}) AS validated_paid, o.total_xof, ${MONTANT} AS dashboard_amount_xof,`:''} o.created_at, v.name AS venue_name
+      FROM orders o JOIN venues v ON v.id=o.venue_id LEFT JOIN cash_receipts r ON r.order_id=o.id AND r.venue_id=o.venue_id
+      WHERE ${filtre} AND ${lieux('o.venue_id','$2')} ORDER BY o.created_at DESC, o.id DESC LIMIT $1`;
     const requetes = {
       'merchants': `SELECT u.id, u.display_name, u.email, u.username, u.phone, u.status, u.created_at, u.last_login_at
-                      FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
+                      FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.created_at DESC LIMIT $1`,
       'merchants-pending': `SELECT u.id, u.display_name, u.email, u.phone, u.created_at FROM users u
                       WHERE u.status = 'pending' AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.created_at LIMIT $1`,
       'merchants-active': `SELECT u.id, u.display_name, u.email, u.phone, u.last_login_at FROM users u
-                      WHERE u.status = 'active' AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
+                      WHERE u.status IN ('active','activated') AND u.deleted_at IS NULL
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.display_name LIMIT $1`,
       'merchants-suspended': `SELECT u.id, u.display_name, u.email, u.status_reason, u.updated_at FROM users u
                       WHERE u.status = 'suspended' AND u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant')
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'merchant') AND ($2::uuid IS NULL OR ${portefeuille('u','$2')})
                      ORDER BY u.updated_at DESC LIMIT $1`,
       'managers': `SELECT u.id, u.display_name, u.username, u.status, u.last_login_at FROM users u
                       WHERE u.deleted_at IS NULL
-                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'platform_manager')
+                        AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_code = 'platform_manager') AND ($2::uuid IS NULL OR u.id=$2)
                      ORDER BY u.display_name LIMIT $1`,
       'qr': `SELECT q.id, q.public_code, q.label, q.is_active, q.scan_count, v.name AS venue_name
                FROM qr_codes q JOIN venues v ON v.id = q.venue_id
-              WHERE q.deleted_at IS NULL ORDER BY q.created_at DESC LIMIT $1`,
-      'orders': `SELECT o.id, o.reference, o.status, o.payment_status, o.total_xof, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id ORDER BY o.created_at DESC LIMIT $1`,
-      'orders-open': `SELECT o.id, o.reference, o.status, o.total_xof, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id
-                  WHERE o.status NOT IN ('completed','cancelled') ORDER BY o.created_at DESC LIMIT $1`,
-      'orders-paid': `SELECT o.id, o.reference, o.total_xof, o.payment_status, o.created_at, v.name AS venue_name
-                   FROM orders o JOIN venues v ON v.id = o.venue_id
-                  WHERE o.payment_status = 'paid' AND o.status <> 'cancelled' ORDER BY o.created_at DESC LIMIT $1`,
+              WHERE q.deleted_at IS NULL AND ${lieux('q.venue_id','$2')} ORDER BY q.created_at DESC LIMIT $1`,
+      'orders': commandes(),
+      'orders-open': commandes(EN_ATTENTE),
+      'orders-confirmed': commandes("o.status IN ('confirmed','preparing','ready')"),
+      'orders-paid': commandes(VALIDEE_PAYEE),
     };
     const sql = requetes[metric];
     if (!sql) throw notFound('Indicateur inconnu.');
     if (metric.startsWith('qr') && !access.can('qr.view_all')) throw forbidden('Permission manquante : qr.view_all.', 'MISSING_PERMISSION');
     if (metric.startsWith('orders') && !access.can('stats.view_platform')) throw forbidden('Permission manquante.', 'MISSING_PERMISSION');
-    const { rows } = await app.pool.query(sql, [limite]);
+    const { rows } = await app.pool.query(sql, [limite,manager(access)]);
     return { data: rows, metric };
   });
 
   // ------------------------------------------------------------------ marchands
   app.get('/api/admin/merchants', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'merchants.view');
-    return { data: await merchants.list({
+    const access=need(context, 'merchants.view');
+    const date=cle=>{const v=context.query.get(cle);if(!v)return null;const t=new Date(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(+t)||t.toISOString().slice(0,10)!==v)throw badRequest('Date invalide.');return v;};
+    const from=date('from'),to=date('to');if(from&&to&&from>to)throw badRequest('Période invalide.');
+    return { data: await merchants.list({from,to,merchantId:context.query.get('merchantId')||null,
+      responsable:manager(access)||(access.isPlatformAdmin?context.query.get('managerId')||null:null),
       search: context.query.get('search') || '', status: context.query.get('status') || 'all',
       city: context.query.get('city') || '', venueId: context.query.get('venueId') || '',
       limit: context.query.get('limit') || 50, offset: context.query.get('offset') || 0,
@@ -97,11 +132,16 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
 
   /**
    * Création d'un marchand par l'administration (PDG ou gestionnaire autorisé).
-   * Le compte naît « en attente » ; l'étape suivante est la génération de son QR d'activation.
+   * Si un établissement est renseigné, le compte et le lieu sont ouverts immédiatement.
    */
+  const platformAgents=require('../modules/admin/platform-agents');
+  platformAgents.register(app,{pool:app.pool});
   app.post('/api/admin/merchants', async (context) => {
     changerMotDePasseDAbord(context);
-    const access = need(context, 'merchants.validate');
+    const agent=context.auth?.access?.roles?.includes('platform_agent');
+    const access=agent?context.auth.access:need(context,'merchants.validate');
+    if(agent)await platformAgents.grant(app.pool,access,'create_merchant');
+    if(!agent&&!access.isPlatformAdmin&&!access.roles.includes('platform_manager'))throw forbidden('Création réservée au PDG ou à un gestionnaire autorisé.', 'MISSING_PERMISSION');
     const corps = context.body || {};
     const { validatePassword, hashPassword } = require('../modules/security/passwords');
     const nom = String(corps.displayName || '').trim();
@@ -115,10 +155,10 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     if (!controle.ok) throw badRequest(controle.message, 'WEAK_PASSWORD');
     try {
       const resultat = await merchants.create({
-        displayName: nom, email, username, phone: String(corps.phone || '').slice(0, 30),
+        displayName: nom, email, username, countryCode:corps.countryCode, phone: String(corps.phone || '').slice(0, 30),
         passwordHash: await hashPassword(mdp), city: String(corps.city || 'Abidjan').slice(0, 60),
         venueName: String(corps.venueName || '').trim().slice(0, 120),
-        actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles] },
+        actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
         requestId: context.requestId,
       });
       return { data: resultat, status: 201 };
@@ -128,10 +168,66 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     }
   });
 
+  app.post('/api/admin/merchants/:merchantId/reset-access',async c=>{
+    if(!modePays())throw notFound();changerMotDePasseDAbord(c);
+    const access=need(c,'merchants.reset_access'),id=c.params.merchantId;
+    if(c.body?.confirm!==true)throw badRequest('Confirmez la réinitialisation.','RESET_CONFIRMATION_REQUIRED');
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))throw notFound();
+    c.res.setHeader('Cache-Control','no-store');
+    return {data:await require('../modules/auth/manager-reset').issue(app.pool,{id,actor:access,requestId:c.requestId,merchant:true})};
+  });
+
+  async function appareils(c,action){
+    changerMotDePasseDAbord(c);
+    const access=need(c,c.auth?.access.isPlatformAdmin?'platform.manage_users':'merchants.manage_devices'),scope=manager(access),id=c.params.accountId;
+    const uuid=x=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+    if(!access.isPlatformAdmin&&!scope)throw forbidden();if(!uuid(id))throw notFound();c.res.setHeader('Cache-Control','no-store');
+    return withTransaction(app.pool,async db=>{
+      const {rows:[u]}=await db.query(`SELECT u.concurrent_session_limit AS limit FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL AND ($2::uuid IS NULL OR (NOT u.is_platform_admin AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant') AND NOT EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager') AND ${portefeuille('u','$2')})) FOR UPDATE`,[id,scope]);if(!u)throw notFound();
+      if(action==='limit') {const limit=c.body?.limit;if(!Number.isInteger(limit)||limit<1||limit>100)throw badRequest('Indiquez un nombre entier de 1 à 100.');await db.query('UPDATE users SET concurrent_session_limit=$2 WHERE id=$1',[id,limit]);u.limit=limit;}
+      if(action==='revoke') {const sid=c.params.sessionId;if(!uuid(sid))throw notFound();const r=await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='admin_device_revoked' WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL",[sid,id]);if(!r.rowCount)throw notFound();}
+      if(action!=='list') await db.query(`INSERT INTO audit_log(actor_id,action,entity_type,entity_id,summary,request_id) VALUES($1,$2,'user',$3,$4,$5)`,[access.userId,'auth.device_'+action,id,action==='limit'?'Nombre de sessions autorisées : '+u.limit:'Révocation de la session '+c.params.sessionId,c.requestId]);
+      const {rows}=await db.query('SELECT id,created_at,last_seen_at,absolute_expires_at FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now() ORDER BY created_at DESC',[id]);return {data:{...u,sessions:rows}};
+    });
+  }
+  app.get('/api/admin/accounts/:accountId/sessions',c=>appareils(c,'list'));
+  app.put('/api/admin/accounts/:accountId/sessions',c=>appareils(c,'limit'));
+  app.delete('/api/admin/accounts/:accountId/sessions/:sessionId',c=>appareils(c,'revoke'));
+
   app.get('/api/admin/merchants/:merchantId', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'merchants.view');
-    return { data: await merchants.detail(context.params.merchantId) };
+    const access=need(context, 'merchants.view');
+    return { data: await merchants.detail(context.params.merchantId,manager(access)) };
+  });
+
+  app.put('/api/admin/merchants/:merchantId/responsable', async context=>{
+    changerMotDePasseDAbord(context);adminOnly(context);
+    const cible=context.params.merchantId, responsable=context.body?.managerId;
+    if(responsable!==null&&(typeof responsable!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(responsable)))throw badRequest('Gestionnaire invalide.');
+    return {data:await withTransaction(app.pool,async db=>{
+      const multi=modePays();
+      const g=responsable?(await db.query(`SELECT g.id${multi?',g.country_code':''} FROM users g WHERE g.id=$1 AND NOT g.is_platform_admin AND g.deleted_at IS NULL AND g.status='active' AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=g.id AND r.role_code='platform_manager') FOR SHARE`,[responsable])).rows[0]:null;
+      if(responsable&&!g)throw notFound('Gestionnaire actif introuvable.');
+      const {rows:[avant]}=await db.query(`SELECT merchant_manager_id${multi?',country_code':''} FROM users u WHERE id=$1 AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='merchant') FOR UPDATE`,[cible]);
+      if(!avant)throw notFound('Marchand introuvable.');
+      if(multi&&g&&(!avant.country_code||avant.country_code!==g.country_code))throw conflict('Le Gestionnaire et le Marchand doivent être du même pays.','COUNTRY_ASSIGNMENT_MISMATCH');
+      if(avant.merchant_manager_id!==responsable){
+       await db.query('UPDATE users SET merchant_manager_id=$2 WHERE id=$1',[cible,responsable]);
+       await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,before_data,after_data,request_id) VALUES($1,$2,'merchant.manager_assigned','user',$3,'Responsable du marchand modifié.',$4,$5,$6)`,[actor(context).userId,actor(context).displayName,cible,JSON.stringify(avant),JSON.stringify({merchant_manager_id:responsable}),context.requestId]);
+      }
+      return {id:cible,managerId:responsable};
+    })};
+  });
+
+  app.get('/api/admin/merchants/:merchantId/photos', async context=>{
+    changerMotDePasseDAbord(context);const access=need(context,'merchants.view');
+    const {rows}=await app.pool.query(`SELECT v.id AS venue_id,p.slot,p.width,p.height FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($2::uuid IS NULL OR ${portefeuille('u','$2')}) ORDER BY p.slot`,[context.params.merchantId,manager(access)]);
+    return {data:rows};
+  });
+  app.get('/api/admin/merchants/:merchantId/photos/:venueId/:slot', async context=>{
+    changerMotDePasseDAbord(context);const access=need(context,'merchants.view');
+    const {rows:[p]}=await app.pool.query(`SELECT p.webp FROM registration_venue_photos p JOIN venues v ON v.id=p.venue_id JOIN users u ON u.id=v.owner_id WHERE u.id=$1 AND v.id=$2 AND p.slot=$3 AND u.deleted_at IS NULL AND v.deleted_at IS NULL AND ($4::uuid IS NULL OR ${portefeuille('u','$4')})`,[context.params.merchantId,context.params.venueId,context.params.slot,manager(access)]);
+    if(!p)throw notFound('Photo introuvable.');return {raw:p.webp,contentType:'image/webp'};
   });
 
   app.post('/api/admin/merchants/:merchantId/status', async (context) => {
@@ -183,19 +279,21 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   app.post('/api/admin/managers', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'managers.create');
+    const countryRequired=modePays();if(countryRequired)adminOnly(context);
     // Créer un gestionnaire avec des droits que l'on n'a pas soi-même serait une élévation
     // de privilèges : chaque permission demandée doit être détenue par le créateur.
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas déléguer ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }
-    return { data: await managers.create({ ...(context.body || {}), actor: actor(context), requestId: context.requestId }), status: 201 };
+    return { data: await managers.create({ ...(context.body || {}), countryRequired, actor: {...actor(context),can:p=>access.can(p)}, requestId: context.requestId }), status: 201 };
   });
 
   app.patch('/api/admin/managers/:managerId', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'managers.edit');
-    return { data: await managers.update({ managerId: context.params.managerId, fields: context.body || {},
-      actor: actor(context), requestId: context.requestId }) };
+    const fields=context.body||{};
+    if(Object.hasOwn(fields,'newPassword')||Object.hasOwn(fields,'confirmPassword'))adminOnly(context);
+    else need(context,'managers.edit');
+    return {data:await managers.update({managerId:context.params.managerId,fields,actor:actor(context),requestId:context.requestId})};
   });
 
   app.post('/api/admin/managers/:managerId/status', async (context) => {
@@ -208,13 +306,31 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   app.post('/api/admin/managers/:managerId/reset-access', async (context) => {
     changerMotDePasseDAbord(context);
     adminOnly(context, 'La réinitialisation d’accès est réservée à l’administrateur général.');
-    return { data: await managers.resetAccess({ managerId: context.params.managerId, newPassword: context.body?.password,
-      actor: actor(context), requestId: context.requestId }) };
+    context.res?.setHeader?.('Cache-Control','no-store');
+    return {data:await require('../modules/auth/manager-reset').issue(app.pool,{id:context.params.managerId,
+      actor:{...actor(context),isPlatformAdmin:true},requestId:context.requestId})};
+  });
+
+  app.get('/api/admin/manager-profiles',async c=>{
+    gardePays(c);return {data:(await app.pool.query('SELECT code,label,permissions FROM manager_permission_profiles ORDER BY label,code')).rows};
+  });
+  app.put('/api/admin/manager-profiles/:code',async c=>{
+    gardePays(c);const {code}=c.params,{label,permissions}=c.body||{},a=actor(c);
+    if(!/^[a-z][a-z0-9_]{2,39}$/.test(code)||typeof label!=='string'||label.trim().length<3||label.trim().length>80||!Array.isArray(permissions)||permissions.length>100)throw badRequest('Profil de permissions invalide.');
+    const droits=[...new Set(permissions)].sort();if(droits.some(p=>!managers.permissionsDisponibles().includes(p)))throw badRequest('Le profil contient une permission non délégable.','PERMISSION_NOT_DELEGABLE');
+    return withTransaction(app.pool,async db=>{
+      await db.query(`SELECT pg_advisory_xact_lock(hashtext($1))`,['manager-profile:'+code]);
+      const {rows:[avant]}=await db.query('SELECT code,label,permissions FROM manager_permission_profiles WHERE code=$1',[code]);
+      const {rows:[apres]}=await db.query(`INSERT INTO manager_permission_profiles(code,label,permissions,updated_by) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO UPDATE SET label=EXCLUDED.label,permissions=EXCLUDED.permissions,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING code,label,permissions`,[code,label.trim(),droits,a.userId]);
+      await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,before_data,after_data) VALUES($1,$2,'manager.profile_saved','permission_profile',$3,'Modification du modèle de permissions',$4,$5)`,[a.userId,a.displayName||'',code,JSON.stringify(avant||null),JSON.stringify(apres)]);
+      return {data:apres};
+    });
   });
 
   app.put('/api/admin/managers/:managerId/permissions', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'managers.permissions');
+    adminOnly(context);
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas accorder ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }
@@ -222,76 +338,11 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
       actor: actor(context), requestId: context.requestId }) };
   });
 
-  // ------------------------------------------------------------------ annonces et campagnes
-  app.get('/api/admin/announcement-campaigns', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.campagneList() };
-  });
-  app.post('/api/admin/announcement-campaigns', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.saveCampaign({ fields: context.body || {}, actor: actor(context), requestId: context.requestId }), status: 201 };
-  });
-  app.patch('/api/admin/announcement-campaigns/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.saveCampaign({ id: context.params.id, fields: context.body || {}, actor: actor(context), requestId: context.requestId }) };
-  });
-  app.get('/api/admin/announcement-campaigns/:id/stats', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.campaignStats(context.params.id) };
-  });
-  app.get('/api/admin/announcement-venues', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    const { rows } = await app.pool.query(
-      `SELECT id, name, city, status FROM venues WHERE deleted_at IS NULL ORDER BY name LIMIT 500`);
-    return { data: rows };
-  });
-  app.get('/api/admin/announcements', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.list({ status: context.query.get('status') || 'all',
-      search: context.query.get('search') || '', campaignId: context.query.get('campaignId') || '' }) };
-  });
-  app.get('/api/admin/announcements/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.detail(context.params.id) };
-  });
-  app.post('/api/admin/announcements', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.save({ fields: context.body || {}, actor: actor(context), requestId: context.requestId }), status: 201 };
-  });
-  app.patch('/api/admin/announcements/:id', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.save({ id: context.params.id, fields: context.body || {}, actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/publish', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.publish(context.params.id, { actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/pause', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.pause(context.params.id, { actor: actor(context), requestId: context.requestId }) };
-  });
-  app.post('/api/admin/announcements/:id/archive', async (context) => {
-    changerMotDePasseDAbord(context);
-    need(context, 'announcements.manage');
-    return { data: await announcements.archive(context.params.id, { actor: actor(context), requestId: context.requestId }) };
-  });
-
   // ------------------------------------------------------------------ QR et scans
   app.get('/api/admin/qr', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'qr.view_all');
-    return { data: await qrDirectory.list({
+    const responsable=manager(need(context,'qr.view_all'));
+    return { data: await qrDirectory.list({responsable,
       venueId: context.query.get('venueId') || null, status: context.query.get('status') || 'all',
       search: context.query.get('search') || '', limit: context.query.get('limit') || 100, offset: context.query.get('offset') || 0 }) };
   });
@@ -302,8 +353,8 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   if (publicQr) {
     app.get('/api/admin/qr-publics', async (context) => {
       changerMotDePasseDAbord(context);
-      need(context, 'accounts.view');
-      return { data: await publicQr.listerPourAdministration({
+      const access=need(context, 'accounts.view');
+      return { data: await publicQr.listerPourAdministration({responsable:manager(access),
         recherche: context.query.get('recherche') || context.query.get('search') || '',
         statut: context.query.get('statut') || context.query.get('status') || 'all',
         limite: context.query.get('limite') || context.query.get('limit') || 100 }) };
@@ -311,9 +362,10 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
 
     app.post('/api/admin/qr-publics/:qrId/revoquer', async (context) => {
       changerMotDePasseDAbord(context);
-      need(context, 'qr.public_revoke');
+      const access=need(context, 'qr.public_revoke');
       const { rows } = await app.pool.query('SELECT venue_id FROM qr_codes WHERE id = $1 AND kind = \'venue\'', [context.params.qrId]);
       if (!rows.length) throw notFound('QR public introuvable.', 'PUBLIC_QR_NOT_FOUND');
+      await verifierLieu(app.pool,rows[0].venue_id,access);
       return { data: await publicQr.revoquer({ venueId: rows[0].venue_id, qrId: context.params.qrId,
         motif: context.body?.motif || '', by: 'admin', actor: actor(context), requestId: context.requestId }) };
     });
@@ -323,7 +375,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   if (stock) {
     app.get('/api/admin/venues/:venueId/stocks', async (context) => {
       changerMotDePasseDAbord(context);
-      need(context, 'stock.view');
+      const access=need(context, 'stock.view');await verifierLieu(app.pool,context.params.venueId,access);
       return { data: await stock.tableau(context.params.venueId, { limite: context.query.get('limit') || 200 }) };
     });
   }
@@ -331,8 +383,8 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   // ------------------------------------------------------------------ historique
   app.get('/api/admin/activity', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'audit.view');
-    return { data: await activity.list({
+    const access=need(context,'audit.view');
+    return { data: await activity.list({responsable:manager(access)||(access.isPlatformAdmin?context.query.get('managerId')||null:null),
       actorId: context.query.get('actorId') || null, action: context.query.get('action') || '',
       venueId: context.query.get('venueId') || null, search: context.query.get('search') || '',
       from: context.query.get('from') || null, to: context.query.get('to') || null,
@@ -341,14 +393,19 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
 
   app.get('/api/admin/activity/export.csv', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'audit.view');
-    const csv = await activity.exportCsv({
+    const access=need(context,'audit.view');
+    const csv = await activity.exportCsv({responsable:manager(access)||(access.isPlatformAdmin?context.query.get('managerId')||null:null),from:context.query.get('from')||null,to:context.query.get('to')||null,result:context.query.get('result')||'',
       actorId: context.query.get('actorId') || null, action: context.query.get('action') || '',
       venueId: context.query.get('venueId') || null, search: context.query.get('search') || '' });
     return { data: { csv, filename: `activite-${new Date().toISOString().slice(0, 10)}.csv` } };
   });
 
   // ------------------------------------------------------------------ paramètres
+  app.put('/api/admin/navigation-palette', async context=>{
+    changerMotDePasseDAbord(context);adminOnly(context);
+    return {data:await require('../modules/admin/navigation-palette').enregistrer(app.pool,context.body?.couleurs,actor(context),context.requestId)};
+  });
+
   app.get('/api/admin/settings', async (context) => {
     changerMotDePasseDAbord(context);
     if (!context.auth) throw unauthorized();
@@ -434,25 +491,27 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   // ------------------------------------------------------------------ comptes et sessions (phase 1 conservée)
   app.get('/api/admin/users', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'platform.manage_users');
+    const access=need(context, 'platform.manage_users');
     const search = String(context.query.get('search') || '').trim();
     const { rows } = await app.pool.query(
       `SELECT u.id, u.display_name, u.email, u.username, u.phone, u.status, u.is_platform_admin, u.created_at, u.last_login_at,
               ARRAY(SELECT DISTINCT ur.role_code::text FROM user_roles ur WHERE ur.user_id = u.id) AS roles
          FROM users u
-        WHERE u.deleted_at IS NULL AND ($1 = '' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%')
-        ORDER BY u.created_at DESC LIMIT 200`, [search]);
+        WHERE u.deleted_at IS NULL AND ($2::uuid IS NULL OR ${portefeuille('u','$2')}) AND ($1 = '' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%')
+        ORDER BY u.created_at DESC LIMIT 200`, [search,manager(access)]);
     return { data: rows };
   });
 
   app.get('/api/admin/audit', async (context) => {
     changerMotDePasseDAbord(context);
+    if(manager(context.auth?.access))adminOnly(context);
     need(context, 'platform.view_audit');
     return { data: await audit.list({ limit: Math.min(500, Number(context.query.get('limit') || 100)) }) };
   });
 
   app.get('/api/admin/sessions', async (context) => {
     changerMotDePasseDAbord(context);
+    if(manager(context.auth?.access))adminOnly(context);
     need(context, 'platform.manage_users');
     const { rows } = await app.pool.query(
       `SELECT s.id, s.user_id, u.display_name, s.created_at, s.last_seen_at, s.absolute_expires_at
@@ -463,6 +522,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
 
   app.delete('/api/admin/sessions/:sessionId', async (context) => {
     changerMotDePasseDAbord(context);
+    if(manager(context.auth?.access))adminOnly(context);
     need(context, 'platform.manage_users');
     const { rowCount } = await app.pool.query(
       "UPDATE sessions SET revoked_at = now(), revoked_reason = 'admin_revoke' WHERE id = $1 AND revoked_at IS NULL", [context.params.sessionId]);
@@ -476,12 +536,12 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   // ------------------------------------------------------------------ établissements (vue PDG)
   app.get('/api/admin/venues', async (context) => {
     changerMotDePasseDAbord(context);
-    need(context, 'platform.manage_venues');
+    const access=need(context, 'platform.manage_venues');
     const { rows } = await app.pool.query(
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.city, v.created_at,
               u.display_name AS owner_name, u.email AS owner_email
          FROM venues v JOIN users u ON u.id = v.owner_id
-        WHERE v.deleted_at IS NULL ORDER BY v.created_at DESC`);
+        WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR ${portefeuille('u','$1')}) ORDER BY v.created_at DESC`,[manager(access)]);
     return { data: rows };
   });
 
@@ -489,6 +549,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
   app.post('/api/admin/users', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'platform.manage_users');
+    if(manager(access))adminOnly(context);
     const { hashPassword: hacher, validatePassword: valider } = require('../modules/security/passwords');
     const corps = context.body || {};
     const controle = valider(corps.password);
@@ -535,6 +596,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
 
   app.put('/api/admin/users/:userId/permissions/:permission', async (context) => {
     changerMotDePasseDAbord(context);
+    if(manager(context.auth?.access))adminOnly(context);
     const access = need(context, 'platform.manage_users');
     const { userId, permission } = context.params;
     if (userId === access.userId) throw forbidden('Vous ne pouvez pas modifier vos propres permissions.', 'SELF_PERMISSION');
@@ -565,8 +627,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     const permissions = (await app.pool.query(
       `SELECT p.code, p.label, p.category FROM permissions p
         WHERE p.code = ANY($1::text[]) ORDER BY p.category, p.code`, [[...access.permissions]])).rows;
-    return { data: { ...rows[0], isPlatformAdmin: access.isPlatformAdmin, permissions,
-      announcements: await announcements.forUser(access.userId) } };
+    return { data: { ...rows[0], isPlatformAdmin: access.isPlatformAdmin, permissions } };
   });
 
   app.patch('/api/manager/me', async (context) => {
@@ -580,10 +641,7 @@ function registerAdminRoutes(app, { merchants, managers, announcements, settings
     return { data: resultat };
   });
 
-  app.post('/api/manager/announcements/:id/read', async (context) => {
-    if (!context.auth) throw unauthorized();
-    return { data: await announcements.markRead(context.params.id, context.auth.access.userId) };
-  });
+
 }
 
 module.exports = { registerAdminRoutes };
