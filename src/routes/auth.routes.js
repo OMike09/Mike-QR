@@ -3,7 +3,7 @@
 // Routes d'authentification. Chaque route est fine : la logique vit dans le service.
 // Le cookie est posé ici, et nulle part ailleurs.
 
-const { badRequest, unauthorized, forbidden } = require('../http/http');
+const { badRequest, unauthorized, forbidden, notFound } = require('../http/http');
 
 function registerAuthRoutes(app, { auth, sessions, audit, config }) {
   require("../modules/auth/profile").registerProfile(app);
@@ -42,6 +42,9 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     const qui = context.auth?.access;
     await sessions.revoke(token, 'logout');
     if (context.auth?.session?.id) await context.app.pool.query('DELETE FROM order_push_subscriptions WHERE session_id=$1', [context.auth.session.id]).catch(() => {});
+    const {DEVICE_COOKIE,revokePushDevice}=require('../modules/notifications/order-push');
+    await revokePushDevice(context.app.pool,context.cookies[DEVICE_COOKIE]);
+    context.setCookie(DEVICE_COOKIE,'',{httpOnly:true,secure:true,sameSite:'Strict',path:'/',maxAge:0});
     sessions.clearCookie(context);
     if (qui) {
       await audit.record({ actor: { userId: qui.userId, displayName: qui.displayName, roles: qui.roles },
@@ -65,6 +68,29 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
         sessionExpiresAt: session.absolute_expires_at,
       },
     };
+  });
+
+  const requireAdminSession=context=>{context.res.setHeader('Cache-Control','private, no-store');const a=context.auth?.access;if(!a)throw unauthorized();if(!a.isPlatformAdmin||a.mustChangePassword)throw forbidden();return a;};
+  const sessionRef=id=>'S-'+sessions.sha256(id).slice(0,10).toUpperCase();
+  const labelAgent=ua=>{
+    const os=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iPhone ou iPad':/Windows/i.test(ua)?'Windows':/Mac OS/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'Appareil inconnu';
+    const browser=/Edg/i.test(ua)?'Edge':/Firefox|FxiOS/i.test(ua)?'Firefox':/Chrome|CriOS/i.test(ua)?'Chrome':/Safari/i.test(ua)?'Safari':'Navigateur inconnu';return os+' · '+browser;
+  };
+  app.get('/api/auth/admin-sessions',async c=>{const a=requireAdminSession(c);const {rows}=await app.pool.query(`SELECT id,user_agent,created_at,last_seen_at FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now() ORDER BY last_seen_at DESC,id`,[a.userId]);
+    return {data:rows.map(r=>({reference:sessionRef(r.id),device:labelAgent(r.user_agent||''),createdAt:r.created_at,lastSeenAt:r.last_seen_at,current:r.id===c.auth.session.id}))};
+  });
+  app.post('/api/auth/admin-sessions/revoke',async c=>{const a=requireAdminSession(c),ref=c.body?.reference;if(typeof ref!=='string'||!/^S-[A-F0-9]{10}$/.test(ref))throw notFound('Session introuvable.');
+    const {rows}=await app.pool.query(`SELECT id FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now()`,[a.userId]);const target=rows.find(r=>sessionRef(r.id)===ref);
+    if(!target)throw notFound('Session introuvable.');if(target.id===c.auth.session.id)throw badRequest('Pour fermer cet appareil, utilisez « Se déconnecter ».');
+    const result=await app.pool.query(`UPDATE sessions SET revoked_at=now(),revoked_reason='admin_self_service' WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING id`,[target.id,a.userId]);
+    if(!result.rowCount)throw notFound('Session introuvable.');await app.pool.query('DELETE FROM order_push_subscriptions WHERE session_id=$1',[target.id]);
+    await audit.record({actor:a,action:'auth.session_revoked',entityType:'session',entityId:target.id,summary:'Session fermée par le titulaire : '+ref,ip:c.ip,requestId:c.requestId});return {data:{ok:true}};
+  });
+  app.post('/api/auth/admin-sessions/recovery-code',async c=>{const a=requireAdminSession(c);const data=await auth.createSessionRecovery(a.userId,c.body?.password,c.auth.session.id,{ip:c.ip,userAgent:c.userAgent});
+    await audit.record({actor:a,action:'auth.recovery_code_created',entityType:'user',entityId:a.userId,summary:'Code de secours de session renouvelé.',ip:c.ip,requestId:c.requestId});return {data};
+  });
+  app.post('/api/auth/admin-sessions/recover',async c=>{c.res.setHeader('Cache-Control','private, no-store');const d=c.body||{},result=await auth.recoverAdminSessions(d.identifier,d.password,d.code,{ip:c.ip,userAgent:c.userAgent});
+    await audit.record({actor:{userId:result.userId,displayName:'Administrateur'},action:'auth.sessions_recovered',entityType:'user',entityId:result.userId,summary:'Sessions fermées après vérification du code de secours.',ip:c.ip,requestId:c.requestId});return {data:{ok:true}};
   });
 
   app.post('/api/auth/change-password', async (context) => {

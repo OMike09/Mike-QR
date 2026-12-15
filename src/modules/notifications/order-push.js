@@ -1,5 +1,9 @@
 'use strict';
 const webpush=require('web-push');
+const {randomBytes,createHash}=require('node:crypto');
+const DEVICE_COOKIE='md_push_device';
+const deviceHash=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)?createHash('sha256').update(value).digest('hex'):null;
+async function revokePushDevice(pool,token){const hash=deviceHash(token);if(hash)await pool.query('DELETE FROM order_push_subscriptions WHERE device_hash=$1',[hash]);}
 const {loadUserAccess}=require('../permissions/service');
 const {createVenueService}=require('../venues/service');
 const {createMaintenanceService}=require('../admin/maintenance');
@@ -38,11 +42,12 @@ function registerOrderPush(app,pool,venues,config=configPush()){
    if(!venue)throw forbidden('Accès aux réservations requis.');
    const {endpoint,keys}=c.body||{};
    if(!endpointValide(endpoint)||!cle(keys?.p256dh,65)||!cle(keys?.auth,16)||Buffer.from(keys.p256dh,'base64url')[0]!==4)throw badRequest('Abonnement Web Push invalide.');
+   const currentDevice=c.cookies?.[DEVICE_COOKIE];const device=deviceHash(currentDevice)?currentDevice:randomBytes(32).toString('base64url');
    await withTransaction(pool,async db=>{
      const sessionId=c.auth.session.id;
      const {rowCount}=await db.query('SELECT id FROM sessions WHERE id=$1 AND revoked_at IS NULL FOR UPDATE',[sessionId]);if(!rowCount)throw unauthorized();
-     const {rows:[row]}=await db.query(`INSERT INTO order_push_subscriptions AS p(endpoint,session_id,venue_id,keys,orders_enabled,hotel_enabled) VALUES($1,$2,$3,$4,NOT $5::boolean,$5)
-       ON CONFLICT(endpoint) DO UPDATE SET session_id=EXCLUDED.session_id,venue_id=EXCLUDED.venue_id,keys=EXCLUDED.keys,
+     const {rows:[row]}=await db.query(`INSERT INTO order_push_subscriptions AS p(endpoint,session_id,venue_id,keys,orders_enabled,hotel_enabled,device_hash) VALUES($1,$2,$3,$4,NOT $5::boolean,$5,$6)
+       ON CONFLICT(endpoint) DO UPDATE SET session_id=EXCLUDED.session_id,venue_id=EXCLUDED.venue_id,keys=EXCLUDED.keys,device_hash=EXCLUDED.device_hash,
        orders_enabled=EXCLUDED.orders_enabled OR (p.session_id=$2 AND p.venue_id=$3 AND p.orders_enabled),
        hotel_enabled=EXCLUDED.hotel_enabled OR (p.session_id=$2 AND p.venue_id=$3 AND p.hotel_enabled),
        hotel_since=CASE WHEN p.session_id=$2 AND p.venue_id=$3 AND p.hotel_enabled THEN p.hotel_since ELSE now() END,
@@ -50,10 +55,10 @@ function registerOrderPush(app,pool,venues,config=configPush()){
        last_count=CASE WHEN p.session_id=$2 AND p.venue_id=$3 AND p.orders_enabled THEN p.last_count ELSE NULL END,
        last_order_id=CASE WHEN p.session_id=$2 AND p.venue_id=$3 AND p.orders_enabled THEN p.last_order_id ELSE NULL END,
        last_order_at=CASE WHEN p.session_id=$2 AND p.venue_id=$3 AND p.orders_enabled THEN p.last_order_at ELSE NULL END,checked_at='-infinity'
-       WHERE p.session_id=EXCLUDED.session_id OR NOT EXISTS(SELECT 1 FROM sessions s WHERE s.id=p.session_id AND s.revoked_at IS NULL AND s.idle_expires_at>now() AND s.absolute_expires_at>now()) RETURNING endpoint`,[endpoint,sessionId,venue.id,{p256dh:keys.p256dh,auth:keys.auth},hotel]);
+       WHERE p.session_id=EXCLUDED.session_id OR NOT EXISTS(SELECT 1 FROM sessions s WHERE s.id=p.session_id AND s.revoked_at IS NULL AND s.idle_expires_at>now() AND s.absolute_expires_at>now()) RETURNING endpoint`,[endpoint,sessionId,venue.id,{p256dh:keys.p256dh,auth:keys.auth},hotel,deviceHash(device)]);
      if(!row)throw conflict('Abonnement déjà actif dans une autre session.');
      await db.query(`DELETE FROM order_push_subscriptions WHERE session_id=$1 AND endpoint<>$2`,[sessionId,endpoint]);
-   });return {data:{enabled:true}};
+   });c.setCookie(DEVICE_COOKIE,device,{httpOnly:true,secure:true,sameSite:'Strict',path:'/',maxAge:86400*30});return {data:{enabled:true}};
  };
  app.post('/api/venues/:venueId/order-push',subscribe(false));app.post(hotelPath,subscribe(true));
  app.delete(hotelPath,async c=>{actor(c);await pool.query('UPDATE order_push_subscriptions SET hotel_enabled=false WHERE session_id=$1 AND venue_id=$2',[c.auth.session.id,c.params.venueId]);return {data:{enabled:false}};});
@@ -65,12 +70,12 @@ function démarrerPush(pool,config=configPush(),send=(subscription,payload,opts)
  let busy=false,stopped=false;
  async function tick(){if(busy||stopped)return;busy=true;
    try{
-     await pool.query(`DELETE FROM order_push_subscriptions p USING sessions s WHERE s.id=p.session_id AND (s.revoked_at IS NOT NULL OR s.idle_expires_at<=now() OR s.absolute_expires_at<=now())`);
-     const {rows}=await pool.query(`WITH due AS (SELECT endpoint FROM order_push_subscriptions WHERE checked_at<now()-interval '12 seconds' ORDER BY checked_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+     await pool.query(`DELETE FROM order_push_subscriptions p USING sessions s WHERE s.id=p.session_id AND (s.revoked_at IS NOT NULL OR s.absolute_expires_at<=now() OR (p.device_hash IS NULL AND s.idle_expires_at<=now()))`);
+     const {rows}=await pool.query(`WITH due AS (SELECT endpoint FROM order_push_subscriptions WHERE (orders_enabled OR hotel_enabled) AND checked_at<now()-interval '12 seconds' ORDER BY checked_at LIMIT 50 FOR UPDATE SKIP LOCKED)
        UPDATE order_push_subscriptions p SET checked_at=now() FROM due WHERE p.endpoint=due.endpoint RETURNING p.*`);
      await Promise.allSettled(rows.map(async p=>{
        const params=[p.endpoint,p.session_id,p.venue_id];const remove=()=>pool.query('DELETE FROM order_push_subscriptions WHERE endpoint=$1 AND session_id=$2 AND venue_id=$3',params);
-       const {rows:[s]}=await pool.query(`SELECT s.user_id FROM sessions s JOIN order_push_subscriptions p ON p.session_id=s.id WHERE p.endpoint=$1 AND s.id=$2 AND p.venue_id=$3 AND s.revoked_at IS NULL AND s.idle_expires_at>now() AND s.absolute_expires_at>now()`,params);
+       const {rows:[s]}=await pool.query(`SELECT s.user_id FROM sessions s JOIN order_push_subscriptions p ON p.session_id=s.id WHERE p.endpoint=$1 AND s.id=$2 AND p.venue_id=$3 AND s.revoked_at IS NULL AND s.absolute_expires_at>now() AND (p.device_hash IS NOT NULL OR s.idle_expires_at>now())`,params);
        if(!s||!endpointValide(p.endpoint))return;
        const a=await loadUserAccess(pool,s.user_id);
        if(!a||!['active','activated'].includes(a.status)||a.mustChangePassword)return remove();
@@ -94,4 +99,4 @@ function démarrerPush(pool,config=configPush(),send=(subscription,payload,opts)
  }
  const timer=setInterval(tick,5000);timer.unref?.();const stop=()=>{stopped=true;clearInterval(timer);};stop.tick=tick;return stop;
 }
-module.exports={endpointValide,configPush,registerOrderPush,démarrerPush};
+module.exports={endpointValide,configPush,registerOrderPush,démarrerPush,DEVICE_COOKIE,revokePushDevice};
