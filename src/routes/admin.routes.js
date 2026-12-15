@@ -281,7 +281,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas déléguer ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }
-    return { data: await managers.create({ ...(context.body || {}), countryRequired, actor: actor(context), requestId: context.requestId }), status: 201 };
+    return { data: await managers.create({ ...(context.body || {}), countryRequired, actor: {...actor(context),can:p=>access.can(p)}, requestId: context.requestId }), status: 201 };
   });
 
   app.patch('/api/admin/managers/:managerId', async (context) => {
@@ -326,7 +326,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
   app.put('/api/admin/managers/:managerId/permissions', async (context) => {
     changerMotDePasseDAbord(context);
     const access = need(context, 'managers.permissions');
-    if(modePays())adminOnly(context);
+    adminOnly(context);
     for (const permission of context.body?.permissions || []) {
       if (!access.can(permission)) throw forbidden(`Vous ne pouvez pas accorder ${permission} : vous ne la détenez pas.`, 'PRIVILEGE_ESCALATION');
     }

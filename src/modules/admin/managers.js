@@ -20,6 +20,8 @@ const PERMISSIONS_GESTIONNAIRE = [
 
 const permissionsDisponibles=()=> require('../countries/service').modeRecette()? [...PERMISSIONS_GESTIONNAIRE,'gallery.publish_country','orders.view','payments.view','merchants.reset_access']:PERMISSIONS_GESTIONNAIRE;
 
+const defaultPermissions=()=>permissionsDisponibles().filter(p=>!p.startsWith('managers.')||p==='managers.view').filter(p=>p!=='settings.branding');
+
 function createManagerService({ pool }) {
   /**
    * Liste des gestionnaires. Un appelant qui n'a pas `managers.view` mais qui a
@@ -68,7 +70,7 @@ function createManagerService({ pool }) {
     if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
     if (!['active', 'pending', 'suspended'].includes(status)) throw badRequest('Statut invalide à la création.');
     // Le PDG conserve la possibilité de retirer ces droits après la création.
-    permissions=[...new Set([...permissions,...(countryRequired&&actor.isPlatformAdmin?['merchants.view','merchants.reset_access']:[])])];
+    permissions=[...new Set([...permissions,...defaultPermissions().filter(p=>actor.isPlatformAdmin||actor.can?.(p))])];
     for (const permission of permissions) {
       if (!permissionsDisponibles().includes(permission)) {
         throw badRequest(`Permission non délégable : ${permission}.`, 'PERMISSION_NOT_DELEGABLE');
@@ -164,6 +166,7 @@ function createManagerService({ pool }) {
    * Refus explicites : agir sur ses propres droits, permission non délégable, cible non gestionnaire.
    */
   async function setPermissions({ managerId, permissions, actor, requestId = '' }) {
+    if (!actor.isPlatformAdmin) throw forbidden('Réglage réservé au PDG.');
     if (managerId === actor.userId) {
       throw forbidden('Vous ne pouvez pas modifier vos propres permissions.', 'SELF_PERMISSION');
     }
@@ -187,6 +190,7 @@ function createManagerService({ pool }) {
           `INSERT INTO user_permissions (user_id, permission_code, allowed, reason, granted_by)
            VALUES ($1,$2,true,$3,$4)`, [managerId, permission, 'Attribuée par le PDG', actor.userId]);
       }
+      await client.query(`INSERT INTO user_permissions(user_id,permission_code,allowed,reason,granted_by) SELECT $1,p.code,false,'Désactivée par le PDG',$4 FROM permissions p WHERE p.code=ANY($2::text[]) AND NOT(p.code=ANY($3::text[])) ON CONFLICT DO NOTHING`,[managerId,permissionsDisponibles(),permissions,actor.userId]);
       const ajoutees = permissions.filter((p) => !avant.includes(p));
       const retirees = avant.filter((p) => !permissions.includes(p));
       await client.query(
@@ -210,4 +214,4 @@ function createManagerService({ pool }) {
   return { list, detail, create, update, changeStatus, setPermissions, delegablePermissions, permissionsDisponibles, PERMISSIONS_GESTIONNAIRE };
 }
 
-module.exports = { createManagerService };
+module.exports = { createManagerService, defaultPermissions };
