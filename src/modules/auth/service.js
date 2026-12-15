@@ -9,6 +9,7 @@
 //  - jeton de réinitialisation à usage unique, stocké haché, valable 30 minutes.
 
 const crypto = require('crypto');
+const { withTransaction } = require('../../db/pool');
 const { badRequest, unauthorized, tooMany, forbidden } = require('../../http/http');
 const { validatePassword, hashPassword, verifyPassword } = require('../security/passwords');
 const { loadUserAccess } = require('../permissions/service');
@@ -148,10 +149,49 @@ function createAuthService({ pool, sessions, config }) {
       if(activites.hotel)destinationMetier=activites.restauration?'/activites/':'/hotellerie/';
       else if(codes.includes('hotel_employee'))destinationMetier='/hotellerie/';
     }
-    const redirection = plaque ? '/admin/' : codes.some(r=>r==='ogevent'||r==='ogevent_agent') ? '/ogevent/' : codes.includes('supplier') ? '/fournisseur/' : destinationMetier;
+    const redirection = plaque ? '/admin/' : codes.includes('platform_agent') ? '/agents/' : codes.some(r=>r==='ogevent'||r==='ogevent_agent') ? '/ogevent/' : codes.includes('supplier') ? '/fournisseur/' : destinationMetier;
     return { token, session, redirectTo: redirection,
       user: { id: user.id, displayName: user.display_name, mustChangePassword: user.must_change_password,
         isPlatformAdmin: user.is_platform_admin, roles: codes }, durationMs: Date.now() - started };
+  }
+
+  // Le code de secours est indépendant du mot de passe. On ne le conserve jamais en clair.
+  const recoveryHash=(code,passwordHash)=>sha256('admin-session-recovery:'+code+':'+passwordHash);
+  const eligibleAdmin=(db,id)=>db.query(`SELECT id,is_platform_admin,password_hash,status,must_change_password FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`,[id]);
+  async function createSessionRecovery(userId,password,sessionId,{ip,userAgent}={}) {
+    if(typeof password!=='string'||!password||password.length>256)throw badRequest('Indiquez votre mot de passe actuel.');
+    const key='admin-session-setup:'+userId;
+    if(await isRateLimited(key,ip))throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.','RATE_LIMITED');
+    const result=await withTransaction(pool,async db=>{
+      const {rows:[u]}=await eligibleAdmin(db,userId);
+      if(!u?.is_platform_admin||u.must_change_password||!['active','activated'].includes(u.status))throw forbidden();
+      if(!await verifyPassword(password,u.password_hash))return null;
+      const live=await db.query("SELECT id FROM sessions WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL AND idle_expires_at>now() AND absolute_expires_at>now() FOR UPDATE",[sessionId,userId]);if(!live.rowCount)throw unauthorized();
+      const code=crypto.randomBytes(20).toString('hex').toUpperCase().match(/.{5}/g).join('-');
+      const {rows:[r]}=await db.query(`INSERT INTO admin_session_recovery(user_id,code_hash,expires_at) VALUES($1,$2,now()+interval '90 days')
+        ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,expires_at=excluded.expires_at,created_at=now() RETURNING expires_at`,[userId,recoveryHash(code.replaceAll('-',''),u.password_hash)]);
+      return {code,expiresAt:r.expires_at};
+    });
+    if(!result){await recordAttempt(key,false,'session_recovery_setup',ip,userAgent);throw unauthorized('Mot de passe actuel incorrect.','INVALID_CREDENTIALS');}return result;
+  }
+  async function recoverAdminSessions(identifier,password,rawCode,{ip,userAgent}={}) {
+    const error=()=>unauthorized('Identifiant, mot de passe ou code de secours invalide, expiré ou déjà utilisé.','INVALID_RECOVERY');
+    if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||/[\u0000-\u001F\u007F]/.test(identifier)||typeof password!=='string'||!password||password.length>256||typeof rawCode!=='string'||rawCode.length>64)throw error();
+    const code=rawCode.toUpperCase().replace(/[-\s]/g,'');if(!/^[A-F0-9]{40}$/.test(code))throw error();
+    const key='admin-session-recovery:'+sha256(identifier.trim().toLowerCase());
+    if(await isRateLimited(key,ip))throw tooMany('Trop de tentatives. Réessayez dans quelques minutes.','RATE_LIMITED');
+    const candidate=await findByIdentifier(identifier);
+    const passOk=await verifyPassword(password,candidate?.password_hash||'$2a$12$'+'x'.repeat(53));
+    let result=null;
+    if(candidate&&passOk)result=await withTransaction(pool,async db=>{
+      const {rows:[u]}=await eligibleAdmin(db,candidate.id);
+      if(!u?.is_platform_admin||u.must_change_password||!['active','activated'].includes(u.status)||u.password_hash!==candidate.password_hash)return null;
+      const used=await db.query('DELETE FROM admin_session_recovery WHERE user_id=$1 AND expires_at>now() AND code_hash=$2 RETURNING user_id',[u.id,recoveryHash(code,u.password_hash)]);if(!used.rowCount)return null;
+      const sessions=await db.query("UPDATE sessions SET revoked_at=now(),revoked_reason='admin_recovery' WHERE user_id=$1 AND revoked_at IS NULL RETURNING id",[u.id]);
+      await db.query('DELETE FROM order_push_subscriptions WHERE session_id IN (SELECT id FROM sessions WHERE user_id=$1)',[u.id]);
+      return {userId:u.id,revoked:sessions.rowCount};
+    });
+    await recordAttempt(key,!!result,'session_recovery',ip,userAgent);if(!result)throw error();return result;
   }
 
   /** Permissions effectives : rôle + surcharges individuelles (positives et négatives). */
@@ -238,7 +278,7 @@ function createAuthService({ pool, sessions, config }) {
     return { session, access };
   }
 
-  return { login, changePassword, requestPasswordReset, resetPasswordWithToken, authenticate, findByIdentifier, isRateLimited };
+  return { login, createSessionRecovery, recoverAdminSessions, changePassword, requestPasswordReset, resetPasswordWithToken, authenticate, findByIdentifier, isRateLimited };
 }
 
 module.exports = { createAuthService };

@@ -902,6 +902,7 @@ window.Vues = (() => {
     if (onglet === 'client' && peutBranding) return window.VueApparence.vue('client');
 
     const section = {
+      'directory-access': peutGeneral ? `<section class="bloc"><h3>Accès Hôtels et Résidences</h3><p>Choix global · Frais d’accès : <strong>500 F CFA</strong>. Aucun paiement électronique n’est disponible actuellement.</p><label class="champ">Mode affiché au client <select id="directory-access-mode" disabled><option value="code">Code de réservation uniquement</option><option value="code_preview">Code + paiement électronique bientôt disponible</option><option value="electronic_preview">Paiement électronique bientôt disponible (accès par code suspendu)</option></select></label><button id="directory-access-save" disabled>Enregistrer</button><p role="status" id="directory-access-status"></p></section>` : '',
       orgevent: Admin.etat.isAdmin ? `<section class="bloc"><h3>OrgEvent</h3><p>Désactiver masque les accès et suspend les opérations sans supprimer les données.</p><label><input type="checkbox" id="orgevent-enabled" disabled> Activer OrgEvent</label><p id="orgevent-feedback" role="status"></p></section>` : '',
       navigation: Admin.etat.isAdmin ? `<form id="formulaire-navigation" class="formulaire">
         <h3>Personnalisation des couleurs des espaces</h3>
@@ -1119,6 +1120,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete"><h2>Paramètres de la plateforme</h2></div>
         <div class="onglets">
+          ${peutGeneral ? `<button type="button" data-onglet="directory-access" class="${onglet==='directory-access'?'actif':''}">Accès Hôtels et Résidences</button>` : ''}
           ${Admin.etat.isAdmin ? `<button type="button" data-onglet="orgevent" class="${onglet==='orgevent'?'actif':''}">OrgEvent</button>` : ''}
           ${Admin.etat.isAdmin ? `<button type="button" data-onglet="navigation" class="${onglet==='navigation'?'actif':''}">Personnalisation des couleurs des espaces</button>` : ''}
           ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button><button type="button" data-onglet="client">Interface Client</button>` : ''}
@@ -1134,6 +1136,9 @@ window.Vues = (() => {
       bouton.addEventListener('click', () => { window.location.hash = `#/parametres/${bouton.dataset.onglet}`; });
     });
 
+    if(onglet==='directory-access'&&peutGeneral){const root=zone(),f=root.querySelector('#directory-access-mode'),save=root.querySelector('#directory-access-save'),msg=root.querySelector('#directory-access-status'),path='/api/admin/settings/directory-access-mode';
+      try{f.value=(await API.get(path)).mode;f.disabled=false;save.disabled=false;}catch(e){msg.textContent=e.message;return;}
+      save.onclick=async()=>{if(f.value==='electronic_preview'&&!confirm('Ce mode suspend l’ouverture de nouveaux pass : le paiement électronique n’est pas prêt. Continuer ?'))return;save.disabled=true;try{await API.put(path,{mode:f.value});msg.textContent='Mode enregistré pour toute la plateforme.';}catch(e){msg.textContent=e.message;}finally{save.disabled=false;}};return;}
     if(onglet==='orgevent' && Admin.etat.isAdmin){const b=zone().querySelector('#orgevent-enabled'),note=zone().querySelector('#orgevent-feedback'),path='/api/admin/settings/module-ogevent';
       try{b.checked=(await API.get(path)).enabled;b.disabled=false;}catch(e){note.textContent=e.message;return;}
       b.onchange=async()=>{const next=b.checked;b.disabled=true;try{await API.put(path,{enabled:next});await window.OrgEventDisponibilite?.refresh();note.textContent=next?'OrgEvent activé.':'OrgEvent désactivé.';}catch(e){b.checked=!next;note.textContent=e.message;}finally{b.disabled=false;}};return;

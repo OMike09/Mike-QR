@@ -134,10 +134,14 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
    * Création d'un marchand par l'administration (PDG ou gestionnaire autorisé).
    * Si un établissement est renseigné, le compte et le lieu sont ouverts immédiatement.
    */
+  const platformAgents=require('../modules/admin/platform-agents');
+  platformAgents.register(app,{pool:app.pool});
   app.post('/api/admin/merchants', async (context) => {
     changerMotDePasseDAbord(context);
-    const access = need(context, 'merchants.validate');
-    if(!access.isPlatformAdmin&&!access.roles.includes('platform_manager'))throw forbidden('Création réservée au PDG ou à un gestionnaire autorisé.', 'MISSING_PERMISSION');
+    const agent=context.auth?.access?.roles?.includes('platform_agent');
+    const access=agent?context.auth.access:need(context,'merchants.validate');
+    if(agent)await platformAgents.grant(app.pool,access,'create_merchant');
+    if(!agent&&!access.isPlatformAdmin&&!access.roles.includes('platform_manager'))throw forbidden('Création réservée au PDG ou à un gestionnaire autorisé.', 'MISSING_PERMISSION');
     const corps = context.body || {};
     const { validatePassword, hashPassword } = require('../modules/security/passwords');
     const nom = String(corps.displayName || '').trim();

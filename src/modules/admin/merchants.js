@@ -213,18 +213,18 @@ function createMerchantService({ pool }) {
   /** Création d'un marchand par l'administration (inscription assistée). */
   async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', actor, countryCode, requestId = '' }) {
     return withTransaction(pool, async (client) => {
-      const pays=require('../countries/service');let code;
+      const pays=require('../countries/service');let code;const assigned=actor.roles?.includes('platform_agent')?(await require('./platform-agents').grant(client,actor,'create_merchant',true)).supervisor_id:manager(actor);
       if(pays.modeRecette()){
         if(actor.isPlatformAdmin)code=(await pays.paysObligatoire(client,countryCode)).code;
         else {
-          const {rows:[g]}=await client.query(`SELECT u.country_code FROM users u JOIN platform_countries c ON c.code=u.country_code AND c.is_active WHERE u.id=$1 AND u.status IN ('active','activated') AND u.deleted_at IS NULL AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager') FOR SHARE OF u`,[manager(actor)]);
+          const {rows:[g]}=await client.query(`SELECT u.country_code FROM users u JOIN platform_countries c ON c.code=u.country_code AND c.is_active WHERE u.id=$1 AND u.status IN ('active','activated') AND u.deleted_at IS NULL AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager') FOR SHARE OF u`,[assigned]);
           if(!g||countryCode&&countryCode!==g.country_code)throw badRequest('Le pays doit correspondre à celui du Gestionnaire.','COUNTRY_ASSIGNMENT_MISMATCH');code=g.country_code;
         }
       }
       const { rows } = await client.query(
         `INSERT INTO users (email, username, display_name, phone, password_hash, status, must_change_password,merchant_manager_id)
          VALUES ($1,$2,$3,$4,$5,$7,true,$6) RETURNING id, display_name, status`,
-        [email || null, username || null, displayName, phone || '', passwordHash,manager(actor),venueName?'active':'pending']);
+        [email || null, username || null, displayName, phone || '', passwordHash,assigned,venueName?'active':'pending']);
       const user = rows[0];
       if(code)await client.query("UPDATE users SET country_code=$2 WHERE id=$1",[user.id,code]);
       await client.query(`INSERT INTO user_roles (user_id, role_code, granted_by) VALUES ($1,'merchant',$2)`, [user.id, actor.userId]);
