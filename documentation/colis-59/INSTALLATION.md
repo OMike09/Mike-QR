@@ -1,0 +1,10 @@
+# Colis 59 — Sécurisation du suivi à six caractères
+
+**Prérequis : colis 58 v2, migration 117.** Sauvegarder la base. Appliquer la migration `118_short_tracking_browser.sql` avant de basculer le trafic vers le nouveau code. Déployer les fichiers `src/` et `public/` ensemble. Cache `md-v105.34`. Ne pas revenir au code 58 v2 en cas de problème sans neutraliser au préalable le suivi court : ce retour rouvrirait l’accès par code seul.
+
+- Le code visible reste à six caractères. Le serveur remet au navigateur qui crée la commande un secret aléatoire en cookie HttpOnly, SameSite Strict, Secure selon la configuration HTTPS, pendant 30 jours. Seule son empreinte est stockée. Rejouer une commande depuis un autre navigateur ne lui donne pas le cookie.
+- Sans ce cookie, le code court donne uniquement le statut général. Pas de détail de commande, de données personnelles, d’annulation, de modification du moyen de paiement ni de grattage. Les liens privés historiques longs ne changent pas. Pour les nouveaux codes courts, le nom, la note client et les motifs libres ne sont pas retournés, même au navigateur d’origine.
+- Les commandes à six caractères créées avant le colis 59 ne possèdent pas ce cookie : elles passent au suivi simple sur tous les appareils. Aucun historique ou gain n’est effacé. Un code cadeau déjà révélé reste utilisable. Pour les gains non grattés sur ces anciennes commandes, orienter vers l’établissement : il n’y a pas de récupération en ligne dans ce colis. Ne pas confondre le rang ou la référence avec une preuve d’identité.
+- Recette incluse, sur base dédiée uniquement : commande via API, même code de suivi, rejeu depuis un autre navigateur sans privilège, refus de mutation et de grattage sans preuve, affichage navigateur limité/complet, photo et validation unique avec preuve. L’audit global (rôles, hôtel, notifications, stock, sauvegarde/restauration) reste distinct ; ce colis ne le certifie pas. Aucun changement Jèko.
+
+Après déploiement, vérifier le cookie Secure en HTTPS, une commande neuve dans le navigateur d’origine et le même code en navigation privée. Vérifier aussi une ancienne commande et le cache du service worker.

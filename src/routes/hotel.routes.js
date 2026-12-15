@@ -560,7 +560,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  app.get('/api/public/hotel/arrival/:marker',async c=>{c.res.setHeader('Cache-Control','no-store');const marker=c.params.marker;if(!/^[A-Za-z0-9_-]{22}$/.test(marker))throw notFound('QR hôtel introuvable.');
    const bytes=Buffer.from(marker,'base64url');if(bytes.length!==16||bytes.toString('base64url')!==marker)throw notFound('QR hôtel introuvable.');
    const id=bytes.toString('hex').replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5');
-   const {rows:[r]}=await pool.query('SELECT v.slug,r.id FROM hotel_rooms r JOIN venues v ON v.id=r.venue_id WHERE r.id=$1 AND v.deleted_at IS NULL',[id]);if(!r)throw notFound('QR hôtel introuvable.');await hotelPublic(pool,r.slug);return {data:{slug:r.slug,roomId:r.id}};
+   const {rows:[r]}=await pool.query('SELECT v.slug,r.id FROM hotel_rooms r JOIN venues v ON v.id=r.venue_id WHERE r.id=$1 AND r.archived_at IS NULL AND v.deleted_at IS NULL',[id]);if(!r)throw notFound('QR hôtel introuvable.');await hotelPublic(pool,r.slug);return {data:{slug:r.slug,roomId:r.id}};
  });
  app.get('/api/public/hotel/:slug/available-now',async c=>{c.res.setHeader('Cache-Control','no-store');if(c.query.get('annuaire')==='1')await directoryPass(pool,c);const h=await hotelPublic(pool,c.params.slug);
   const {rows:[slot]}=await pool.query(`WITH local_day AS (SELECT (now() AT TIME ZONE $1)::date AS day)
@@ -629,6 +629,7 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  app.get(prefix+'/reservations/completed',historiqueReservations('completed'));
  app.get(prefix+'/reservations/cancelled',historiqueReservations('cancelled'));
  app.post(prefix+'/reservations/:id/private-phone',async c=>{
+  c.res.setHeader('Cache-Control','no-store');
   const {v,a}=await lieu(c,'hotel.reservations');proprietaire(v);const id=identifiant(c.params.id),password=c.body?.password;
   if(typeof password!=='string'||password.length<1||password.length>72)throw badRequest('Saisissez votre mot de passe.');
   const attempt=await pool.query(`INSERT INTO hotel_phone_reauth_limits AS l(user_id,window_start,attempts) VALUES($1,now(),1)

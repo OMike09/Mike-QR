@@ -1,0 +1,45 @@
+TAP version 13
+# Subtest: Réservation masquée : le numéro est séparé de la fiche et du répertoire client
+ok 1 - Réservation masquée : le numéro est séparé de la fiche et du répertoire client
+  ---
+  duration_ms: 3.507423
+  ...
+# Subtest: Numéro privé : propriétaire et mot de passe requis, périmètre vérifié, consultation auditée
+ok 2 - Numéro privé : propriétaire et mot de passe requis, périmètre vérifié, consultation auditée
+  ---
+  duration_ms: 2.122012
+  ...
+# Subtest: Vigile : accès réservé et réponse limitée à la chambre et aux dates et heures
+ok 3 - Vigile : accès réservé et réponse limitée à la chambre et aux dates et heures
+  ---
+  duration_ms: 3.304734
+  ...
+# Subtest: Le QR d’une chambre archivée n’ouvre plus la page de réservation
+ok 4 - Le QR d’une chambre archivée n’ouvre plus la page de réservation
+  ---
+  duration_ms: 1.20616
+  ...
+# Subtest: 4 personnes sur 2 nuits : supplément 12 000, montant 42 000 ; prix client ignoré
+ok 5 - 4 personnes sur 2 nuits : supplément 12 000, montant 42 000 ; prix client ignoré
+  ---
+  duration_ms: 2.636969
+  ...
+# Subtest: Au-dessus de la capacité : refus serveur sur chambre et sur variante
+ok 6 - Au-dessus de la capacité : refus serveur sur chambre et sur variante
+  ---
+  duration_ms: 1.510334
+  ...
+# Subtest: Pas de supplément horaire ni sur une chambre sans règle ; configuration invalide refusée
+ok 7 - Pas de supplément horaire ni sur une chambre sans règle ; configuration invalide refusée
+  ---
+  duration_ms: 3.072935
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 158.25186

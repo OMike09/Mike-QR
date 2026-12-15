@@ -274,7 +274,7 @@ function createClientService({ pool, orders, qr }) {
   async function lienDepuisJeton(jeton, ip) {
     await require('./short-code-rate').guard(pool, ip, jeton);
     const { rows } = await pool.query(
-      `SELECT t.order_id, o.venue_id, o.reference, o.created_at
+      `SELECT t.order_id, o.venue_id, o.reference, o.created_at, o.status, t.browser_hash
          FROM order_tracking_tokens t JOIN orders o ON o.id = t.order_id
         WHERE t.revoked_at IS NULL AND (t.token_hash=$1 OR t.order_id=(SELECT order_id FROM order_tracking_replay_tokens WHERE token_hash=$1))`, [sha256(String(jeton || ''))]);
     return rows[0] || null;
@@ -286,9 +286,11 @@ function createClientService({ pool, orders, qr }) {
   }
 
   // ---------------------------------------------------------------- vue de suivi
-  async function suivi(jeton, ip) {
+  async function suivi(jeton, ip, proof) {
+    const suiviCourt = /^[A-Z0-9]{6}$/.test(String(jeton || ''));
     const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    if (suiviCourt && (!proof || lien.browser_hash !== proof)) return { limited:true, order:{status:lien.status} };
     const { rows } = await pool.query(
       `SELECT o.id, o.reference, o.order_number, o.status, o.payment_status, o.client_payment_method,
               o.subtotal_xof, o.total_xof, o.customer_name, o.customer_phone, o.customer_note,
@@ -343,13 +345,13 @@ function createClientService({ pool, orders, qr }) {
         acceptedAt: commande.accepted_at,
         servedAt: commande.served_at,
         refusedAt: commande.refused_at,
-        refusalReason: commande.refusal_reason || '',
+        refusalReason: suiviCourt ? '' : (commande.refusal_reason || ''),
         cancelledAt: commande.cancelled_at,
-        cancelReason: commande.cancel_reason || '',
+        cancelReason: suiviCourt ? '' : (commande.cancel_reason || ''),
         amountPaid: montantPaye,
         amountDue: Math.max(0, Number(commande.total_xof) - montantPaye),
-        customerName: commande.customer_name || '',
-        customerNote: commande.customer_note || '',
+        customerName: suiviCourt ? '' : (commande.customer_name || ''),
+        customerNote: suiviCourt ? '' : (commande.customer_note || ''),
       },
       venue: {
         name: commande.venue_name, slug: commande.venue_slug,
@@ -448,9 +450,10 @@ function createClientService({ pool, orders, qr }) {
     return { cancelled: false, mode: 'request', request: rows[0] };
   }
 
-  async function annuler(jeton, { motif, mode = '', ip } = {}) {
+  async function annuler(jeton, { motif, mode = '', ip, proof } = {}) {
     const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    if (/^[A-Z0-9]{6}$/.test(jeton) && (!proof || lien.browser_hash !== proof)) throw require('../../http/http').forbidden('Action réservée au navigateur de la commande.');
     const { rows } = await pool.query(
       `SELECT id, status, payment_status, created_at FROM orders WHERE id = $1`, [lien.order_id]);
     if (!rows.length) throw notFound('Commande introuvable.', 'ORDER_NOT_FOUND');
@@ -464,12 +467,13 @@ function createClientService({ pool, orders, qr }) {
   }
 
   // ---------------------------------------------------------------- paiement (préparation)
-  async function choisirPaiement(jeton, methode, ip) {
+  async function choisirPaiement(jeton, methode, ip, proof) {
     if (!Object.prototype.hasOwnProperty.call(METHODES, String(methode || ''))) {
       throw badRequest('Moyen de paiement inconnu.', 'PAYMENT_METHOD_INVALID');
     }
     const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
+    if (/^[A-Z0-9]{6}$/.test(jeton) && (!proof || lien.browser_hash !== proof)) throw require('../../http/http').forbidden('Action réservée au navigateur de la commande.');
     const { rows } = await pool.query(
       `UPDATE orders SET client_payment_method = $2, updated_at = now()
         WHERE id = $1 AND payment_status IN ('unpaid','partial') AND status NOT IN ('cancelled','refused','completed')

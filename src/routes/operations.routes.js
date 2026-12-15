@@ -57,6 +57,8 @@ async function reglagePhoneRequis(pool, venueId = null) {
   } catch { return true; }
 }
 
+const browser = require('../modules/client/tracking-browser');
+
 function registerOperationsRoutes(app, { venues, tables, tableAssignments = null, qr, orders, circuit = null, audit, config,
   publicQr = null, stock = null, settings = null, announcements = null }) {
   const actor = (context) => ({ userId: context.auth.access.userId, displayName: context.auth.access.displayName, roles: context.auth.access.roles });
@@ -389,13 +391,20 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
         customerNote: context.body?.customerNote, createdBy: null, idempotencyKey });
       // Le jeton n'est créé qu'avec la commande : un rejeu (duplicated) le retrouve tel quel.
       const jeton = await client.creerJeton(db, creee.order.id);
-      if (methode) {
+      if (methode && !creee.duplicated) {
         await db.query(`UPDATE orders SET client_payment_method = $2 WHERE id = $1`, [creee.order.id, methode]);
       }
       if(lease&&lease.replay!==Boolean(creee.duplicated))throw badRequest('Cette commande ne peut pas être rejouée.');
       if(lease&&!lease.replay)await leases.afterOrder(db,leaseId,lease.hash,idempotencyKey);
-      return { ...creee, jeton };
+      let browserSecret;
+      if (!creee.duplicated && browser.short(jeton)) {
+        browserSecret = require('node:crypto').randomBytes(32).toString('hex');
+        await db.query('UPDATE order_tracking_tokens SET browser_hash=$2 WHERE order_id=$1',[creee.order.id,browser.hash(browserSecret)]);
+      }
+      return { ...creee, jeton, browserSecret };
     });
+    if (result.browserSecret) context.setCookie(browser.name(result.jeton),result.browserSecret,{path:'/api/public',maxAge:60*60*24*30,httpOnly:true,sameSite:'Strict',secure:config.cookieSecure});
+    context.res.setHeader('Cache-Control','no-store');
     const { rows: [detail] } = await context.app.pool.query(
       `SELECT o.order_number, o.reference, o.total_xof, o.subtotal_xof, o.status, o.payment_status,
               o.created_at, sp.label AS table_label
@@ -487,15 +496,16 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
 
   // -------- suivi : le jeton remplace tout numéro de commande dans l'URL
   app.get('/api/public/suivi/:token', async (context) => {
-    return { data: await client.suivi(context.params.token, context.ip) };
+    context.res.setHeader('Cache-Control','no-store');
+    return { data: await client.suivi(context.params.token, context.ip, browser.proof(context,context.params.token)) };
   });
 
   app.post('/api/public/suivi/:token/annulation', async (context) => {
-    return { data: await client.annuler(context.params.token, { motif: context.body?.reason, ip: context.ip }) };
+    return { data: await client.annuler(context.params.token, { motif: context.body?.reason, ip: context.ip, proof: browser.proof(context,context.params.token) }) };
   });
 
   app.patch('/api/public/suivi/:token/paiement', async (context) => {
-    return { data: await client.choisirPaiement(context.params.token, context.body?.method, context.ip) };
+    return { data: await client.choisirPaiement(context.params.token, context.body?.method, context.ip, browser.proof(context,context.params.token)) };
   });
 }
 

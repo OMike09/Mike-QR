@@ -36,6 +36,8 @@
   let minuterie = null;
 
   function message(texte, type = 'erreur') {
+    const limite=$('#suivi-limite-statut');
+    if(limite){limite.textContent=texte;return;}
     const zone = $('#message');
     zone.textContent = texte || '';
     zone.className = `message ${texte ? 'visible ' : ''}${type}`;
@@ -98,6 +100,16 @@
   }
 
   function afficher(donnees) {
+    if(donnees.limited){
+      const existing=$('#suivi-limite-statut');
+      if(existing){existing.textContent='Statut : '+(STATUTS[donnees.order.status]?.libelle||'En cours');return;}
+      const panel=document.createElement('section');panel.style.cssText='max-width:580px;margin:32px auto;padding:24px';
+      const title=document.createElement('h1');title.textContent='Suivi de commande';
+      const status=document.createElement('p');status.id='suivi-limite-statut';status.setAttribute('role','status');status.textContent='Statut : '+(STATUTS[donnees.order.status]?.libelle||'En cours');
+      const help=document.createElement('p');help.textContent='Les détails et le cadeau sont réservés au navigateur utilisé lors de la commande. Pour une commande passée avant la mise à jour, adressez-vous à l’établissement.';
+      const back=document.createElement('a');back.href='/suivre';back.textContent='Suivre une autre commande';
+      panel.append(title,status,help,back);document.body.replaceChildren(panel);return;
+    }
     appliquerTheme(donnees.venue.theme);
     document.documentElement.dataset.clientTextSize = donnees.venue.clientTextSize || 'large';
     $('#suivi-etab').textContent = donnees.venue.name;
@@ -203,7 +215,7 @@
     try {
       const donnees = await api(`/api/public/suivi/${encodeURIComponent(jeton)}`);
       afficher(donnees);
-      ouvrirFlux();
+      if (!donnees.limited) ouvrirFlux();
       const termine = ['completed', 'cancelled', 'refused', 'served'].includes(donnees.order.status);
       // Une commande servie peut encore être clôturée : on ralentit, on ne coupe jamais.
       planifier(termine ? 20000 : INTERVALLE);

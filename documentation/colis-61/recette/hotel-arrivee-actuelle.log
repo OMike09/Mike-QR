@@ -1,0 +1,37 @@
+TAP version 13
+# [http] POST /api/auth/login → 200 (341 ms) 2a7005416792da0a
+# [http] GET /api/public/navigation-palette → 200 (26 ms) 5205001623affbf9
+# [http] GET /api/auth/profile → 200 (38 ms) 3b4c7eed3c38600d
+# [http] GET /api/reservation-codes/unread → 200 (58 ms) 77a5782c943ba4f8
+# [http] GET /api/hotel/workspaces → 200 (70 ms) 0e20b64e4a739e99
+# [http] GET /api/messages/unread → 200 (35 ms) dff466012a9e9477
+# [http] GET /api/gifts/venues → 200 (74 ms) fe666382acf8f13b
+# [http] GET /api/public/settings → 200 (75 ms) 250fe438f70ca100
+# [http] GET /api/public/navigation-palette → 200 (94 ms) cc996f7df2a83548
+# [http] GET /api/public/settings → 200 (23 ms) 6ec5b5d13ae16452
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/feature-controls → 200 (26 ms) 42524e4bff7c5cdb
+# [http] GET /api/messages/unread → 200 (43 ms) 98abe31b06e6d89a
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reservations/pending-count → 200 (9 ms) d559db40edf27157
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/activity → 200 (12 ms) 235f3599e7d3595c
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/dashboard → 200 (15 ms) 1850c7997685406a
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reservation-push → 200 (34 ms) 5b4fa0d0842cac22
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/dashboard → 200 (31 ms) a6f228e76cd72cda
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reservations → 200 (40 ms) b659af114d42e60c
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reservations → 200 (11 ms) 595f1efdd2ea9829
+# [http] POST /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reception/2d8e5fbf-4935-4ae5-8e14-a6cf80c19aba/arrival → 200 (10 ms) ea57502acba41508
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/reservations → 200 (6 ms) 784b4eb1bf15fc60
+# [http] GET /api/venues/81b21c5d-ae3b-4e98-a0b7-8e5cd49edf4c/hotel/dashboard → 200 (12 ms) 4d216e8a5dc32dd3
+# Subtest: Arrivée Hôtel : refus expliqué sous le bouton et arrivée valide persistée
+ok 1 - Arrivée Hôtel : refus expliqué sous le bouton et arrivée valide persistée
+  ---
+  duration_ms: 2488.231865
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2934.849051
