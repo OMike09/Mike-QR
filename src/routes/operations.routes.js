@@ -228,6 +228,17 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     return { data: result, status: result.created ? 201 : 200 };
   });
 
+  app.patch('/api/venues/:venueId/tables/:tableId/qr-code',async c=>{
+    const venue=await venueFor(c,'venue.manage_qr');await exigerActivation(venue,c);const action=c.body?.action,id=c.body?.qrId;
+    if(!['block','unblock','delete'].includes(action)||typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))throw badRequest('Action QR invalide.');
+    return {data:await withTransaction(app.pool,async db=>{
+      await db.query('SELECT id FROM service_points WHERE id=$1 AND venue_id=$2 FOR UPDATE',[c.params.tableId,venue.id]);
+      const {rows:[q]}=await db.query(`UPDATE qr_codes SET is_active=($4='unblock'),blocked_at=CASE WHEN $4='block' THEN now() ELSE NULL END,deleted_at=CASE WHEN $4='delete' THEN now() ELSE NULL END,updated_at=now() WHERE id=$1 AND venue_id=$2 AND service_point_id=$3 AND kind='table' AND deleted_at IS NULL AND (is_active OR blocked_at IS NOT NULL) AND ($4<>'unblock' OR (blocked_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM qr_codes active WHERE active.service_point_id=$3 AND active.is_active AND active.deleted_at IS NULL AND active.id<>$1))) RETURNING id,is_active`,[id,venue.id,c.params.tableId,action]);
+      if(!q)throw notFound('QR de table introuvable ou remplacé.');
+      await db.query(`INSERT INTO audit_log(actor_id,venue_id,action,entity_type,entity_id,summary) VALUES($1,$2,$3,'qr_code',$4,'État du QR de table modifié.')`,[actor(c).userId,venue.id,'qr.'+action,id]);return q;
+    })};
+  });
+
   /**
    * Image du QR d'une table, rendue par le serveur : le lien encodé est TOUJOURS l'URL publique
    * calculée ici (domaine mikedigital.com), jamais une adresse d'hébergement technique.
@@ -343,7 +354,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     if(scan.hotel_directory_only)return {data:{directoryOnly:true,venue:{name:scan.venue_name}}};
     const id=leases.table(scan);
     if(id)await withTransaction(app.pool,db=>leases.acquire(db,id,visiteur,context.query.get('actualisation')!=='1'));
-    const data=await client.parcours(context.params.code,visiteur);return {data:{...data,tableSession:!!id}};
+    const [data]=await Promise.all([client.cataloguePour(scan),qr.compterScan(scan,visiteur)]);return {data:{...data,tableSession:!!id}};
   });
 
   // Flux public des annonces : EventSource se reconnecte seul après une coupure. À la reprise,
@@ -450,7 +461,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       const venue=await venueFor(context,'venue.manage_qr');
       await exigerActivation(venue,context);
       const {actif}=await publicQr.etat(venue.id);
-      if(!actif)throw notFound('Aucun QR public actif.','QR_NOT_FOUND');
+      if(!actif?.isActive)throw notFound('Aucun QR public actif.','QR_NOT_FOUND');
       const format=context.query.get('format')==='png'?'png':'svg';
       const image=await rendreQr({pool:app.pool,venueId:venue.id,url:actif.url,matrice:encoder(actif.url,{niveau:'H'}),format,mode:context.query.get('mode'),taillePixels:720,badgeRond:true});
       return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
@@ -460,7 +471,17 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       const venue = await venueFor(context, 'venue.manage_qr');
       await exigerActivation(venue, context);
       return { data: await publicQr.generer({
-        venueId: venue.id, access: context.auth.access, actor: actor(context), requestId: context.requestId, ip: context.ip }), status: 201 };
+        venueId: venue.id, access: context.auth.access, actor: actor(context), requestId: context.requestId, ip: context.ip,rotate:context.body?.rotate===true }), status: 201 };
+    });
+
+    app.patch('/api/venues/:venueId/qr-public',async c=>{
+      const venue=await venueFor(c,'venue.manage_qr');await exigerActivation(venue,c);await publicQr.verifierMarchand(c.auth.access,venue.id);
+      const action=c.body?.action,id=c.body?.qrId;if(!['block','unblock','delete'].includes(action)||typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))throw badRequest('Action QR invalide.');
+      return {data:await withTransaction(app.pool,async db=>{
+        await db.query('SELECT id FROM venues WHERE id=$1 FOR UPDATE',[venue.id]);
+        const {rows:[r]}=await db.query(`UPDATE qr_codes SET is_active=($3='unblock'),blocked_at=CASE WHEN $3='block' THEN now() ELSE NULL END,deleted_at=CASE WHEN $3='delete' THEN now() ELSE NULL END,updated_at=now() WHERE id=$1 AND venue_id=$2 AND kind='venue' AND deleted_at IS NULL AND (is_active OR blocked_at IS NOT NULL) AND ($3<>'unblock' OR (blocked_at IS NOT NULL AND (expires_at IS NULL OR expires_at>now()) AND NOT EXISTS(SELECT 1 FROM qr_codes a WHERE a.venue_id=$2 AND a.kind='venue' AND a.is_active AND a.deleted_at IS NULL AND a.id<>$1))) RETURNING id`,[id,venue.id,action]);
+        if(!r)throw notFound('QR public introuvable, expiré ou remplacé.');await db.query(`INSERT INTO audit_log(actor_id,venue_id,action,entity_type,entity_id,summary) VALUES($1,$2,$3,'qr_code',$4,'État du QR public modifié.')`,[actor(c).userId,venue.id,'qr.public_'+action,id]);return r;
+      })};
     });
 
     app.post('/api/venues/:venueId/qr-public/revoquer', async (context) => {

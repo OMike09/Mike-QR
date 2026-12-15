@@ -50,7 +50,7 @@ window.TABLES = (() => {
 
   async function qrDeTable(venueId, tableId) {
     const qrs = await API.get(`${base(venueId)}/qr-codes`);
-    return (qrs || []).find((qr) => qr.service_point_id === tableId && qr.is_active) || null;
+    return (qrs||[]).find(q=>q.service_point_id===tableId&&q.is_active)||(qrs||[]).find(q=>q.service_point_id===tableId&&q.blocked_at)||null;
   }
 
   // ---------------------------------------------------------------- rendu
@@ -452,7 +452,7 @@ window.TABLES = (() => {
     const lien = qr.url || '';
     const corps = `
       <div class="qr-apercu">
-        <img id="apercu-qr" src="${urlImageQr(venueId, table.id, 640, 'png')}?v=${encodeURIComponent(qr.public_code)}"
+        <img ${qr.is_active===false?'hidden':''} id="apercu-qr" src="${urlImageQr(venueId, table.id, 640, 'png')}&v=${encodeURIComponent(qr.public_code)}"
              alt="QR code de ${echapper(table.label)}" width="260" height="260">
         <div class="qr-infos">
           <div class="nom-etab">${echapper((window.APP && APP.etat.etablissement && APP.etat.etablissement.name) || 'Votre établissement')}</div>
@@ -466,10 +466,12 @@ window.TABLES = (() => {
         </div>
       </div>
       <div class="qr-actions">
-        <a class="bouton" href="${urlImageQr(venueId, table.id, 1200, 'png')}?v=${encodeURIComponent(qr.public_code)}" download="qr-${echapper(qr.public_code)}.png">Télécharger</a>
+        <a class="bouton" href="${urlImageQr(venueId, table.id, 1200, 'png')}&v=${encodeURIComponent(qr.public_code)}" download="qr-${echapper(qr.public_code)}.png">Télécharger</a>
         <button class="bouton secondaire" type="button" data-qr="imprimer">Imprimer</button>
         <button class="bouton secondaire" type="button" data-qr="copier">Copier le lien</button>
         <button class="bouton danger" type="button" data-qr="regenerer">Régénérer</button>
+        <button class="bouton secondaire" type="button" data-qr="block">${qr.blocked_at?'Débloquer':'Bloquer'}</button>
+        <button class="bouton danger" type="button" data-qr="delete">Supprimer</button>
       </div>
       <div class="message info" style="margin-top:14px">
         <strong>Imprimer :</strong> la planche imprimable ci-dessous contient le nom de l’établissement, le numéro de table
@@ -488,6 +490,12 @@ window.TABLES = (() => {
 
     const dialogue = document.querySelector('dialog[aria-label^="QR code"]');
     if (!dialogue) return;
+    if(qr.blocked_at){dialogue.querySelector('.qr-actions a').hidden=true;dialogue.querySelector('[data-qr="imprimer"]').hidden=true;}
+    for(const key of ['block','delete'])dialogue.querySelector(`[data-qr="${key}"]`).onclick=async()=>{
+      const action=key==='block'&&qr.blocked_at?'unblock':key;
+      if(!await confirmer({titre:action==='delete'?'Supprimer ce QR ?':action==='block'?'Bloquer ce QR ?':'Débloquer ce QR ?',texte:action==='delete'?'Ce lien devient inutilisable. La table et ses commandes sont conservées.':'Cette action ne modifie pas la table.',danger:action!=='unblock'}))return;
+      try{await API.patch(`${base(venueId)}/tables/${table.id}/qr-code`,{action,qrId:qr.id});dialogue.close();await recharger(conteneur);}catch(e){message(e.message,'erreur');}
+    };
     dialogue.querySelector('[data-qr="copier"]').addEventListener('click', async () => {
       try {
         await copier(lien);

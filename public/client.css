@@ -305,3 +305,7 @@ html[data-client-text-size="maximum"]:has(.page-client) {--forme-taille:clamp(20
 .produit-populaire{display:inline-block;padding:.18em .62em;border-radius:999px;font-weight:700;background:#def1e8;color:#145442;margin-block:.35em}
 
 img.logo{object-fit:contain;background:transparent;border:0;box-shadow:none}
+.couverture{position:relative;height:auto;min-height:clamp(164px,43vw,255px);display:grid;place-items:center}
+.couverture[hidden]{display:none}.couverture img{width:100%;height:auto;max-height:370px;object-fit:contain}
+.signature-couverture{position:absolute;bottom:10px;right:12px;max-width:84%;margin:0;padding:4px 9px;border-radius:6px;background:#10151bd9;color:#fff1d3;text-align:right;font-size:clamp(.78rem,2.7vw,1rem);overflow-wrap:anywhere}
+.bandeau-reseau{padding-block:4px}

@@ -19,7 +19,7 @@ function createQrService({ pool, config }) {
 
   async function list(venueId) {
     const { rows } = await pool.query(
-      `SELECT q.id, q.public_code, q.kind, q.label, q.is_active, q.scan_count, q.last_scan_at, q.created_at,
+      `SELECT q.id, q.public_code, q.kind, q.label, q.service_point_id, q.is_active, q.blocked_at, q.scan_count, q.last_scan_at, q.created_at,
               sp.label AS table_label, sp.number AS table_number
          FROM qr_codes q LEFT JOIN service_points sp ON sp.id = q.service_point_id
         WHERE q.venue_id = $1 AND q.deleted_at IS NULL ORDER BY sp.number NULLS LAST`, [venueId]);
@@ -32,7 +32,7 @@ function createQrService({ pool, config }) {
       `SELECT id, label, number FROM service_points WHERE id = $1 AND venue_id = $2 AND deleted_at IS NULL`, [tableId, venueId]);
     if (!table.length) throw notFound('Table introuvable dans cet établissement.');
     const { rows: existing } = await pool.query(
-      `SELECT id, public_code FROM qr_codes WHERE venue_id = $1 AND service_point_id = $2 AND is_active AND deleted_at IS NULL`,
+      `SELECT id, public_code, is_active, blocked_at FROM qr_codes WHERE venue_id = $1 AND service_point_id = $2 AND (is_active OR blocked_at IS NOT NULL) AND deleted_at IS NULL ORDER BY is_active DESC,version DESC LIMIT 1`,
       [venueId, tableId]);
     if (existing.length && !input.rotate) {
       return { ...existing[0], url: publicUrl(existing[0].public_code), created: false };
@@ -44,7 +44,7 @@ function createQrService({ pool, config }) {
       // Rotation : l'ancien QR est désactivé (jamais supprimé, pour l'historique des scans).
       // Son code public n'est plus résolu : le lien déjà imprimé cesse immédiatement de fonctionner.
       await pool.query(
-        `UPDATE qr_codes SET is_active = false, rotated_at = now(), rotated_by = $2, updated_at = now()
+        `UPDATE qr_codes SET is_active = false, blocked_at=NULL, rotated_at = now(), rotated_by = $2, updated_at = now()
           WHERE id = $1`, [existing[0].id, actorId]);
     }
     try {
@@ -70,7 +70,7 @@ function createQrService({ pool, config }) {
     const { rows } = await pool.query(
       `SELECT q.id, q.kind, q.venue_id, q.service_point_id, q.is_active, v.name AS venue_name, v.venue_type, v.slug, v.ordering_enabled, v.hotel_directory_only,
               sp.label AS table_label, sp.number AS table_number, sp.is_active AS table_active,
-              sp.deleted_at AS table_deleted_at, v.logo_url, v.cover_url, v.theme, v.status AS venue_status,
+              sp.deleted_at AS table_deleted_at, v.logo_url, v.cover_url, v.cover_signature, v.theme, v.status AS venue_status,
               v.deleted_at AS venue_deleted_at
          FROM qr_codes q JOIN venues v ON v.id = q.venue_id
          LEFT JOIN service_points sp ON sp.id = q.service_point_id
@@ -83,6 +83,9 @@ function createQrService({ pool, config }) {
       throw notFound('Cette table est désactivée. Demandez le personnel de l’établissement.');
     }
     if (!compter) return { ...qr, nouveauScan: false };
+    return compterScan(qr,visitorKey);
+  }
+  async function compterScan(qr,visitorKey){
     // Un scan = une ouverture de menu par visiteur. Un rechargement ne recompte pas.
     // Deux mesures distinctes, écrites dans la même table :
     //   • scan BRUT : une ligne à chaque ouverture (rechargements compris) ;
@@ -126,7 +129,7 @@ function createQrService({ pool, config }) {
     return rows;
   }
 
-  return { list, createForTable, resolve, announcementsForVenue, publicUrl };
+  return { compterScan, list, createForTable, resolve, announcementsForVenue, publicUrl };
 }
 
 module.exports = { createQrService };

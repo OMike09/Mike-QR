@@ -811,6 +811,7 @@
       if(logo.getAttribute('src')!==donnees.venue.logoUrl)logo.src = donnees.venue.logoUrl;
       logo.hidden = false;
     }
+    const signatureCover=$('#signature-couverture');if(signatureCover){signatureCover.textContent=donnees.venue.coverSignature||'';signatureCover.hidden=!donnees.venue.coverSignature;}
     if (donnees.venue.coverUrl) {
       if($('#couverture-img').getAttribute('src')!==donnees.venue.coverUrl)$('#couverture-img').src = donnees.venue.coverUrl;
       definirMasque('#couverture', false);

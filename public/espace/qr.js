@@ -15,6 +15,7 @@ window.QR_PUBLIC = (() => {
 
   function etatCarte(donnees, { peutGenerer, nomEtablissement, commun }) {
     const actif = donnees && donnees.actif;
+    if(actif?.blocked)return `<div class="carte"><h2>QR public bloqué</h2><p>Le lien est temporairement indisponible.</p>${peutGenerer?'<button type="button" data-cycle="rotate">Régénérer</button> <button type="button" data-cycle="unblock">Débloquer</button> <button type="button" data-cycle="delete">Supprimer</button>':''}</div>`;
     if (!actif || !actif.isActive) {
       const dejaRevoque = actif && !actif.isActive;
       return `<div class="carte">
@@ -51,9 +52,7 @@ window.QR_PUBLIC = (() => {
             ${actif.creeLe ? ` · créé le ${echapper(UI.dateCourte(actif.creeLe))}` : ''}
           </div>
           <div style="margin-top:12px">
-            <button class="bouton danger petit" type="button" id="revoquer-qr" style="color:var(--danger, #b91c1c)">
-              Révoquer ce QR code
-            </button>
+            ${peutGenerer?'<button class="bouton secondaire" type="button" data-cycle="rotate">Régénérer</button> <button class="bouton secondaire" type="button" data-cycle="block">Bloquer</button> <button class="bouton danger" type="button" data-cycle="delete">Supprimer</button>':''}
           </div>
         </div>
       </div>
@@ -182,20 +181,10 @@ window.QR_PUBLIC = (() => {
         } catch (_) { /* partage annulé : rien à signaler */ }
       });
 
-      conteneur.querySelector('#revoquer-qr')?.addEventListener('click', async () => {
-        const motif = await demanderMotif({
-          titre: 'Révoquer le QR code public',
-          texte: 'Le QR cessera immédiatement de fonctionner : les affiches déjà imprimées ne donneront plus accès à la page. '
-            + 'Aucune donnée n’est supprimée, vous pourrez en générer un nouveau.',
-          libelleConfirmation: 'Révoquer',
-        });
-        if (motif === null) return;
-        try {
-          await API.post(`/api/venues/${id}/qr-public/revoquer`, { motif });
-          message('QR code révoqué.', 'succes');
-          await vue(conteneur, etat);
-        } catch (erreur) { message(erreur.message, 'erreur'); }
-      });
+      for(const b of conteneur.querySelectorAll('[data-cycle]'))b.onclick=async()=>{
+        const action=b.dataset.cycle;if(!confirm(b.textContent+' ce QR public ?'))return;b.disabled=true;
+        try{const u=`/api/venues/${id}/qr-public`;if(action==='rotate')await API.post(u,{rotate:true});else await API.patch(u,{action,qrId:donnees.actif.id});await vue(conteneur,etat);}catch(e){message(e.message,'erreur');b.disabled=false;}
+      };
     }
 
     dessiner();

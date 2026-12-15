@@ -1,0 +1,108 @@
+TAP version 13
+# [http] POST /api/auth/login → 200 (334 ms) 4881cba2951ad6c6
+# [http] PATCH /api/merchant/venue → 200 (31 ms) aab2d3589a572ce4
+# [http] GET /api/public/hotel-directory/status → 200 (13 ms) 6d4894190eea0837
+# [http] GET /api/public/hotel-directory/status → 200 (37 ms) b89b9f4f97500e56
+# [http] GET /api/public/settings → 200 (43 ms) cde05987c1933851
+# [http] GET /api/public/qr/auditcover → 200 (54 ms) 4bc7060cc6227d79
+# [http] GET /api/media/69022227-978f-4cf6-8775-7579ffe37b77 → 200 (3 ms) 16f3dd125cc8bc63
+# [http] GET /api/public/hotel-directory/status → 200 (5 ms) 2ea79d8124621ab8
+# [http] GET /api/public/settings → 200 (4 ms) 4d00b933ddbb172f
+# [http] GET /api/public/hotel-directory/status → 200 (10 ms) 2a4cec3945e00b20
+# [http] GET /api/public/qr/auditcover → 200 (13 ms) 12a9ea4fb37e178f
+# [http] GET /api/media/69022227-978f-4cf6-8775-7579ffe37b77 → 200 (2 ms) 060e57c9807c8db7
+# [http] GET /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/qr-codes → 200 (10 ms) aedd8e63d0858b51
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/tables/016c523b-7cf2-4fbc-b765-c2faf1a4798a/qr-code → 200 (11 ms) c0a9f08c989ddd50
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/tables/016c523b-7cf2-4fbc-b765-c2faf1a4798a/qr-code → 200 (9 ms) f0c38378e86fc9c7
+# [http] GET /api/public/qr/auditqrtable → 200 (7 ms) 19ff29c21c242ee0
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/tables/016c523b-7cf2-4fbc-b765-c2faf1a4798a/qr-code → 200 (11 ms) 09b8c8cba8a092d9
+# [http] GET /api/public/hotel/hotel-audit/arrival-check → 200 (2 ms) 720c7155eb6747a5
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/arrival-qr → 200 (8 ms) d5f2eef68d04c622
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/arrival-qr → 200 (7 ms) fef67e900843de89
+# [http] GET /api/public/hotel/hotel-audit/arrival-check → 200 (2 ms) 86e252865ee88e5b
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/arrival-qr → 200 (7 ms) 69d650f135feb71f
+# [http] GET /api/public/hotel/hotel-audit/arrival-check → 200 (1 ms) 1e1ae56f11a394ec
+# [http] GET /api/public/hotel-room/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/identity → 200 (2 ms) 5c5a58044d502955
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/rooms/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/service-qr → 200 (8 ms) 141e1f21aa733d74
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/rooms/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/service-qr → 200 (6 ms) 10df081c954ca84c
+# [http] GET /api/public/hotel-room/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/identity → 200 (1 ms) fffb648eb1d91822
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/rooms/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/service-qr → 200 (5 ms) c66b046e16989c1e
+# [http] GET /api/public/hotel-room/7944d3d9-8f40-41a8-be6f-e19e23d1a91d/identity → 200 (2 ms) 629ffec8452b3e72
+# [http] PATCH /api/venues/c8b92286-9b1b-4f05-8a78-f8416ebe7148/hotel/rooms/65c1cb03-7f3f-4cfc-a7c6-cf9b899df06c/service-qr → 200 (6 ms) 625cb851204b4f63
+# [http] POST /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/qr-public → 201 (8 ms) 201dae4cf26d5e3d
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/qr-public → 200 (7 ms) e26ca56995c567f8
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/qr-public → 200 (6 ms) 550a5e0646ae3308
+# [http] GET /api/public/qr/vcqzszb47h → 200 (4 ms) 7381860962e0e603
+# [http] PATCH /api/venues/6204c233-4ec1-4448-9dd8-8182584fd489/qr-public → 200 (6 ms) c5e4661b2a1740a4
+# Subtest: Bloquer, débloquer et supprimer QR table, établissement et demandes de chambre
+ok 1 - Bloquer, débloquer et supprimer QR table, établissement et demandes de chambre
+  ---
+  duration_ms: 2413.351599
+  ...
+# [http] POST /api/auth/login → 200 (340 ms) c5142ba0e9d86b40
+# [http] POST /api/auth/login → 200 (339 ms) 529a0376992aab72
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (13 ms) 091c8bc5115c02e9
+# [http] POST /api/auth/login → 200 (360 ms) 45411cdac83d7f79
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (13 ms) 18f039244c466162
+# [http] POST /api/auth/login → 200 (374 ms) 029632073013b7b5
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (9 ms) 86733aff5b78c53d
+# [http] POST /api/auth/login → 200 (313 ms) 6c0b0fca7da318ea
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (8 ms) 17a1267cc89c7bf1
+# [http] GET /api/qr-gallery → 200 (7 ms) 587559b8d4bd79c2
+# [http] GET /api/qr-gallery → 200 (5 ms) 5331c3526278bfe2
+# [http] GET /api/qr-gallery → 200 (6 ms) 34b44dbf4b418aea
+# [http] GET /api/qr-gallery → 200 (6 ms) 69dd7a8c0eda01b2
+# [http] GET /api/qr-gallery → 200 (5 ms) a6cb6cb8611e912a
+# [http] GET /api/qr-gallery → 200 (5 ms) cf1e2e94f8ece3e0
+# [http] GET /api/qr-gallery → 200 (4 ms) e93239d6061116d6
+# [http] GET /api/qr-gallery → 200 (4 ms) 23213acda8fcce6d
+# [http] GET /api/qr-gallery → 200 (5 ms) 0ca69a2bf3ec6e5b
+# [http] GET /api/qr-gallery → 200 (4 ms) e3634b024760ffb6
+# [http] GET /api/qr-gallery → 200 (4 ms) f6f93f0a316a7ced
+# [http] GET /api/qr-gallery → 200 (4 ms) 2bc62f40a16bd25e
+# [http] POST /api/auth/login → 200 (315 ms) 053371f288adfb31
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (8 ms) 36b47c9fab7798d9
+# [http] POST /api/qr-gallery/requests → 201 (14 ms) da244985fa349cf2
+# [http] POST /api/qr-gallery/requests → 201 (15 ms) e4db4976895254e4
+# [http] GET /api/qr-gallery/admin → 200 (6 ms) e643d4864fa9a2b3
+# [http] GET /api/qr-gallery/admin → 200 (3 ms) 297b26e311fad68f
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (7 ms) 09939ce8fa2533b9
+# [http] POST /api/qr-gallery/admin/00853ef6-fe68-4605-b9c5-692c04ee850b/decision → 200 (4 ms) 7f9a5b5aa43c30c3
+# [http] POST /api/merchant/products → 201 (25 ms) fb0c50b9a6cf93e9
+# [http] POST /api/merchant/products → 201 (23 ms) 6954565ac1e0d9b0
+# [http] POST /api/auth/login → 200 (321 ms) e11ee49b80e79314
+# [http] GET /api/merchant/products → 200 (23 ms) a4907708d7db4b95
+# [http] POST /api/qr-gallery/admin/95c09a18-7a74-4a86-8225-859157233e37/move → 200 (5 ms) 6f023dee032ab5bc
+# [http] POST /api/qr-gallery/admin/92225e6b-4d2d-4929-b19d-6d6a49078503/move → 200 (4 ms) 1cd99a7ff2ea6fcc
+# [http] POST /api/qr-gallery/admin/country-publish → 201 (6 ms) 028447566f76042a
+# [http] POST /api/qr-gallery/admin/7c65f2f1-a0bb-4bb0-bbe6-273fe9ae4dd1/move → 200 (3 ms) 86f4f63bed9a4ad8
+# [http] POST /api/qr-gallery/admin/7c65f2f1-a0bb-4bb0-bbe6-273fe9ae4dd1/decision → 200 (3 ms) ecf4a491c4f94c7e
+# Subtest: Galerie isolée par pays, recherche par marque et copie durable dans un produit
+ok 2 - Galerie isolée par pays, recherche par marque et copie durable dans un produit
+  ---
+  duration_ms: 5649.74497
+  ...
+# [http] POST /api/auth/login → 200 (373 ms) c748ee20aff2bf9f
+# [http] GET /api/public/qr/auditqrtable → 200 (24 ms) cfded405840c37f8
+# [http] POST /api/public/qr/auditqrtable/orders → 201 (23 ms) 1eaf0fb4980a1a91
+# [http] POST /api/public/qr/auditqrtable/orders → 200 (5 ms) 89495a4ace1c4cd5
+# [http] GET /api/public/suivi/[masqué] → 200 (16 ms) 8ad6e44843a28e9b
+# [http] GET /api/public/suivi/[masqué] → 200 (3 ms) 83d7917f33fdc5d3
+# [http] GET /api/public/qr/auditqrtable → 200 (9 ms) 1fa62b1e9189c3ef
+# [http] POST /api/venues/ceca6290-c5f3-4926-b9bc-f093966cca1b/circuit/7d42d1f9-24f9-4dee-b0a5-fc848282509a/accepter → 200 (12 ms) 3a04bfd5a4f01d62
+# [http] POST /api/venues/ceca6290-c5f3-4926-b9bc-f093966cca1b/circuit/7d42d1f9-24f9-4dee-b0a5-fc848282509a/servir → 200 (16 ms) 1dec4d0a34b7c054
+# [http] POST /api/venues/ceca6290-c5f3-4926-b9bc-f093966cca1b/circuit/7d42d1f9-24f9-4dee-b0a5-fc848282509a/servir → 200 (9 ms) 1fd2958092dcff81
+# Subtest: QR table → commande → caisse : session réelle, idempotence et stock
+ok 3 - QR table → commande → caisse : session réelle, idempotence et stock
+  ---
+  duration_ms: 1700.569369
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10206.891938

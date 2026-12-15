@@ -220,7 +220,7 @@ function createClientService({ pool, orders, qr }) {
         name: scan.venue_name,
         slug: scan.slug,
         logoUrl: scan.logo_url || '',
-        coverUrl: scan.cover_url || '',
+        coverUrl: scan.cover_url || '',coverSignature:scan.cover_signature||'',
         // `theme` reste exposé (compatibilité : des clients déjà installés le lisent), mais les
         // couleurs affichées sont désormais celles de la charte du PDG.
         theme: scan.theme || 'vert_blanc',

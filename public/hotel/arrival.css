@@ -55,3 +55,5 @@
 .hotel-booking,.hotel-confirm{max-width:42rem;margin:1rem auto;border-radius:1.2rem;background:var(--carte,#fff);box-shadow:0 10px 35px #16322a12}
 .hotel-kicker{font-weight:750;letter-spacing:.035em;color:var(--accent-fort,#165c46);margin:0 0 .45rem}
 .hotel-booking fieldset{border:1px solid var(--bord,#d9e6df);border-radius:.85rem;min-width:0;padding:.85rem;margin:.65rem 0}.hotel-booking legend{font-weight:750;padding:0 .35rem}.hotel-booking .hotel-actions>*{min-height:44px}.hotel-pending{background:#fff1cc;color:#6a4800;border-radius:.5rem;padding:.6rem .85rem;font-weight:700}.hotel-reference{display:grid;gap:.45rem;justify-items:start;background:#f1f8f4;color:#164536;padding:1rem;border-radius:.85rem}.hotel-reference strong{font:750 clamp(1.35rem,6vw,2.1rem) ui-monospace,monospace;letter-spacing:.08em}
+
+.arrival-hero .hotel-cover-signature{position:absolute;bottom:12px;right:14px;padding:5px 10px;border-radius:6px;background:#10151bdf;color:#fff3d9;z-index:3;max-width:80%;text-align:right;overflow-wrap:anywhere}

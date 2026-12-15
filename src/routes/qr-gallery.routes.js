@@ -74,6 +74,7 @@ function registerQrGallery(app,{pool,workspace}){
     await verrouPays(db,pays);
     const ancien=d.id?(await db.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state IN ('pending','published') AND country_code=$2 FOR UPDATE`,[d.id,pays])).rows[0]:null;
     if(d.id&&!ancien)throw notFound();await verifierDoublon(db,{pays,id:d.id,name:m.name,brand,category:m.category});const blob=bytes?await store(db,bytes):ancien.blob_id;
+    await db.query('UPDATE qr_gallery_blobs SET published_at=COALESCE(published_at,now()) WHERE id=$1',[blob]);
     const {rows:[r]}=ancien?await db.query(`UPDATE qr_gallery_entries SET name=$2,category=$3,brand_name=$4,blob_id=$5,state='published',reviewed_by=$6,reviewed_at=now() WHERE id=$1 RETURNING id`,[d.id,m.name,m.category,brand,blob,a.userId]):await db.query(`INSERT INTO qr_gallery_entries(actor_id,name,category,brand_name,country_code,blob_id,state,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,$5,$6,'published',$1,now()) RETURNING id`,[a.userId,m.name,m.category,brand,pays,blob]);
     await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,after_data) VALUES($1,$2,'qr_gallery.country_published','qr_gallery_entry',$3,'Publication galerie nationale',$4)`,[a.userId,a.displayName||'',r.id,JSON.stringify({countryCode:pays})]);
     return {status:201,data:{id:r.id,countryCode:pays}};

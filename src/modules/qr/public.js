@@ -69,7 +69,7 @@ function createPublicQrService({ pool, config, audit }) {
   /** État du QR public : celui qui existe, ou l'information qu'il n'y en a pas. */
   async function etat(venueId) {
     const { rows } = await pool.query(
-      `SELECT q.id, q.public_code, q.is_active, q.created_at, q.revoked_at, q.expires_at, q.scan_count,
+      `SELECT q.id, q.public_code, q.is_active, q.blocked_at, q.created_at, q.revoked_at, q.expires_at, q.scan_count,
               (SELECT count(*)::int FROM qr_scans s WHERE s.qr_code_id = q.id) AS scans
          FROM qr_codes q
         WHERE q.venue_id = $1 AND q.kind = 'venue' AND q.deleted_at IS NULL
@@ -78,7 +78,7 @@ function createPublicQrService({ pool, config, audit }) {
     const qr = rows[0];
     return {
       actif: {
-        id: qr.id, publicCode: qr.public_code, url: url(qr.public_code), isActive: qr.is_active,
+        id: qr.id, publicCode: qr.public_code, url: url(qr.public_code), isActive: qr.is_active, blocked: Boolean(qr.blocked_at),
         creeLe: qr.created_at, revoqueLe: qr.revoked_at, expireLe: qr.expires_at,
         scans: qr.scans, sessionsUniques: qr.scan_count,
       },
@@ -89,10 +89,10 @@ function createPublicQrService({ pool, config, audit }) {
    * Génère le QR public. S'il en existe déjà un actif, on REFUSE : on ne remplace pas une affiche
    * déjà imprimée sans le dire. Régénérer suppose une révocation explicite d'abord.
    */
-  async function generer({ venueId, access, actor, requestId = '', ip = '' }) {
+  async function generer({ venueId, access, actor, requestId = '', ip = '', rotate = false }) {
     const venue = await verifierMarchand(access, venueId);
     const existant = await etat(venueId);
-    if (existant.actif?.isActive) {
+    if (!rotate&&(existant.actif?.isActive||existant.actif?.blocked)) {
       throw conflict('Votre établissement a déjà un QR public actif. Révoquez-le d’abord si vous voulez le remplacer.',
         'PUBLIC_QR_EXISTS');
     }
@@ -100,6 +100,8 @@ function createPublicQrService({ pool, config, audit }) {
       const code = codePublic();
       try {
         return await withTransaction(pool, async (client) => {
+          await client.query('SELECT id FROM venues WHERE id=$1 FOR UPDATE',[venueId]);
+          if(rotate)await client.query("UPDATE qr_codes SET is_active=false,blocked_at=NULL,revoked_at=now() WHERE venue_id=$1 AND kind='venue' AND deleted_at IS NULL AND (is_active OR blocked_at IS NOT NULL)",[venueId]);
           const { rows } = await client.query(
             `INSERT INTO qr_codes (venue_id, service_point_id, kind, public_code, is_active, expires_at, created_by)
              VALUES ($1, NULL, 'venue', $2, true, now() + ($3 || ' days')::interval, $4)

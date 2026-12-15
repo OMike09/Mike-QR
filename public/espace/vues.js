@@ -127,16 +127,17 @@ window.VUES = (() => {
           <div class="champ"><label for="adresse">Adresse</label>
             <input id="adresse" name="address" type="text" maxlength="300" value="${echapper(donnees.address || '')}"
                    placeholder="Rue, quartier, repère"></div>
+          ${VenueBranding.contacts(donnees.public_contacts)}
           <div class="champ"><label for="presentation">Présentation</label>
             <textarea id="presentation" name="description" maxlength="1500"
               placeholder="Quelques mots sur votre maison, vos spécialités…">${echapper(donnees.description || '')}</textarea></div>
 
+          <div class="champ"><button class="bouton secondaire" id="ouvrir-signature" type="button" aria-expanded="false">Signature</button><div id="zone-signature" hidden><label for="signature-couverture">Phrase affichée en bas à droite de la couverture</label><input id="signature-couverture" name="coverSignature" maxlength="120" value="${echapper(donnees.cover_signature||'')}"></div></div>
           <div class="grille-deux">
             <div class="champ"><label>Logo</label><div id="zone-logo"></div></div>
             ${donnees.venue_type==='hotel'?'<p>La couverture se modifie dans <a href="/hotellerie/#mon-hotel">Mon Hôtel</a>.</p>':'<div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>'}
           </div>
 
-          ${VenueBranding.contacts(donnees.public_contacts)}
           <label class="champ"><span>Logo de la boutique sur mes QR Codes</span><input type="checkbox" name="qrLogoEnabled" ${donnees.qr_logo_enabled ? 'checked' : ''}></label>
           <p class="petit-texte">Utilise le logo ci-dessus. Sans logo valide, le QR reste simple. <a href="#/qr-public">Voir le QR public</a></p>
           <div class="separation"></div>
@@ -154,6 +155,7 @@ window.VUES = (() => {
         </form>
       </div>`;
 
+    const signature=conteneur.querySelector('#ouvrir-signature');signature.onclick=()=>{const zone=conteneur.querySelector('#zone-signature');zone.hidden=!zone.hidden;signature.setAttribute('aria-expanded',String(!zone.hidden));if(!zone.hidden)zone.querySelector('input').focus();};
     const logo = selecteurImage({ conteneur: conteneur.querySelector('#zone-logo'), urlActuelle: donnees.logo_url, libelle: 'Choisir un logo' });
     const cover = donnees.venue_type==='hotel'?null:selecteurImage({ conteneur: conteneur.querySelector('#zone-cover'), urlActuelle: donnees.cover_url, forme: 'large', libelle: 'Choisir une couverture' });
     // Le lien public réel est celui du QR : on renvoie vers la liste des QR de la phase 4.
@@ -170,7 +172,7 @@ window.VUES = (() => {
       const donneesEnvoi = {
         name: formulaire.name.value, venueType: formulaire.venueType.value,
         phone: formulaire.phone.value, city: formulaire.city.value,
-        address: formulaire.address.value, description: formulaire.description.value, publicContacts:VenueBranding.from(formulaire),
+        address: formulaire.address.value, description: formulaire.description.value, publicContacts:VenueBranding.from(formulaire), coverSignature:formulaire.elements.coverSignature.value,
         orderingEnabled: formulaire.orderingEnabled.checked, qrLogoEnabled: formulaire.qrLogoEnabled.checked,
       };
       if (logo.fichier) donneesEnvoi.logo = logo.fichier;

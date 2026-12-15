@@ -24,7 +24,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
-      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, v.cover_signature, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
@@ -41,7 +41,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (!rows.length) {
       if(access.workspaceHotelId)throw notFound('Hôtel introuvable.');
       const { rows: membre } = await pool.query(
-        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, v.cover_signature, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
                 v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -231,6 +231,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       }
       ajouter('venue_type', String(donnees.venueType));
     }
+    if(donnees.coverSignature!==undefined){if(typeof donnees.coverSignature!=='string'||donnees.coverSignature.trim().length>120)throw badRequest('Signature : 120 caractères maximum.');ajouter('cover_signature',donnees.coverSignature.trim());}
     if (donnees.description !== undefined) {
       const texte = String(donnees.description).trim();
       if (texte.length > 1500) throw badRequest('La présentation est trop longue (1500 caractères).', 'DESCRIPTION_LONG');
@@ -270,7 +271,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     const { rows } = await pool.query(
       `UPDATE venues SET ${champs.join(', ')}, updated_at = now()
         WHERE id = $1 AND deleted_at IS NULL
-        RETURNING id, name, slug, venue_type, description, city, address, phone, public_contacts, status,
+        RETURNING id, name, slug, venue_type, description, city, address, phone, public_contacts, cover_signature, status,
                   theme, logo_url, cover_url, ordering_enabled, stock_display, qr_logo_enabled, updated_at`, valeurs);
     if (!rows.length) throw notFound('Établissement introuvable.');
     await pool.query(
@@ -433,9 +434,9 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     return {x,y,fit};
   }
   async function officialImage(entryId,venueId,access){if(typeof entryId!=='string'||! /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entryId))throw badRequest('Image QR Gallerie invalide.');if(require('../countries/service').modeRecette()){
-   const {rows:[r]}=await pool.query(`SELECT b.image FROM qr_gallery_entries e JOIN qr_gallery_blobs b ON b.id=e.blob_id JOIN venues v ON v.id=$2 AND v.country_code=e.country_code AND v.deleted_at IS NULL JOIN users u ON u.id=v.owner_id AND u.country_code=e.country_code AND u.deleted_at IS NULL JOIN platform_countries p ON p.code=e.country_code AND p.is_active WHERE e.id=$1 AND e.state='published'`,[entryId,venueId]);
+   const {rows:[r]}=await pool.query(`SELECT e.blob_id FROM qr_gallery_entries e JOIN qr_gallery_blobs b ON b.id=e.blob_id JOIN venues v ON v.id=$2 AND v.country_code=e.country_code AND v.deleted_at IS NULL JOIN users u ON u.id=v.owner_id AND u.country_code=e.country_code AND u.deleted_at IS NULL JOIN platform_countries p ON p.code=e.country_code AND p.is_active WHERE e.id=$1 AND e.state='published'`,[entryId,venueId]);
    if(!r)throw badRequest('Cette image n’est pas disponible pour cet établissement.','GALLERY_OUT_OF_SCOPE');
-   return (await media.enregistrer({venueId,ownerId:access.userId,kind:'product',dataUrl:'data:image/webp;base64,'+r.image.toString('base64')})).url;
+   return '/api/qr-gallery/image/'+r.blob_id;
  }const {rows:[r]}=await pool.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state='published'`,[entryId]);if(!r)throw badRequest('Cette image n’est plus disponible.');return '/api/qr-gallery/image/'+r.blob_id;}
 
   async function preparerProduit(access, venueId, donnees) {

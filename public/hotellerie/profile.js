@@ -1,6 +1,6 @@
 'use strict';
 window.HotelProfile={async show(root,base,h){
- const e=UI.echapper,d=await API.get(base+'/profile'),url='/hotel/?e='+encodeURIComponent(h.slug)+'&a=1';
+ const e=UI.echapper,d=await API.get(base+'/profile'),url='/hotel/?e='+encodeURIComponent(h.slug)+(d.arrival_qr_state==='active'?'&a='+encodeURIComponent(d.arrival_qr_token||'1'):'');
  root.innerHTML=`<div class="entete-page"><div><div class="fil">Mon Hôtel</div><h1>Fiche de l’établissement</h1><p class="petit-texte">Ces informations apparaissent sur la page publique ouverte par le QR général.</p></div></div>
  <div class="carte"><form>
  <div class="grille-deux"><div class="champ"><label for="hotel-public-name">Nom de l’établissement</label><input id="hotel-public-name" name="name" maxlength="120" value="${e(d.public_name||h.name)}"></div>
@@ -8,7 +8,9 @@ window.HotelProfile={async show(root,base,h){
  <div class="champ"><label for="hotel-public-phone">Téléphone</label><input id="hotel-public-phone" name="phone" type="tel" value="${e(d.public_phone)}"></div></div>
  <div class="champ"><label for="hotel-directory-type">Type dans l’annuaire</label><select id="hotel-directory-type" name="directoryType"><option value="hotel" ${d.directory_type!=='residence'?'selected':''}>Hôtel</option><option value="residence" ${d.directory_type==='residence'?'selected':''}>Résidence meublée</option></select></div>
  <div class="champ"><label for="hotel-public-address">Adresse</label><input id="hotel-public-address" name="address" maxlength="300" value="${e(d.public_address)}"></div>
+ ${VenueBranding.contacts(d.public_contacts)}
  <div class="champ"><label for="hotel-presentation">Présentation</label><textarea id="hotel-presentation" name="presentation" maxlength="3000">${e(d.presentation)}</textarea></div>
+ <details><summary>Signature</summary><label>Phrase en bas à droite de la couverture<input name="coverSignature" maxlength="120" value="${e(d.cover_signature||'')}"></label></details>
  <div class="grille-deux"><div class="champ"><label>Logo</label><div data-logo></div>${h.venue_type!=='hotel'?'<p class="petit-texte">Logo partagé avec les autres activités de cet établissement.</p>':''}</div><div class="champ"><label>Photo de couverture</label><div data-cover></div></div></div>
  <details><summary>Photo complémentaire et géolocalisation</summary><div class="champ"><div data-extra></div></div><div class="grille-deux"><label class="champ">Latitude<input name="latitude" type="number" min="-90" max="90" step="any" value="${e(d.latitude??'')}"></label><label class="champ">Longitude<input name="longitude" type="number" min="-180" max="180" step="any" value="${e(d.longitude??'')}"></label></div></details>
  <div class="separation"></div><dl class="ligne-info"><dt>Adresse de votre page publique</dt><dd><a href="${e(url)}" target="_blank" rel="noopener">Voir la page publique</a></dd></dl><div class="separation"></div>
@@ -18,7 +20,7 @@ window.HotelProfile={async show(root,base,h){
  const logo=image('logo',d.logoUrl,'carre','Choisir un logo'),cover=image('cover',d.photos[0],'large','Choisir une couverture'),extra=image('extra',d.photos[1],'large','Choisir une photo complémentaire');
  const f=root.querySelector('form'),status=f.querySelector('[role=status]'),button=f.querySelector('[type=submit]');
  f.onsubmit=async ev=>{ev.preventDefault();if([logo,cover,extra].some(x=>x.chargement)){status.textContent='Attendez la fin du chargement des images.';return;}button.disabled=true;
- try{const payload=Object.fromEntries(new FormData(f));payload.photos=[cover,extra].map(x=>x.fichier||(x.retirer?null:'conserver'));if(logo.fichier||logo.retirer)payload.logo=logo.fichier;await API.put(base+'/profile',payload);if(!f.isConnected)return;await HotelProfile.show(root,base,h);root.querySelector('[role=status]').textContent='Votre fiche est enregistrée.';}catch(err){status.textContent=err.message;}finally{button.disabled=false;}};
+ try{const payload=Object.fromEntries(new FormData(f));payload.publicContacts=VenueBranding.from(f);payload.photos=[cover,extra].map(x=>x.fichier||(x.retirer?null:'conserver'));if(logo.fichier||logo.retirer)payload.logo=logo.fichier;await API.put(base+'/profile',payload);if(!f.isConnected)return;await HotelProfile.show(root,base,h);root.querySelector('[role=status]').textContent='Votre fiche est enregistrée.';}catch(err){status.textContent=err.message;}finally{button.disabled=false;}};
 },async qr(root,base){
  const d=await API.get(base+'/qr-branding'),section=document.createElement('section');section.className='carte';root.append(section);
  section.innerHTML=`<h2>Personnalisation du QR général</h2><p>Modifiez le logo ou la couverture dans <a href="#mon-hotel">Mon Hôtel</a>.</p><form><label class="champ">Image sur le QR<select name="source"><option value="simple">Désactivée — QR simple</option><option value="logo">Logo de l’hôtel</option><option value="photo">Photo de couverture</option></select></label><p><img width="240" height="240" alt="Aperçu du QR général"></p><p role="status"></p><div class="hotel-actions"><button class="bouton">Enregistrer le QR</button><a class="bouton secondaire" download="QR-general-hotel.png" href="${base}/arrival-qr">Télécharger le QR enregistré</a><button type="button" class="bouton secondaire" data-share hidden>Partager le QR enregistré</button></div></form>`;
