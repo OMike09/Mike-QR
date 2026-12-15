@@ -3,7 +3,7 @@ const sharp=require('sharp');
 async function trimLogo(image){
  const {data,info}=await sharp(image.buffer,{limitInputPixels:24000000}).rotate().resize({width:768,height:768,fit:'inside',withoutEnlargement:true}).toColourspace('srgb').ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const {width:w,height:h}=info,n=w*h;const seen=new Uint8Array(n),queue=new Int32Array(n);let end=0,begin=0;
- const white=i=>data[i*4]>=246&&data[i*4+1]>=246&&data[i*4+2]>=246&&data[i*4+3]>=250;
+ const white=i=>{const r=data[i*4],g=data[i*4+1],b=data[i*4+2];return Math.min(r,g,b)>=218&&Math.max(r,g,b)-Math.min(r,g,b)<=25&&data[i*4+3]>=245;};
  const whiteFrame=[0,w-1,n-w,n-1].every(white);
  function visit(i){if(seen[i]||!(data[i*4+3]<8||whiteFrame&&white(i)))return;seen[i]=1;queue[end++]=i;}
  for(let x=0;x<w;x++){visit(x);visit(n-w+x);}for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1);}
