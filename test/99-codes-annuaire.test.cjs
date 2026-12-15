@@ -1,0 +1,5 @@
+'use strict';
+const {test}=require('node:test'),A=require('node:assert/strict'),vm=require('node:vm'),{randomInt}=require('node:crypto'),fs=require('node:fs');
+const src=fs.readFileSync('src/routes/hotel.routes.js','utf8'),c=vm.createContext({randomInt,forbidden:s=>Error(s)});vm.runInContext(src.slice(src.indexOf('function reservationAccessCode'),src.indexOf('function occupancy')),c);
+test('Six caractères distincts avec chiffres et lettres majuscules',()=>{for(let i=0;i<100;i++){const code=c.reservationAccessCode();A.match(code,/^RES-[A-Z0-9]{6}$/);A.match(code.slice(4),/[0-9]/);A.match(code.slice(4),/[A-Z]/);A.equal(new Set(code.slice(4)).size,6);}});
+test('Consommation unique et limitée au QR du maquis attributaire',async()=>{let used=false;const db={query:async(sql,[code,venue])=>{A.match(sql,/used_at IS NULL/);if(code!=='RES-1D3TE4'||venue!=='maquis-1'||used)return {rowCount:0};used=true;return {rowCount:1};}};await A.rejects(c.consumeReservationAccessCode(db,'autre','RES-1D3TE4'),/invalide/);await c.consumeReservationAccessCode(db,'maquis-1',' res-1d3te4 ');await A.rejects(c.consumeReservationAccessCode(db,'maquis-1','RES-1D3TE4'),/déjà/);});

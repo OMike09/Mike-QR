@@ -25,7 +25,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
       `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
-              v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
+              v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
               u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -42,7 +42,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
       if(access.workspaceHotelId)throw notFound('Hôtel introuvable.');
       const { rows: membre } = await pool.query(
         `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
-                v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.qr_logo_enabled,
+                v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
            FROM venues v
@@ -67,6 +67,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
    */
   async function etablissementActif(access) {
     const venue = await etablissementDe(access);
+    if(venue.hotel_directory_only&&!access.isPlatformAdmin)throw forbidden('Cet établissement est réservé au service Hôtels et Résidences.', 'HOTEL_DIRECTORY_ONLY');
     const estProprietaire = String(venue.owner_id || '') === String(access.userId || '')
       || venue.owner_id === access.userId;
     if (venue.is_merchant_member) {

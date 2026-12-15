@@ -2,6 +2,7 @@
 const {badRequest,forbidden,notFound,unauthorized}=require('../http/http');
 const scope=require('../modules/admin/merchant-scope');
 const {withTransaction}=require('../db/pool');
+const directoryVenue=require('../modules/qr/directory-venue');
 const keys={orders:'Commandes et historique',tables:'Mes tables',catalog:'Mes produits et catégories',credits:'Consignations et crédit',hotel_reservations:'Réservations et réception Hôtel'};
 const disabledMessage='Cette fonctionnalité a été désactivée pour votre établissement. Contactez votre gestionnaire.';
 const hiddenMessage='Cette fonctionnalité n’est pas accessible depuis votre compte personnel.';
@@ -11,9 +12,25 @@ function registerVenueFeatures(app,{pool,venues,workspace}){
  const actor=c=>{c.res.setHeader('Cache-Control','no-store');const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden();return a;};
  const target=c=>{const id=c.params.venueId;if(!uuid.test(id))throw badRequest('Établissement invalide.');return id;};
  const admin=a=>a.isPlatformAdmin||(scope.manager(a)&&(a.can('venue.manage_settings')||a.can('staff.quotas')));
+ const directoryAdmin=a=>a.isPlatformAdmin||Boolean(scope.manager(a)&&(a.can('venue.manage_settings')||a.can('settings.general')));
  const administrative=async(c,a,id)=>{if(!admin(a))throw forbidden();await scope.verifierLieu(pool,id,a);};
- app.get(path,async c=>{const a=actor(c),id=target(c);let owner=false;if(admin(a)){await administrative(c,a,id);}else{const v=await venues.getVenueOr404(a,id);owner=v.is_owner;}
-  const {rows}=await pool.query('SELECT feature,admin_disabled,staff_hidden FROM venue_feature_controls WHERE venue_id=$1',[id]);return {data:{admin:admin(a),owner,features:Object.entries(keys).map(([key,label])=>({key,label,admin_disabled:false,staff_hidden:false,...rows.find(r=>r.feature===key)}))}};
+ app.get(path,async c=>{const a=actor(c),id=target(c);let owner=false;if(admin(a)){await administrative(c,a,id);}else if(directoryAdmin(a)){await scope.verifierLieu(pool,id,a);}else{const v=await venues.getVenueOr404(a,id);owner=v.is_owner;}
+  const {rows:[venue]}=await pool.query('SELECT venue_type,hotel_directory_state FROM venues WHERE id=$1 AND deleted_at IS NULL',[id]);
+  const configure=a.isPlatformAdmin||Boolean(scope.manager(a)&&(a.can('venue.manage_settings')||a.can('settings.general')));
+  const {rows}=await pool.query('SELECT feature,admin_disabled,staff_hidden FROM venue_feature_controls WHERE venue_id=$1',[id]);return {data:{admin:admin(a),owner,directory:venue&&directoryVenue.eligible(venue.venue_type)?{state:venue.hotel_directory_state,configure}:null,features:Object.entries(keys).map(([key,label])=>({key,label,admin_disabled:false,staff_hidden:false,...rows.find(r=>r.feature===key)}))}};
+ });
+ app.put(path+'/hotel-directory',async c=>{
+  const a=actor(c),id=target(c),state=c.body?.state;
+  if(!directoryVenue.STATES.includes(state))throw badRequest('Choisissez Activer, Désactiver ou Masquer.');
+  if(!a.isPlatformAdmin&&!(scope.manager(a)&&(a.can('venue.manage_settings')||a.can('settings.general'))))throw forbidden();
+  await scope.verifierLieu(pool,id,a);
+  return withTransaction(pool,async db=>{
+   const {rows:[v]}=await db.query('SELECT venue_type,hotel_directory_state FROM venues WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[id]);
+   if(!v||!directoryVenue.eligible(v.venue_type))throw notFound('Service indisponible pour ce type d’établissement.');
+   await db.query("UPDATE venues SET hotel_directory_state=$2,hotel_directory_revision=hotel_directory_revision+CASE WHEN $2='disabled' AND hotel_directory_state<>$2 THEN 1 ELSE 0 END WHERE id=$1",[id,state]);
+   await db.query(`INSERT INTO audit_log(venue_id,actor_id,action,entity_type,entity_id,summary) VALUES($1,$2,'venue.directory_visibility','venue',$1::uuid::text,$3)`,[id,a.userId,'Hôtels et Résidences : '+state]);
+   return {data:{state}};
+  });
  });
  app.put(path+'/:key',async c=>{const a=actor(c),id=target(c),key=c.params.key,d=c.body||{};if(!Object.hasOwn(keys,key)||typeof d.value!=='boolean'||!['admin','staff'].includes(d.mode))throw badRequest('Réglage invalide.');
   if(d.mode==='admin')await administrative(c,a,id);else if(!(await venues.getVenueOr404(a,id)).is_owner)throw forbidden('Réglage réservé au Marchant propriétaire.');

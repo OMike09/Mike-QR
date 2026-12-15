@@ -328,7 +328,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   app.get(policyPath,async c=>{policyActor(c);return {data:(await app.pool.query('SELECT connection_limit FROM qr_table_policy WHERE singleton')).rows[0]};});
   app.put(policyPath,async c=>{const a=policyActor(c),n=c.body?.connectionLimit;if(!Number.isInteger(n)||n<1||n>20)throw badRequest('Choisissez de 1 à 20 connexions par table.');
     const {rows:[data]}=await app.pool.query('UPDATE qr_table_policy SET connection_limit=$1 WHERE singleton RETURNING connection_limit',[n]);await audit.record({actor:a,action:'qr.table_connection_limit',entityType:'setting',summary:'Limite de connexions simultanées par table : '+n,ip:c.ip,requestId:c.requestId});return {data};});
-  app.post('/api/public/qr/:code/activity',async c=>{c.res.setHeader('Cache-Control','no-store');const scan=await qr.resolve(c.params.code,null,{compter:false});const id=leases.table(scan);if(id)await withTransaction(app.pool,db=>leases.touch(db,id,c.cookies.md_visitor));return {data:{ok:true}};});
+  app.post('/api/public/qr/:code/activity',async c=>{c.res.setHeader('Cache-Control','no-store');const scan=await qr.resolve(c.params.code,null,{compter:false});if(scan.hotel_directory_only)throw forbidden('Ce QR est réservé aux Hôtels et Résidences.');const id=leases.table(scan);if(id)await withTransaction(app.pool,db=>leases.touch(db,id,c.cookies.md_visitor));return {data:{ok:true}};});
   app.get('/api/public/qr/:code', async (context) => {
     // Clé de visite : cookie posé une fois, réutilisé au rechargement → pas de double comptage.
     let visiteur = context.cookies['md_visitor'];
@@ -337,7 +337,9 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       context.setCookie('md_visitor', visiteur, { maxAge: 60 * 60 * 24 * 7, sameSite: 'Lax', httpOnly: true, secure: config.cookieSecure });
     }
     context.res.setHeader('Cache-Control','no-store');
-    const scan=await qr.resolve(context.params.code,null,{compter:false}),id=leases.table(scan);
+    const scan=await qr.resolve(context.params.code,null,{compter:false});
+    if(scan.hotel_directory_only)return {data:{directoryOnly:true,venue:{name:scan.venue_name}}};
+    const id=leases.table(scan);
     if(id)await withTransaction(app.pool,db=>leases.acquire(db,id,visiteur,context.query.get('actualisation')!=='1'));
     const data=await client.parcours(context.params.code,visiteur);return {data:{...data,tableSession:!!id}};
   });
@@ -348,7 +350,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   app.post('/api/public/qr/:code/orders', async (context) => {
     // `compter:false` : une commande n'est pas un scan, elle ne doit pas gonfler les statistiques.
     const scan = await qr.resolve(context.params.code, null, { compter: false });
-    if (!scan.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
+    if (scan.hotel_directory_only || !scan.ordering_enabled) throw forbidden('Les commandes sont momentanément fermées pour cet établissement.', 'ORDERING_CLOSED');
     // Clé d'idempotence OBLIGATOIRE : c'est elle qui empêche un double envoi après une coupure
     // réseau (le client réessaie, le serveur reconnaît la clé et renvoie la MÊME commande).
     const idempotencyKey = String(context.body?.idempotencyKey || '').trim();

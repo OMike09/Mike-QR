@@ -20,7 +20,7 @@ function createVenueService({ pool }) {
     if (!access || !venueId) return null;
     const { rows } = await pool.query(
       `SELECT v.id, v.name, v.slug, v.venue_type, v.status, v.currency, v.timezone,
-              vt.profile AS type_profile,vt.registration_enabled AS type_enabled,v.ordering_enabled, v.owner_id, v.settings,
+              vt.profile AS type_profile,vt.registration_enabled AS type_enabled,v.ordering_enabled, v.hotel_directory_only, v.owner_id, v.settings,
               -- Plus de QR d'activation (décision A) : le propriétaire est « activé » dès que son
               -- compte est validé. On garde la colonne pour ne pas modifier les appelants.
               (u.status IN ('active', 'activated')) AS owner_activated,
@@ -69,6 +69,7 @@ function createVenueService({ pool }) {
     const venue = await venueAccess(access, venueId);
     // Refus uniforme : ne jamais révéler l'existence de l'établissement d'un autre (règle 04.2).
     if (!venue) throw notFound('Établissement introuvable.');
+    if (venue.hotel_directory_only && !access.isPlatformAdmin) throw forbidden('Cet établissement est réservé au service Hôtels et Résidences.', 'HOTEL_DIRECTORY_ONLY');
     if (permission && !access.can(permission)) throw forbidden(`Permission manquante : ${permission}.`, 'MISSING_PERMISSION');
     if(access.hotelRestaurantDerived?.has(permission)){
       if(venue.member_role!=='hotel_employee'||venue.member_permissions?.['hotel.restaurant']!==true||!(await pool.query('SELECT 1 FROM hotel_activities WHERE venue_id=$1 AND suspended_at IS NULL',[venueId])).rowCount)throw forbidden('Droit Restauration non attribué pour cet établissement.');

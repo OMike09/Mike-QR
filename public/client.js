@@ -770,6 +770,11 @@
       signal: automatique && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
     });
     if (generation !== generationMenu || (automatique && (etat.envoiEnCours || etat.cleEnvoi))) return etat.donnees;
+    if(donnees.directoryOnly){
+      $('#nom-annuaire-seul').textContent=donnees.venue.name;
+      const b=$('#hotel-directory-entry'),zone=$('#annuaire-seul-action');b.textContent='Hôtels et Résidences';zone.append(b,$('#hotel-directory-entry-status'));
+      afficher('ecran-annuaire-seul');tableState(true);return donnees;
+    }
     const signature = JSON.stringify(donnees);
     if (automatique && signature === signatureMenu) return etat.donnees;
     signatureMenu = signature;
@@ -848,6 +853,7 @@
     surveillerReseau();
     try {
       const donnees = await rechargerMenu();
+      if(donnees?.directoryOnly)return;
       setInterval(actualiserMenuOuvert, 5000);
       if (typeof EventSource === 'function') {
         let flux;

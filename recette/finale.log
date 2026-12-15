@@ -1,30 +1,25 @@
 TAP version 13
-# Subtest: Les actualisations gardent les cartes et leurs photos ; le stock reste à jour
-ok 1 - Les actualisations gardent les cartes et leurs photos ; le stock reste à jour
+# Subtest: Bar, maquis et plein air admissibles ; hôtels exclus comme points d’accès
+ok 1 - Bar, maquis et plein air admissibles ; hôtels exclus comme points d’accès
   ---
-  duration_ms: 8.178309
+  duration_ms: 1.772603
   ...
-# Subtest: Les trois espaces masquent la bande du nom et conservent un bouton de navigation
-ok 2 - Les trois espaces masquent la bande du nom et conservent un bouton de navigation
+# Subtest: Le PDG et un gestionnaire autorisé dans son périmètre ont le réglage ; personnel et gestionnaire hors périmètre refusés
+ok 2 - Le PDG et un gestionnaire autorisé dans son périmètre ont le réglage ; personnel et gestionnaire hors périmètre refusés
   ---
-  duration_ms: 6.994715
+  duration_ms: 3.717648
   ...
-# Subtest: À 390 px, ni nom ni fond blanc au défilement ; les photos visibles restent en place au changement de stock
-ok 3 - À 390 px, ni nom ni fond blanc au défilement ; les photos visibles restent en place au changement de stock
+# Subtest: Migration et révision PostgreSQL : masquer préserve le pass ; désactiver l’invalide sans toucher au voisin
+ok 3 - Migration et révision PostgreSQL : masquer préserve le pass ; désactiver l’invalide sans toucher au voisin
   ---
-  duration_ms: 370.636173
+  duration_ms: 3294.912982
   ...
-# Subtest: Page centrée : lien QR sans formulaire, retour sûr, codes invalides et deux destinations de suivi
-ok 4 - Page centrée : lien QR sans formulaire, retour sûr, codes invalides et deux destinations de suivi
-  ---
-  duration_ms: 567.01851
-  ...
-1..4
-# tests 4
+1..3
+# tests 3
 # suites 0
-# pass 4
+# pass 3
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1673.13071
+# duration_ms 3446.725464
