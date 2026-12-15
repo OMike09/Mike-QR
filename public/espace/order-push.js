@@ -27,7 +27,7 @@ window.OrderPush=(()=>{
        const reg=await navigator.serviceWorker.getRegistration();if(!reg?.active)throw Error('Installez ou ouvrez l’application en ligne puis réessayez.');
        const existing=await reg.pushManager.getSubscription();
        if(button.dataset.active==='oui'){
-         await API.del('/api/order-push');await existing?.unsubscribe();delete button.dataset.active;button.textContent='Activer les notifications système';status.textContent='Notifications système désactivées.';return;
+         await API.del('/api/order-push');delete button.dataset.active;button.textContent='Activer les notifications système';status.textContent='Notifications système désactivées.';return;
        }
        const sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(config.publicKey)});
        await API.post(`/api/venues/${encodeURIComponent(venue)}/order-push`,sub.toJSON());button.dataset.active='oui';button.textContent='Désactiver les notifications système';status.textContent='Notifications système activées.';

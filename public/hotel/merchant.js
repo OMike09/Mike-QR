@@ -68,6 +68,7 @@ window.HotelMerchant={async afficher(root,etat,section){
   if(section){const panneaux=sejours.querySelectorAll(':scope > section');panneaux[0].hidden=section!=='parametres';panneaux[1].hidden=section==='parametres';if(section==='parametres'){panneaux[0].querySelector('h2').textContent='Horaires de l’hôtel';panneaux[0].querySelector('.hotel-stats').hidden=true;}}
   const editHost=document.createElement('div');let activeCode='';let daily=null;let lookupForm;const notices=new Map();
   if(section==='reservations'){
+   void window.HotelReservationPush?.mount(base,sejours);
    const toolbar=document.createElement('div');toolbar.className='hotel-reservation-tools';
    if(window.HotelBookings){const button=document.createElement('button');button.type='button';button.className='bouton';button.textContent='Ajouter une réservation';toolbar.append(button);button.onclick=()=>void travail(button,()=>HotelBookings.edit(editHost,base,null,async()=>{await Promise.all([charger(),rafraichir()]);}));}
    lookupForm=document.createElement('form');lookupForm.innerHTML='<label>Code de réservation<input type="search" name="code" placeholder="HT-…" maxlength="24" autocomplete="off" required></label><button type="submit" class="bouton secondaire">Rechercher</button> <button type="button" class="bouton secondaire" data-reset-code hidden>Effacer la recherche</button><p role="status" data-code-result></p>';toolbar.append(lookupForm);sejours.prepend(toolbar,editHost);
