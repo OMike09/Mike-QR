@@ -710,3 +710,5 @@ nav.menu a .puce-nombre {
 @media (max-width: 960px) {
   .barre-mobile .nom-etab { order:-1; flex:1 1 auto; min-width:0; }
 }
+
+.apercu-image.cover img{object-fit:contain}

@@ -136,6 +136,7 @@ window.VUES = (() => {
             ${donnees.venue_type==='hotel'?'<p>La couverture se modifie dans <a href="/hotellerie/#mon-hotel">Mon Hôtel</a>.</p>':'<div class="champ"><label>Photo de couverture</label><div id="zone-cover"></div></div>'}
           </div>
 
+          ${VenueBranding.contacts(donnees.public_contacts)}
           <label class="champ"><span>Logo de la boutique sur mes QR Codes</span><input type="checkbox" name="qrLogoEnabled" ${donnees.qr_logo_enabled ? 'checked' : ''}></label>
           <p class="petit-texte">Utilise le logo ci-dessus. Sans logo valide, le QR reste simple. <a href="#/qr-public">Voir le QR public</a></p>
           <div class="separation"></div>
@@ -169,7 +170,7 @@ window.VUES = (() => {
       const donneesEnvoi = {
         name: formulaire.name.value, venueType: formulaire.venueType.value,
         phone: formulaire.phone.value, city: formulaire.city.value,
-        address: formulaire.address.value, description: formulaire.description.value,
+        address: formulaire.address.value, description: formulaire.description.value, publicContacts:VenueBranding.from(formulaire),
         orderingEnabled: formulaire.orderingEnabled.checked, qrLogoEnabled: formulaire.qrLogoEnabled.checked,
       };
       if (logo.fichier) donneesEnvoi.logo = logo.fichier;

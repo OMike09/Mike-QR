@@ -258,6 +258,7 @@ window.Vues = (() => {
         <label class="champ"><span>Mot de passe initial *</span>
           <input name="password" type="password" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="new-password">
           <small>6 chiffres exactement. Le marchand devra le changer à sa première connexion.</small></label>
+        ${VenueBranding.contacts()}${VenueBranding.images()}
         <p class="message" id="message-nouveau" role="alert"></p>
         <div class="modale-actions">
           <button type="button" class="secondaire" data-fermer>Annuler</button>
@@ -266,6 +267,7 @@ window.Vues = (() => {
       </form>`;
     document.body.appendChild(boite);
     boite.querySelector('[data-fermer]').onclick = () => boite.remove();
+    VenueBranding.preview(boite);
     boite.querySelector('#form-nouveau-marchand').addEventListener('submit', async (evenement) => {
       evenement.preventDefault();
       const formulaire = evenement.currentTarget;
@@ -275,6 +277,7 @@ window.Vues = (() => {
       bouton.disabled = true;
       bouton.textContent = 'Création…';
       try {
+        Object.assign(donnees,await VenueBranding.body(formulaire));
         const cree = await API.post('/api/admin/merchants', donnees);
         boite.remove();
         // Le marchand est créé : on ouvre sa fiche. Aucun QR ne s'y trouve plus : l'accès se fait
@@ -330,6 +333,7 @@ window.Vues = (() => {
           <div><dt>Motif du statut</dt><dd>${echapper(f.status_reason || '—')}</dd></div>
         </dl>
         ${Admin.etat.isAdmin?`<form id="rattacher-marchand" class="formulaire"><label class="champ"><span>Gestionnaire responsable</span><select name="managerId"><option value="">PDG / non attribué</option>${(gestionnaires||[]).filter(g=>g.status==='active'||g.id===f.merchant_manager_id).map(g=>`<option value="${echapper(g.id)}" ${g.id===f.merchant_manager_id?'selected':''}>${echapper(g.display_name)}</option>`).join('')}</select></label><button type="submit" class="secondaire">Enregistrer le rattachement</button><p class="message" role="status"></p></form>`:''}
+        ${peut('merchants.validate')&&f.venues.length?`<section><h3>Contacts et visuels publics</h3><div data-branding-admin></div></section>`:''}
         ${photos.length?`<section><h3>Photos de l’établissement</h3><div class="duo">${photos.map(photo=>`<img loading="lazy" style="width:100%;max-width:360px;height:auto" alt="Photo ${photo.slot} de l’établissement" src="/api/admin/merchants/${encodeURIComponent(id)}/photos/${encodeURIComponent(photo.venue_id)}/${photo.slot}">`).join('')}</div></section>`:''}
         ${actions.length ? `<div class="actions-fiche">${actions.join('')}</div>` : ''}
       </div>
@@ -391,6 +395,12 @@ window.Vues = (() => {
         </div>
       </div>`;
 
+    const branding=zone().querySelector('[data-branding-admin]');
+    if(branding)for(const v of f.venues){
+      const section=document.createElement('div'),button=document.createElement('button');button.type='button';button.className='secondaire';button.textContent='Modifier la fiche : '+v.name;section.append(button);branding.append(section);
+      const url=`/api/admin/merchants/${encodeURIComponent(id)}/venues/${encodeURIComponent(v.id)}/branding`;
+      button.onclick=async()=>{button.disabled=true;try{const d=await API.get(url);const form=document.createElement('form');form.className='formulaire';form.innerHTML=VenueBranding.contacts(d.public_contacts)+VenueBranding.images(d)+'<button class="principal" type="submit">Enregistrer la fiche</button><p role="status"></p>';section.replaceChildren(form);VenueBranding.preview(form);form.onsubmit=async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;try{await API.patch(url,await VenueBranding.body(form,true));form.querySelector('[role=status]').textContent='Fiche mise à jour.';}catch(e){form.querySelector('[role=status]').textContent=e.message;}finally{b.disabled=false;}};}catch(e){button.textContent=e.message;button.disabled=false;}};
+    }
     const rattachement=zone().querySelector('#rattacher-marchand');
     if(rattachement)rattachement.onsubmit=async e=>{
       e.preventDefault();const bouton=rattachement.querySelector('button');bouton.disabled=true;

@@ -73,7 +73,8 @@ function createMediaService({ pool }) {
    * le compte doivent réussir ou échouer ensemble (aucune image orpheline, aucune fiche à moitié créée).
    */
   async function enregistrer({ venueId, ownerId, kind, dataUrl, db = null }) {
-    const image = decoder(dataUrl);
+    let image = decoder(dataUrl);
+    if(kind==='logo')try{image=await require('./logo-trim').trimLogo(image);}catch{throw badRequest('Logo illisible ou trop grand.','IMAGE_INVALID');}
     const checksum = crypto.createHash('sha256').update(image.buffer).digest('hex');
     const { rows } = await (db || pool).query(
       `INSERT INTO media (venue_id, owner_id, kind, mime, bytes, width, height, data, checksum)
@@ -105,6 +106,10 @@ function createMediaService({ pool }) {
     }
     if (!publique) {
       const autorise = access && (access.isPlatformAdmin || access.userId === image.owner_id);
+      if (!autorise && access && !access.mustChangePassword && access.can('merchants.view') && ['logo','cover'].includes(image.kind)){
+        const {manager,portefeuille}=require('../admin/merchant-scope');const m=manager(access);
+        if(m&&(await pool.query(`SELECT 1 FROM venues v JOIN users u ON u.id=v.owner_id WHERE v.id=$1 AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND ${portefeuille('u','$2')}`,[image.venue_id,m])).rowCount)return image;
+      }
       if (!autorise) throw notFound('Image introuvable.');
     }
     return image;

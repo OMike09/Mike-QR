@@ -211,7 +211,7 @@ function createMerchantService({ pool }) {
   }
 
   /** Création d'un marchand par l'administration (inscription assistée). */
-  async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', actor, countryCode, requestId = '' }) {
+  async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', actor, countryCode, branding={}, requestId = '' }) {
     return withTransaction(pool, async (client) => {
       const pays=require('../countries/service');let code;const assigned=actor.roles?.includes('platform_agent')?(await require('./platform-agents').grant(client,actor,'create_merchant',true)).supervisor_id:manager(actor);
       if(pays.modeRecette()){
@@ -236,6 +236,8 @@ function createMerchantService({ pool }) {
           `INSERT INTO venues (owner_id, name, slug, city, status) VALUES ($1,$2,$3,$4,'active') RETURNING id, name, status`,
           [user.id, venueName, `${slug}-${user.id.slice(0, 4)}`, city])).rows[0];
       }
+      if(venue)await require('../venues/public-contacts').save(client,venue.id,user.id,branding);
+      else if(branding.logo||branding.cover||Object.values(branding.publicContacts||{}).some(Boolean))throw badRequest('Renseignez le nom de l’établissement pour ajouter ses coordonnées ou images.');
       if(code&&venue)await client.query("UPDATE venues SET country_code=$2 WHERE id=$1",[venue.id,code]);
       await client.query(
         `INSERT INTO audit_log (actor_id, actor_label, actor_role, action, entity_type, entity_id, summary, request_id)

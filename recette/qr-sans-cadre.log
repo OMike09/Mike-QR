@@ -1,0 +1,55 @@
+TAP version 13
+# Subtest: 20.1 — une URL de QR public se relit à l’identique
+ok 1 - 20.1 — une URL de QR public se relit à l’identique
+  ---
+  duration_ms: 63.535135
+  ...
+# Subtest: 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+ok 2 - 20.2 — les adresses réellement utilisées par la plateforme passent toutes
+  ---
+  duration_ms: 61.051621
+  ...
+# Subtest: 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+ok 3 - 20.3 — toutes les tailles utiles (versions 1 à 10) sont correctes
+  ---
+  duration_ms: 203.533152
+  ...
+# Subtest: 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+ok 4 - 20.4 — un contenu accentué est transmis en UTF-8, sans déformation
+  ---
+  duration_ms: 7.096517
+  ...
+# Subtest: 20.5 — le dessin SVG est complet et sans dépendance externe
+ok 5 - 20.5 — le dessin SVG est complet et sans dépendance externe
+  ---
+  duration_ms: 1.406884
+  ...
+# Subtest: 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+ok 6 - 20.6 — un contenu déraisonnable est refusé explicitement, jamais tronqué en silence
+  ---
+  duration_ms: 0.431879
+  ...
+# Subtest: Logo boutique : décodage des PNG et SVG, désactivation et repli automatique
+ok 7 - Logo boutique : décodage des PNG et SVG, désactivation et repli automatique
+  ---
+  duration_ms: 522.539616
+  ...
+# Subtest: QR public : badge rond personnalisé et formats scannables à 240 px, QR simple sans logo
+ok 8 - QR public : badge rond personnalisé et formats scannables à 240 px, QR simple sans logo
+  ---
+  duration_ms: 373.062133
+  ...
+# Subtest: Logo historique sur fond blanc : transparence restaurée sur QR de table, public et hôtel
+ok 9 - Logo historique sur fond blanc : transparence restaurée sur QR de table, public et hôtel
+  ---
+  duration_ms: 859.495136
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2287.182579

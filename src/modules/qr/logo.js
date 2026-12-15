@@ -1,6 +1,7 @@
 'use strict';
 const sharp = require('sharp');
 const decode = require('jsqr');
+const {trimLogo}=require('../media/logo-trim');
 const {versPng,versSvg} = require('./rendu');
 
 async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode='', badgeRond=false, imageData=null}) {
@@ -12,19 +13,17 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
       WHERE v.id=$1`, [venueId])).rows[0];
     if(mode!=='logo' && !logo?.qr_logo_enabled)return simple('disabled');
     if(!logo?.data)return simple('missing-logo');
+    const source=(!imageData ? await trimLogo({buffer:logo.data}) : {buffer:logo.data}).buffer;
+    const base=versPng(matrice,{taillePixels});
     const step=Math.floor(taillePixels/(matrice.taille+8));
     const width=step*(matrice.taille+8);
     for(const ratio of badgeRond ? [.32,.29,.26,.22,.20,.17,.14,.12] : [.22,.20,.17]){
     const cover=step*Math.max(3,Math.floor(matrice.taille*ratio));
     if(cover<16)break;
-    const inset=badgeRond?Math.max(2,Math.round(cover*.14)):Math.max(2,step);
-    const dimension=cover-2*inset;
-    const mark=await sharp(logo.data,{limitInputPixels:16e6}).rotate().resize(dimension,dimension,{fit:'contain',background:'#fff'}).flatten({background:'#fff'}).png().toBuffer();
-    const carre=await sharp(mark).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#fff'}).png().toBuffer();
-    const masque=badgeRond?Buffer.from(`<svg width="${cover}" height="${cover}"><circle cx="${cover/2}" cy="${cover/2}" r="${cover/2-1}" fill="white"/></svg>`):null;
-    const tile=masque?await sharp(carre).ensureAlpha().composite([{input:masque,blend:'dest-in'}]).png().toBuffer():carre;
+    // Le QR reste visible dans les pixels transparents : aucun aplat blanc ajouté au logo.
+    const tile=await sharp(source,{limitInputPixels:16e6}).rotate().ensureAlpha().resize(cover,cover,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer();
     const offset=Math.floor((width-cover)/2);
-    const png=await sharp(versPng(matrice,{taillePixels})).composite([{input:tile,left:offset,top:offset}]).png().toBuffer();
+    const png=await sharp(base).composite([{input:tile,left:offset,top:offset}]).png().toBuffer();
     let readable=true;
     for (const size of [width,Math.min(width,240)]) {
       const {data,info}=await sharp(png).resize(size,size).ensureAlpha().raw().toBuffer({resolveWithObject:true});

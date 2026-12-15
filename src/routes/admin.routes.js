@@ -159,6 +159,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
         passwordHash: await hashPassword(mdp), city: String(corps.city || 'Abidjan').slice(0, 60),
         venueName: String(corps.venueName || '').trim().slice(0, 120),
         actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
+        branding: access.isPlatformAdmin||manager(access)?{publicContacts:corps.publicContacts,logo:corps.logo,cover:corps.cover}:{},
         requestId: context.requestId,
       });
       return { data: resultat, status: 201 };
@@ -199,6 +200,22 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     const access=need(context, 'merchants.view');
     return { data: await merchants.detail(context.params.merchantId,manager(access)) };
   });
+
+  const profilePath='/api/admin/merchants/:merchantId/venues/:venueId/branding';
+  async function venueBranding(c,write){
+    changerMotDePasseDAbord(c); const a=need(c,write?'merchants.validate':'merchants.view'); const m=manager(a);
+    if(!a.isPlatformAdmin&&!m)throw forbidden();
+    if(![c.params.merchantId,c.params.venueId].every(x=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x)))throw notFound();
+    c.res.setHeader('Cache-Control','no-store');
+    return {data:await withTransaction(app.pool,async db=>{
+      const {rows:[v]}=await db.query(`SELECT v.id,v.owner_id,v.public_contacts,v.logo_url,v.cover_url,v.venue_type FROM venues v JOIN users u ON u.id=v.owner_id WHERE v.id=$1 AND v.owner_id=$2 AND v.deleted_at IS NULL AND u.deleted_at IS NULL AND ($3::uuid IS NULL OR ${portefeuille('u','$3')}) FOR UPDATE OF v,u`,[c.params.venueId,c.params.merchantId,m]);
+      if(!v)throw notFound('Établissement introuvable.');if(!write)return v;
+      if(v.venue_type==='hotel'&&(c.body?.cover||c.body?.supprimerCouverture))throw badRequest('La couverture hôtelière se modifie dans Mon Hôtel.');
+      const r=await require('../modules/venues/public-contacts').save(db,v.id,v.owner_id,c.body||{});
+      await db.query(`INSERT INTO audit_log(actor_id,venue_id,action,entity_type,entity_id,summary) VALUES($1,$2::uuid,'venue.branding_updated','venue',$2::text,'Coordonnées publiques ou visuels actualisés.')`,[a.userId,v.id]);return r;
+    })};
+  }
+  app.get(profilePath,c=>venueBranding(c,false));app.patch(profilePath,c=>venueBranding(c,true));
 
   app.put('/api/admin/merchants/:merchantId/responsable', async context=>{
     changerMotDePasseDAbord(context);adminOnly(context);

@@ -432,7 +432,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   // -------- QR PUBLIC DE L'ÉTABLISSEMENT (généré par le marchand, consulté par l'administration)
   app.get('/api/public/venue-card/:code',async context=>{
     context.res.setHeader('Cache-Control','no-store');
-    const {rows:[data]}=await app.pool.query(`SELECT v.name,v.description,v.city,v.address,v.phone,v.logo_url,v.cover_url,t.label AS type_label
+    const {rows:[data]}=await app.pool.query(`SELECT v.name,v.description,v.city,v.address,v.phone,v.public_contacts,v.logo_url,v.cover_url,t.label AS type_label
       FROM qr_codes q JOIN venues v ON v.id=q.venue_id JOIN venue_types t ON t.code=v.venue_type
       JOIN users u ON u.id=v.owner_id WHERE q.public_code=$1 AND q.kind='venue' AND q.is_active
       AND q.deleted_at IS NULL AND (q.expires_at IS NULL OR q.expires_at>now()) AND v.deleted_at IS NULL AND v.status='active'

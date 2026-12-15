@@ -176,7 +176,7 @@ window.UI = (() => {
       if (!fichier || etat.chargement) return;
       etat.chargement = true;
       try {
-        const dataUrl = await API.compresser(fichier);
+        const dataUrl = /logo/i.test(libelle)&&window.VenueBranding ? await VenueBranding.image(fichier,'logo') : await API.compresser(fichier);
         etat.fichier = dataUrl; etat.retirer = false;
         apercu.innerHTML = `<img src="${dataUrl}" alt="Aperçu de la nouvelle image">`;
         boutonRetirer.hidden = false;

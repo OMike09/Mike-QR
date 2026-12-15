@@ -39,6 +39,7 @@
   };
 
   // ------------------------------------------------------------ logo
+  const branding=el('coordonnees-inscription');branding.innerHTML=VenueBranding.contacts()+VenueBranding.images({},true);VenueBranding.preview(branding);
   const logo = UI.selecteurImage({ conteneur: el('zone-logo'), libelle: 'Choisir un logo' });
 
   const optionsPays=API.get('/api/public/registration/options').then(o=>{
@@ -82,6 +83,7 @@
     if(bouton.disabled)return;
     bouton.disabled = true; bouton.textContent = 'Envoi en cours…';
     try {
+      Object.assign(valeurs,await VenueBranding.body(branding.closest('form')));
       const resultat = await API.post('/api/public/registration', valeurs);
       el('conf-etablissement').textContent = resultat.venueName;
       el('conf-identifiant').textContent = resultat.username;

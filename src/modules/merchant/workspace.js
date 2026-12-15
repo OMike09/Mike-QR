@@ -24,7 +24,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   async function etablissementDe(access) {
     if (!access) throw notFound('Aucun établissement.');
     const { rows } = await pool.query(
-      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+      `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
               v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
               v.created_at, v.updated_at,
               EXISTS (SELECT 1 FROM venue_merchant_accounts vma WHERE vma.venue_id=v.id AND vma.user_id=$1 AND vma.status='active') AS is_merchant_member,
@@ -41,7 +41,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     if (!rows.length) {
       if(access.workspaceHotelId)throw notFound('Hôtel introuvable.');
       const { rows: membre } = await pool.query(
-        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
+        `SELECT v.id, v.owner_id, v.name, v.slug, v.venue_type, vt.label AS type_label, vt.profile AS type_profile,vt.registration_enabled AS type_enabled, v.description, v.city, v.address, v.phone, v.public_contacts, CASE WHEN EXISTS(SELECT 1 FROM pg_timezone_names tz WHERE tz.name=v.timezone) THEN v.timezone ELSE 'Africa/Abidjan' END AS timezone,
                 v.status, v.status_reason, v.theme, v.logo_url, v.cover_url, v.ordering_enabled, v.hotel_directory_only, v.qr_logo_enabled,
                 v.created_at, v.updated_at,
                 u.display_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
@@ -202,6 +202,8 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     const champs = []; const valeurs = [venue.id]; let index = 2;
     const ajouter = (colonne, valeur) => { champs.push(`${colonne} = $${index}`); valeurs.push(valeur); index += 1; };
 
+    const coords=require('../venues/public-contacts').parse(donnees.publicContacts);
+    if(coords){champs.push(`public_contacts = public_contacts || $${index}::jsonb`);valeurs.push(coords);index++;}
     if (donnees.name !== undefined) {
       const nom = String(donnees.name).trim().replace(/\s+/g, ' ');
       if (nom.length < 2 || nom.length > 120) throw badRequest('Le nom doit faire entre 2 et 120 caractères.', 'VENUE_NAME');
@@ -268,7 +270,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     const { rows } = await pool.query(
       `UPDATE venues SET ${champs.join(', ')}, updated_at = now()
         WHERE id = $1 AND deleted_at IS NULL
-        RETURNING id, name, slug, venue_type, description, city, address, phone, status,
+        RETURNING id, name, slug, venue_type, description, city, address, phone, public_contacts, status,
                   theme, logo_url, cover_url, ordering_enabled, stock_display, qr_logo_enabled, updated_at`, valeurs);
     if (!rows.length) throw notFound('Établissement introuvable.');
     await pool.query(

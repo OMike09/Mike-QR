@@ -105,6 +105,7 @@ function createRegistrationService({ pool, media }) {
 
       for(const photo of photos)await client.query(`INSERT INTO registration_venue_photos(venue_id,slot,width,height,webp,checksum) VALUES($1,$2,$3,$4,$5,$6)`,[etablissement.id,photo.slot,photo.width,photo.height,photo.data,photo.checksum]);
 
+      await require('../venues/public-contacts').save(client,etablissement.id,utilisateur.id,{publicContacts:donnees.publicContacts,cover:donnees.cover});
       // Logo facultatif : enregistré dans la même transaction (aucune image orpheline).
       if (donnees.logo) {
         const image = await media.enregistrer({
