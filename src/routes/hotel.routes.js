@@ -39,6 +39,7 @@ const salleSql=`r.id,r.name,r.room_number,r.category_id,r.description,r.equipmen
  CASE WHEN r.photo_1 IS NOT NULL THEN '/api/media/'||r.photo_1 END AS photo_1,
  CASE WHEN r.photo_2 IS NOT NULL THEN '/api/media/'||r.photo_2 END AS photo_2`;
 function registerHotelRoutes(app,{pool,venues,media,config,orders}){
+ require('./gifts.routes').registerGifts(app,{pool,venues});
  const menuClient=require('../modules/client/service').createClientService({pool});
  const prefix='/api/venues/:venueId/hotel';
  function acteur(c){c.res.setHeader('Cache-Control','no-store');const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden('Changez d’abord votre mot de passe.');return a;}
@@ -584,8 +585,8 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
  app.post('/api/public/hotel/:slug/reservations',async c=>{c.res.setHeader('Cache-Control','no-store');const d=c.body||{},nom=texte(d.guestName,120,true),masque=d.hidePhone===true,tel=numero(d.guestPhone);
   if(!/^\+?\d{8,15}$/.test(tel.replace(/[ .()\-]/g,'')))throw badRequest('Indiquez un numéro de téléphone valide.');
   return withTransaction(pool,async db=>{const pass=c.query.get('annuaire')==='1'?await directoryPass(db,c,true):null;const h=await hotelPublic(db,c.params.slug),q=await verifierCreneau(db,h,d,true);const token=jeton(),guest=masque?null:await clientHotel(db,h.id,nom,tel);
-   const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,guest_name,guest_phone,status_token_hash,amount_xof,guest_id,guests_count,guest_requests,price_terms,confirm_by)
-     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour')) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,nom,masque?'':tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late)]);
+   const {rows:[r]}=await db.query(`INSERT INTO hotel_room_schedule(venue_id,room_id,reference,kind,state,starts_at,ends_at,guest_name,guest_phone,status_token_hash,amount_xof,guest_id,guests_count,guest_requests,price_terms,confirm_by,gift_directory_origin)
+     VALUES($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,LEAST(CASE WHEN $16::boolean THEN $6::timestamptz ELSE $5::timestamptz END,now()+$15::int*interval '1 hour'),$17) RETURNING id,reference,state,amount_xof,confirm_by`,[h.id,q.roomId,await reference(db),q.kind,q.debut,q.fin,nom,masque?'':tel,empreinte(token),q.amountXof,guest,q.guestsCount,texte(d.guestRequests,1000),h.cancellation_terms,h.confirmation_hours,Boolean(q.late),Boolean(pass)]);
    if(masque)await db.query('INSERT INTO hotel_reservation_private_phones(reservation_id,phone) VALUES($1,$2)',[r.id,tel]);
    await db.query(`INSERT INTO audit_log(actor_label,action,entity_type,entity_id,summary,venue_id) VALUES('Réservation publique','hotel.booking_requested','hotel',$1,'Nouvelle demande de réservation.',$2)`,[r.id,h.id]);
    if(pass)await db.query('UPDATE hotel_directory_test_passes SET used_at=now() WHERE token_hash=$1',[pass.token_hash]);
