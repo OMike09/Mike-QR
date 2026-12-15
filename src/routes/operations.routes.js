@@ -487,15 +487,15 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
 
   // -------- suivi : le jeton remplace tout numéro de commande dans l'URL
   app.get('/api/public/suivi/:token', async (context) => {
-    return { data: await client.suivi(context.params.token) };
+    return { data: await client.suivi(context.params.token, context.ip) };
   });
 
   app.post('/api/public/suivi/:token/annulation', async (context) => {
-    return { data: await client.annuler(context.params.token, { motif: context.body?.reason }) };
+    return { data: await client.annuler(context.params.token, { motif: context.body?.reason, ip: context.ip }) };
   });
 
   app.patch('/api/public/suivi/:token/paiement', async (context) => {
-    return { data: await client.choisirPaiement(context.params.token, context.body?.method) };
+    return { data: await client.choisirPaiement(context.params.token, context.body?.method, context.ip) };
   });
 }
 

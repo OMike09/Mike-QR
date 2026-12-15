@@ -703,10 +703,14 @@
       lienSuivi.setAttribute('href', lien);
       lienSuivi.hidden = !donnees.trackingToken;
     }
+    const codeUnique=Boolean(donnees.trackingToken&&donnees.trackingToken===donnees.orderNumber);
+    const codeClient=codeUnique?donnees.orderNumber:donnees.trackingToken?'CMD-'+donnees.trackingToken:'';
     definirMasque('#confirme-code', !donnees.trackingToken);
-    definirTexte('#confirme-code-texte', donnees.trackingToken ? 'CMD-'+donnees.trackingToken : '');
+    definirMasque('#confirme-code-ancien', codeUnique);
+    definirTexte('#confirme-code-texte',codeUnique?'':codeClient);
+    definirTexte('#confirme-numero-label',codeUnique?'Code de commande et de suivi':'Code de commande');
     definirTexte('#copier-code-etat', '');
-    $('#copier-code').onclick=async()=>{try{await navigator.clipboard.writeText('CMD-'+donnees.trackingToken);definirTexte('#copier-code-etat','Code copié.');}catch{definirTexte('#copier-code-etat','Sélectionnez le code pour le copier.');}};
+    $('#copier-code').onclick=async()=>{try{await navigator.clipboard.writeText(codeClient);definirTexte('#copier-code-etat','Code copié.');}catch{definirTexte('#copier-code-etat','Sélectionnez le code pour le copier.');}};
     if (donnees.trackingToken) {
       memoriserSuivi({
         token: donnees.trackingToken, numero: donnees.orderNumber, total: donnees.total,

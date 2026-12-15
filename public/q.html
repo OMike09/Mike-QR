@@ -98,12 +98,12 @@
     <h2>Commande envoyée. Merci !</h2>
     <p class="discret" id="confirme-detail">Le personnel vient de la recevoir.</p>
     <div class="ticket">
-      <div class="ticket-numero" id="confirme-numero">—</div>
+      <p id="confirme-numero-label">Code de commande et de suivi</p><div class="ticket-numero" id="confirme-numero" style="overflow-wrap:anywhere">—</div>
       <div class="ticket-ligne"><span>Table</span><strong id="confirme-table">—</strong></div>
       <div class="ticket-ligne"><span>Total</span><strong id="confirme-total">—</strong></div>
       <div class="ticket-ligne discret" id="confirme-heure"></div>
     </div>
-    <div id="confirme-code" hidden><p>Faites une capture ou copiez votre code de suivi dans vos notes. Ne le partagez pas.</p><p><strong id="confirme-code-texte" style="overflow-wrap:anywhere"></strong></p><button type="button" class="bouton-secondaire" id="copier-code">Copier le code</button><p id="copier-code-etat" role="status"></p></div>
+    <div id="confirme-code" hidden><p>Faites une capture ou copiez votre code de suivi dans vos notes. Ne le partagez pas.</p><p id="confirme-code-ancien"><strong id="confirme-code-texte" style="overflow-wrap:anywhere"></strong></p><button type="button" class="bouton-secondaire" id="copier-code">Copier le code</button><p id="copier-code-etat" role="status"></p></div>
     <a class="bouton-principal" id="confirme-suivi" href="#">Suivre ma commande</a>
     <p id="confirme-table-fin" hidden>Table libérée. Scannez de nouveau le QR pour une autre commande.</p><button type="button" class="bouton-secondaire" id="confirme-retour">Commander autre chose</button>
     <p class="discret centre">Conservez cette page ou le lien de suivi : il est le seul moyen de retrouver votre commande sans compte.</p>
@@ -114,7 +114,7 @@
 <script src="/charte.js"></script>
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
-<script src="/client.js?v=130" defer></script>
+<script src="/client.js?v=131" defer></script>
 <script src="/annuaire-hotels/entree.js?v=6" defer></script>
 </body>
 </html>

@@ -282,7 +282,7 @@ function serveStatic(root, { qrEstValide = async () => true } = {}) {
     const estQr = /^\/q\/[A-Za-z0-9]{4,24}\/?$/.test(demande);
     // Page de suivi : /suivi/<jeton>. Le jeton est aléatoire (43 caractères base64url) : sans lui
     // la page n'affiche rien et renvoie vers le menu. Aucun numéro de commande dans l'URL.
-    const estSuivi = /^\/suivi\/[A-Za-z0-9_-]{20,64}\/?$/.test(demande);
+    const estSuivi = /^\/suivi\/(?:[A-Z0-9]{6}|[A-Za-z0-9_-]{20,64})\/?$/.test(demande);
     // Page publique d'activation d'un marchand : /activation/<code>. Le code public est dans
     // l'adresse ; le code secret, lui, est saisi à la main et n'apparaît jamais dans une URL.
     const estActivation = /^\/activation\/[A-Za-z0-9]{6,12}\/?$/.test(demande);

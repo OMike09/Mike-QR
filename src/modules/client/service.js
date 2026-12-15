@@ -254,11 +254,14 @@ function createClientService({ pool, orders, qr }) {
    *    réponse. Au-delà, le jeton existant n'est pas remplacé : un ancien numéro ne rouvre rien.
    */
   async function creerJeton(client, orderId) {
-    const jeton = crypto.randomBytes(32).toString('base64url');
+    const {rows:[o]}=await client.query('SELECT reference,qr_code_id FROM orders WHERE id=$1',[orderId]);
+    const unified=Boolean(o?.qr_code_id&&/^(?:[A-Z0-9]{6}|[A-F0-9]{20})$/.test(o.reference));
+    const jeton=unified?o.reference:crypto.randomBytes(32).toString('base64url');
     const { rows } = await client.query(
       `INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES ($1,$2)
        ON CONFLICT (order_id) DO NOTHING RETURNING order_id`, [orderId, sha256(jeton)]);
     if (rows.length) return jeton;
+    if(unified){const {rows:[existing]}=await client.query(`SELECT 1 FROM order_tracking_tokens t JOIN orders o ON o.id=t.order_id WHERE t.order_id=$1 AND t.token_hash=$2 AND t.revoked_at IS NULL AND o.created_at>now()-interval '30 minutes'`,[orderId,sha256(jeton)]);return existing?jeton:null;}
     const { rows: recentes } = await client.query(
       `INSERT INTO order_tracking_replay_tokens (order_id,token_hash)
        SELECT t.order_id,$2 FROM order_tracking_tokens t JOIN orders o ON o.id=t.order_id
@@ -268,7 +271,8 @@ function createClientService({ pool, orders, qr }) {
     return recentes.length ? jeton : null;
   }
 
-  async function lienDepuisJeton(jeton) {
+  async function lienDepuisJeton(jeton, ip) {
+    await require('./short-code-rate').guard(pool, ip, jeton);
     const { rows } = await pool.query(
       `SELECT t.order_id, o.venue_id, o.reference, o.created_at
          FROM order_tracking_tokens t JOIN orders o ON o.id = t.order_id
@@ -282,8 +286,8 @@ function createClientService({ pool, orders, qr }) {
   }
 
   // ---------------------------------------------------------------- vue de suivi
-  async function suivi(jeton) {
-    const lien = await lienDepuisJeton(jeton);
+  async function suivi(jeton, ip) {
+    const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
     const { rows } = await pool.query(
       `SELECT o.id, o.reference, o.order_number, o.status, o.payment_status, o.client_payment_method,
@@ -444,8 +448,8 @@ function createClientService({ pool, orders, qr }) {
     return { cancelled: false, mode: 'request', request: rows[0] };
   }
 
-  async function annuler(jeton, { motif, mode = '' } = {}) {
-    const lien = await lienDepuisJeton(jeton);
+  async function annuler(jeton, { motif, mode = '', ip } = {}) {
+    const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
     const { rows } = await pool.query(
       `SELECT id, status, payment_status, created_at FROM orders WHERE id = $1`, [lien.order_id]);
@@ -460,11 +464,11 @@ function createClientService({ pool, orders, qr }) {
   }
 
   // ---------------------------------------------------------------- paiement (préparation)
-  async function choisirPaiement(jeton, methode) {
+  async function choisirPaiement(jeton, methode, ip) {
     if (!Object.prototype.hasOwnProperty.call(METHODES, String(methode || ''))) {
       throw badRequest('Moyen de paiement inconnu.', 'PAYMENT_METHOD_INVALID');
     }
-    const lien = await lienDepuisJeton(jeton);
+    const lien = await lienDepuisJeton(jeton, ip);
     if (!lien) throw notFound('Ce lien de suivi n’est plus valable.', 'TRACKING_NOT_FOUND');
     const { rows } = await pool.query(
       `UPDATE orders SET client_payment_method = $2, updated_at = now()
