@@ -1,25 +1,20 @@
 TAP version 13
-# Subtest: Bar, maquis et plein air admissibles ; hôtels exclus comme points d’accès
-ok 1 - Bar, maquis et plein air admissibles ; hôtels exclus comme points d’accès
+# Subtest: OrgEvent est fermé même si la ligne manque ; seul le PDG peut réactiver les routes
+ok 1 - OrgEvent est fermé même si la ligne manque ; seul le PDG peut réactiver les routes
   ---
-  duration_ms: 1.772603
+  duration_ms: 7.049303
   ...
-# Subtest: Le PDG et un gestionnaire autorisé dans son périmètre ont le réglage ; personnel et gestionnaire hors périmètre refusés
-ok 2 - Le PDG et un gestionnaire autorisé dans son périmètre ont le réglage ; personnel et gestionnaire hors périmètre refusés
+# Subtest: Chromium : les boutons OrgEvent sont masqués sur les quatre portes et reviennent après activation
+ok 2 - Chromium : les boutons OrgEvent sont masqués sur les quatre portes et reviennent après activation
   ---
-  duration_ms: 3.717648
+  duration_ms: 1598.853419
   ...
-# Subtest: Migration et révision PostgreSQL : masquer préserve le pass ; désactiver l’invalide sans toucher au voisin
-ok 3 - Migration et révision PostgreSQL : masquer préserve le pass ; désactiver l’invalide sans toucher au voisin
-  ---
-  duration_ms: 3294.912982
-  ...
-1..3
-# tests 3
+1..2
+# tests 2
 # suites 0
-# pass 3
+# pass 2
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3446.725464
+# duration_ms 2328.939396

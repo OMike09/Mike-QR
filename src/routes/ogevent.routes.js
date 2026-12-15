@@ -8,6 +8,13 @@ const POSTS=['entry','exit','meal','drink'];
 const hash=token=>crypto.createHash('sha256').update(token).digest();
 function registerOgEvent(app,{pool,config,sessions}){
  const key=crypto.scryptSync(config.tokenSecret,'mikedigital:ogevent:qr:v1',32);
+ const setting='ogevent.enabled';
+ async function enabled(){const {rows:[r]}=await pool.query('SELECT value FROM platform_settings WHERE key=$1',[setting]);return r?.value===true;}
+ const status='/api/public/module-state/ogevent',control='/api/admin/settings/module-ogevent';
+ app.get(status,async c=>{c.res.setHeader('Cache-Control','no-store');return {data:{enabled:await enabled()}};});
+ app.get(control,async c=>{if(!actor(c).isPlatformAdmin)throw forbidden('Réglage réservé au PDG.');return {data:{enabled:await enabled()}};});
+ app.put(control,async c=>{const a=actor(c),next=c.body?.enabled;if(!a.isPlatformAdmin)throw forbidden('Réglage réservé au PDG.');if(typeof next!=='boolean')throw badRequest('État invalide.');return withTransaction(pool,async db=>{await db.query(`INSERT INTO platform_settings(key,value,description) VALUES($1,to_jsonb($2::boolean),'Activation du module OrgEvent par le PDG') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()`,[setting,next]);await db.query(`INSERT INTO audit_log(actor_id,action,entity_type,entity_id,summary) VALUES($1,'ogevent.module_state','setting',$2,$3)`,[a.userId,setting,next?'OrgEvent activé':'OrgEvent désactivé']);return {data:{enabled:next}};});});
+ app.use(async c=>{if(!/^\/api\/(?:admin\/|auth\/|public\/)?ogevent(?:\/|$)/i.test(c.path))return;c.res.setHeader('Cache-Control','no-store');if(!(await enabled()))throw notFound('OrgEvent est désactivé.','OGEVENT_DISABLED');});
  function seal(token){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv);return Buffer.concat([iv,cipher.update(token,'utf8'),cipher.final(),cipher.getAuthTag()]);}
  function actor(c){const a=c.auth?.access;if(!a)throw unauthorized();if(a.mustChangePassword)throw forbidden('Changez votre mot de passe.');c.res.setHeader('Cache-Control','no-store');return a;}
  async function scope(db,c,manage=false){const a=actor(c), id=c.params.eventId;if(!UUID.test(id))throw badRequest('Événement invalide.');

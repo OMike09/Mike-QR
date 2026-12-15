@@ -902,6 +902,7 @@ window.Vues = (() => {
     if (onglet === 'client' && peutBranding) return window.VueApparence.vue('client');
 
     const section = {
+      orgevent: Admin.etat.isAdmin ? `<section class="bloc"><h3>OrgEvent</h3><p>Désactiver masque les accès et suspend les opérations sans supprimer les données.</p><label><input type="checkbox" id="orgevent-enabled" disabled> Activer OrgEvent</label><p id="orgevent-feedback" role="status"></p></section>` : '',
       navigation: Admin.etat.isAdmin ? `<form id="formulaire-navigation" class="formulaire">
         <h3>Personnalisation des couleurs des espaces</h3>
         <p class="aide">Les changements restent dans l’aperçu jusqu’à l’enregistrement. Ils s’appliquent ensuite à tous les menus.</p>
@@ -1118,6 +1119,7 @@ window.Vues = (() => {
       <div class="bloc">
         <div class="bloc-entete"><h2>Paramètres de la plateforme</h2></div>
         <div class="onglets">
+          ${Admin.etat.isAdmin ? `<button type="button" data-onglet="orgevent" class="${onglet==='orgevent'?'actif':''}">OrgEvent</button>` : ''}
           ${Admin.etat.isAdmin ? `<button type="button" data-onglet="navigation" class="${onglet==='navigation'?'actif':''}">Personnalisation des couleurs des espaces</button>` : ''}
           ${peutBranding ? `<button type="button" data-onglet="apparence" class="${onglet === 'apparence' ? 'actif' : ''}">Apparence &amp; contact</button><button type="button" data-onglet="client">Interface Client</button>` : ''}
           ${peutGeneral ? `<button type="button" data-onglet="general" class="${onglet === 'general' ? 'actif' : ''}">Réglages généraux</button>` : ''}
@@ -1132,6 +1134,10 @@ window.Vues = (() => {
       bouton.addEventListener('click', () => { window.location.hash = `#/parametres/${bouton.dataset.onglet}`; });
     });
 
+    if(onglet==='orgevent' && Admin.etat.isAdmin){const b=zone().querySelector('#orgevent-enabled'),note=zone().querySelector('#orgevent-feedback'),path='/api/admin/settings/module-ogevent';
+      try{b.checked=(await API.get(path)).enabled;b.disabled=false;}catch(e){note.textContent=e.message;return;}
+      b.onchange=async()=>{const next=b.checked;b.disabled=true;try{await API.put(path,{enabled:next});await window.OrgEventDisponibilite?.refresh();note.textContent=next?'OrgEvent activé.':'OrgEvent désactivé.';}catch(e){b.checked=!next;note.textContent=e.message;}finally{b.disabled=false;}};return;
+    }
     if(onglet==='navigation' && Admin.etat.isAdmin){await window.NavigationParametres.monter(zone());return;}
 
     const brancher = (identifiantFormulaire, identifiantMessage, listeChamps, succes) => {

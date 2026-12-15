@@ -20,7 +20,7 @@
 <script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
 <link rel="stylesheet" href="/emeraude.css?v=119">
-</head>
+<style>html:not(.orgevent-actif) :is(a[href*="/ogevent"],a[href*="messages-ogevent"],a[href*="ogevent=initial"],#choose-ogevent,#signup-ogevent,[data-org-module],label[for="mode-connexion"],#mode-connexion){display:none!important}</style><script defer src="/orgevent-disponibilite.js?v=1"></script></head>
 <body>
 
 <!-- Écran de lancement iOS (l'OS l'affiche pendant le démarrage de la PWA) -->
@@ -74,7 +74,7 @@
       <p class="message" id="message" role="status" aria-live="polite"></p>
 
       <p style="margin:18px 0 0; text-align:center">
-        <a class="lien" href="/mot-de-passe-oublie.html">Mot de passe oublié ?</a>
+        <a class="lien" href="/mot-de-passe-oublie.html">Mot de passe oublié ?</a><br><a class="lien" id="recuperer-session" href="/recuperer-session/" hidden>Je ne reconnais pas cette connexion</a>
       </p>
 
       <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--bord)">
@@ -107,8 +107,8 @@
 </div>
 
 <script src="/pwa-install.js" defer></script>
-<script src="/app.js?v=124" defer></script>
+<script src="/app.js?v=125" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
-</body>
+<script>document.addEventListener("DOMContentLoaded",()=>{const m=document.querySelector("#mode-connexion");if(m?.value==="initial"&&!document.documentElement.classList.contains("orgevent-actif")){m.selectedIndex=0;m.dispatchEvent(new Event("change"));}});</script></body>
 </html>
