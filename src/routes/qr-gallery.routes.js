@@ -133,8 +133,22 @@ function registerQrGallery(app,{pool,workspace}){
      return {data:{id,countryCode:target}};
    });
  });
+ app.post(path+'/admin/:id/delete',async c=>{
+   const a=actor(c,true),id=c.params.id,{reason,confirm}=c.body||{};
+   if(!uuid(id)||confirm!==true||typeof reason!=='string'||reason.trim().length<3||reason.length>300)throw badRequest('Confirmez la suppression et indiquez un motif.');
+   return withTransaction(pool,async db=>{
+     const {rows:[e]}=await db.query('SELECT id,name,state,country_code,blob_id FROM qr_gallery_entries WHERE id=$1 FOR UPDATE',[id]);if(!e)throw notFound('Entrée QR Galerie introuvable.');
+     // Supprimer l’entrée, pas le fichier : menus, cadeaux ou autres entrées peuvent le référencer.
+     const {rows:[schema]}=await db.query("SELECT to_regclass('product_name_country_approvals') AS approvals");
+     if(schema.approvals)await db.query('DELETE FROM product_name_country_approvals WHERE gallery_entry_id=$1',[id]);
+     await db.query('DELETE FROM qr_gallery_entries WHERE id=$1',[id]);
+     await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,after_data) VALUES($1,$2,'qr_gallery.deleted','qr_gallery_entry',$3,'Suppression définitive d’une entrée QR Galerie',$4)`,[a.userId,a.displayName||'',id,JSON.stringify({name:e.name,state:e.state,countryCode:e.country_code,reason:reason.trim()})]);
+     return {data:{ok:true}};
+   });
+ });
  app.post(path+'/admin/:id/decision',async c=>{
    const {a,pays}=await responsableGalerie(c),id=c.params.id,{state,reason}=c.body||{};
+   if(state==='withdrawn'&&!a.isPlatformAdmin)throw forbidden('Le retrait du catalogue est réservé au PDG.');
    if(!uuid(id)||!['refused','withdrawn'].includes(state)||typeof reason!=='string'||reason.trim().length<3||reason.length>300)throw badRequest('Motif obligatoire.');
    return withTransaction(pool,async db=>{
      const {rows:[r]}=await db.query(`UPDATE qr_gallery_entries SET state=$2,reason=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1 AND state=CASE WHEN $2='refused' THEN 'pending' ELSE 'published' END AND ($5::text IS NULL OR country_code=$5) RETURNING country_code`,[id,state,reason.trim(),a.userId,pays]);
