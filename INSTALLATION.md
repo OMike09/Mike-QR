@@ -1,9 +1,9 @@
-# Colis 69 — Bibliothèque officielle et boutons de classement
+# Colis 73 — Réception, équipe et recherche
 
-Correctif après le colis 68. Superposer `public/`, redéployer. Aucun changement de base de données, d’API, de DNS ni de droits. Version de galerie attendue `v131`, cache `md-v105.44`.
+Remplace les colis 73 et 73 v2. Base : colis 72 v2 ou colis 73 déjà appliqué. La migration 122 est inchangée. Ne pas copier de vieux fichiers backend à la place du dépôt en production. Depuis le colis extrait : `node appliquer.cjs /chemin/du/depot --verifier` puis, si le contrôle passe, `node appliquer.cjs /chemin/du/depot --appliquer`. Examiner le diff et appliquer la migration versionnée 122 par le démarrage habituel en préproduction avant mise en ligne. Si une ancre serveur a changé, l'outil s'arrête avant toute écriture : fusion manuelle requise. Faire un commit de sauvegarde avant l’application.
 
-- L’onglet Bibliothèque officielle s’ouvre par défaut. Les onglets de validation, refus et retrait restent accessibles. Lors d’un changement d’onglet, les filtres sont réinitialisés afin de ne pas masquer les images du nouvel onglet.
-- Chaque catégorie a un bouton bordé, un compteur séparé et un état sélectionné bleu. Actualiser recharge depuis le serveur les images déjà présentes dans le périmètre autorisé. Le regroupement est visuel : pas de réimportation et aucune modification de catégories en base. Les noms connus des anciens lots aident à classer les fiches à catégorie générique ; le reste garde sa catégorie.
-- Les photos restent en grille carrée, l’import ZIP et l’éditeur dans la fiche restent en place.
-
-Recette Chromium, API simulée : bibliothèque ouverte directement, 101 entrées chargées sur deux pages, anciennes catégories, recherche, rendu mobile, droits PDG/gestionnaire, distinction file de validation vide / bibliothèque, actualisation avec une entrée en plus. Aucune modification en production.
+- MCH-HT (hôtel), MCH-BR (bar/maquis), MCH-RT (restaurant/fast-food), MCH-ET (autres) ; 8 caractères avec lettres majuscules et chiffres. Le code est stable après attribution. Migration rétroactive des établissements existants, puis déclencheur à la création. Le code est un raccourci vers une fiche ou un menu public, pas un code de suivi privé.
+- La page de connexion ne contient plus la recherche. La route publique de recherche est retirée du serveur. La recherche administrative reste protégée et les codes MCH sont conservés.
+- Réception : table en vert. Les prises de commande internes sont identifiées d’après le compte authentifié et non d’après un nom tapé. Pour un serveur, l’affectation active à la table est contrôlée côté serveur. « Prise par » et « Servie par » restent distincts. Les commandes anciennes sans auteur authentifié ne peuvent pas être reclassées avec certitude.
+- Mon équipe : numéro obligatoire pour la création d’un serveur/une serveuse, attribuable aussi à chacun des anciens membres. Pas de numérotation forcée des anciens comptes ; le marchand assigne les numéros. Les codes de connexion ne changent pas.
+- Recette : `NODE_PATH=... node --test recette/*.cjs` (Playwright / Chromium et @electric-sql/pglite). Migration et règles de numérotation testées sous PGlite avec un schéma réduit ; navigateur et autorisations testés localement, pas contre la production.

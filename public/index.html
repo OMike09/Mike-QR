@@ -20,7 +20,7 @@
 <script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
 <link rel="stylesheet" href="/emeraude.css?v=119">
-<style>html:not(.orgevent-actif) :is(a[href*="/ogevent"],a[href*="messages-ogevent"],a[href*="ogevent=initial"],#choose-ogevent,#signup-ogevent,[data-org-module],label[for="mode-connexion"],#mode-connexion){display:none!important}</style><script defer src="/orgevent-disponibilite.js?v=1"></script><link rel="stylesheet" href="/reperes73.css?v=73">
+<style>html:not(.orgevent-actif) :is(a[href*="/ogevent"],a[href*="messages-ogevent"],a[href*="ogevent=initial"],#choose-ogevent,#signup-ogevent,[data-org-module],label[for="mode-connexion"],#mode-connexion){display:none!important}</style><script defer src="/orgevent-disponibilite.js?v=1"></script>
 </head>
 <body>
 
@@ -29,12 +29,12 @@
   <img data-logo-officiel src="/icons/qria-192.png?v=117" alt="">
 </picture>
 
-<main id="connexion" class="conteneur connexion-emeraude">
+<main class="conteneur connexion-emeraude">
   <header class="entete">
     <img class="logo" data-logo-officiel src="/icons/qria-192.png?v=117" width="100" height="100" alt="Klean Services">
     <h1>Klean Services</h1>
     <p>Menu, commandes et encaissement par QR code.</p>
-  </header><section class="md-raccourcis" data-reperes73="public" aria-label="Recherche rapide Klean Services"></section>
+  </header>
 
   <section class="carte" aria-labelledby="titre-connexion">
     <h2 id="titre-connexion" class="titre-connexion">Se connecter</h2>
@@ -111,5 +111,5 @@
 <script src="/app.js?v=125" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const m=document.querySelector("#mode-connexion");if(m?.value==="initial"&&!document.documentElement.classList.contains("orgevent-actif")){m.selectedIndex=0;m.dispatchEvent(new Event("change"));}});</script><script defer src="/reperes73.js?v=73"></script></body>
+<script>document.addEventListener("DOMContentLoaded",()=>{const m=document.querySelector("#mode-connexion");if(m?.value==="initial"&&!document.documentElement.classList.contains("orgevent-actif")){m.selectedIndex=0;m.dispatchEvent(new Event("change"));}});</script></body>
 </html>
