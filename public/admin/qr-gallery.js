@@ -51,9 +51,26 @@ async function lireColisGalerie(file){
  }
  return out;
 }
+const ordreGalerie=['Bières','Sodas','Eaux','Maltées et énergisantes','Vins','Champagnes','Effervescents','Liqueurs et apéritifs','Spiritueux','Autres boissons alcoolisées','Autres boissons'];
+const cleGalerie=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
+function rayonGalerie({category,name}){
+ const c=cleGalerie(category),n=cleGalerie(name),correspondance=ordreGalerie.find(x=>cleGalerie(x)===c);
+ if((c==='vins'||c==='vins et champagnes')&&/^(?:muscador|freixenet|luc belaire)\b/.test(n))return 'Effervescents';
+ if(correspondance)return correspondance;
+ if(c==='vins et champagnes')return /^(?:champagne\b|mo[eë]t\b|laurent[- ]perrier\b)/i.test(n)?'Champagnes':/freixenet|belaire|muscador/i.test(n)?'Effervescents':'Vins';
+ if(/^(biere|bieres alcoolisees)$/.test(c))return 'Bières';
+ if(/^(eau|eaux minerales)$/.test(c))return 'Eaux';
+ if(/^(soda|boissons gazeuses)$/.test(c))return 'Sodas';
+ if(/^(vin|vins rouges|vins blancs|vins roses|vin rouge|vin blanc|vin rose)$/.test(c))return 'Vins';
+ if(/^(champagne|champagnes bruts|champagnes roses)$/.test(c))return 'Champagnes';
+ if(/^(mousseux|vin mousseux|vins mousseux|effervescent|vin effervescent|vins effervescents|cava|prosecco)$/.test(c))return 'Effervescents';
+ if(/^(liqueur|liqueurs|aperitif|aperitifs|vermouth)$/.test(c))return 'Liqueurs et apéritifs';
+ if(/^(whisky|whiskies|gin|gins|vodka|vodkas|cognac|cognacs|rhum|rhums|spiritueux)$/.test(c))return 'Spiritueux';
+ return String(category||'').trim()||'Autres boissons';
+}
 window.AdminGallery={async view(root){
  const hash=window.location.hash,e=UI.echapper;let state='pending',epoch=0;const [cfg,scope]=await Promise.all([API.get('/api/public/registration/options'),API.get('/api/qr-gallery/admin/context')]);if(window.location.hash!==hash)return;const pays=scope.multi?cfg.countries:[];const options=pays.map(p=>`<option value="${e(p.code)}">${e(p.name)}</option>`).join('');
- root.innerHTML=`<section class="bloc"><h2>QR Galerie</h2><div class="actions-fiche"><button type="button" class="secondaire" data-gallery="pending">Nouvelles Images – En attente de validation</button> <button type="button" class="secondaire" data-gallery="published">Bibliothèque officielle</button> <button type="button" class="secondaire" data-gallery="refused">Refusées</button> <button type="button" class="secondaire" data-gallery="withdrawn">Retirées</button> <button type="button" class="principal" id="new-gallery-entry">Ajouter une image</button> <button type="button" class="principal" id="import-gallery-zip">Importer un colis ZIP</button></div><div data-gallery-batch></div>${pays.length&&scope.isAdmin?`<label class="champ">Filtrer par pays<select data-gallery-country><option value="">Tous les pays</option>${options}</select></label>`:''}<p role="status"></p><div data-gallery-list></div><div data-gallery-editor></div></section>`;
+ root.innerHTML=`<section class="bloc qr-galerie"><h2>QR Galerie</h2><div class="actions-fiche"><button type="button" class="secondaire" data-gallery="pending">Nouvelles Images – En attente de validation</button> <button type="button" class="secondaire" data-gallery="published">Bibliothèque officielle</button> <button type="button" class="secondaire" data-gallery="refused">Refusées</button> <button type="button" class="secondaire" data-gallery="withdrawn">Retirées</button> <button type="button" class="principal" id="new-gallery-entry">Ajouter une image</button> <button type="button" class="principal" id="import-gallery-zip">Importer un colis ZIP</button></div><div data-gallery-batch></div>${pays.length&&scope.isAdmin?`<label class="champ">Filtrer par pays<select data-gallery-country><option value="">Tous les pays</option>${options}</select></label>`:''}<p role="status"></p><div class="qr-galerie-filtres"><label class="champ">Rechercher une boisson<input data-gallery-search type="search" placeholder="Nom, marque ou catégorie…"></label><div data-gallery-categories class="qr-galerie-categories" aria-label="Catégories de boissons"></div><p data-gallery-count aria-live="polite"></p></div><div data-gallery-list class="qr-galerie-grille"></div><div data-gallery-editor></div></section>`;
  const list=root.querySelector('[data-gallery-list]'),editor=root.querySelector('[data-gallery-editor]'),status=root.querySelector('[role=status]');
  const home=editor.parentElement;
  function placer(item){const card=item?.id?list.querySelector(`[data-entry="${item.id}"]`):null;if(card)card.append(editor);else home.insertBefore(editor,list);}
@@ -86,13 +103,41 @@ window.AdminGallery={async view(root){
  root.querySelector('#import-gallery-zip').onclick=importer;
  const filtre=root.querySelector('[data-gallery-country]');if(filtre)filtre.onchange=()=>{editor.replaceChildren();void load();};
  const preview=id=>'/api/qr-gallery/admin/preview/'+encodeURIComponent(id);
- async function load(){placer();editor.replaceChildren();for(const b of root.querySelectorAll('[data-gallery]'))b.setAttribute('aria-pressed',String(b.dataset.gallery===state));const rev=++epoch;try{const rows=await API.get('/api/qr-gallery/admin?state='+state+(filtre?.value?'&country='+encodeURIComponent(filtre.value):''));if(rev!==epoch)return;list.innerHTML=rows.length?rows.map(x=>`<article class="bloc" data-entry="${e(x.id)}"><h3>${e(x.name)} · ${e(x.category)}</h3><p>${e(x.venue_name||'Administration')} ${pays.length?'· '+e(x.countryCode||'Pays non renseigné'):''} · ${e(UI.dateHeure(x.created_at))}</p>${x.blob_id?`<img src="${preview(x.blob_id)}" width="140" alt="Aperçu de l’image" style="object-fit:contain;max-height:140px">`:''}${x.doublons?.length?`<p style="color:#b42318;font-weight:bold" role="alert">Doublon à vérifier : ${e(x.doublons.join(', '))}</p>`:''}${x.reason?`<p>${e(x.reason)}</p>`:''}<p>${(['pending','published'].includes(state)&&(!pays.length||x.countryCode))?`<button type="button" data-edit="${e(x.id)}">Modifier / publier</button>`:scope.isAdmin?`<button type="button" data-delete-entry="${e(x.id)}">Supprimer</button>`:''}</p></article>`).join(''):'<p>Aucune image dans cette liste.</p>';
+ const categories=root.querySelector('[data-gallery-categories]'),recherche=root.querySelector('[data-gallery-search]'),compteur=root.querySelector('[data-gallery-count]');
+ let catalogue=[],choix='';
+ recherche.oninput=()=>rendre();
+ function rendre(){
+  placer();editor.replaceChildren();
+  const cts=new Map();for(const x of catalogue)cts.set(x.rayon,(cts.get(x.rayon)||0)+1);
+  const rayons=[...ordreGalerie,...[...cts.keys()].filter(c=>!ordreGalerie.includes(c)).sort((a,b)=>a.localeCompare(b,'fr'))];
+  categories.replaceChildren();for(const cat of ['',...rayons]){
+   const b=document.createElement('button');b.type='button';b.textContent=`${cat||'Toutes'} (${cat?cts.get(cat)||0:catalogue.length})`;
+   b.setAttribute('aria-pressed',String(choix===cat));b.onclick=()=>{choix=cat;rendre();[...categories.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus();};categories.append(b);
+  }
+  const q=cleGalerie(recherche.value),rows=catalogue.filter(x=>(!choix||choix===x.rayon)&&(!q||cleGalerie([x.name,x.brand,x.category,x.rayon].filter(Boolean).join(' ')).includes(q)));
+  compteur.textContent=`${rows.length} / ${catalogue.length} référence(s)`;
+  list.innerHTML=rows.length?rows.map(x=>`<article class="bloc qr-galerie-carte" data-entry="${e(x.id)}"><div class="qr-galerie-photo">${x.blob_id?`<img loading="lazy" src="${preview(x.blob_id)}" alt="${e(x.name)}">`:'<span>Sans image</span>'}</div><div class="qr-galerie-contenu"><span class="qr-galerie-rayon">${e(x.rayon)}</span><h3>${e(x.name)}</h3><p class="qr-galerie-meta">${e(x.venue_name||'Administration')} ${pays.length?'· '+e(x.countryCode||'Pays non renseigné'):''} · ${e(UI.dateHeure(x.created_at))}</p>${x.doublons?.length?`<p style="color:#b42318;font-weight:bold" role="alert">Doublon à vérifier : ${e(x.doublons.join(', '))}</p>`:''}${x.reason?`<p>${e(x.reason)}</p>`:''}<p>${(['pending','published'].includes(state)&&(!pays.length||x.countryCode))?`<button type="button" data-edit="${e(x.id)}">Modifier / publier</button>`:scope.isAdmin?`<button type="button" data-delete-entry="${e(x.id)}">Supprimer</button>`:''}</p></div></article>`).join(''):'<p>Aucune image pour ces filtres.</p>';
  if(scope.isAdmin&&pays.length)for(const item of rows.filter(x=>state==='published'||(state==='pending'&&!x.countryCode))){
    const article=list.querySelector(`[data-entry="${item.id}"]`);if(!article)continue;
    const bouton=document.createElement('button');bouton.type='button';bouton.textContent=item.countryCode?'Déplacer vers un autre pays':'Attribuer un pays à l’image historique';article.append(bouton);bouton.onclick=()=>deplacer(item);
  }
  for(const item of rows){list.querySelector(`[data-edit="${item.id}"]`)?.addEventListener('click',()=>edit(item));list.querySelector(`[data-delete-entry="${item.id}"]`)?.addEventListener('click',()=>decision(item,'delete'));}
- }catch(err){if(rev===epoch)status.textContent=err.message;}}
+ }
+ async function load(){
+  placer();editor.replaceChildren();for(const b of root.querySelectorAll('[data-gallery]'))b.setAttribute('aria-pressed',String(b.dataset.gallery===state));
+  const rev=++epoch,url='/api/qr-gallery/admin?state='+state+(filtre?.value?'&country='+encodeURIComponent(filtre.value):'');
+  catalogue=[];categories.replaceChildren();compteur.textContent='Chargement…';list.replaceChildren();list.setAttribute('aria-busy','true');
+  try{const items=new Map();let index=0;for(;;){
+    const rows=await API.get(url+'&offset='+index);if(rev!==epoch)return;
+    let add=0;for(const x of rows)if(!items.has(x.id)){items.set(x.id,{...x,rayon:rayonGalerie(x)});add++;}
+    if(rows.length<100||!add)break;index+=rows.length;
+   }
+   catalogue=[...items.values()].sort((a,b)=>a.rayon.localeCompare(b.rayon,'fr')||a.name.localeCompare(b.name,'fr'));
+   rendre();
+  }catch(err){if(rev===epoch){compteur.textContent='Impossible de charger le catalogue : '+err.message;}}
+  finally{if(rev===epoch)list.removeAttribute('aria-busy');}
+ }
+
  function decision(item,action){
    const retirer=action==='withdraw',supprimer=action==='delete';placer(item);
    editor.innerHTML=`<form class="bloc"><h3>${supprimer?'Supprimer définitivement':retirer?'Retirer':'Refuser'} : ${e(item.name)}</h3><p>${supprimer?'Cette entrée sera supprimée de la galerie. Les fichiers déjà utilisés par des produits ou des cadeaux sont conservés.':retirer?'L’image ne sera plus proposée dans la bibliothèque.':'Cette demande ne sera pas publiée.'}</p><label class="champ">Motif<input name="reason" minlength="3" maxlength="300" required></label>${supprimer?'<label><input type="checkbox" name="confirm" required> Je confirme la suppression définitive de cette entrée.</label>':''}<button type="submit">Confirmer</button> <button type="button" data-cancel>Annuler</button><p role="alert" style="color:#b42318"></p></form>`;
