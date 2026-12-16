@@ -36,6 +36,12 @@ function registerQrGallery(app,{pool,workspace}){
    const {rowCount}=await db.query(`SELECT 1 FROM qr_gallery_entries WHERE country_code=$1 AND state='published' AND id IS DISTINCT FROM $2::uuid AND lower(name)=lower($3) AND lower(brand_name)=lower($4) AND lower(category)=lower($5) LIMIT 1`,[pays,id||null,name,brand,category]);
    if(rowCount)throw conflict('Une entrée équivalente existe dans ce pays.','GALLERY_DUPLICATE');
  }
+ const nomNormalise=x=>x.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
+ async function verifierPublication(db,{pays,id,name,blob}){
+   const {rows}=await db.query(`SELECT id,name,blob_id FROM qr_gallery_entries WHERE ($1::text IS NULL OR country_code=$1) AND state='published' AND id IS DISTINCT FROM $2::uuid`,[pays,id||null]);
+   const conflit=rows.find(r=>nomNormalise(r.name)===nomNormalise(name)||(blob&&r.blob_id===blob));
+   if(conflit)throw conflict(`Doublon : « ${conflit.name} » utilise déjà ce nom ou cette image. Modifiez ou retirez cette entrée dans la Bibliothèque officielle avant de republier.`,'GALLERY_DUPLICATE');
+ }
  async function responsableGalerie(c){
    const a=actor(c);if(a.isPlatformAdmin)return {a,pays:null};
    if(!modeRecette()||!a.can('gallery.publish_country')||!a.roles.includes('platform_manager'))throw forbidden();
@@ -73,7 +79,7 @@ function registerQrGallery(app,{pool,workspace}){
     if(!a.isPlatformAdmin){const {rowCount}=await db.query(`SELECT 1 FROM users WHERE id=$1 AND country_code=$2 AND deleted_at IS NULL AND status IN ('active','activated') FOR SHARE`,[a.userId,pays]);if(!rowCount)throw forbidden();}
     await verrouPays(db,pays);
     const ancien=d.id?(await db.query(`SELECT blob_id FROM qr_gallery_entries WHERE id=$1 AND state IN ('pending','published') AND country_code=$2 FOR UPDATE`,[d.id,pays])).rows[0]:null;
-    if(d.id&&!ancien)throw notFound();await verifierDoublon(db,{pays,id:d.id,name:m.name,brand,category:m.category});const blob=bytes?await store(db,bytes):ancien.blob_id;
+    if(d.id&&!ancien)throw notFound();const blob=bytes?await store(db,bytes):ancien.blob_id;await verifierPublication(db,{pays,id:d.id,name:m.name,blob});
     await db.query('UPDATE qr_gallery_blobs SET published_at=COALESCE(published_at,now()) WHERE id=$1',[blob]);
     const {rows:[r]}=ancien?await db.query(`UPDATE qr_gallery_entries SET name=$2,category=$3,brand_name=$4,blob_id=$5,state='published',reviewed_by=$6,reviewed_at=now() WHERE id=$1 RETURNING id`,[d.id,m.name,m.category,brand,blob,a.userId]):await db.query(`INSERT INTO qr_gallery_entries(actor_id,name,category,brand_name,country_code,blob_id,state,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,$5,$6,'published',$1,now()) RETURNING id`,[a.userId,m.name,m.category,brand,pays,blob]);
     await db.query(`INSERT INTO audit_log(actor_id,actor_label,action,entity_type,entity_id,summary,after_data) VALUES($1,$2,'qr_gallery.country_published','qr_gallery_entry',$3,'Publication galerie nationale',$4)`,[a.userId,a.displayName||'',r.id,JSON.stringify({countryCode:pays})]);
@@ -94,14 +100,19 @@ function registerQrGallery(app,{pool,workspace}){
  app.get(path+'/admin',async c=>{
    const {a,pays}=await responsableGalerie(c),state=c.query.get('state')||'pending';if(!['pending','published','refused','withdrawn'].includes(state))throw badRequest();
    const code=modeRecette()&&a.isPlatformAdmin&&c.query.get('country')?(await paysObligatoire(pool,c.query.get('country'))).code:pays;
-   return {data:(await pool.query(`SELECT e.id,e.name,e.category,e.state,e.created_at,e.reason,e.blob_id,e.country_code AS "countryCode",e.brand_name AS brand,v.name AS venue_name FROM qr_gallery_entries e LEFT JOIN venues v ON v.id=e.venue_id WHERE e.state=$1 AND ($2::text IS NULL OR e.country_code=$2) ORDER BY e.created_at DESC LIMIT 100`,[state,code])).rows};
+   return {data:(await pool.query(`SELECT e.id,e.name,e.category,e.state,e.created_at,e.reason,e.blob_id,e.country_code AS "countryCode",e.brand_name AS brand,v.name AS venue_name, ARRAY(SELECT d.name FROM qr_gallery_entries d WHERE d.id<>e.id AND d.state='published' AND ($3::boolean=false OR d.country_code IS NOT DISTINCT FROM e.country_code) AND (lower(regexp_replace(trim(d.name),'[[:space:]]+',' ','g'))=lower(regexp_replace(trim(e.name),'[[:space:]]+',' ','g')) OR (e.blob_id IS NOT NULL AND d.blob_id=e.blob_id)) ORDER BY d.name LIMIT 5) AS doublons FROM qr_gallery_entries e LEFT JOIN venues v ON v.id=e.venue_id WHERE e.state=$1 AND ($2::text IS NULL OR e.country_code=$2) ORDER BY e.created_at DESC LIMIT 100`,[state,code,modeRecette()])).rows};
  });
  app.get(path+'/admin/preview/:id',async c=>{
    const {a,pays}=await responsableGalerie(c);if(!uuid(c.params.id))throw notFound();
    const {rows:[r]}=await pool.query(`SELECT b.image FROM qr_gallery_blobs b WHERE b.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM qr_gallery_entries e WHERE e.blob_id=b.id AND e.country_code=$3))`,[c.params.id,a.isPlatformAdmin,pays]);
    if(!r)throw notFound();return {raw:r.image,contentType:'image/webp'};
  });
- app.post(path+'/admin/publish',async c=>{if(modeRecette())throw badRequest('Indiquez le pays via la publication nationale.','COUNTRY_REQUIRED');const a=actor(c,true),b=c.body||{},m=metadata(b),bytes=await image(b);if(b.id&&!uuid(b.id))throw badRequest();return withTransaction(pool,async db=>{let old;if(b.id){old=(await db.query(`SELECT * FROM qr_gallery_entries WHERE id=$1 AND state IN ('pending','published') FOR UPDATE`,[b.id])).rows[0];if(!old)throw notFound();}const blob=bytes?await store(db,bytes):old?.blob_id;if(!blob)throw badRequest('Une image est nécessaire pour publier.');await db.query('UPDATE qr_gallery_blobs SET published_at=COALESCE(published_at,now()) WHERE id=$1',[blob]);const x=old?await db.query(`UPDATE qr_gallery_entries SET name=$2,category=$3,blob_id=$4,state='published',reviewed_by=$5,reviewed_at=now() WHERE id=$1 RETURNING id`,[old.id,m.name,m.category,blob,a.userId]):await db.query(`INSERT INTO qr_gallery_entries(actor_id,name,category,blob_id,state,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,'published',$1,now()) RETURNING id`,[a.userId,m.name,m.category,blob]);return {data:x.rows[0]};});});
+ app.get(path+'/admin/download/:id',async c=>{
+   const {pays}=await responsableGalerie(c);if(!uuid(c.params.id))throw notFound();
+   const {rows:[r]}=await pool.query(`SELECT b.image FROM qr_gallery_entries e JOIN qr_gallery_blobs b ON b.id=e.blob_id WHERE e.id=$1 AND ($2::text IS NULL OR e.country_code=$2)`,[c.params.id,pays]);
+   if(!r)throw notFound();c.res.setHeader('Content-Disposition',`attachment; filename="qr-galerie-${c.params.id}.webp"`);return {raw:r.image,contentType:'image/webp'};
+ });
+ app.post(path+'/admin/publish',async c=>{if(modeRecette())throw badRequest('Indiquez le pays via la publication nationale.','COUNTRY_REQUIRED');const {a}=await responsableGalerie(c),b=c.body||{},m=metadata(b),bytes=await image(b);if(b.id&&!uuid(b.id))throw badRequest();return withTransaction(pool,async db=>{await db.query('SELECT pg_advisory_xact_lock(650064)');let old;if(b.id){old=(await db.query(`SELECT * FROM qr_gallery_entries WHERE id=$1 AND state IN ('pending','published') FOR UPDATE`,[b.id])).rows[0];if(!old)throw notFound();}const blob=bytes?await store(db,bytes):old?.blob_id;await verifierPublication(db,{pays:null,id:b.id,name:m.name,blob});if(!blob)throw badRequest('Une image est nécessaire pour publier.');await db.query('UPDATE qr_gallery_blobs SET published_at=COALESCE(published_at,now()) WHERE id=$1',[blob]);const x=old?await db.query(`UPDATE qr_gallery_entries SET name=$2,category=$3,blob_id=$4,state='published',reviewed_by=$5,reviewed_at=now() WHERE id=$1 RETURNING id`,[old.id,m.name,m.category,blob,a.userId]):await db.query(`INSERT INTO qr_gallery_entries(actor_id,name,category,blob_id,state,reviewed_by,reviewed_at) VALUES($1,$2,$3,$4,'published',$1,now()) RETURNING id`,[a.userId,m.name,m.category,blob]);return {data:x.rows[0]};});});
  app.post(path+'/admin/:id/move',async c=>{
    if(!modeRecette())throw notFound();const a=actor(c,true),id=c.params.id,d=c.body||{};
    if(!uuid(id)||d.confirm!==true||typeof d.reason!=='string'||d.reason.trim().length<3||d.reason.length>300)throw badRequest('Confirmez le déplacement et indiquez un motif.','GALLERY_MOVE_CONFIRMATION');

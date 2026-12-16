@@ -1,0 +1,10 @@
+'use strict';
+const {test}=require('node:test');const A=require('node:assert/strict');const {chromium}=require('playwright');
+test('Galerie Chromium : éditeur visible, doublon rouge, retrait sans boîte navigateur',async()=>{
+ const b=await chromium.launch();try{const p=await b.newPage({viewport:{width:390,height:720}});await p.setContent('<main></main>');await p.evaluate(()=>{
+ window.calls=[];window.UI={echapper:v=>String(v??''),dateHeure:()=>''};window.API={get:async u=>u.endsWith('options')?{countries:[]}:u.endsWith('context')?{multi:false,isAdmin:true}:u.includes('state=published')&&!window.calls.some(x=>x[1].state==='withdrawn')?[{id:'a1',name:'Vin test',category:'Vins',blob_id:'b1',doublons:['Autre nom']}]:[],post:async(u,d)=>{window.calls.push([u,d]);if(u.endsWith('/publish'))throw Error('Doublon : Vin test');}};
+ });await p.addScriptTag({path:require.resolve('../public/admin/qr-gallery.js')});await p.evaluate(()=>AdminGallery.view(document.querySelector('main')));await p.getByRole('button',{name:'Bibliothèque officielle'}).click();A.match(await p.getByRole('link',{name:'Télécharger'}).getAttribute('href'),/admin\/download\/a1$/);A.equal(await p.getByText('Doublon à vérifier',{exact:false}).evaluate(x=>getComputedStyle(x).color),'rgb(180, 35, 24)');
+ await p.getByRole('button',{name:'Modifier / remplacer'}).click();await p.getByLabel('Nom',{exact:true}).fill('Vin test modifié');await p.getByRole('button',{name:'Publier dans QR Galerie'}).click();const error=p.getByText('Doublon : Vin test',{exact:true});await error.waitFor();A.equal(await error.evaluate(x=>getComputedStyle(x).color),'rgb(180, 35, 24)');
+ await p.getByRole('button',{name:'Retirer du catalogue'}).click();await p.getByLabel('Motif').fill('Doublon confirmé');await p.getByRole('button',{name:'Confirmer',exact:true}).click();await p.getByText('Image retirée du catalogue.').waitFor();A.deepEqual(await p.evaluate(()=>calls.at(-1)[1]),{state:'withdrawn',reason:'Doublon confirmé'});
+ }finally{await b.close();}
+});

@@ -1,25 +1,20 @@
 TAP version 13
-# [http] POST /api/public/registration → 201 (402 ms) 7f48b77e8ff87594
-# [http] POST /api/auth/login → 200 (350 ms) 7ab5178723298cd8
-# [http] POST /api/auth/login → 200 (361 ms) 3d17840554a9ec90
-# [http] POST /api/auth/login → 200 (336 ms) fca89e206ca7c09d
-# [http] PATCH /api/admin/merchants/86d820e1-7294-40d9-8644-32de554e54d1/venues/4ec2834a-2542-4b0e-a724-2baf26e2ee6c/branding → 200 (7 ms) d6da44fe8d3d500a
-# [http] GET /api/admin/merchants/86d820e1-7294-40d9-8644-32de554e54d1/venues/4ec2834a-2542-4b0e-a724-2baf26e2ee6c/branding → 200 (7 ms) be30339ddb40b95d
-# [http] GET /api/public/registration/options → 200 (4 ms) 9b8532e001b851f7
-# [http] GET /api/public/module-state/ogevent → 200 (5 ms) c3b439d800257b1a
-# [http] GET /api/public/settings → 200 (21 ms) af507f0b7b237c5f
-# [http] POST /api/admin/merchants → 201 (358 ms) 4d6fa8db8f3fa9d2
-# Subtest: Inscription puis gestion des contacts et images, administrateur et gestionnaire cloisonnés
-ok 1 - Inscription puis gestion des contacts et images, administrateur et gestionnaire cloisonnés
+# Subtest: Galerie : droits, téléchargement, doublons, remplacement et retrait sur PostgreSQL
+ok 1 - Galerie : droits, téléchargement, doublons, remplacement et retrait sur PostgreSQL
   ---
-  duration_ms: 4469.1509
+  duration_ms: 105.186094
   ...
-1..1
-# tests 1
+# Subtest: Galerie Chromium : éditeur visible, doublon rouge, retrait sans boîte navigateur
+ok 2 - Galerie Chromium : éditeur visible, doublon rouge, retrait sans boîte navigateur
+  ---
+  duration_ms: 1302.586284
+  ...
+1..2
+# tests 2
 # suites 0
-# pass 1
+# pass 2
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 4636.18634
+# duration_ms 1886.072492
