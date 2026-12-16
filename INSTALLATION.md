@@ -1,1 +1,10 @@
-Patch code initial OgEvent, base md-v74 / migration 59. Copier public/ et src/ à leurs chemins, puis déployer en recette. Aucune migration. Vérifier md-v75 / migration 59. Recette Chromium/PostgreSQL jointe. Aucun déploiement effectué.
+# Colis 65 — Administration de QR Galerie
+
+Correctif à appliquer après le colis 64. Aucune migration SQL supplémentaire. Superposer `src/` et `public/`, puis redéployer. Cache `md-v105.40`, script galerie `v127`. Ne pas modifier le DNS ni `PUBLIC_BASE_URL`.
+
+- Bibliothèque officielle : Télécharger, Modifier / remplacer et Retirer du catalogue. Le formulaire s’affiche au premier plan de la page par défilement et prise de focus. Retrait avec motif et confirmation intégrés à la page, sans boîte de dialogue du navigateur.
+- Contrôles serveur : PDG et gestionnaires titulaires de la permission galerie, dans leur périmètre de pays lorsque le mode multipays est actif. En mode historique, la bibliothèque globale reste réservée au PDG. Les marchands conservent l’aperçu et la sélection autorisée, mais pas l’action de téléchargement administratif. Afficher une image publique n’empêche pas la copie par un navigateur.
+- Une publication est refusée si le nom existe déjà (casse, accents et espaces ignorés) ou si l’image normalisée est déjà présente dans le même catalogue. Les doublons existants repérés par le même nom (casse/espaces ignorés) ou le même fichier sont indiqués en rouge, sans retrait automatique. Une image recadrée/recompressée différemment n’est pas nécessairement reconnue comme identique.
+- Une image retirée ne figure plus dans les nouvelles sélections. Les produits qui utilisaient déjà son fichier partagé le conservent ; remplacer l’image d’une entrée ne change pas les photos déjà associées aux produits. Aucun effacement automatique.
+
+Recette ciblée : accès, publication, conflits, téléchargement, remplacement, retrait et périmètres avec PostgreSQL (schéma de test et rôles simulés) ; interactions dans Chromium (API simulée). Pour reproduire, copier les fichiers `.cjs` dans `test/` du projet avec ses dépendances et exécuter `node --test test/122-galerie-admin.cjs test/123-galerie-interface.cjs` avec DATABASE_URL_TEST pointant vers une base isolée dont le nom contient `audit` et Chromium Playwright installé. Ne pas utiliser la base de production. Aucun déploiement production effectué.
