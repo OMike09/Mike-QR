@@ -130,12 +130,45 @@
   // ------------------------------------------------------------------ menu
   const estKit = nom => /^kit(?:s|\(s\))?$/i.test(String(nom||'').trim());
   const FILTRE_KITS=':kits:';
+  let typeKit='';
+  const modeKit=p=>/kit\s+mixte/i.test(`${p.name} ${p.description||''}`)?'mixte':'uniforme';
+  const stockageKits='md_kit_'+code;
+  let compositions={};try{compositions=JSON.parse(sessionStorage.getItem(stockageKits)||'{}')||{};}catch(_){}
+  function sauverKits(){try{sessionStorage.setItem(stockageKits,JSON.stringify(compositions));}catch(_){}}
+  function retourPersonnel(){try{const p=JSON.parse(sessionStorage.getItem('md_staff_table')||'null');return p?.code===code&&p.expire>Date.now()&&['/espace/','/equipe/'].includes(p.retour)?p.retour+'#/commandes':'';}catch(_){return '';}}
+  const tailleKit=p=>Number((p.description||'').match(/(?:^|[·—])\s*([1-9]|1[0-9]|2[0-4]) boissons? par kit\b/i)?.[1]||3);
+  function composerKit(produit,quantiteInitiale){
+    const mix=modeKit(produit)==='mixte', taille=tailleKit(produit), dlg=document.createElement('dialog');dlg.style.cssText='width:min(92vw,500px);border:1px solid #aac4b8;border-radius:14px;padding:18px';
+    dlg.innerHTML=`<form><h2></h2><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><label>Nombre de kits <input name="qty" type="number" min="1" max="${plafond(produit)}" required value="1" style="width:65px"></label><output data-kit-count aria-live="polite" style="padding:8px 12px;border:1px solid currentColor;border-radius:8px;font-weight:bold"></output></div><p>${taille} boissons par kit. ${mix?'Répartissez les boissons sur tous les kits.':'Choisissez une seule boisson pour tous les kits.'}</p><div data-lines></div><button type="button" data-add ${mix?'':'hidden'}>+ Ajouter une boisson</button><p data-kit-feedback aria-live="polite" style="color:#a51f21;font-weight:bold"></p><p data-price></p><p role="alert"></p><button type="submit">Mettre au panier</button> <button type="button" data-close>Annuler</button></form>`;
+    const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=produit.name;
+    f.elements.qty.value=quantiteInitiale??(etat.panier.get(produit.id)||1);
+    const requis=()=>{const n=Number(f.elements.qty.value);return Number.isInteger(n)&&n>=1&&n<=plafond(produit)?n*taille:0;};
+    const lire=()=>[...zone.children].map(r=>({n:r.querySelector('[name=boisson]').value.trim().replace(/\s+/g,' '),q:mix?Number(r.querySelector('[name=nb]').value):requis()})).filter(x=>x.n||mix&&x.q!==0);
+    const maj=()=>{const max=requis(),c=lire().filter(x=>x.n).reduce((a,x)=>a+(Number.isInteger(x.q)&&x.q>0?x.q:0),0),plein=max>0&&c===max,over=max>0&&c>max;
+      const badge=dlg.querySelector('[data-kit-count]');badge.textContent=`${c}/${max} boissons`;badge.style.color=plein||over?'#a51f21':'#175747';
+      dlg.querySelector('[data-kit-feedback]').textContent=over?'Nombre dépassé : retirez des boissons.':plein?'Nombre de boissons atteint.':'';
+      dlg.querySelector('[data-price]').textContent=fcfa(produit.price)+' / kit · Total '+fcfa(produit.price*(Number(f.elements.qty.value)||0));
+      if(mix)ajout.disabled=plein||over||zone.children.length>=Math.min(8,max||2);
+    };
+    function rendreLigne(n='',q=0){const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+(mix?'<label> Quantité <input name="nb" type="number" min="0" step="1" style="width:60px"></label> <button type="button" data-remove aria-label="Retirer cette boisson">−</button>':'');r.querySelector('[name=boisson]').value=n;if(mix){r.querySelector('[name=nb]').value=q||'';r.querySelector('[data-remove]').onclick=()=>{if(zone.children.length>2)r.remove();else{r.querySelector('[name=boisson]').value='';r.querySelector('[name=nb]').value='';}maj();};}zone.append(r);}
+    const rows=compositions[produit.id]?.version===2?compositions[produit.id].rows:[];
+    if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q));else{rendreLigne();if(mix)rendreLigne();}
+    ajout.onclick=()=>{rendreLigne();maj();};f.oninput=maj;maj();
+    dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+    f.onsubmit=e=>{e.preventDefault();const choix=lire(),total=requis();
+      if(!total||choix.some(x=>!x.n||!Number.isInteger(x.q)||x.q<1)||choix.reduce((a,x)=>a+x.q,0)!==total||mix&&new Set(choix.map(x=>x.n.toLowerCase())).size<2){dlg.querySelector('[role=alert]').textContent=`Indiquez exactement ${total} boissons au total${mix?' et au moins deux boissons différentes':''}.`;return;}
+      const texte=choix.map(x=>x.q+' × '+x.n).join(' + ');if(texte.length>200){dlg.querySelector('[role=alert]').textContent='Raccourcissez les noms des boissons.';return;}
+      const qty=Number(f.elements.qty.value);compositions[produit.id]={version:2,rows:choix,texte,total};sauverKits();
+      const delta=qty-(etat.panier.get(produit.id)||0);changerQuantite(produit.id,delta,true);dlg.close();message('Kit configuré dans le panier.','info');
+    };document.body.append(dlg);dlg.showModal();
+  }
+
   function produitsAffiches() {
     if (!etat.donnees) return [];
     const tous = etat.donnees.categories.flatMap((categorie) => categorie.products);
     const filtre = etat.recherche.trim().toLowerCase();
     return tous.filter((produit) => {
-      const dansCategorie = !etat.categorie || (etat.categorie===FILTRE_KITS ? estKit(produit.categorieNom) : produit.categorieId === etat.categorie);
+      const dansCategorie = !etat.categorie || (etat.categorie===FILTRE_KITS ? estKit(produit.categorieNom)&&(!typeKit||modeKit(produit)===typeKit) : produit.categorieId === etat.categorie);
       if (!filtre) return dansCategorie;
       const texte = `${produit.name} ${produit.description || ''}`.toLowerCase();
       return texte.includes(filtre) && (dansCategorie || !etat.categorie);
@@ -154,6 +187,9 @@
     nav.appendChild(toutes);
     const kits=document.createElement('button');kits.type='button';kits.textContent='Kit(s)';kits.setAttribute('aria-pressed',String(etat.categorie===FILTRE_KITS));
     kits.onclick=()=>{etat.categorie=FILTRE_KITS;etat.recherche='';$('#recherche').value='';definirMasque('#effacer-recherche',true);afficherCategories();afficherMenu();};nav.append(kits);
+    const modes=new Set(etat.donnees.categories.filter(c=>estKit(c.name)).flatMap(c=>c.products.filter(p=>p.available).map(modeKit)));
+    if(typeKit&&!modes.has(typeKit))typeKit='';
+    if(etat.categorie===FILTRE_KITS&&modes.size>1)for(const mode of ['uniforme','mixte']){const b=document.createElement('button');b.type='button';b.textContent=mode==='mixte'?'Kit mixte':'Kit uniforme';b.setAttribute('aria-pressed',String(typeKit===mode));b.onclick=()=>{typeKit=mode;afficherCategories();afficherMenu();};nav.append(b);}
     etat.donnees.categories.filter(c=>!estKit(c.name)).forEach((categorie) => {
       const bouton = document.createElement('button');
       bouton.type = 'button';
@@ -249,7 +285,7 @@
     pied.appendChild(prix);
 
     if (produit.available) {
-      pied.appendChild(construireCompteur(produit.id));
+      if(estKit(produit.categorieNom)){const b=document.createElement('button');b.type='button';b.textContent='Composer le kit';b.onclick=()=>composerKit(produit);pied.append(b);}else pied.appendChild(construireCompteur(produit.id));
     }
     infos.appendChild(pied);
     article.append(infos);
@@ -346,7 +382,7 @@
     return Math.max(0, Math.min(99, restant));
   }
 
-  function changerQuantite(produitId, delta) {
+  function changerQuantite(produitId, delta, depuisKit=false) {
     const produit = etat.produits.get(produitId);
     if (!produit || !produit.available) return;
     const actuelle = etat.panier.get(produitId) || 0;
@@ -354,6 +390,7 @@
     // prendre davantage. Le serveur reste le juge final (stock réservé en transaction).
     const limite = plafond(produit);
     const nouvelle = Math.max(0, Math.min(limite, actuelle + delta));
+    if(estKit(produit.categorieNom)&&!depuisKit&&nouvelle>0&&nouvelle!==actuelle){composerKit(produit,nouvelle);return;}
     if (delta > 0 && nouvelle === actuelle && limite > 0) {
       message(`Il ne reste que ${limite} × ${produit.name} : quantité maximale atteinte.`, 'info');
       return;
@@ -362,7 +399,7 @@
       message(`${produit.name} vient d’être épuisé.`, 'erreur');
       return;
     }
-    if (nouvelle === 0) etat.panier.delete(produitId);
+    if (nouvelle === 0) {etat.panier.delete(produitId);delete compositions[produitId];sauverKits();}
     else etat.panier.set(produitId, nouvelle);
     // Toute modification du panier invalide la clé d'envoi : le prochain envoi est un NOUVEAU panier.
     etat.cleEnvoi = null;
@@ -657,12 +694,16 @@
     definirTexte('#etat-envoi', 'Envoi sécurisé, ne fermez pas la page.');
     message('');
 
+    const lignes=lignesPanier();const kitsChoisis=lignes.filter(x=>estKit(x.produit.categorieNom));
+    const noteKit=kitsChoisis.map(x=>`${x.quantite} kit(s) ${modeKit(x.produit)} — ${compositions[x.produit.id]?.texte||''} au total`).join(' ; ');
+    const noteComplete=[noteKit,($('#note')?.value||'').trim()].filter(Boolean).join(' | ');
+    if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite)||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='ENVOYER MA COMMANDE';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
     const corps = {
       idempotencyKey: cle,
-      items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite })),
+      items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite, ...(estKit(produit.categorieNom)?{note:compositions[produit.id]?.texte}:{}) })),
       customerName: ($('#nom') ? $('#nom').value : '').trim() || undefined,
       customerPhone: ($('#telephone') ? $('#telephone').value : '').trim() || undefined,
-      customerNote: ($('#note') ? $('#note').value : '').trim() || undefined,
+      customerNote: noteComplete || undefined,
       // AUCUN mode de paiement n'est plus envoyé : le client règle auprès du personnel. Le serveur
       // accepte encore ce champ pour les écrans déjà ouverts, mais il n'est plus demandé.
     };
@@ -678,7 +719,7 @@
         console.error('[confirmation] affichage incomplet :', erreurAffichage);
         definirTexte('#etat-envoi', `Commande ${donnees.orderNumber} enregistrée. Utilisez le lien de suivi.`);
       }
-      etat.panier.clear();
+      etat.panier.clear();compositions={};sauverKits();
       sauverPanier();
       etat.cleEnvoi = null;
     } catch (erreur) {
@@ -702,6 +743,8 @@
     definirTexte('#confirme-total', fcfa(donnees.total));
     definirTexte('#confirme-heure', `Envoyée à ${new Date(donnees.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
     const lien = donnees.trackingToken ? `/suivi/${donnees.trackingToken}` : '#';
+    const retour=retourPersonnel(), boutonRetour=$('#retour-personnel');
+    if(retour&&boutonRetour){boutonRetour.hidden=false;boutonRetour.href=retour;if(donnees.trackingToken)try{sessionStorage.setItem('md_staff_suivi_'+donnees.trackingToken,retour);}catch(_){}}
     const lienSuivi = $('#confirme-suivi');
     if (lienSuivi) {
       lienSuivi.setAttribute('href', lien);
@@ -867,7 +910,7 @@
     const h=document.createElement('h2');h.id='titre-place-personnel';h.textContent='Choisir la table ou le salon';dlg.append(h);
     const lien=document.createElement('div');Object.assign(lien.style,{display:'flex',flexWrap:'wrap',gap:'10px',maxHeight:'50vh',overflow:'auto'});
     const retour=()=>{sessionStorage.removeItem('md_prise_commande');location.replace(etape.retour==='/equipe/'?'/equipe/#/commandes':'/espace/#/commandes');};
-    for(const place of etape.places){if(!/^[a-zA-Z0-9-]{3,80}$/.test(place.code))continue;const bouton=document.createElement('button');bouton.type='button';bouton.textContent=String(place.label||'Table');Object.assign(bouton.style,{padding:'12px',background:'#175347',color:'white',border:'0',borderRadius:'8px'});bouton.onclick=()=>{sessionStorage.removeItem('md_prise_commande');location.replace('/q/'+encodeURIComponent(place.code));};lien.append(bouton);}
+    for(const place of etape.places){if(!/^[a-zA-Z0-9-]{3,80}$/.test(place.code))continue;const bouton=document.createElement('button');bouton.type='button';bouton.textContent=String(place.label||'Table');Object.assign(bouton.style,{padding:'12px',background:'#175347',color:'white',border:'0',borderRadius:'8px'});bouton.onclick=()=>{sessionStorage.setItem('md_staff_table',JSON.stringify({code:place.code,retour:etape.retour,expire:Date.now()+7200000}));sessionStorage.removeItem('md_prise_commande');location.replace('/q/'+encodeURIComponent(place.code));};lien.append(bouton);}
     const annuler=document.createElement('button');annuler.type='button';annuler.textContent='Retour aux commandes';annuler.style.marginTop='14px';annuler.onclick=retour;dlg.addEventListener('cancel',e=>{e.preventDefault();retour();});dlg.append(lien,annuler);document.body.append(dlg);dlg.showModal();return true;
   }
   async function demarrer() {

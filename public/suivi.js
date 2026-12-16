@@ -9,6 +9,7 @@
 
   const $ = (sel) => document.querySelector(sel);
   const jeton = decodeURIComponent(window.location.pathname.split('/').filter(Boolean).pop() || '');
+  try{const retour=sessionStorage.getItem('md_staff_suivi_'+jeton);if(['/espace/#/commandes','/equipe/#/commandes'].includes(retour)){const a=document.createElement('a');a.href=retour;a.textContent='← Retour aux commandes';a.className='bouton-secondaire';a.style.cssText='display:block;width:max-content;max-width:90%;margin:12px auto;padding:12px;background:#175747;color:white;border-radius:8px';document.body.prepend(a);}}catch(_){}
   const CLE_SUIVI = 'md_suivi_commandes';
   const INTERVALLE = 4000;
   const STATUTS = {

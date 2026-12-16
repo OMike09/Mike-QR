@@ -200,15 +200,16 @@ window.VUES = (() => {
       <img id="kit-photo" src="/kits/uniforme.jpg" alt="Visuel d’exemple du kit" style="width:min(100%,260px);border-radius:10px">
       <p>Visuel indicatif, remplaçable dans la fiche du produit.</p>
       <div class="champ"><label for="kit-nom">Nom sur votre carte</label><input id="kit-nom" maxlength="120" value="Kit uniforme"></div>
-      <div class="champ"><label for="kit-a">Bière (3 bouteilles identiques)</label><input id="kit-a" maxlength="55" value="Heineken"></div>
+      <div class="champ"><label for="kit-a">Bière (bouteilles identiques)</label><input id="kit-a" maxlength="55" value="Heineken"></div>
       <div id="kit-extra" hidden><div class="champ"><label for="kit-b">Bière 2</label><input id="kit-b" maxlength="55"></div><div class="champ"><label for="kit-c">Bière 3</label><input id="kit-c" maxlength="55"></div></div>
+      <div class="champ"><label for="kit-taille">Boissons par kit</label><input id="kit-taille" type="number" min="1" max="24" step="1" value="3"></div>
       <div class="champ"><label for="kit-prix">Prix total en F CFA</label><input id="kit-prix" type="number" min="1" step="1" inputmode="numeric"></div>
-      <p class="petit-texte">Le kit est enregistré comme un seul produit, avec un prix pour les trois bouteilles.</p><p id="kit-erreur" role="alert"></p>`,actions:[
+      <p class="petit-texte">Le kit est un seul produit, avec un prix pour le nombre de boissons indiqué.</p><p id="kit-erreur" role="alert"></p>`,actions:[
       {cle:'annuler',libelle:'Annuler',classe:'secondaire',auClic:({fermer})=>fermer()},
       {cle:'valider',libelle:'Créer le kit',attendre:true,auClic:async({dialogue:d,fermer})=>{
         const lire=id=>d.querySelector('#kit-'+id).value.trim(),err=d.querySelector('#kit-erreur');err.textContent='';
-        const type=lire('type'),nom=lire('nom'),prix=Number(lire('prix')),bieres=type==='mixte'?[lire('a'),lire('b'),lire('c')]:[lire('a')];
-        if(nom.length<2||!Number.isSafeInteger(prix)||prix<=0||bieres.some(b=>!b)){err.textContent='Renseignez le nom, le prix et toutes les bières.';return;}
+        const type=lire('type'),nom=lire('nom'),prix=Number(lire('prix')),taille=Number(lire('taille')),bieres=type==='mixte'?[lire('a'),lire('b'),lire('c')]:[lire('a')];
+        if(nom.length<2||!Number.isSafeInteger(prix)||prix<=0||bieres.some(b=>!b)||!Number.isInteger(taille)||taille<(type==='mixte'?2:1)||taille>24){err.textContent='Renseignez le nom, le prix, les bières et une taille valide (2 à 24 pour le mixte).';return;}
         const normaliser=s=>s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/\s+/g,' ');
         if(type==='mixte'&&new Set(bieres.map(normaliser)).size<2){err.textContent='Choisissez au moins deux bières différentes pour le kit mixte.';return;}
         try{
@@ -218,11 +219,11 @@ window.VUES = (() => {
           if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) avant de créer le produit.');
           if(!cat){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});cat=(await API.get('/api/merchant/categories')).categories.find(c=>/^kit(?:s|\(s\))?$/i.test(c.name.trim()));}
           if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');
-          await API.post('/api/merchant/products',{name:nom,price:prix,description:type==='mixte'?'Kit mixte — '+bieres.join(' + '):'Kit uniforme — 3 × '+bieres[0],categoryId:cat.id,image,serviceMode:'direct',isAvailable:true,trackStock:false});
+          await API.post('/api/merchant/products',{name:nom,price:prix,description:(type==='mixte'?'Kit mixte — '+bieres.join(' + '):'Kit uniforme — '+taille+' × '+bieres[0])+' · '+taille+' boissons par kit',categoryId:cat.id,image,serviceMode:'direct',isAvailable:true,trackStock:false});
           fermer();message('Kit créé dans votre carte.','succes');await apres();
         }catch(e){err.textContent=e.message;}
       }}]});
-    const type=dialogue.querySelector('#kit-type');type.onchange=()=>{const mix=type.value==='mixte';dialogue.querySelector('#kit-extra').hidden=!mix;dialogue.querySelector('label[for="kit-a"]').textContent=mix?'Bière 1':'Bière (3 bouteilles identiques)';dialogue.querySelector('#kit-nom').value=mix?'Kit mixte':'Kit uniforme';dialogue.querySelector('#kit-photo').src='/kits/'+type.value+'.jpg';};
+    const type=dialogue.querySelector('#kit-type');type.onchange=()=>{const mix=type.value==='mixte';dialogue.querySelector('#kit-extra').hidden=!mix;dialogue.querySelector('label[for="kit-a"]').textContent=mix?'Bière 1':'Bière (bouteilles identiques)';dialogue.querySelector('#kit-nom').value=mix?'Kit mixte':'Kit uniforme';dialogue.querySelector('#kit-photo').src='/kits/'+type.value+'.jpg';};
   }
 
   async function categories(conteneur,etat=null,initial=null) {
@@ -494,6 +495,8 @@ window.VUES = (() => {
 
   const formulaireProduit = async (produit = null) => {
       const estEdition = Boolean(produit);
+      const produitKit=listeCategories.categories.some(c=>String(c.id)===String(produit?.category_id)&&/^kit(?:s|\(s\))?$/i.test(c.name.trim()));
+      const tailleActuelle=Number((produit?.description||'').match(/(?:^|[·—])\s*([1-9]|1[0-9]|2[0-4]) boissons? par kit\b/i)?.[1]||3);
       let image;
       const { dialogue } = modale({
         titre: estEdition ? 'Modifier le produit' : 'Nouveau produit',
@@ -508,6 +511,7 @@ window.VUES = (() => {
                 ${categoriesActives.map((c) => `<option value="${c.id}" ${produit?.category_id === c.id ? 'selected' : ''}>${echapper(c.name)}</option>`).join('')}
               </select></div>
           </div>
+          ${produitKit?`<div class="champ"><label for="p-kit-taille">Boissons par kit</label><input id="p-kit-taille" type="number" min="1" max="24" step="1" value="${tailleActuelle}"></div>`:''}
           <div class="champ"><label for="p-description">Description (facultative)</label>
             <textarea id="p-description" maxlength="600" placeholder="Accompagnement, portion, précisions…">${echapper(produit?.description || '')}</textarea></div>
           <div class="champ"><label>Photo (facultative)</label><div id="zone-image-produit"></div><button type="button" class="bouton secondaire" data-pick-gallery>Depuis QR Gallerie</button><span data-picked-gallery></span></div><fieldset data-cadrage-local><legend>Cadrage de votre photo sur le menu QR</legend><label class="champ">Affichage<select id="p-fit">${[['auto','Automatique'],['cover','Remplir sans déformer'],['contain','Photo entière']].map(([v,l])=>`<option value="${v}" ${(produit?.image_fit || 'contain')===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="champ">Position horizontale<input type="range" id="p-focus-x" min="0" max="100" value="${Number(produit?.image_focus_x??50)}"></label><label class="champ">Position verticale<input type="range" id="p-focus-y" min="0" max="100" value="${Number(produit?.image_focus_y??45)}"></label></fieldset><section class="apercu-client-produit" aria-label="Aperçu dans le menu client"><strong>Aperçu dans le menu client</strong><p class="petit-texte">Vérifiez le cadrage avant d’enregistrer. Choisissez « Photo entière » pour éviter le zoom.</p><div class="product-photo-frame" data-apercu-client></div></section>
@@ -611,6 +615,8 @@ window.VUES = (() => {
               messageFaible: d.querySelector('#p-msg-faible').value.trim() || null,
               messageCritique: d.querySelector('#p-msg-critique').value.trim() || null,
               messageEpuise: d.querySelector('#p-msg-epuise').value.trim() || null };
+            const tailleChamp=d.querySelector('#p-kit-taille');
+            if(tailleChamp){const taille=Number(tailleChamp.value),mix=/kit\s+mixte/i.test(nom+' '+corps.description);if(!Number.isInteger(taille)||taille<(mix?2:1)||taille>24){erreur.textContent='Nombre de boissons par kit invalide.';erreur.hidden=false;return;}const base=corps.description.replace(/(?:^|[·—])\s*\d+ boissons? par kit\b/gi,'').trim().replace(/^(Kit uniforme — )\d+(?=\s*×)/i,(_,prefix)=>prefix+taille);corps.description=base.slice(0,569).trim()+' · '+taille+' boissons par kit';}
             const quantiteChamp = d.querySelector('#p-quantite');
             const quantite = quantiteChamp.value === '' ? null : Number(quantiteChamp.value);
             if (quantite !== null && (!Number.isInteger(quantite) || quantite < 0)) {
