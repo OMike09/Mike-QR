@@ -30,3 +30,18 @@
 .qr-galerie .qr-galerie-categories button[aria-pressed=true] .qr-galerie-nombre{background:#fff;color:#183b76}
 .qr-galerie button:focus-visible{outline:3px solid #0076d3;outline-offset:3px}
 .qr-galerie .qr-galerie-vide{grid-column:1/-1;padding:10px 0}
+.qr-galerie .qr-galerie-onglets button[data-gallery=pending]:not([aria-pressed=true]){background:#fff4d5;color:#703b06;border-color:#b87826}
+.qr-galerie .qr-galerie-onglets button[data-gallery=published]:not([aria-pressed=true]){background:#e6f0ff;color:#15366a;border-color:#5173af}
+.qr-galerie .qr-galerie-onglets #import-gallery-zip{background:#0f6255;color:#fff;border:2px solid #0f6255;font-weight:750;border-radius:9px}
+.qr-galerie .qr-galerie-import{background:#f2f7ff;color:#15294b;border:1px solid #a5b9d8;border-radius:12px;padding:16px}
+.qr-galerie .qr-zip-select,.qr-galerie .qr-zip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}
+.qr-galerie .qr-zip-title{flex-basis:100%;font-weight:750}
+.qr-galerie .qr-zip-pick{display:inline-flex;position:relative;cursor:pointer}
+.qr-galerie .qr-zip-pick input{position:absolute;width:1px;height:1px;opacity:0;padding:0;margin:0}
+.qr-galerie .qr-zip-pick span,.qr-galerie .qr-zip-actions button{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:8px;font-weight:750;border:2px solid #204988;background:#204988;color:#fff;opacity:1}
+.qr-galerie .qr-zip-pick:focus-within span{outline:3px solid #0076d3;outline-offset:3px}
+.qr-galerie .qr-zip-select [data-zip-name]{min-width:0;overflow-wrap:anywhere}
+.qr-galerie .qr-zip-actions button:not(:disabled){cursor:pointer}
+.qr-galerie .qr-zip-actions button[type=submit]:not(:disabled){background:#146039;border-color:#146039;color:#fff}
+.qr-galerie .qr-zip-actions button[data-close-import]:not(:disabled){background:#fff;border-color:#597394;color:#263b58}
+.qr-galerie .qr-zip-actions button:disabled{background:#e4eaf1;color:#45566c;border-color:#9aabc1;opacity:1;cursor:not-allowed}

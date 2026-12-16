@@ -88,11 +88,12 @@ window.AdminGallery={async view(root){
  const batch=root.querySelector('[data-gallery-batch]');let importEnCours=false;
  function importer(){
   if(importEnCours)return;
-  batch.innerHTML=`<form class="bloc"><h3>Importer des images en série</h3><p>Choisis le colis ZIP. Rien n’est publié avant confirmation. Les doublons seront ignorés et signalés ; aucun article existant ne sera remplacé.</p>${pays.length?`<label class="champ">Pays de publication<select name="countryCode" required ${scope.countryCode?'disabled':''}><option value="">Choisir le pays</option>${options}</select></label>`:''}<label class="champ">Colis ZIP<input type="file" name="zip" accept=".zip,application/zip" required></label><p data-batch-status role="status"></p><details hidden data-batch-preview><summary>Vérifier les noms et les catégories</summary><ol></ol></details><button type="submit" disabled>Tout publier</button> <button type="button" data-close-import>Fermer</button><ul data-batch-errors></ul></form>`;
+  batch.innerHTML=`<form class="bloc qr-galerie-import"><h3>Importer des images en série</h3><p>Choisis le colis ZIP. Rien n’est publié avant confirmation. Les doublons seront ignorés et signalés ; aucun article existant ne sera remplacé.</p>${pays.length?`<label class="champ">Pays de publication<select name="countryCode" required ${scope.countryCode?'disabled':''}><option value="">Choisir le pays</option>${options}</select></label>`:''}<div class="qr-zip-select"><span class="qr-zip-title">Colis ZIP</span><label class="qr-zip-pick"><input type="file" name="zip" accept=".zip,application/zip" required aria-describedby="qr-zip-nom"><span>Choisir un fichier ZIP</span></label><span id="qr-zip-nom" data-zip-name>Aucun fichier sélectionné</span></div><p data-batch-status role="status"></p><details hidden data-batch-preview><summary>Vérifier les noms et les catégories</summary><ol></ol></details><div class="qr-zip-actions"><button type="submit" disabled>Tout publier</button><button type="button" data-close-import>Fermer</button></div><ul data-batch-errors></ul></form>`;
   const f=batch.querySelector('form'),zip=f.elements.zip,sel=f.elements.countryCode,msg=f.querySelector('[data-batch-status]'),details=f.querySelector('details'),preview=details.querySelector('ol'),errors=f.querySelector('[data-batch-errors]'),submit=f.querySelector('[type=submit]'),close=f.querySelector('[data-close-import]');let rows=[],epochZip=0;
   if(sel&&scope.countryCode)sel.value=scope.countryCode;else if(sel&&filtre?.value)sel.value=filtre.value;
   close.onclick=()=>{epochZip++;batch.replaceChildren();};
-  zip.onchange=async()=>{const rev=++epochZip;rows=[];submit.disabled=true;details.hidden=true;preview.replaceChildren();errors.replaceChildren();if(!zip.files[0]){msg.textContent='';return;}msg.textContent='Lecture du colis…';try{
+  const nomZip=f.querySelector("[data-zip-name]");
+  zip.onchange=async()=>{nomZip.textContent=zip.files[0]?.name||"Aucun fichier sélectionné";submit.textContent="Tout publier";const rev=++epochZip;rows=[];submit.disabled=true;details.hidden=true;preview.replaceChildren();errors.replaceChildren();if(!zip.files[0]){msg.textContent='';return;}msg.textContent='Lecture du colis…';try{
    const result=await lireColisGalerie(zip.files[0]);if(rev!==epochZip)return;rows=result;
    for(const r of rows){const li=document.createElement('li');li.textContent=r.name+' — '+r.category;preview.append(li);}
    details.hidden=false;submit.disabled=false;submit.textContent=`Tout publier (${rows.length})`;msg.textContent=`${rows.length} images prêtes. Vérifie la liste avant de publier.`;
@@ -107,7 +108,7 @@ window.AdminGallery={async view(root){
     }catch(err){ko++;const li=document.createElement('li');li.style.color='#b42318';li.textContent=r.name+' : '+err.message;errors.append(li);}
    }
    msg.textContent=`Import terminé : ${ok} publiée(s), ${ko} non publiée(s).`;rows=[];if(ok&&f.isConnected){state='published';await load();}
-   }finally{importEnCours=false;zip.disabled=false;zip.value='';close.disabled=false;if(sel&&!scope.countryCode)sel.disabled=false;}
+   }finally{importEnCours=false;zip.disabled=false;zip.value='';nomZip.textContent='Aucun fichier sélectionné';submit.textContent='Tout publier';close.disabled=false;if(sel&&!scope.countryCode)sel.disabled=false;}
   };
   zip.focus();
  }
