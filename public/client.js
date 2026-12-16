@@ -135,7 +135,7 @@
   const stockageKits='md_kit_'+code;
   let compositions={};try{compositions=JSON.parse(sessionStorage.getItem(stockageKits)||'{}')||{};}catch(_){}
   function sauverKits(){try{sessionStorage.setItem(stockageKits,JSON.stringify(compositions));}catch(_){}}
-  function retourPersonnel(){try{const p=JSON.parse(sessionStorage.getItem('md_staff_table')||'null');return p?.code===code&&p.expire>Date.now()&&['/espace/','/equipe/'].includes(p.retour)?p.retour+'#/commandes':'';}catch(_){return '';}}
+  function retourPersonnel(){if(new URLSearchParams(location.search).get('service')!=='1')return '';try{const p=JSON.parse(sessionStorage.getItem('md_staff_table')||'null');return p?.code===code&&p.expire>Date.now()&&['/espace/','/equipe/'].includes(p.retour)?p.retour+'#/commandes':'';}catch(_){return '';}}
   const tailleKit=p=>Number((p.description||'').match(/(?:^|[·—])\s*([1-9]|1[0-9]|2[0-4]) boissons? par kit\b/i)?.[1]||3);
   function composerKit(produit,quantiteInitiale){
     const mix=modeKit(produit)==='mixte', taille=tailleKit(produit), dlg=document.createElement('dialog');dlg.style.cssText='width:min(92vw,500px);border:1px solid #aac4b8;border-radius:14px;padding:18px';
@@ -700,6 +700,7 @@
     if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite)||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='ENVOYER MA COMMANDE';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
     const corps = {
       idempotencyKey: cle,
+      ...(retourPersonnel()?{staffOrder:true}:{}),
       items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite, ...(estKit(produit.categorieNom)?{note:compositions[produit.id]?.texte}:{}) })),
       customerName: ($('#nom') ? $('#nom').value : '').trim() || undefined,
       customerPhone: ($('#telephone') ? $('#telephone').value : '').trim() || undefined,
@@ -910,7 +911,7 @@
     const h=document.createElement('h2');h.id='titre-place-personnel';h.textContent='Choisir la table ou le salon';dlg.append(h);
     const lien=document.createElement('div');Object.assign(lien.style,{display:'flex',flexWrap:'wrap',gap:'10px',maxHeight:'50vh',overflow:'auto'});
     const retour=()=>{sessionStorage.removeItem('md_prise_commande');location.replace(etape.retour==='/equipe/'?'/equipe/#/commandes':'/espace/#/commandes');};
-    for(const place of etape.places){if(!/^[a-zA-Z0-9-]{3,80}$/.test(place.code))continue;const bouton=document.createElement('button');bouton.type='button';bouton.textContent=String(place.label||'Table');Object.assign(bouton.style,{padding:'12px',background:'#175347',color:'white',border:'0',borderRadius:'8px'});bouton.onclick=()=>{sessionStorage.setItem('md_staff_table',JSON.stringify({code:place.code,retour:etape.retour,expire:Date.now()+7200000}));sessionStorage.removeItem('md_prise_commande');location.replace('/q/'+encodeURIComponent(place.code));};lien.append(bouton);}
+    for(const place of etape.places){if(!/^[a-zA-Z0-9-]{3,80}$/.test(place.code))continue;const bouton=document.createElement('button');bouton.type='button';bouton.textContent=String(place.label||'Table');Object.assign(bouton.style,{padding:'12px',background:'#175347',color:'white',border:'0',borderRadius:'8px'});bouton.onclick=()=>{sessionStorage.setItem('md_staff_table',JSON.stringify({code:place.code,retour:etape.retour,expire:Date.now()+7200000}));sessionStorage.removeItem('md_prise_commande');location.replace('/q/'+encodeURIComponent(place.code)+'?service=1');};lien.append(bouton);}
     const annuler=document.createElement('button');annuler.type='button';annuler.textContent='Retour aux commandes';annuler.style.marginTop='14px';annuler.onclick=retour;dlg.addEventListener('cancel',e=>{e.preventDefault();retour();});dlg.append(lien,annuler);document.body.append(dlg);dlg.showModal();return true;
   }
   async function demarrer() {

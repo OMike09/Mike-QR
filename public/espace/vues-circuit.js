@@ -90,7 +90,7 @@ window.VUES_CIRCUIT = (() => {
       <header class="entete-commande">
         <div>
           <div class="numero">${numero(commande)}</div>
-          <div class="sous md-commande-focus">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
+          <div class="sous md-commande-focus md-table-reception">${commande.table_label ? echapper(commande.table_label) : 'Sans table'}</div>
         </div>
         <span class="total md-commande-focus">Total : ${fcfa(commande.total_xof)}</span>
       </header>
@@ -99,8 +99,10 @@ window.VUES_CIRCUIT = (() => {
         ${commande.customer_phone
     ? `<a class="petit-texte" href="tel:${echapper(String(commande.customer_phone).replace(/[^0-9+]/g, ''))}">${echapper(commande.customer_phone)}</a>`
     : '<span class="petit-texte">Téléphone non communiqué</span>'}
+        ${commande.prise_par?`<span class="md-personnel">(personnel)</span> `:''}
       </div>
       <ul class="articles-commande">${articles(commande)}</ul>
+      ${commande.prise_par?`<p class="observation">Prise par : ${echapper(commande.prise_par)}</p>`:''}
       ${commande.customer_note ? `<p class="observation"><strong>Note :</strong> ${echapper(commande.customer_note)}</p>` : ''}
       ${faits}
       ${gestes.length ? `<div class="actions-commande">${gestes.join('')}</div>`

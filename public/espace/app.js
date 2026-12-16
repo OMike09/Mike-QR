@@ -132,7 +132,8 @@ window.APP = (() => {
     const id=etat.etablissement?.id;
     if(!id||!prisesSurPlace()||!etat.compte?.peut?.commandes)return;
     try {
-      const tables=await API.get(`/api/venues/${encodeURIComponent(id)}/tables`);
+      const roles=etat.compte?.roles||[];const affectationsSeules=ESPACE==='personnel'&&roles.some(r=>['waiter','waitress'].includes(r))&&!roles.includes('venue_manager');
+      const tables=await API.get(`/api/venues/${encodeURIComponent(id)}/tables${affectationsSeules?'?mine=1':''}`);
       const places=(Array.isArray(tables)?tables:[]).filter(t=>t.qr_active&&t.is_active!==false&&t.statut!=='desactivee'&&/^[a-zA-Z0-9-]{3,80}$/.test(t.public_code||'')).map(t=>({code:t.public_code,label:t.label||`Table ${t.number??''}`}));
       if(!places.length){UI.message('Aucune table ou salon avec un QR actif. Activez un QR dans Mes tables.','erreur');return;}
       sessionStorage.setItem('md_prise_commande',JSON.stringify({places,expire:Date.now()+300000,retour:location.pathname}));

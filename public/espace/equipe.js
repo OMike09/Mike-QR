@@ -106,6 +106,7 @@ window.VUES_EQUIPE = (() => {
               </div>
               ${pastille(membre.status)}
             </header>
+            ${['waiter','waitress'].includes(membre.role_code)?`<div class="ligne-detail"><span>Numéro de service</span><strong>${echapper(membre.employee_code||'À attribuer')}</strong> <button class="bouton secondaire petit" type="button" data-action="numero">Attribuer / modifier</button></div>`:''}
             <div class="ligne-detail"><span>Téléphone</span><strong>${echapper(membre.phone || '—')}</strong></div>
             <div class="ligne-detail"><span>Dernière connexion</span><strong>${membre.last_login_at ? dateHeure(membre.last_login_at) : 'Jamais'}</strong></div>
             <div class="ligne-detail"><span>Activité (24 h)</span><strong>${membre.actions_24h || 0} action(s)</strong></div>
@@ -148,6 +149,7 @@ window.VUES_EQUIPE = (() => {
             <span class="petit-texte">Les majuscules et les espaces sont acceptés. L’identifiant doit être unique sur la plateforme, sans distinction de casse. L’arobase est réservée aux adresses e-mail.</span></div>
           <div class="champ"><label for="m-role">Rôle</label>
             <select id="m-role">${(donnees.roles || []).map((role) => `<option value="${echapper(role.code)}">${echapper(role.libelle)}</option>`).join('')}</select></div>
+          <div class="champ"><label for="m-numero">Numéro de service (obligatoire pour serveur ou serveuse)</label><input id="m-numero" inputmode="numeric" maxlength="6"></div>
           <div class="champ"><label for="m-mdp">Mot de passe initial</label>
             <input id="m-mdp" value="${echapper(proposition)}">
             <span class="petit-texte">Changement imposé à la première connexion. Notez-le : il ne sera plus affiché.</span></div>
@@ -165,10 +167,12 @@ window.VUES_EQUIPE = (() => {
               phone: dialogue.querySelector('#m-tel').value.trim(),
               username: dialogue.querySelector('#m-identifiant').value.trim(),
               role: dialogue.querySelector('#m-role').value,
+              employeeCode: dialogue.querySelector('#m-numero').value.trim(),
               password: dialogue.querySelector('#m-mdp').value,
               permissions: [...dialogue.querySelectorAll('#m-droits input:checked')].map((c) => c.value),
             };
             try {
+              if(['waiter','waitress'].includes(corps.role)&&! /^(?!0+$)[0-9]{1,6}$/.test(corps.employeeCode))throw Error('Attribuez un numéro positif au serveur (1 à 6 chiffres).');
               const resultat = await API.post(`/api/venues/${venue}/staff`, corps);
               termine = true; fermer();
               afficherIdentifiants(resultat);
@@ -215,6 +219,9 @@ window.VUES_EQUIPE = (() => {
       if (!membre) return;
       bouton.disabled = true;
       try {
+        if(bouton.dataset.action==='numero'){
+          modale({titre:'Numéro de service',corps:`<label>Numéro <input id="numero-service" inputmode="numeric" maxlength="6" value="${echapper(membre.employee_code||'')}"></label><p role="alert"></p>`,actions:[{cle:'valider',libelle:'Enregistrer',attendre:true,auClic:async({dialogue,fermer})=>{const n=dialogue.querySelector('input').value.trim();try{if(!/^(?!0+$)[0-9]{1,6}$/.test(n))throw Error('Saisissez un numéro positif (1 à 6 chiffres).');await API.patch(`/api/venues/${venue}/staff/${memberId}`,{employeeCode:n});fermer();await charger();}catch(e){dialogue.querySelector('[role=alert]').textContent=e.message;}}}]});return;
+        }
         if (bouton.dataset.action === 'permissions') { ouvrirDroits(membre); return; }
         if (bouton.dataset.action === 'activite') { await ouvrirActivite(membre); return; }
         if (bouton.dataset.action === 'reinitialiser') { await reinitialiser(membre); return; }

@@ -69,10 +69,11 @@ window.VUES_COMMANDES = (() => {
         <div class="detail-commande">
           <div class="ligne-detail md-commande-focus"><span>Table</span><strong>${commande.table_number !== null && commande.table_number !== undefined ? `TABLE N° ${echapper(String(commande.table_number).padStart(2, '0'))}` : 'Sans table'}</strong></div>
           <div class="ligne-detail"><span>Reçue</span><strong>${dateHeure(commande.created_at)}</strong></div>
-          <div class="ligne-detail"><span>Client</span><strong>${echapper(commande.customer_name || 'Non communiqué')}${commande.customer_phone ? ` · ${echapper(commande.customer_phone)}` : ''}</strong></div>
+          <div class="ligne-detail"><span>Client</span><strong>${echapper(commande.customer_name || 'Non communiqué')}${commande.customer_phone ? ` · ${echapper(commande.customer_phone)}` : ''}${commande.prise_par?' (personnel)':''}</strong></div>
           <div class="ligne-detail"><span>Statut</span><strong>${echapper(commande.statut_libelle || commande.status)}</strong></div>
           <div class="ligne-detail"><span>Paiement</span><strong>${echapper(commande.paiement_libelle || commande.payment_status)}</strong></div>
           ${commande.servie_par ? `<div class="ligne-detail"><span>Servie par</span><strong>${echapper(typeof commande.servie_par==='string'?commande.servie_par:(commande.servie_par.nom||'—'))}</strong></div>` : ''}
+          ${commande.prise_par?`<div class="ligne-detail"><span>Prise par</span><strong>${echapper(commande.prise_par)}</strong></div>`:''}
           ${commande.customer_note ? `<div class="ligne-detail"><span>Observation</span><strong>${echapper(commande.customer_note)}</strong></div>` : ''}
           ${commande.refusal_reason ? `<div class="ligne-detail"><span>Motif du refus</span><strong>${echapper(commande.refusal_reason)}</strong></div>` : ''}
           ${commande.cancel_reason ? `<div class="ligne-detail"><span>Motif de l’annulation</span><strong>${echapper(commande.cancel_reason)}</strong></div>` : ''}

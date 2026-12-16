@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v105.48';
+const VERSION = 'md-v105.50';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -31,11 +31,11 @@ const PRECACHE = [
   // Phase 5 : l'espace du personnel et ses scripts, mis en cache dès l'installation pour rester
   // utilisable sur un réseau instable (les appels /api/, eux, ne sont jamais servis du cache).
   '/hotellerie/', '/activites/', '/hotellerie/interface-marchand.css?v=33', '/hotellerie/workspace.css?v=2', '/hotel/hotel.css?v=4', '/hotel/arrival.css?v=6', '/hotel/date.js?v=1', '/hotel/admin.js?v=6', '/hotel/merchant.js?v=37', '/hotel/public.js?v=35-captures', '/product-photo.css?v=126', '/product-photo.js?v=125', '/actions.css?v=114', '/equipe/', '/espace/', '/espace/espace.css?v=112', '/espace/theme.js', '/espace/api.js?v=28', '/espace/ui.js?v=129',
-  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=72-2', '/jeko-setup.js?v=1', '/espace/commandes.js', '/espace/vues-commandes.js?v=72-1',
-  '/espace/equipe.js?v=129', '/espace/app.js?v=71-1',
+  '/espace/notifications.js', '/espace/tables.js?v=79', '/espace/vues.js?v=72-2', '/jeko-setup.js?v=1', '/espace/commandes.js', '/espace/vues-commandes.js?v=73-2',
+  '/espace/equipe.js?v=73-1', '/espace/app.js?v=73-1',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
-  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=120',
+  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=73-2',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=128', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
   '/espace/consignation.js?v=106', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=111', '/context-vocabulary.js?v=114', '/admin/qr-gallery.js?v=71-1', '/admin/qr-gallery.css?v=71-1', '/maintenance-notice.js',
