@@ -194,13 +194,44 @@ window.VUES = (() => {
   }
 
   // ---------------------------------------------------------------- catégories
+  function modeleKit(apres) {
+    const dialogue=modale({titre:'Créer un kit de bières',corps:`
+      <div class="champ"><label for="kit-type">Type de kit</label><select id="kit-type"><option value="uniforme">Kit uniforme</option><option value="mixte">Kit mixte</option></select></div>
+      <img id="kit-photo" src="/kits/uniforme.jpg" alt="Visuel d’exemple du kit" style="width:min(100%,260px);border-radius:10px">
+      <p>Visuel indicatif, remplaçable dans la fiche du produit.</p>
+      <div class="champ"><label for="kit-nom">Nom sur votre carte</label><input id="kit-nom" maxlength="120" value="Kit uniforme"></div>
+      <div class="champ"><label for="kit-a">Bière (3 bouteilles identiques)</label><input id="kit-a" maxlength="55" value="Heineken"></div>
+      <div id="kit-extra" hidden><div class="champ"><label for="kit-b">Bière 2</label><input id="kit-b" maxlength="55"></div><div class="champ"><label for="kit-c">Bière 3</label><input id="kit-c" maxlength="55"></div></div>
+      <div class="champ"><label for="kit-prix">Prix total en F CFA</label><input id="kit-prix" type="number" min="1" step="1" inputmode="numeric"></div>
+      <p class="petit-texte">Le kit est enregistré comme un seul produit, avec un prix pour les trois bouteilles.</p><p id="kit-erreur" role="alert"></p>`,actions:[
+      {cle:'annuler',libelle:'Annuler',classe:'secondaire',auClic:({fermer})=>fermer()},
+      {cle:'valider',libelle:'Créer le kit',attendre:true,auClic:async({dialogue:d,fermer})=>{
+        const lire=id=>d.querySelector('#kit-'+id).value.trim(),err=d.querySelector('#kit-erreur');err.textContent='';
+        const type=lire('type'),nom=lire('nom'),prix=Number(lire('prix')),bieres=type==='mixte'?[lire('a'),lire('b'),lire('c')]:[lire('a')];
+        if(nom.length<2||!Number.isSafeInteger(prix)||prix<=0||bieres.some(b=>!b)){err.textContent='Renseignez le nom, le prix et toutes les bières.';return;}
+        const normaliser=s=>s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/\s+/g,' ');
+        if(type==='mixte'&&new Set(bieres.map(normaliser)).size<2){err.textContent='Choisissez au moins deux bières différentes pour le kit mixte.';return;}
+        try{
+          const res=await fetch('/kits/'+type+'.jpg');if(!res.ok)throw Error('Photo du modèle indisponible.');const blob=await res.blob();
+          const image=await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=()=>no(Error('Photo illisible.'));rd.readAsDataURL(blob);});
+          const data=await API.get('/api/merchant/categories');let cat=data.categories.find(c=>/^kit(?:s|\(s\))?$/i.test(c.name.trim()));
+          if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) avant de créer le produit.');
+          if(!cat){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});cat=(await API.get('/api/merchant/categories')).categories.find(c=>/^kit(?:s|\(s\))?$/i.test(c.name.trim()));}
+          if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');
+          await API.post('/api/merchant/products',{name:nom,price:prix,description:type==='mixte'?'Kit mixte — '+bieres.join(' + '):'Kit uniforme — 3 × '+bieres[0],categoryId:cat.id,image,serviceMode:'direct',isAvailable:true,trackStock:false});
+          fermer();message('Kit créé dans votre carte.','succes');await apres();
+        }catch(e){err.textContent=e.message;}
+      }}]});
+    const type=dialogue.querySelector('#kit-type');type.onchange=()=>{const mix=type.value==='mixte';dialogue.querySelector('#kit-extra').hidden=!mix;dialogue.querySelector('label[for="kit-a"]').textContent=mix?'Bière 1':'Bière (3 bouteilles identiques)';dialogue.querySelector('#kit-nom').value=mix?'Kit mixte':'Kit uniforme';dialogue.querySelector('#kit-photo').src='/kits/'+type.value+'.jpg';};
+  }
+
   async function categories(conteneur,etat=null,initial=null) {
     if(!initial)conteneur.innerHTML = chargement('Chargement de vos catégories…');
     const lire=()=>API.get('/api/merchant/categories');const donnees=initial||await lire();
     conteneur.innerHTML = `
       <div class="entete-page"><div><div class="fil">Catégories</div><h1>Organisation du menu</h1>
         <p class="petit-texte">L’ordre ci-dessous est celui du menu vu par vos clients. ${donnees.categories.length}/${donnees.max} catégories.</p></div>
-        <button class="bouton" id="nouvelle-categorie" type="button">+ Nouvelle catégorie</button></div>
+        <button class="bouton secondaire" id="modeles-kits" type="button">Kit(s)</button> <button class="bouton" id="nouvelle-categorie" type="button">+ Nouvelle catégorie</button></div>
       <div class="carte">
         <div id="liste-categories">${donnees.categories.length ? `
           <div class="liste">${donnees.categories.map((categorie, index) => `
@@ -281,6 +312,7 @@ window.VUES = (() => {
       setTimeout(() => dialogue.querySelector('#nom-categorie').focus(), 30);
     };
 
+    conteneur.querySelector('#modeles-kits').onclick=()=>modeleKit(rafraichir);
     conteneur.querySelector('#nouvelle-categorie').addEventListener('click', () => ouvrirFormulaire());
     conteneur.querySelector('[data-exemple]')?.addEventListener('click', () => ouvrirFormulaire());
     conteneur.querySelectorAll('[data-suggestion]').forEach((bouton) => bouton.addEventListener('click', () => {
@@ -339,6 +371,7 @@ window.VUES = (() => {
       <div class="entete-page"><div><div class="fil">Mes Produits</div><h1>La carte</h1>
         <p class="petit-texte">${donnees.compteurs.total} produit(s) · ${donnees.compteurs.disponibles} disponible(s) · ${donnees.compteurs.sans_photo} sans photo.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="bouton secondaire" type="button" id="creer-kit">Kit(s)</button>
           <button class="bouton secondaire" type="button" id="ajout-serie">Ajout en série</button>
           <button class="bouton" type="button" id="nouveau-produit">+ Nouveau produit</button></div></div>
 
@@ -644,6 +677,7 @@ window.VUES = (() => {
       setTimeout(() => dialogue.querySelector('#p-nom').focus(), 30);
     };
 
+    conteneur.querySelector('#creer-kit').onclick=()=>modeleKit(rafraichir);
     conteneur.querySelector('#nouveau-produit').addEventListener('click', () => formulaireProduit());
     if (transfert) APPROVISIONNEMENT.brancherTransferts(conteneur, venueId, etat, reserve, true, () => produits(conteneur, etat));
     conteneur.querySelector('[data-premier-produit]')?.addEventListener('click', () => formulaireProduit());

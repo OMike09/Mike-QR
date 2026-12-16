@@ -127,15 +127,29 @@ window.APP = (() => {
     return window.FAMILLES[direction ? 'marchand' : 'equipe'];
   }
 
+  const prisesSurPlace = () => ['bar','restaurant','maquis'].includes(String(etat.etablissement?.type||etat.etablissement?.venue_type||'').toLowerCase());
+  async function ouvrirPriseCommande() {
+    const id=etat.etablissement?.id;
+    if(!id||!prisesSurPlace()||!etat.compte?.peut?.commandes)return;
+    try {
+      const tables=await API.get(`/api/venues/${encodeURIComponent(id)}/tables`);
+      const places=(Array.isArray(tables)?tables:[]).filter(t=>t.qr_active&&t.is_active!==false&&t.statut!=='desactivee'&&/^[a-zA-Z0-9-]{3,80}$/.test(t.public_code||'')).map(t=>({code:t.public_code,label:t.label||`Table ${t.number??''}`}));
+      if(!places.length){UI.message('Aucune table ou salon avec un QR actif. Activez un QR dans Mes tables.','erreur');return;}
+      sessionStorage.setItem('md_prise_commande',JSON.stringify({places,expire:Date.now()+300000,retour:location.pathname}));
+      location.assign('/q/'+encodeURIComponent(places[0].code)+'?prise=1');
+    }catch(e){UI.message(e.message||'Impossible de charger les tables et salons.','erreur');}
+  }
+
   function construireMenu() {
     RUBRIQUES = rubriques();
     const menu = document.getElementById('menu');
     const visibles = RUBRIQUES.filter((rubrique) => !rubrique.horsMenu && !(ESPACE==='personnel'&&VenueFeatures.state(etat.featureFlags,rubrique.cle).staff_hidden&&!VenueFeatures.state(etat.featureFlags,rubrique.cle).admin_disabled));
+    menu.onclick=e=>{if(e.target.closest('[data-prise-commande]')){e.preventDefault();void ouvrirPriseCommande();}};
     const bas = ['messages','parametres'].map(cle=>visibles.find(r=>r.cle===cle)).filter(Boolean);
     const travail = visibles.filter(r=>!bas.includes(r));
     const familles = famillesDuProfil(travail);
     const ligne = (rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>`;
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>${rubrique.cle==='commandes'&&prisesSurPlace()?`<a href="#/commandes" data-prise-commande>${ICONE}<span>Prendre une commande</span></a>`:''}`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
     // n'importe quelle rubrique. Un menu reconstruit ne peut donc pas perdre le compteur ni en
     // afficher un périmé.

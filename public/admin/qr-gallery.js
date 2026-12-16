@@ -51,9 +51,10 @@ async function lireColisGalerie(file){
  }
  return out;
 }
-const ordreGalerie=['Bières','Sodas','Eaux','Maltées et énergisantes','Vins','Champagnes','Effervescents','Liqueurs et apéritifs','Spiritueux','Autres boissons alcoolisées','Autres boissons'];
+const ordreGalerie=['Kit(s)','Bières','Sodas','Eaux','Maltées et énergisantes','Vins','Champagnes','Effervescents','Liqueurs et apéritifs','Spiritueux','Autres boissons alcoolisées','Autres boissons'];
 const cleGalerie=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 function rayonGalerie({category,name}){
+ if(/^kit(?:s|\(s\))?$/i.test(String(category||'').trim()))return 'Kit(s)';
  const c=cleGalerie(category),n=cleGalerie(name),correspondance=ordreGalerie.find(x=>cleGalerie(x)===c);
  // Références reconnues dans les anciens lots : rangement visuel, sans réécriture en base.
  const noms=[
@@ -134,6 +135,10 @@ window.AdminGallery={async view(root){
  if(scope.isAdmin&&pays.length)for(const item of rows.filter(x=>state==='published'||(state==='pending'&&!x.countryCode))){
    const article=list.querySelector(`[data-entry="${item.id}"]`);if(!article)continue;
    const bouton=document.createElement('button');bouton.type='button';bouton.textContent=item.countryCode?'Déplacer vers un autre pays':'Attribuer un pays à l’image historique';article.append(bouton);bouton.onclick=()=>deplacer(item);
+ }
+ if(choix==='Kit(s)'&&state==='published'&&!q){
+  const modeles=document.createElement('section');modeles.className='qr-kits-modeles';modeles.innerHTML=`<h3>Modèles de kits</h3><p>Les marchands adaptent la composition et le prix dans leur carte.</p><div>${[['uniforme','Kit uniforme','Trois bières identiques'],['mixte','Kit mixte','Trois bières à composer']].map(([key,title,desc])=>`<article><img src="/kits/${key}.jpg" alt="${title} dans un seau en verre avec glaçons"><strong>${title}</strong><span>${desc}</span></article>`).join('')}</div>`;
+  if(!rows.length)list.replaceChildren(modeles);else list.prepend(modeles);
  }
  for(const item of rows){list.querySelector(`[data-edit="${item.id}"]`)?.addEventListener('click',()=>edit(item));list.querySelector(`[data-delete-entry="${item.id}"]`)?.addEventListener('click',()=>decision(item,'delete'));}
  }

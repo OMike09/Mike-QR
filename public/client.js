@@ -128,12 +128,14 @@
   }
 
   // ------------------------------------------------------------------ menu
+  const estKit = nom => /^kit(?:s|\(s\))?$/i.test(String(nom||'').trim());
+  const FILTRE_KITS=':kits:';
   function produitsAffiches() {
     if (!etat.donnees) return [];
     const tous = etat.donnees.categories.flatMap((categorie) => categorie.products);
     const filtre = etat.recherche.trim().toLowerCase();
     return tous.filter((produit) => {
-      const dansCategorie = !etat.categorie || produit.categorieId === etat.categorie;
+      const dansCategorie = !etat.categorie || (etat.categorie===FILTRE_KITS ? estKit(produit.categorieNom) : produit.categorieId === etat.categorie);
       if (!filtre) return dansCategorie;
       const texte = `${produit.name} ${produit.description || ''}`.toLowerCase();
       return texte.includes(filtre) && (dansCategorie || !etat.categorie);
@@ -150,7 +152,9 @@
     toutes.setAttribute('aria-pressed', String(!etat.categorie));
     toutes.addEventListener('click', () => { etat.categorie = null; afficherCategories(); afficherMenu(); });
     nav.appendChild(toutes);
-    etat.donnees.categories.forEach((categorie) => {
+    const kits=document.createElement('button');kits.type='button';kits.textContent='Kit(s)';kits.setAttribute('aria-pressed',String(etat.categorie===FILTRE_KITS));
+    kits.onclick=()=>{etat.categorie=FILTRE_KITS;etat.recherche='';$('#recherche').value='';definirMasque('#effacer-recherche',true);afficherCategories();afficherMenu();};nav.append(kits);
+    etat.donnees.categories.filter(c=>!estKit(c.name)).forEach((categorie) => {
       const bouton = document.createElement('button');
       bouton.type = 'button';
       bouton.textContent = categorie.name;
@@ -299,7 +303,7 @@
       aucun.hidden = false;
       aucun.textContent = etat.recherche
         ? `Aucun produit ne correspond à « ${etat.recherche} ».`
-        : 'Aucun produit disponible pour le moment.';
+        : etat.categorie===FILTRE_KITS ? 'Aucun kit proposé pour le moment.' : 'Aucun produit disponible pour le moment.';
       return;
     }
     aucun.hidden = true;
@@ -854,7 +858,20 @@
     }
   }
 
+  function choisirPlacePersonnel(){
+    if(new URLSearchParams(location.search).get('prise')!=='1')return false;
+    let etape;try{etape=JSON.parse(sessionStorage.getItem('md_prise_commande')||'null');}catch(_){}
+    if(!etape||etape.expire<Date.now()||!Array.isArray(etape.places)||!etape.places.some(p=>p.code===code))return false;
+    const dlg=document.createElement('dialog');dlg.setAttribute('aria-labelledby','titre-place-personnel');
+    Object.assign(dlg.style,{width:'min(90vw, 540px)',borderRadius:'16px',padding:'20px',border:'1px solid #9aaebd'});
+    const h=document.createElement('h2');h.id='titre-place-personnel';h.textContent='Choisir la table ou le salon';dlg.append(h);
+    const lien=document.createElement('div');Object.assign(lien.style,{display:'flex',flexWrap:'wrap',gap:'10px',maxHeight:'50vh',overflow:'auto'});
+    const retour=()=>{sessionStorage.removeItem('md_prise_commande');location.replace(etape.retour==='/equipe/'?'/equipe/#/commandes':'/espace/#/commandes');};
+    for(const place of etape.places){if(!/^[a-zA-Z0-9-]{3,80}$/.test(place.code))continue;const bouton=document.createElement('button');bouton.type='button';bouton.textContent=String(place.label||'Table');Object.assign(bouton.style,{padding:'12px',background:'#175347',color:'white',border:'0',borderRadius:'8px'});bouton.onclick=()=>{sessionStorage.removeItem('md_prise_commande');location.replace('/q/'+encodeURIComponent(place.code));};lien.append(bouton);}
+    const annuler=document.createElement('button');annuler.type='button';annuler.textContent='Retour aux commandes';annuler.style.marginTop='14px';annuler.onclick=retour;dlg.addEventListener('cancel',e=>{e.preventDefault();retour();});dlg.append(lien,annuler);document.body.append(dlg);dlg.showModal();return true;
+  }
   async function demarrer() {
+    if(choisirPlacePersonnel())return;
     surveillerReseau();
     try {
       const donnees = await rechargerMenu();
@@ -915,7 +932,7 @@
       afficher('ecran-menu');
       rechargerMenu().catch(() => {});
     });
-    window.addEventListener('beforeunload', () => { sauverPanier(); });
+    window.addEventListener('beforeunload', () => { if(etat.donnees) sauverPanier(); });
     demarrer();
   });
 })();
