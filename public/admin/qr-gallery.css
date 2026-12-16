@@ -14,3 +14,19 @@
 .qr-galerie-carte>button{margin:.4rem .7rem}
 .qr-galerie-carte:has([data-gallery-editor]>form){grid-column:span 2}
 @media(max-width:570px){.qr-galerie-grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.qr-galerie-contenu{padding:.5rem}.qr-galerie-contenu button{white-space:normal;font-size:.75rem}}
+.qr-galerie .qr-galerie-entete{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.qr-galerie .qr-galerie-entete small{display:block;color:#496084;font:750 11px system-ui;letter-spacing:.12em}
+.qr-galerie .qr-galerie-entete h2{margin:2px 0;font-size:1.9rem}
+.qr-galerie .qr-galerie-onglets{display:flex;gap:8px;flex-wrap:wrap}
+.qr-galerie :is(.qr-galerie-onglets button[data-gallery],[data-gallery-refresh]){background:#f5f8ff;color:#182d55;border:1px solid #a8b9d7;border-radius:9px;padding:8px 12px;font-weight:700;opacity:1;box-shadow:0 1px 2px #16305b13}
+.qr-galerie .qr-galerie-onglets button[data-gallery][aria-pressed=true]{background:#183b76;color:white;border-color:#183b76}
+.qr-galerie .qr-galerie-filtres{background:#f1f5fc;border:1px solid #bdcae2;color:#152a4d}
+.qr-galerie .qr-galerie-filtres h3{margin:0 0 .6rem;font-size:1.15rem;color:#172a4d}
+.qr-galerie .qr-galerie-categories{gap:8px;margin-top:12px}
+.qr-galerie .qr-galerie-categories button{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#183157;border:1px solid #a7b9d7;border-radius:8px;min-height:38px;padding:6px 9px;font-weight:750;opacity:1;box-shadow:0 1px 2px #16305b18}
+.qr-galerie .qr-galerie-categories button:hover{border-color:#255cc5;background:#eaf1ff}
+.qr-galerie .qr-galerie-categories button[aria-pressed=true]{background:#2454b5;color:#fff;border-color:#2454b5;box-shadow:0 2px 5px #224a9e38}
+.qr-galerie .qr-galerie-nombre{display:inline-grid;place-items:center;min-width:1.55rem;min-height:1.35rem;padding:0 4px;border-radius:6px;background:#e4edfb;color:#183b76;font-size:.75rem}
+.qr-galerie .qr-galerie-categories button[aria-pressed=true] .qr-galerie-nombre{background:#fff;color:#183b76}
+.qr-galerie button:focus-visible{outline:3px solid #0076d3;outline-offset:3px}
+.qr-galerie .qr-galerie-vide{grid-column:1/-1;padding:10px 0}

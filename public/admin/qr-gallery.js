@@ -55,9 +55,20 @@ const ordreGalerie=['Bières','Sodas','Eaux','Maltées et énergisantes','Vins',
 const cleGalerie=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 function rayonGalerie({category,name}){
  const c=cleGalerie(category),n=cleGalerie(name),correspondance=ordreGalerie.find(x=>cleGalerie(x)===c);
- if((c==='vins'||c==='vins et champagnes')&&/^(?:muscador|freixenet|luc belaire)\b/.test(n))return 'Effervescents';
+ // Références reconnues dans les anciens lots : rangement visuel, sans réécriture en base.
+ const noms=[
+  ['Bières',/^(?:beaufort|bock 100|castel beer|chill by bock|doppel munich|heineken|desperados)\b/],
+  ['Sodas',/^(?:orangina|youki|world cola)\b/],
+  ['Eaux',/^(?:kirene|celeste)\b/],
+  ['Maltées et énergisantes',/^(?:malta guinness|cody[’']?s energy|rhino energy|ferox energy)\b/],
+  ['Champagnes',/^(?:champagne|moet|laurent[- ]perrier|veuve clicquot|ruinart|bollinger|dom perignon|pommery|taittinger|nicolas feuillatte|piper[- ]heidsieck|pol roger|canard[- ]duchene|charles de cazanove)\b/],
+  ['Effervescents',/^(?:muscador|freixenet|luc belaire)\b/],
+  ['Vins',/^(?:rlg (?:vin )?blanc|baron moelleux|baron ½ sec)\b/],
+ ];
+ const historique=!c||/^(?:boissons?|autres boissons|vins?(?: et champagnes)?|vins? blancs?|vins? rouges?|effervescents?|champagnes?)$/.test(c);
+ if(historique){const connue=noms.find(([,re])=>re.test(n));if(connue)return connue[0];}
  if(correspondance)return correspondance;
- if(c==='vins et champagnes')return /^(?:champagne\b|mo[eë]t\b|laurent[- ]perrier\b)/i.test(n)?'Champagnes':/freixenet|belaire|muscador/i.test(n)?'Effervescents':'Vins';
+ if(c==='vins et champagnes')return 'Vins';
  if(/^(biere|bieres alcoolisees)$/.test(c))return 'Bières';
  if(/^(eau|eaux minerales)$/.test(c))return 'Eaux';
  if(/^(soda|boissons gazeuses)$/.test(c))return 'Sodas';
@@ -69,8 +80,8 @@ function rayonGalerie({category,name}){
  return String(category||'').trim()||'Autres boissons';
 }
 window.AdminGallery={async view(root){
- const hash=window.location.hash,e=UI.echapper;let state='pending',epoch=0;const [cfg,scope]=await Promise.all([API.get('/api/public/registration/options'),API.get('/api/qr-gallery/admin/context')]);if(window.location.hash!==hash)return;const pays=scope.multi?cfg.countries:[];const options=pays.map(p=>`<option value="${e(p.code)}">${e(p.name)}</option>`).join('');
- root.innerHTML=`<section class="bloc qr-galerie"><h2>QR Galerie</h2><div class="actions-fiche"><button type="button" class="secondaire" data-gallery="pending">Nouvelles Images – En attente de validation</button> <button type="button" class="secondaire" data-gallery="published">Bibliothèque officielle</button> <button type="button" class="secondaire" data-gallery="refused">Refusées</button> <button type="button" class="secondaire" data-gallery="withdrawn">Retirées</button> <button type="button" class="principal" id="new-gallery-entry">Ajouter une image</button> <button type="button" class="principal" id="import-gallery-zip">Importer un colis ZIP</button></div><div data-gallery-batch></div>${pays.length&&scope.isAdmin?`<label class="champ">Filtrer par pays<select data-gallery-country><option value="">Tous les pays</option>${options}</select></label>`:''}<p role="status"></p><div class="qr-galerie-filtres"><label class="champ">Rechercher une boisson<input data-gallery-search type="search" placeholder="Nom, marque ou catégorie…"></label><div data-gallery-categories class="qr-galerie-categories" aria-label="Catégories de boissons"></div><p data-gallery-count aria-live="polite"></p></div><div data-gallery-list class="qr-galerie-grille"></div><div data-gallery-editor></div></section>`;
+ const hash=window.location.hash,e=UI.echapper;let state='published',epoch=0;const [cfg,scope]=await Promise.all([API.get('/api/public/registration/options'),API.get('/api/qr-gallery/admin/context')]);if(window.location.hash!==hash)return;const pays=scope.multi?cfg.countries:[];const options=pays.map(p=>`<option value="${e(p.code)}">${e(p.name)}</option>`).join('');
+ root.innerHTML=`<section class="bloc qr-galerie"><div class="qr-galerie-entete"><div><small>CATALOGUE DES BOISSONS</small><h2>QR Galerie</h2></div><button type="button" data-gallery-refresh>↻ Actualiser</button></div><div class="actions-fiche qr-galerie-onglets"><button type="button" class="secondaire" data-gallery="pending">En attente de validation</button> <button type="button" class="secondaire" data-gallery="published">Bibliothèque officielle</button> <button type="button" class="secondaire" data-gallery="refused">Refusées</button> <button type="button" class="secondaire" data-gallery="withdrawn">Retirées</button> <button type="button" class="principal" id="new-gallery-entry">Ajouter une image</button> <button type="button" class="principal" id="import-gallery-zip">Importer un colis ZIP</button></div><div data-gallery-batch></div>${pays.length&&scope.isAdmin?`<label class="champ">Filtrer par pays<select data-gallery-country><option value="">Tous les pays</option>${options}</select></label>`:''}<p role="status"></p><div class="qr-galerie-filtres"><h3 data-gallery-view></h3><label class="champ">Rechercher une boisson<input data-gallery-search type="search" placeholder="Nom, marque ou catégorie…"></label><div data-gallery-categories class="qr-galerie-categories" aria-label="Catégories de boissons"></div><p data-gallery-count aria-live="polite"></p></div><div data-gallery-list class="qr-galerie-grille"></div><div data-gallery-editor></div></section>`;
  const list=root.querySelector('[data-gallery-list]'),editor=root.querySelector('[data-gallery-editor]'),status=root.querySelector('[role=status]');
  const home=editor.parentElement;
  function placer(item){const card=item?.id?list.querySelector(`[data-entry="${item.id}"]`):null;if(card)card.append(editor);else home.insertBefore(editor,list);}
@@ -104,19 +115,21 @@ window.AdminGallery={async view(root){
  const filtre=root.querySelector('[data-gallery-country]');if(filtre)filtre.onchange=()=>{editor.replaceChildren();void load();};
  const preview=id=>'/api/qr-gallery/admin/preview/'+encodeURIComponent(id);
  const categories=root.querySelector('[data-gallery-categories]'),recherche=root.querySelector('[data-gallery-search]'),compteur=root.querySelector('[data-gallery-count]');
- let catalogue=[],choix='';
+ const titreVue=root.querySelector('[data-gallery-view]'),actualiser=root.querySelector('[data-gallery-refresh]');
+ const libelles={published:'Bibliothèque officielle',pending:'En attente de validation',refused:'Images refusées',withdrawn:'Images retirées'};
+ let catalogue=[],choix='';actualiser.onclick=()=>load();
  recherche.oninput=()=>rendre();
  function rendre(){
   placer();editor.replaceChildren();
   const cts=new Map();for(const x of catalogue)cts.set(x.rayon,(cts.get(x.rayon)||0)+1);
   const rayons=[...ordreGalerie,...[...cts.keys()].filter(c=>!ordreGalerie.includes(c)).sort((a,b)=>a.localeCompare(b,'fr'))];
   categories.replaceChildren();for(const cat of ['',...rayons]){
-   const b=document.createElement('button');b.type='button';b.textContent=`${cat||'Toutes'} (${cat?cts.get(cat)||0:catalogue.length})`;
+   const b=document.createElement('button');b.type='button';const tag=document.createElement('span'),nb=document.createElement('span');tag.textContent=cat||'Toutes';nb.className='qr-galerie-nombre';nb.textContent=String(cat?cts.get(cat)||0:catalogue.length);b.setAttribute('aria-label',`${tag.textContent} (${nb.textContent})`);b.append(tag,nb);
    b.setAttribute('aria-pressed',String(choix===cat));b.onclick=()=>{choix=cat;rendre();[...categories.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus();};categories.append(b);
   }
   const q=cleGalerie(recherche.value),rows=catalogue.filter(x=>(!choix||choix===x.rayon)&&(!q||cleGalerie([x.name,x.brand,x.category,x.rayon].filter(Boolean).join(' ')).includes(q)));
   compteur.textContent=`${rows.length} / ${catalogue.length} référence(s)`;
-  list.innerHTML=rows.length?rows.map(x=>`<article class="bloc qr-galerie-carte" data-entry="${e(x.id)}"><div class="qr-galerie-photo">${x.blob_id?`<img loading="lazy" src="${preview(x.blob_id)}" alt="${e(x.name)}">`:'<span>Sans image</span>'}</div><div class="qr-galerie-contenu"><span class="qr-galerie-rayon">${e(x.rayon)}</span><h3>${e(x.name)}</h3><p class="qr-galerie-meta">${e(x.venue_name||'Administration')} ${pays.length?'· '+e(x.countryCode||'Pays non renseigné'):''} · ${e(UI.dateHeure(x.created_at))}</p>${x.doublons?.length?`<p style="color:#b42318;font-weight:bold" role="alert">Doublon à vérifier : ${e(x.doublons.join(', '))}</p>`:''}${x.reason?`<p>${e(x.reason)}</p>`:''}<p>${(['pending','published'].includes(state)&&(!pays.length||x.countryCode))?`<button type="button" data-edit="${e(x.id)}">Modifier / publier</button>`:scope.isAdmin?`<button type="button" data-delete-entry="${e(x.id)}">Supprimer</button>`:''}</p></div></article>`).join(''):'<p>Aucune image pour ces filtres.</p>';
+  list.innerHTML=rows.length?rows.map(x=>`<article class="bloc qr-galerie-carte" data-entry="${e(x.id)}"><div class="qr-galerie-photo">${x.blob_id?`<img loading="lazy" src="${preview(x.blob_id)}" alt="${e(x.name)}">`:'<span>Sans image</span>'}</div><div class="qr-galerie-contenu"><span class="qr-galerie-rayon">${e(x.rayon)}</span><h3>${e(x.name)}</h3><p class="qr-galerie-meta">${e(x.venue_name||'Administration')} ${pays.length?'· '+e(x.countryCode||'Pays non renseigné'):''} · ${e(UI.dateHeure(x.created_at))}</p>${x.doublons?.length?`<p style="color:#b42318;font-weight:bold" role="alert">Doublon à vérifier : ${e(x.doublons.join(', '))}</p>`:''}${x.reason?`<p>${e(x.reason)}</p>`:''}<p>${(['pending','published'].includes(state)&&(!pays.length||x.countryCode))?`<button type="button" data-edit="${e(x.id)}">Modifier / publier</button>`:scope.isAdmin?`<button type="button" data-delete-entry="${e(x.id)}">Supprimer</button>`:''}</p></div></article>`).join(''):`<p class="qr-galerie-vide">${choix||q?'Aucune image pour ces filtres.':state==='pending'?'Aucune image en attente de validation.':state==='published'?'Aucune image publiée dans ce périmètre.':'Aucune image dans cet onglet.'}</p>`;
  if(scope.isAdmin&&pays.length)for(const item of rows.filter(x=>state==='published'||(state==='pending'&&!x.countryCode))){
    const article=list.querySelector(`[data-entry="${item.id}"]`);if(!article)continue;
    const bouton=document.createElement('button');bouton.type='button';bouton.textContent=item.countryCode?'Déplacer vers un autre pays':'Attribuer un pays à l’image historique';article.append(bouton);bouton.onclick=()=>deplacer(item);
@@ -124,6 +137,7 @@ window.AdminGallery={async view(root){
  for(const item of rows){list.querySelector(`[data-edit="${item.id}"]`)?.addEventListener('click',()=>edit(item));list.querySelector(`[data-delete-entry="${item.id}"]`)?.addEventListener('click',()=>decision(item,'delete'));}
  }
  async function load(){
+  titreVue.textContent=libelles[state];actualiser.disabled=true;
   placer();editor.replaceChildren();for(const b of root.querySelectorAll('[data-gallery]'))b.setAttribute('aria-pressed',String(b.dataset.gallery===state));
   const rev=++epoch,url='/api/qr-gallery/admin?state='+state+(filtre?.value?'&country='+encodeURIComponent(filtre.value):'');
   catalogue=[];categories.replaceChildren();compteur.textContent='Chargement…';list.replaceChildren();list.setAttribute('aria-busy','true');
@@ -135,7 +149,7 @@ window.AdminGallery={async view(root){
    catalogue=[...items.values()].sort((a,b)=>a.rayon.localeCompare(b.rayon,'fr')||a.name.localeCompare(b.name,'fr'));
    rendre();
   }catch(err){if(rev===epoch){compteur.textContent='Impossible de charger le catalogue : '+err.message;}}
-  finally{if(rev===epoch)list.removeAttribute('aria-busy');}
+  finally{if(rev===epoch){list.removeAttribute('aria-busy');actualiser.disabled=false;}}
  }
 
  function decision(item,action){
@@ -163,5 +177,5 @@ window.AdminGallery={async view(root){
  f.elements.file.onchange=()=>{if(url)URL.revokeObjectURL(url);const file=f.elements.file.files[0];url=file?URL.createObjectURL(file):'';src=url||(item.blob_id?preview(item.blob_id):'');void refresh();};f.querySelector('[data-preview]').onclick=refresh;f.querySelector('[data-cancel]').onclick=()=>{if(url)URL.revokeObjectURL(url);editor.replaceChildren();};void refresh();
  f.onsubmit=async ev=>{ev.preventDefault();const submit=f.querySelector('[type=submit]');submit.disabled=true;try{const box=crop(),b=Number(f.elements.brightness.value),sharp=f.elements.sharpen.checked;const payload={id:item.id,name:f.elements.name.value,category:f.elements.category.value,crop:box,brightness:b,sharpen:sharp};const file=f.elements.file.files[0];if(file||box||b!==1||sharp){if(!src)throw Error('Choisissez une image.');if(!await refresh())throw Error('Vérifiez l’aperçu.');const blob=file||await (await fetch(src,{cache:'no-store'})).blob();if(blob.size>2000000)throw Error('Image limitée à 2 Mo.');payload.image=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>no(Error('Image illisible.'));reader.readAsDataURL(blob);});}await API.post('/api/qr-gallery/admin/'+(pays.length?'country-publish':'publish'),{...payload,...(pays.length?{countryCode:f.elements.countryCode.value,brand:f.elements.brand.value}:{})});if(url)URL.revokeObjectURL(url);editor.replaceChildren();status.textContent='Image publiée.';state='published';await load();}catch(err){message.textContent=err.message;}finally{submit.disabled=false;}};
  }
- for(const b of root.querySelectorAll('[data-gallery]'))b.onclick=async()=>{state=b.dataset.gallery;editor.replaceChildren();await load();};root.querySelector('#new-gallery-entry').onclick=()=>edit();await load();
+ for(const b of root.querySelectorAll('[data-gallery]'))b.onclick=async()=>{state=b.dataset.gallery;choix='';recherche.value='';editor.replaceChildren();await load();};root.querySelector('#new-gallery-entry').onclick=()=>edit();await load();
 }};

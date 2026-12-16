@@ -1,10 +1,9 @@
-# Colis 68 — QR Galerie en grille, classée par catégorie
+# Colis 69 — Bibliothèque officielle et boutons de classement
 
-À appliquer après le colis 67. Superposer `src/` et `public/` et redéployer ensemble. Aucune migration, aucun changement DNS ou d’identifiants. Cache attendu `md-v105.43`, script `/admin/qr-gallery.js?v=130`.
+Correctif après le colis 68. Superposer `public/`, redéployer. Aucun changement de base de données, d’API, de DNS ni de droits. Version de galerie attendue `v131`, cache `md-v105.44`.
 
-- La bibliothèque officielle, les demandes et les autres listes affichent des vignettes carrées côte à côte, deux colonnes sur téléphone. La recherche et les boutons de rayon affichent les entrées déjà disponibles dans le périmètre de la session.
-- Le classement d’affichage regroupe les catégories historiques équivalentes, notamment « Vins et champagnes ». Les catégories enregistrées ne sont pas écrasées, aucune entrée n’est recréée et aucune image n’est copiée. Les autres catégories existantes restent accessibles par leur propre bouton.
-- Chargement paginé par 100 pour ne pas masquer les entrées plus anciennes de la galerie d’administration. Les règles de pays et de permission sont inchangées : le gestionnaire autorisé retrouve la même grille pour son périmètre. La suppression reste réservée au PDG.
-- Le bouton d’import ZIP et la modification dans la fiche restent disponibles. Aucun changement au catalogue marchand, au QR de table ou aux photos stockées.
+- L’onglet Bibliothèque officielle s’ouvre par défaut. Les onglets de validation, refus et retrait restent accessibles. Lors d’un changement d’onglet, les filtres sont réinitialisés afin de ne pas masquer les images du nouvel onglet.
+- Chaque catégorie a un bouton bordé, un compteur séparé et un état sélectionné bleu. Actualiser recharge depuis le serveur les images déjà présentes dans le périmètre autorisé. Le regroupement est visuel : pas de réimportation et aucune modification de catégories en base. Les noms connus des anciens lots aident à classer les fiches à catégorie générique ; le reste garde sa catégorie.
+- Les photos restent en grille carrée, l’import ZIP et l’éditeur dans la fiche restent en place.
 
-Recette Chromium avec API simulée : 101 entrées sur deux pages, classement ancien, recherche, deux colonnes mobiles et vignettes carrées, formulaire dans la carte, différences PDG/gestionnaire et bouton ZIP. Vérification syntaxique des scripts. Pas de recette PostgreSQL complète ni de déploiement production dans cette livraison.
+Recette Chromium, API simulée : bibliothèque ouverte directement, 101 entrées chargées sur deux pages, anciennes catégories, recherche, rendu mobile, droits PDG/gestionnaire, distinction file de validation vide / bibliothèque, actualisation avec une entrée en plus. Aucune modification en production.
