@@ -103,7 +103,7 @@ window.VUES_CIRCUIT = (() => {
       </div>
       <ul class="articles-commande">${articles(commande)}</ul>
       ${commande.prise_par?`<p class="observation">Prise par : ${echapper(commande.prise_par)}</p>`:''}
-      ${commande.customer_note ? `<p class="observation"><strong>Note :</strong> ${echapper(commande.customer_note)}</p>` : ''}
+      ${commande.customer_note ? `<p class="observation"><strong>${commande.customer_note.startsWith('[KIT]')?'Composition des kits :':'Note :'}</strong> ${echapper(commande.customer_note.replace(/\[KIT\]\s*/g,''))}</p>` : ''}
       ${faits}
       ${gestes.length ? `<div class="actions-commande">${gestes.join('')}</div>`
     : (vue === 'servie' ? '' : '<div class="actions-commande"><span class="petit-texte">Votre compte peut consulter, pas traiter.</span></div>')}
