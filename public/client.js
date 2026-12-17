@@ -131,35 +131,37 @@
   const estKit = nom => /^kit(?:s|\(s\))?$/i.test(String(nom||'').trim());
   const FILTRE_KITS=':kits:';
   let typeKit='';
-  const modeKit=p=>/kit\s+mixte/i.test(`${p.name} ${p.description||''}`)?'mixte':'uniforme';
+  const modeKit=p=>p.kit76?.type||(/kit\s+mixte/i.test(`${p.name} ${p.description||''}`)?'mixte':'uniforme');
   const stockageKits='md_kit_'+code;
   let compositions={};try{compositions=JSON.parse(sessionStorage.getItem(stockageKits)||'{}')||{};}catch(_){}
   function sauverKits(){try{sessionStorage.setItem(stockageKits,JSON.stringify(compositions));}catch(_){}}
   function retourPersonnel(){if(new URLSearchParams(location.search).get('service')!=='1')return '';try{const p=JSON.parse(sessionStorage.getItem('md_staff_table')||'null');return p?.code===code&&p.expire>Date.now()&&['/espace/','/equipe/'].includes(p.retour)?p.retour+'#/commandes':'';}catch(_){return '';}}
-  const tailleKit=p=>Number((p.description||'').match(/(?:^|[·—])\s*([1-9]|1[0-9]|2[0-4]) boissons? par kit\b/i)?.[1]||3);
+  const tailleKit=p=>p.kit76?.taille||Number((p.description||'').match(/(?:^|[·—])\s*([1-9]|1[0-9]|2[0-4]) boissons? par kit\b/i)?.[1]||3);
   function composerKit(produit,quantiteInitiale){
     const mix=modeKit(produit)==='mixte', taille=tailleKit(produit), dlg=document.createElement('dialog');dlg.style.cssText='width:min(92vw,500px);border:1px solid #aac4b8;border-radius:14px;padding:18px';
     dlg.innerHTML=`<form><h2></h2><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><label>Nombre de kits <input name="qty" type="number" min="1" max="${plafond(produit)}" required value="1" style="width:65px"></label><output data-kit-count aria-live="polite" style="padding:8px 12px;border:1px solid currentColor;border-radius:8px;font-weight:bold"></output></div><p>${taille} boissons par kit. ${mix?'Répartissez les boissons sur tous les kits.':'Choisissez une seule boisson pour tous les kits.'}</p><div data-lines></div><button type="button" data-add ${mix?'':'hidden'}>+ Ajouter une boisson</button><p data-kit-feedback aria-live="polite" style="color:#a51f21;font-weight:bold"></p><p data-price></p><p role="alert"></p><button type="submit">Mettre au panier</button> <button type="button" data-close>Annuler</button></form>`;
     const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=produit.name;
     if(produit.imageUrl){const photo=document.createElement('img');photo.src=produit.imageUrl;photo.alt='Photo d’exemple du kit choisi';photo.style.cssText='display:block;width:min(100%,250px);border-radius:10px;margin:8px 0';dlg.querySelector('h2').after(photo);}
     f.elements.qty.value=quantiteInitiale??(etat.panier.get(produit.id)||1);
-    const preset=String(produit.description||'').split(' · ').slice(2).join(' · ').split(' + ').map(l=>l.match(/^(\d+) × (.+)$/)).filter(Boolean).map(m=>({q:Number(m[1]),n:m[2]}));
+    const regle=produit.kit76, boissons=(etat.donnees.boissonsKits||[]).filter(b=>!regle?.imposee||regle.imposee===b.id);
+    const preset=regle?(regle.imposee?boissons.map(b=>({id:b.id,n:b.nom,q:taille})):[]):String(produit.description||'').split(' · ').slice(2).join(' · ').split(' + ').map(l=>l.match(/^(\d+) × (.+)$/)).filter(Boolean).map(m=>({q:Number(m[1]),n:m[2]}));
     const fixe=preset.length>0&&preset.reduce((a,r)=>a+r.q,0)===taille;
     const requis=()=>{const n=Number(f.elements.qty.value);return Number.isInteger(n)&&n>=1&&n<=plafond(produit)?n*taille:0;};
-    const lire=()=>fixe?preset.map(r=>({n:r.n,q:r.q*(requis()/taille)})):[...zone.children].map(r=>({n:r.querySelector('[name=boisson]').value.trim().replace(/\s+/g,' '),q:mix?Number(r.querySelector('[name=nb]').value):requis()})).filter(x=>x.n||mix&&x.q!==0);
+    const lire=()=>fixe?preset.map(r=>({id:r.id,n:r.n,q:r.q*(requis()/taille)})):[...zone.children].map(r=>({id:regle?r.querySelector('[name=boisson]').value:undefined,n:regle?(boissons.find(b=>b.id===r.querySelector('[name=boisson]').value)?.nom||''):r.querySelector('[name=boisson]').value.trim().replace(/\s+/g,' '),q:mix?Number(r.querySelector('[name=nb]').value):requis()})).filter(x=>x.n||mix&&x.q!==0);
     const maj=()=>{const max=requis(),c=lire().filter(x=>x.n).reduce((a,x)=>a+(Number.isInteger(x.q)&&x.q>0?x.q:0),0),plein=max>0&&c===max,over=max>0&&c>max;
       const badge=dlg.querySelector('[data-kit-count]');badge.textContent=`${c}/${max} boissons`;badge.style.color=plein||over?'#a51f21':'#175747';
       dlg.querySelector('[data-kit-feedback]').textContent=over?'Nombre dépassé : retirez des boissons.':plein?'Nombre de boissons atteint.':'';
       dlg.querySelector('[data-price]').textContent=fcfa(produit.price)+' / kit · Total '+fcfa(produit.price*(Number(f.elements.qty.value)||0));
       if(mix)ajout.disabled=plein||over||zone.children.length>=Math.min(8,max||2);
     };
-    function rendreLigne(n='',q=0){const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+(mix?'<label> Quantité <input name="nb" type="number" min="0" step="1" style="width:60px"></label> <button type="button" data-remove aria-label="Retirer cette boisson">−</button>':'');r.querySelector('[name=boisson]').value=n;if(mix){r.querySelector('[name=nb]').value=q||'';r.querySelector('[data-remove]').onclick=()=>{if(zone.children.length>2)r.remove();else{r.querySelector('[name=boisson]').value='';r.querySelector('[name=nb]').value='';}maj();};}zone.append(r);}
+    function rendreLigne(n='',q=0,id=''){const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+(mix?'<label> Quantité <input name="nb" type="number" min="0" step="1" style="width:60px"></label> <button type="button" data-remove aria-label="Retirer cette boisson">−</button>':'');if(regle){const select=document.createElement('select');select.name='boisson';select.append(new Option('Choisir une boisson',''));for(const b of boissons.filter(b=>b.stock>=(mix?1:taille)))select.append(new Option(b.nom+' · '+b.stock+' disponibles',b.id));r.querySelector('[name=boisson]').replaceWith(select);select.value=id;}else r.querySelector('[name=boisson]').value=n;if(mix){r.querySelector('[name=nb]').value=q||'';r.querySelector('[data-remove]').onclick=()=>{if(zone.children.length>2)r.remove();else{r.querySelector('[name=boisson]').value='';r.querySelector('[name=nb]').value='';}maj();};}zone.append(r);}
     const rows=compositions[produit.id]?.version===2?compositions[produit.id].rows:[];
-    if(fixe){const p=document.createElement('p');p.textContent='Bouteilles incluses par kit : '+preset.map(r=>r.q+' × '+r.n).join(' + ');zone.append(p);ajout.hidden=true;f.querySelector('p').textContent=taille+' boissons par kit. Choisissez le nombre de kits.';}else if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q));else{rendreLigne();if(mix)rendreLigne();}
+    if(fixe){const p=document.createElement('p');p.textContent='Bouteilles incluses par kit : '+preset.map(r=>r.q+' × '+r.n).join(' + ');zone.append(p);ajout.hidden=true;f.querySelector('p').textContent=taille+' boissons par kit. Choisissez le nombre de kits.';}else if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q,r.id));else{rendreLigne();if(mix)rendreLigne();}
     ajout.onclick=()=>{rendreLigne();maj();};f.oninput=maj;maj();
     dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
     f.onsubmit=e=>{e.preventDefault();const choix=lire(),total=requis();
       if(!total||choix.some(x=>!x.n||!Number.isInteger(x.q)||x.q<1)||choix.reduce((a,x)=>a+x.q,0)!==total||mix&&new Set(choix.map(x=>x.n.toLowerCase())).size<2){dlg.querySelector('[role=alert]').textContent=`Indiquez exactement ${total} boissons au total${mix?' et au moins deux boissons différentes':''}.`;return;}
+      if(regle){const totaux=new Map();for(const x of choix)totaux.set(x.id,(totaux.get(x.id)||0)+x.q);if([...totaux].some(([id,n])=>n>(boissons.find(b=>b.id===id)?.stock||0))){dlg.querySelector('[role=alert]').textContent='Le stock ne permet pas cette composition.';return;}}
       const texte=choix.map(x=>x.q+' × '+x.n).join(' + ');if(texte.length>200){dlg.querySelector('[role=alert]').textContent='Raccourcissez les noms des boissons.';return;}
       const qty=Number(f.elements.qty.value);compositions[produit.id]={version:2,rows:choix,texte,total};sauverKits();
       const delta=qty-(etat.panier.get(produit.id)||0);changerQuantite(produit.id,delta,true);dlg.close();message('Kit configuré dans le panier.','info');
@@ -701,13 +703,13 @@
     message('');
 
     const lignes=lignesPanier();const kitsChoisis=lignes.filter(x=>estKit(x.produit.categorieNom));
-    const noteKit=kitsChoisis.map(x=>`[KIT] ${x.quantite} × Kit ${modeKit(x.produit)} — ${compositions[x.produit.id]?.total||0} boissons au total : ${compositions[x.produit.id]?.texte||''}`).join(' ; ');
+    const noteKit=kitsChoisis.filter(x=>!x.produit.kit76).map(x=>`[KIT] ${x.quantite} × Kit ${modeKit(x.produit)} — ${compositions[x.produit.id]?.total||0} boissons au total : ${compositions[x.produit.id]?.texte||''}`).join(' ; ');
     const noteComplete=[noteKit,($('#note')?.value||'').trim()].filter(Boolean).join(' | ');
-    if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite)||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='ENVOYER MA COMMANDE';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
+    if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite||x.produit.kit76&&compositions[x.produit.id]?.rows?.some(r=>!r.id))||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='ENVOYER MA COMMANDE';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
     const corps = {
       idempotencyKey: cle,
       ...(retourPersonnel()?{staffOrder:true}:{}),
-      items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite, ...(estKit(produit.categorieNom)?{note:compositions[produit.id]?.texte}:{}) })),
+      items: lignesPanier().map(({ produit, quantite }) => ({ productId: produit.id, quantity: quantite, ...(estKit(produit.categorieNom)?(produit.kit76?{bouteillesKit:compositions[produit.id]?.rows.map(r=>({id:r.id,nombre:r.q}))}:{note:compositions[produit.id]?.texte}):{}) })),
       customerName: ($('#nom') ? $('#nom').value : '').trim() || undefined,
       customerPhone: ($('#telephone') ? $('#telephone').value : '').trim() || undefined,
       customerNote: noteComplete || undefined,

@@ -194,55 +194,84 @@ window.VUES = (() => {
   }
 
   // ---------------------------------------------------------------- catégories
-  function tarifUniforme(init, apres) {
-    const variantes=init.produits.filter(x=>/^Kit uniforme — /i.test(x.name));
-    const base=init.produits.find(x=>/^Kit uniforme$/i.test(x.name));
-    const taille=Number((base?.description||'').match(/(\d+) boissons? par kit/i)?.[1]||3);
-    const {dialogue}=modale({titre:'Kit uniforme — tarifs par boisson',corps:`
-      <p>Ajoutez une option sans remplacer votre formule uniforme actuelle. Le client verra le nombre de bouteilles et le prix de chaque option dans Kit(s).</p>
-      <label>Option enregistrée <select data-option><option value="">Nouvelle option</option>${variantes.map((x,i)=>`<option value="${i}">${echapper(x.name)} · ${Number(x.price_xof??x.price)} F CFA${x.is_available?'':' · masquée'}</option>`).join('')}</select></label>
-      <div class="champ"><label>Boisson <input data-boisson maxlength="32" list="boissons-kit-v4"></label><datalist id="boissons-kit-v4">${['Heineken','Beaufort','Desperados','Budweiser','Flag Spéciale','Castel Beer','Guinness','Tuborg'].map(n=>`<option value="${n}"></option>`).join('')}</datalist></div>
-      <div class="champ"><label>Bouteilles identiques par kit <input data-nombre type="number" min="1" max="24" value="${taille}"></label></div>
-      <div class="champ"><label>Prix par kit (F CFA) <input data-tarif type="number" min="1" step="1"></label></div>
-      <label><input type="checkbox" data-visible checked> Proposer au client</label><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Annuler',auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le tarif',attendre:true,auClic:async({dialogue:d,fermer})=>{
-        const val=k=>d.querySelector(`[data-${k}]`), ancienne=variantes[val('option').value];
-        const nom=val('boisson').value.trim().replace(/\s+/g,' '), n=Number(val('nombre').value), prix=Number(val('tarif').value);
-        try{
-          if(!nom||/[+·×]/.test(nom)||!Number.isInteger(n)||n<1||n>24||!Number.isSafeInteger(prix)||prix<1)throw Error('Vérifiez la boisson, le nombre de bouteilles et le prix.');
-          if(!init.cat?.is_active)throw Error('Enregistrez d’abord la formule Kit uniforme dans une catégorie Kit(s) active.');
-          if(!ancienne&&!base?.image_url)throw Error('Enregistrez d’abord la photo de votre formule Kit uniforme.');
-          const name='Kit uniforme — '+nom;
-          if(variantes.some(x=>x.id!==ancienne?.id&&x.name.toLowerCase()===name.toLowerCase()))throw Error('Ce tarif existe déjà. Sélectionnez-le pour le modifier.');
-          const corps={name,description:`Kit uniforme · ${n} boissons par kit · ${n} × ${nom}`,price:prix,categoryId:init.cat.id,serviceMode:'direct',isAvailable:val('visible').checked};
-          if(ancienne)await API.patch('/api/merchant/products/'+encodeURIComponent(ancienne.id),corps);
-          else{const r=await fetch(base.image_url);if(!r.ok)throw Error('Impossible de lire la photo du kit uniforme.');const b=await r.blob();const image=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(b);});await API.post('/api/merchant/products',{...corps,image,trackStock:false});}
-          fermer();message('Tarif Kit uniforme enregistré.','succes');await apres();
-        }catch(e){val('option').closest('dialog').querySelector('[role=alert]').textContent=e.message;}
+  async function stockKits76(apres,parent=null) {
+    try {
+      const {boissons}=await API.get('/api/merchant/kit-stock');
+      const suggestions=['Beaufort','Desperados','Heineken','Budweiser','Castel Beer','Flag Spéciale','Guinness','Tuborg'];
+      const lignes=boissons.concat(suggestions.filter(n=>!boissons.some(b=>b.nom.toLowerCase()===n.toLowerCase())).map(n=>({nom:n,stock:0})));
+      const rangee=(b,i)=>`<div class="champ" data-stock-ligne="${i}"><label>${echapper(b.nom)} <input type="number" data-stock min="0" max="1000000" step="1" value="${Number(b.stock)}"></label></div>`;
+      const {dialogue}=modale({titre:'Kit(s) — Stock de bouteilles',parent,corps:`<p>Indiquez le nombre de bouteilles disponibles, pas le nombre de kits. Ce même stock sert aux deux formules.</p><div data-stock-liste>${lignes.map(rangee).join('')}</div><button class="bouton secondaire" type="button" data-ajouter-boisson>+ Ajouter un nom</button><div data-nouveau-panneau hidden><label>Nom <input data-nouveau-nom maxlength="80"></label> <button type="button" data-confirmer-nom>Ajouter</button> <button type="button" data-annuler-nom>Annuler</button><p data-erreur-nom aria-live="polite"></p></div><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Fermer' ,auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le stock',attendre:true,auClic:async({dialogue:d,fermer})=>{
+        const err=d.querySelector('[role=alert]');err.textContent='';try{
+          const champs=[...d.querySelectorAll('[data-stock]')];
+          if(champs.some(c=>!c.value||!c.checkValidity()))throw Error('Chaque quantité doit être un entier entre 0 et 1 000 000.');
+          const changements=champs.map((c,i)=>({...lignes[i],attendu:lignes[i].stock,stock:Number(c.value)})).filter(b=>b.stock!==b.attendu||b.nouveau);
+          if(changements.length)await API.post('/api/merchant/kit-stock',{boissons:changements});
+          fermer();message('Stock des kits enregistré.','succes');await apres();
+        }catch(e){err.textContent=e.message;err.scrollIntoView({block:'nearest'});}
       }}]});
-    dialogue.querySelector('[data-option]').onchange=e=>{const x=variantes[e.target.value];dialogue.querySelector('[data-boisson]').value=x?x.name.replace(/^Kit uniforme — /i,''):'';dialogue.querySelector('[data-nombre]').value=Number((x?.description||'').match(/(\d+) boissons? par kit/i)?.[1]||taille);dialogue.querySelector('[data-tarif]').value=x?(x.price_xof??x.price):'';dialogue.querySelector('[data-visible]').checked=x?!!x.is_available:true;};
+      const panneau=dialogue.querySelector('[data-nouveau-panneau]'), champ=panneau.querySelector('[data-nouveau-nom]'), erreur=panneau.querySelector('[data-erreur-nom]');
+      dialogue.querySelector('[data-ajouter-boisson]').onclick=()=>{panneau.hidden=false;erreur.textContent='';champ.focus();};
+      panneau.querySelector('[data-annuler-nom]').onclick=()=>{panneau.hidden=true;champ.value='';};
+      panneau.querySelector('[data-confirmer-nom]').onclick=()=>{
+        const nom=champ.value.trim().replace(/\s+/g,' ');
+        if(!nom||lignes.some(b=>b.nom.toLowerCase()===nom.toLowerCase())){erreur.textContent='Saisissez un nom qui n’est pas déjà dans la liste.';return;}
+        const b={nom,stock:0,nouveau:true};const i=lignes.push(b)-1;dialogue.querySelector('[data-stock-liste]').insertAdjacentHTML('beforeend',rangee(b,i));panneau.hidden=true;champ.value='';dialogue.querySelector(`[data-stock-ligne="${i}"] input`).focus();
+      };
+    }catch(e){message(e.message,'erreur');}
   }
 
   async function modeleKit(apres) {
-    const types=['uniforme','mixte'], titre=t=>t==='mixte'?'Kit mixte':'Kit uniforme';
-    const lireBouteilles=s=>String(s||'').split(' · ').slice(2).join(' · ').split(' + ').map(l=>l.match(/^(\d+) × (.+)$/)).filter(Boolean).map(m=>({q:Number(m[1]),n:m[2]}));
+    const types=['uniforme','mixte'];
+    const titre=t=>t==='mixte'?'Kit mixte':'Kit uniforme';
+    const tailleDe=p=>Number((p?.description||'').match(/(\d+) boissons? par kit/i)?.[1]||3);
+    const prixDe=p=>Number(p?.price_xof??p?.price)||0;
     const estKit=s=>/^kit(?:s|\(s\))?$/i.test(String(s||'').trim());
     const lire=async()=>{const [c,p]=await Promise.all([API.get('/api/merchant/categories'),API.get('/api/merchant/products?statut=tous')]);const cats=c.categories.filter(x=>estKit(x.name));return {cat:cats.find(x=>x.is_active)||cats[0],produits:p.produits.filter(x=>cats.some(c=>c.id===x.category_id))};};
+    const bases=(data,t)=>data.produits.filter(p=>p.name.trim().toLowerCase()===titre(t).toLowerCase()).sort((a,b)=>Number(b.is_available)-Number(a.is_available)||String(a.id).localeCompare(String(b.id)));
     try{
-      const init=await lire();const candidats=(data,t)=>data.produits.filter(x=>!/^Kit uniforme — /i.test(x.name)&&(/kit\s+mixte/i.test(x.name+' '+(x.description||''))?'mixte':'uniforme')===t).sort((a,b)=>Number(!!b.is_available)-Number(!!a.is_available)||String(a.id).localeCompare(String(b.id)));
-      const {dialogue,fermer:fermerModeles}=modale({titre:'Configurer les deux formules Kit',corps:'<p>Activez une formule ou les deux. Chaque formule a son prix, son nombre de boissons et son visuel.</p>'+types.map(t=>{const item=candidats(init,t)[0],taille=Number((item?.description||'').match(/(\d+) boissons? par kit/i)?.[1]||3);const bouteilles=lireBouteilles(item?.description);return `<fieldset data-formule="${t}"><legend>${titre(t)}</legend><p><strong>${item?(item.is_available?'Enregistrée · visible si la catégorie est active':'Enregistrée · masquée'):'Non enregistrée'}</strong>${item?` · ${Number(item.price_xof??item.price)} F CFA · ${taille} boissons par kit`:``}</p><img data-photo src="${echapper(item?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Exemple ${titre(t)}" style="width:min(100%,240px);display:block;border-radius:8px"><p>Photo présentée au client comme exemple.</p><label><input type="checkbox" data-actif ${item?.is_available?'checked':''}> Proposer cette formule</label><div class="champ"><label>Boissons par kit <input data-taille type="number" min="${t==='mixte'?2:1}" max="24" value="${taille}"></label></div><div class="champ"><p>Bouteilles incluses par kit (nom + quantité)</p>${Array.from({length:t==='mixte'?5:1},(_,i)=>`<div><label>Boisson ${i+1} <input data-nom maxlength="32" value="${echapper(bouteilles[i]?.n||'')}"></label> <label>Nombre <input data-nb type="number" min="1" max="24" value="${bouteilles[i]?.q||''}"></label></div>`).join('')}</div><div class="champ"><label>Prix par kit (F CFA) <input data-prix type="number" min="1" step="1" value="${item?Number(item.price_xof??item.price)||'':''}"></label></div><label>Modifier la photo (facultatif) <input data-file type="file" accept="image/jpeg,image/png,image/webp"></label></fieldset>`;}).join('')+'<p><button type="button" class="bouton secondaire" data-tarifs-kit>Tarifs par boisson · Kit uniforme</button></p><p role="alert"></p>',actions:[{cle:'annuler',libelle:'Annuler',classe:'secondaire',auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer les formules',attendre:true,auClic:async({dialogue:d,fermer})=>{
-        const err=d.querySelector('[role=alert]');err.textContent='';try{
-          const data=await lire();let cat=data.cat;const selections=types.map(t=>{const z=d.querySelector(`[data-formule="${t}"]`);return {t,actif:z.querySelector('[data-actif]').checked,prix:Number(z.querySelector('[data-prix]').value),taille:Number(z.querySelector('[data-taille]').value),bouteilles:[...z.querySelectorAll('[data-nom]')].map((el,i)=>({n:el.value.trim().replace(/\s+/g,' '),q:Number(z.querySelectorAll('[data-nb]')[i].value)})).filter(r=>r.n||r.q),file:z.querySelector('[data-file]').files[0],existants:candidats(data,t)};});
-          for(const x of selections)if(x.actif&&(!Number.isSafeInteger(x.prix)||x.prix<1||!Number.isInteger(x.taille)||x.taille<(x.t==='mixte'?2:1)||x.taille>24))throw Error('Vérifiez le prix et le nombre de boissons de la formule '+titre(x.t)+'.');
-          for(const x of selections.filter(y=>y.bouteilles.length&&(y.actif||y.existants.length))){const b=x.bouteilles;if(b.some(r=>!r.n||/[+·×]/.test(r.n)||!Number.isInteger(r.q)||r.q<1)||new Set(b.map(r=>r.n.toLowerCase())).size!==b.length||(x.t==='mixte'&&b.length<2)||b.reduce((a,r)=>a+r.q,0)!==x.taille)throw Error(titre(x.t)+' : indiquez le nom et la quantité de chaque bouteille. Le total doit correspondre au nombre de boissons par kit.');}
-          if(selections.some(x=>x.actif)&&cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) dans Catégories.');
-          for(const x of selections.filter(x=>x.actif&&(x.file||!x.existants[0]?.image_url))){if(x.file)x.image=await API.compresser(x.file);else{const photo=await fetch('/kits/'+x.t+'.jpg?v=75');if(!photo.ok)throw Error('Photo modèle indisponible.');const blob=await photo.blob();x.image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});}}
-          if(!cat&&selections.some(x=>x.actif)){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});cat=(await lire()).cat;if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');}
-          for(const x of selections){const [ex,...doublons]=x.existants;if(x.actif){const corps={name:titre(x.t),price:x.prix,description:titre(x.t)+' · '+x.taille+' boissons par kit'+(x.bouteilles.length?' · '+x.bouteilles.map(r=>r.q+' × '+r.n).join(' + '):''),categoryId:cat.id,serviceMode:'direct',isAvailable:true,...(x.image?{image:x.image}:{})};if(ex)await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),corps);else await API.post('/api/merchant/products',{...corps,trackStock:false});}else if(ex?.is_available)await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),{isAvailable:false});for(const y of doublons.filter(y=>y.is_available))await API.patch('/api/merchant/products/'+encodeURIComponent(y.id),{isAvailable:false});}
-          fermer();message('Formules kit enregistrées.','succes');await apres();
-        }catch(e){err.textContent=e.message+' Vérifiez les formules enregistrées avant de réessayer.';}
-      }}]});
-      dialogue.querySelector('[data-tarifs-kit]').onclick=()=>{fermerModeles();tarifUniforme(init,apres);};
-      for(const file of dialogue.querySelectorAll('[data-file]'))file.onchange=async()=>{const f=file.files[0];if(f)try{file.closest('fieldset').querySelector('[data-photo]').src=await API.compresser(f);}catch(e){dialogue.querySelector('[role=alert]').textContent=e.message;}};
+      const init=await lire();
+      const items=Object.fromEntries(types.map(t=>[t,bases(init,t)[0]]));
+      const initBase=types.map(t=>items[t]).find(p=>p?.is_available)||items.uniforme||items.mixte;
+      const dejaDifferents=items.uniforme&&items.mixte&&(tailleDe(items.uniforme)!==tailleDe(items.mixte)||prixDe(items.uniforme)!==prixDe(items.mixte));
+      const {dialogue}=modale({titre:'Configurer les deux formules Kit',corps:`
+        <p>Choisissez une formule ou les deux. Le nombre de bouteilles et le prix par kit sont communs aux options activées.</p>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Exemple ${titre(t)}" style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:cover;border-radius:8px"><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
+        <p><button type="button" class="bouton secondaire" data-stock-kit>Noms et quantités des boissons pour les kits</button></p>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="champ"><label>Nombre de bouteilles par kit <input data-taille type="number" min="1" max="24" value="${tailleDe(initBase)}" style="width:100%"></label></div><div class="champ"><label>Prix par kit (F CFA) <input data-prix type="number" min="1" step="1" value="${prixDe(initBase)||''}" style="width:100%"></label></div></div>
+        ${dejaDifferents?'<p class="petit-texte">Vos anciens réglages diffèrent. En enregistrant, vous appliquez les valeurs ci-dessus aux deux options cochées.</p>':''}
+        <p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Annuler',classe:'secondaire',auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer les formules',attendre:true,auClic:async({dialogue:d,fermer})=>{
+          const err=d.querySelector('[role=alert]');err.textContent='';
+          try{
+            const choix=types.filter(t=>d.querySelector(`[data-formule="${t}"] [data-actif]`).checked);
+            const taille=Number(d.querySelector('[data-taille]').value),prix=Number(d.querySelector('[data-prix]').value);
+            if(choix.length&&(!Number.isInteger(taille)||taille<(choix.includes('mixte')?2:1)||taille>24||!Number.isSafeInteger(prix)||prix<1))throw Error(choix.includes('mixte')?'Pour le mixte, indiquez de 2 à 24 bouteilles et un prix entier positif.':'Indiquez de 1 à 24 bouteilles et un prix entier positif.');
+            let data=await lire();let cat=data.cat;
+            if(choix.length){
+              const stock=await API.get('/api/merchant/kit-stock');
+              if(!stock.boissons?.some(b=>b.activer!==false&&b.stock>0))throw Error('Enregistrez d’abord les noms et quantités des boissons pour les kits.');
+              if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) dans Catégories.');
+              if(!cat){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});data=await lire();cat=data.cat;if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');}
+            }
+            const garder=new Set();
+            for(const t of choix){
+              let ex=bases(data,t)[0];
+              const corps={name:titre(t),price:prix,description:titre(t)+' · '+taille+' boissons par kit',categoryId:cat.id,serviceMode:'direct'};
+              if(ex){await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),corps);}
+              else{
+                const photo=await fetch('/kits/'+t+'.jpg?v=75');if(!photo.ok)throw Error('Photo modèle indisponible.');
+                const blob=await photo.blob();const image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});
+                await API.post('/api/merchant/products',{...corps,image,isAvailable:false,trackStock:false});data=await lire();ex=bases(data,t)[0];
+              }
+              if(!ex?.id)throw Error('La formule '+titre(t)+' est introuvable après enregistrement.');
+              await API.post('/api/merchant/kit-stock/formule',{produitId:ex.id,boissonId:null,actif:true});
+              garder.add(ex.id);
+              if(!ex.is_available)await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),{isAvailable:true});
+            }
+            for(const p of data.produits.filter(x=>x.is_available&&!garder.has(x.id)))await API.patch('/api/merchant/products/'+encodeURIComponent(p.id),{isAvailable:false});
+            fermer();message('Formules kit enregistrées.','succes');await apres();
+          }catch(e){err.textContent=e.message;err.scrollIntoView({block:'nearest'});}
+        }}]});
+      dialogue.querySelector('[data-stock-kit]').onclick=()=>stockKits76(()=>{},dialogue);
     }catch(e){message(e.message,'erreur');}
   }
 

@@ -10,6 +10,7 @@
 
 const { badRequest, conflict, notFound, forbidden } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
+const { compositionKit, fusionnerCompositions } = require('./composition-kits76.cjs');
 const { libelleTable } = require('../tables/libelle');
 
 const DELIVERY_METHODS = new Set(['cash', 'mobile_money', 'card', 'transfer', 'other']);
@@ -48,6 +49,10 @@ function createOrderService({ pool, stock = null }) {
         WHERE p.venue_id = $1 AND p.id = ANY($2::uuid[]) AND p.deleted_at IS NULL`, [venueId, ids]);
     const byId = new Map(products.map((product) => [product.id, product]));
 
+    const { rows: formules76 } = await client.query('SELECT produit_id,type,taille,boisson_imposee FROM kit76_formules WHERE venue_id=$1 AND produit_id=ANY($2::uuid[])', [venueId,ids]);
+    const parProduit76 = new Map(formules76.map(f => [f.produit_id,{type:f.type,taille:f.taille,boissonImposee:f.boisson_imposee}]));
+    const boissons76 = formules76.length ? (await client.query('SELECT id,nom FROM kit76_boissons WHERE venue_id=$1 AND activer', [venueId])).rows : [];
+    const catalogue76 = new Map(boissons76.map(b=>[b.id,b]));
     const lines = items.map((item) => {
       const product = byId.get(String(item.productId));
       if (!product) throw badRequest('Un article de la commande n’existe pas dans cet établissement.');
@@ -60,9 +65,15 @@ function createOrderService({ pool, stock = null }) {
       const mode = product.service_mode && product.service_mode !== ''
         ? product.service_mode
         : (product.category_service_mode && product.category_service_mode !== '' ? product.category_service_mode : 'prepared');
-      return { product, quantity, note: String(item.note || '').slice(0, 200), serviceMode: mode };
+      let kit76;
+      try { kit76 = compositionKit(parProduit76.get(product.id), quantity, item.bouteillesKit, catalogue76); }
+      catch (e) { if(e instanceof RangeError) throw badRequest(e.message, 'KIT_COMPOSITION'); throw e; }
+      return { product, quantity, note: kit76?.preparation ?? String(item.note || '').slice(0, 200), serviceMode: mode, kit76 };
     });
 
+    const stock76 = fusionnerCompositions(lines.map(l=>l.kit76));
+    const kitNote76 = lines.filter(l=>l.kit76).map(l=>`[KIT] ${l.quantity} × ${l.product.name} — ${l.note}`).join(' ; ');
+    if(kitNote76) customerNote = [kitNote76, customerNote].filter(Boolean).join(' | ');
     const subtotal = lines.reduce((sum, line) => sum + line.product.price_xof * line.quantity, 0);
 
     // Parcours de service déduit des articles : si UN SEUL article demande une préparation, la
@@ -100,6 +111,10 @@ function createOrderService({ pool, stock = null }) {
       throw error;
     }
 
+    if(Object.keys(stock76).length){
+      try { await client.query('SELECT kit76_reserver($1,$2,$3::jsonb)',[venueId,order.id,JSON.stringify(stock76)]); }
+      catch(e){if(e.code==='P0001'&&e.message.startsWith('Stock insuffisant')) throw conflict('Une boisson du kit est épuisée. Actualisez les choix.', 'KIT_STOCK');throw e;}
+    }
     for (const line of lines) {
       await client.query(
         `INSERT INTO order_items (order_id, product_id, product_name, unit_price_xof, quantity, line_total_xof, note)
@@ -607,6 +622,7 @@ function createOrderService({ pool, stock = null }) {
           WHERE venue_id = $1 AND id = $2 RETURNING *`, [venueId, orderId, actorId, motif.slice(0, 300)]);
       // Refus = la marchandise n'est pas vendue : le stock revient, comme pour une annulation.
       if (stock) await stock.restituer(client, { venueId, orderId, acteurId: actorId, motif });
+      await client.query('SELECT kit76_restituer($1,$2)',[venueId,orderId]);
       await journaliser(client, { venueId, orderId, status: 'refused', fromStatus: commande.status,
         actorId, actorLabel, reason: motif });
       await auditTraite(client, { venueId, actorId, actorLabel, action: 'order.refused', orderId,
@@ -714,6 +730,7 @@ function createOrderService({ pool, stock = null }) {
       // Une commande annulée ne doit pas déduire définitivement du stock : on RESTITUE ici, dans la
       // même transaction. L'opération est idempotente (une seule restitution par commande).
       if (stock) await stock.restituer(client, { venueId, orderId, acteurId: actorId, motif });
+      await client.query('SELECT kit76_restituer($1,$2)',[venueId,orderId]);
       await journaliser(client, { venueId, orderId, status: 'cancelled', fromStatus: commande.status,
         actorId, actorLabel, reason: motif });
       await auditTraite(client, { venueId, actorId, actorLabel, action: 'order.cancelled', orderId,

@@ -153,6 +153,7 @@ function createCircuitService({ pool, stock = null }) {
         `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = $3, updated_at = now()
           WHERE venue_id = $1 AND id = $2 RETURNING *`, [venueId, orderId, String(motif).slice(0, 300)]);
       if (stock) await stock.restituer(client, { venueId, orderId, acteurId, motif: motif || 'annulation' });
+      await client.query('SELECT kit76_restituer($1,$2)',[venueId,orderId]);
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, action, entity_type, entity_id, summary)
          VALUES ($1,$2,'order.cancelled','order',$3,$4)`,
