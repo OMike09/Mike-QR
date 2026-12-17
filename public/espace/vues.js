@@ -255,6 +255,7 @@ window.VUES = (() => {
     const estKit=s=>/^kit(?:s|\(s\))?$/i.test(String(s||'').trim());
     const lire=async()=>{const [c,p]=await Promise.all([API.get('/api/merchant/categories'),API.get('/api/merchant/products?statut=tous')]);const cats=c.categories.filter(x=>estKit(x.name));return {cat:cats.find(x=>x.is_active)||cats[0],produits:p.produits.filter(x=>cats.some(c=>c.id===x.category_id))};};
     const bases=(data,t)=>data.produits.filter(p=>p.name.trim().toLowerCase()===titre(t).toLowerCase()).sort((a,b)=>Number(b.is_available)-Number(a.is_available)||String(a.id).localeCompare(String(b.id)));
+    const photos=new Map();
     try{
       const init=await lire();
       const items=Object.fromEntries(types.map(t=>[t,bases(init,t)[0]]));
@@ -262,7 +263,7 @@ window.VUES = (() => {
       const dejaDifferents=items.uniforme&&items.mixte&&(tailleDe(items.uniforme)!==tailleDe(items.mixte)||prixDe(items.uniforme)!==prixDe(items.mixte));
       const {dialogue}=modale({titre:'Configurer les deux formules Kit',corps:`
         <p>Choisissez une formule ou les deux. Le nombre de bouteilles et le prix par kit sont communs aux options activées. Vous pouvez enregistrer une formule même si le stock est à zéro.</p>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Exemple ${titre(t)}" style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:cover;border-radius:8px"><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Photo ${titre(t)}" data-kit-photo style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:contain;border-radius:8px"><button type="button" class="bouton secondaire petit" data-kit-galerie style="width:100%;margin-top:6px">Choisir dans QR Galerie<span class="sr-only"> — ${titre(t)}</span></button><small data-kit-photo-nom aria-live="polite"></small><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
         <p><button type="button" class="bouton secondaire" data-stock-kit>Noms et quantités des boissons pour les kits</button></p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="champ"><label>Nombre de bouteilles par kit <input data-taille type="number" min="1" max="24" value="${tailleDe(initBase)}" style="width:100%"></label></div><div class="champ"><label>Prix par kit (F CFA) <input data-prix type="number" min="1" step="1" value="${prixDe(initBase)||''}" style="width:100%"></label></div></div>
         ${dejaDifferents?'<p class="petit-texte">Vos anciens réglages diffèrent. En enregistrant, vous appliquez les valeurs ci-dessus aux deux options cochées.</p>':''}
@@ -270,33 +271,48 @@ window.VUES = (() => {
           const err=d.querySelector('[role=alert]');err.textContent='';
           try{
             const choix=types.filter(t=>d.querySelector(`[data-formule="${t}"] [data-actif]`).checked);
+            const brouillons=types.filter(t=>!choix.includes(t)&&photos.has(t)&&!items[t]);
+            const regler=[...choix,...brouillons];
             const taille=Number(d.querySelector('[data-taille]').value),prix=Number(d.querySelector('[data-prix]').value);
-            if(choix.length&&(!Number.isInteger(taille)||taille<(choix.includes('mixte')?2:1)||taille>24||!Number.isSafeInteger(prix)||prix<1))throw Error(choix.includes('mixte')?'Pour le mixte, indiquez de 2 à 24 bouteilles et un prix entier positif.':'Indiquez de 1 à 24 bouteilles et un prix entier positif.');
+            if(regler.length&&(!Number.isInteger(taille)||taille<(regler.includes('mixte')?2:1)||taille>24||!Number.isSafeInteger(prix)||prix<1))throw Error(regler.includes('mixte')?'Pour le mixte, indiquez de 2 à 24 bouteilles et un prix entier positif.':'Indiquez de 1 à 24 bouteilles et un prix entier positif.');
             let data=await lire();let cat=data.cat;
-            if(choix.length){
+            if(regler.length){
               if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) dans Catégories.');
               if(!cat){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});data=await lire();cat=data.cat;if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');}
             }
             const garder=new Set();
-            for(const t of choix){
+            for(const t of regler){
               let ex=bases(data,t)[0];
-              const corps={name:titre(t),price:prix,description:titre(t)+' · '+taille+' boissons par kit',categoryId:cat.id,serviceMode:'direct'};
+              const corps={name:titre(t),price:prix,description:titre(t)+' · '+taille+' boissons par kit',categoryId:cat.id,serviceMode:'direct',...(photos.has(t)?{galleryEntryId:photos.get(t)}:{})};
               if(ex){await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),corps);}
               else{
-                const photo=await fetch('/kits/'+t+'.jpg?v=75');if(!photo.ok)throw Error('Photo modèle indisponible.');
-                const blob=await photo.blob();const image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});
-                await API.post('/api/merchant/products',{...corps,image,isAvailable:false,trackStock:false});data=await lire();ex=bases(data,t)[0];
+                if(!corps.galleryEntryId){const photo=await fetch('/kits/'+t+'.jpg?v=75');if(!photo.ok)throw Error('Photo modèle indisponible.');
+                const blob=await photo.blob();corps.image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});}
+                await API.post('/api/merchant/products',{...corps,isAvailable:false,trackStock:false});data=await lire();ex=bases(data,t)[0];
               }
               if(!ex?.id)throw Error('La formule '+titre(t)+' est introuvable après enregistrement.');
+              if(!choix.includes(t))continue;
               await API.post('/api/merchant/kit-stock/formule',{produitId:ex.id,boissonId:null,actif:true});
               garder.add(ex.id);
               if(!ex.is_available)await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),{isAvailable:true});
             }
+            for(const t of types.filter(t=>!regler.includes(t)&&photos.has(t))){const ex=bases(data,t)[0];if(ex)await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),{galleryEntryId:photos.get(t)});}
             for(const p of data.produits.filter(x=>x.is_available&&!garder.has(x.id)))await API.patch('/api/merchant/products/'+encodeURIComponent(p.id),{isAvailable:false});
             fermer();message('Formules kit enregistrées.','succes');await apres();
           }catch(e){err.textContent=e.message;err.scrollIntoView({block:'nearest'});}
         }}]});
       dialogue.querySelector('[data-stock-kit]').onclick=()=>stockKits76(()=>{},dialogue);
+      for(const carte of dialogue.querySelectorAll('[data-formule]')){
+        carte.querySelector('[data-kit-galerie]').onclick=()=>{
+          const t=carte.dataset.formule;
+          GalleryPicker.open(item=>{
+            if(!item?.id||!item.imageUrl)return;
+            photos.set(t,item.id);
+            carte.querySelector('[data-kit-photo]').src=item.imageUrl;
+            carte.querySelector('[data-kit-photo-nom]').textContent='Sélection : '+item.name;
+          },{parent:dialogue});
+        };
+      }
     }catch(e){message(e.message,'erreur');}
   }
 
