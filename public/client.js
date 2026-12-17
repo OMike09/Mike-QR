@@ -172,7 +172,7 @@
     if (!etat.donnees) return [];
     const tous = etat.donnees.categories.flatMap((categorie) => categorie.products);
     const variante=p=>/^Kit uniforme — /i.test(p.name);
-    const kits=new Map();for(const p of tous.filter(p=>estKit(p.categorieNom)&&p.available&&!variante(p)).sort((a,b)=>String(a.id).localeCompare(String(b.id))))if(!kits.has(modeKit(p)))kits.set(modeKit(p),p);
+    const kits=new Map();for(const p of tous.filter(p=>estKit(p.categorieNom)&&(p.available||p.kitStockInsuffisant)&&!variante(p)).sort((a,b)=>Number(b.available)-Number(a.available)||String(a.id).localeCompare(String(b.id))))if(!kits.has(modeKit(p)))kits.set(modeKit(p),p);
     const filtre = etat.recherche.trim().toLowerCase();
     return tous.filter((produit) => {
       if(estKit(produit.categorieNom)&&(etat.categorie!==FILTRE_KITS||(variante(produit)?!produit.available:kits.get(modeKit(produit))!==produit)))return false;
@@ -263,7 +263,7 @@
     if (!produit.available) {
       const etiquette = document.createElement('span');
       etiquette.className = 'etiquette';
-      etiquette.textContent = produit.soldOut ? 'Épuisé' : 'Indisponible';
+      etiquette.textContent = produit.kitStockInsuffisant ? 'Stock insuffisant pour ce kit' : produit.soldOut ? 'Épuisé' : 'Indisponible';
       infos.appendChild(etiquette);
     }
 

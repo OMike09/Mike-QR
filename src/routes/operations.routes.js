@@ -356,7 +356,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     if(id)await withTransaction(app.pool,db=>leases.acquire(db,id,visiteur,context.query.get('actualisation')!=='1'));
     const [data]=await Promise.all([client.cataloguePour(scan),qr.compterScan(scan,visiteur)]);
     if (scan.ordering_enabled) {
-      const {rows:formules}=await app.pool.query('SELECT produit_id,type,taille,boisson_imposee FROM kit76_formules WHERE venue_id=$1',[scan.venue_id]);
+      const {rows:formules}=await app.pool.query('SELECT produit_id,type,taille,boisson_imposee FROM kit78_formules_effectives WHERE venue_id=$1',[scan.venue_id]);
       if(formules.length){
         const parProduit=new Map(formules.map(f=>[f.produit_id,f]));
         const {rows:boissons}=await app.pool.query('SELECT id,nom,stock FROM kit76_boissons WHERE venue_id=$1 AND activer AND stock>0 ORDER BY lower(nom)',[scan.venue_id]);
@@ -365,7 +365,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
           p.kit76={type:f.type,taille:f.taille,imposee:f.boisson_imposee};
           const choix=f.boisson_imposee?boissons.filter(b=>b.id===f.boisson_imposee):boissons;
           const suffisant=f.type==='uniforme'?choix.some(b=>b.stock>=f.taille):choix.length>=2&&choix.reduce((n,b)=>n+b.stock,0)>=f.taille;
-          if(!suffisant)p.available=false;
+          if(!suffisant){p.available=false;p.soldOut=true;p.kitStockInsuffisant=true;}
         }
         data.boissonsKits=boissons;
       }

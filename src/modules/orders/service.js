@@ -49,7 +49,7 @@ function createOrderService({ pool, stock = null }) {
         WHERE p.venue_id = $1 AND p.id = ANY($2::uuid[]) AND p.deleted_at IS NULL`, [venueId, ids]);
     const byId = new Map(products.map((product) => [product.id, product]));
 
-    const { rows: formules76 } = await client.query('SELECT produit_id,type,taille,boisson_imposee FROM kit76_formules WHERE venue_id=$1 AND produit_id=ANY($2::uuid[])', [venueId,ids]);
+    const { rows: formules76 } = await client.query('SELECT produit_id,type,taille,boisson_imposee FROM kit78_formules_effectives WHERE venue_id=$1 AND produit_id=ANY($2::uuid[])', [venueId,ids]);
     const parProduit76 = new Map(formules76.map(f => [f.produit_id,{type:f.type,taille:f.taille,boissonImposee:f.boisson_imposee}]));
     const boissons76 = formules76.length ? (await client.query('SELECT id,nom FROM kit76_boissons WHERE venue_id=$1 AND activer', [venueId])).rows : [];
     const catalogue76 = new Map(boissons76.map(b=>[b.id,b]));
