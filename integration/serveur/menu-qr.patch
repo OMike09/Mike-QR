@@ -1,0 +1,27 @@
+--- a/src/routes/operations.routes.js
++++ b/src/routes/operations.routes.js
+@@ -354,7 +354,23 @@
+     if(scan.hotel_directory_only)return {data:{directoryOnly:true,venue:{name:scan.venue_name}}};
+     const id=leases.table(scan);
+     if(id)await withTransaction(app.pool,db=>leases.acquire(db,id,visiteur,context.query.get('actualisation')!=='1'));
+-    const [data]=await Promise.all([client.cataloguePour(scan),qr.compterScan(scan,visiteur)]);return {data:{...data,tableSession:!!id}};
++    const [data]=await Promise.all([client.cataloguePour(scan),qr.compterScan(scan,visiteur)]);
++    if (scan.ordering_enabled) {
++      const {rows:formules}=await app.pool.query('SELECT produit_id,type,taille,boisson_imposee FROM kit76_formules WHERE venue_id=$1',[scan.venue_id]);
++      if(formules.length){
++        const parProduit=new Map(formules.map(f=>[f.produit_id,f]));
++        const {rows:boissons}=await app.pool.query('SELECT id,nom,stock FROM kit76_boissons WHERE venue_id=$1 AND activer AND stock>0 ORDER BY lower(nom)',[scan.venue_id]);
++        for(const c of data.categories||[]) for(const p of c.products||[]) {
++          const f=parProduit.get(p.id);if(!f)continue;
++          p.kit76={type:f.type,taille:f.taille,imposee:f.boisson_imposee};
++          const choix=f.boisson_imposee?boissons.filter(b=>b.id===f.boisson_imposee):boissons;
++          const suffisant=f.type==='uniforme'?choix.some(b=>b.stock>=f.taille):choix.length>=2&&choix.reduce((n,b)=>n+b.stock,0)>=f.taille;
++          if(!suffisant)p.available=false;
++        }
++        data.boissonsKits=boissons;
++      }
++    }
++    return {data:{...data,tableSession:!!id}};
+   });
+ 
+   // Flux public des annonces : EventSource se reconnecte seul après une coupure. À la reprise,

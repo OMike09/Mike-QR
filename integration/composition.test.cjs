@@ -1,0 +1,4 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{compositionKit,fusionnerCompositions}=require('./composition.cjs');
+const catalogue=new Map([['h',{nom:'Heineken'}],['d',{nom:'Desperados'}]]),u={type:'uniforme',taille:3,boissonImposee:'d'},m={type:'mixte',taille:3};
+test('Uniforme et mixte débitent ensemble le stock d’une même boisson',()=>{const x=compositionKit(u,2,[{id:'d',nombre:6}],catalogue),y=compositionKit(m,1,[{id:'d',nombre:1},{id:'h',nombre:2,nom:'Nom navigateur'}],catalogue);a.deepEqual({...fusionnerCompositions([x,y,null])},{d:7,h:2});a.equal(y.preparation,'1 × Desperados + 2 × Heineken');});
+test('Refuse substitution tarifaire, boisson hors catalogue ou mauvais total',()=>{for(const c of [[{id:'h',nombre:3}],[{id:'x',nombre:3}],[{id:'d',nombre:2}]])a.throws(()=>compositionKit(u,1,c,catalogue),/invalide/);a.equal(compositionKit(null,1,[],catalogue),null);});

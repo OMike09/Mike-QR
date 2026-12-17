@@ -1,0 +1,8 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),{PGlite}=require('@electric-sql/pglite');
+test('Réservation du stock, rejet sans déduction partielle, rejeu, restitution unique',async()=>{const db=new PGlite();try{
+const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`,v=id(1),o=id(2),o2=id(3),h=id(4),b=id(5);
+await db.exec('CREATE TABLE orders(id uuid PRIMARY KEY,venue_id uuid NOT NULL,status text NOT NULL); CREATE TABLE products(id uuid PRIMARY KEY);');await db.exec(fs.readFileSync(__dirname+'/stock-kits.sql','utf8'));
+await db.query('INSERT INTO orders VALUES($1,$3,\'pending\'),($2,$3,\'pending\')',[o,o2,v]);await db.query('INSERT INTO kit76_boissons(id,venue_id,nom,stock) VALUES($1,$3,\'Heineken\',100),($2,$3,\'Beaufort\',30)',[h,b,v]);
+const reserver=(commande,p)=>db.query('SELECT kit76_reserver($1,$2,$3::jsonb) AS ok',[v,commande,JSON.stringify(p)]).then(x=>x.rows[0].ok);const stocks=()=>db.query('SELECT stock FROM kit76_boissons ORDER BY nom DESC').then(x=>x.rows.map(r=>r.stock));const retour=()=>db.query('SELECT kit76_restituer($1,$2) AS n',[v,o]).then(x=>x.rows[0].n);
+await a.rejects(reserver(o2,{[h]:1,[b]:31}),/Stock insuffisant/);a.deepEqual(await stocks(),[100,30]);a.equal(await reserver(o,{[h]:2,[b]:1}),true);a.equal(await reserver(o,{[h]:2,[b]:1}),false);a.deepEqual(await stocks(),[98,29]);await a.rejects(retour(),/non annulée/);await db.query("UPDATE orders SET status='cancelled' WHERE id=$1",[o]);a.equal(await retour(),3);a.equal(await retour(),0);a.deepEqual(await stocks(),[100,30]);
+}finally{await db.close();}});

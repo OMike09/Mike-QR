@@ -1,0 +1,89 @@
+--- a/src/modules/merchant/workspace.js
++++ b/src/modules/merchant/workspace.js
+@@ -476,6 +476,65 @@
+       mode, suiviStock, quantite, reglages };
+   }
+ 
++  async function lireStockKits76(access) {
++    const venue = await etablissementActif(access);
++    const { rows } = await pool.query('SELECT id,nom,stock,activer FROM kit76_boissons WHERE venue_id=$1 ORDER BY lower(nom),id', [venue.id]);
++    const { rows: formules } = await pool.query(`SELECT p.id,p.name,p.description,f.produit_id AS lie,f.boisson_imposee FROM products p JOIN categories c ON c.id=p.category_id AND c.venue_id=p.venue_id AND c.deleted_at IS NULL LEFT JOIN kit76_formules f ON f.produit_id=p.id AND f.venue_id=p.venue_id WHERE p.venue_id=$1 AND c.name ~* '^kit(s|[(]s[)])?$' AND p.deleted_at IS NULL ORDER BY p.name`,[venue.id]);
++    return { boissons: rows, formules };
++  }
++
++  async function lierKit76(access, data) {
++    const venue = await etablissementActif(access);
++    if (!access.isPlatformAdmin && String(venue.owner_id)!==String(access.userId)) throw forbidden('Seul le marchand peut lier une formule.', 'KIT_STOCK_ACCESS');
++    const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
++    if(!uuid(data?.produitId)||!(data.boissonId==null||uuid(data.boissonId)))throw badRequest('Formule ou boisson invalide.', 'KIT_STOCK_LINK');
++    await withTransaction(pool,async db=>{
++      const {rows:[p]}=await db.query(`SELECT p.name,p.description FROM products p JOIN categories c ON c.id=p.category_id AND c.venue_id=p.venue_id AND c.deleted_at IS NULL WHERE p.venue_id=$1 AND p.id=$2 AND p.deleted_at IS NULL AND c.name ~* '^kit(s|[(]s[)])?$' FOR NO KEY UPDATE OF p`,[venue.id,data.produitId]);
++      if(!p)throw notFound('Formule introuvable.', 'KIT_STOCK_LINK');
++      if(data.actif===false){await db.query('DELETE FROM kit76_formules WHERE venue_id=$1 AND produit_id=$2',[venue.id,data.produitId]);return;}
++      const type=/kit\s+mixte/i.test(p.name+' '+(p.description||''))?'mixte':'uniforme';
++      const taille=Number((p.description||'').match(/(\d+) boissons? par kit/i)?.[1]||3);
++      if(!Number.isInteger(taille)||taille>24||taille<(type==='mixte'?2:1))throw badRequest('Nombre de bouteilles invalide.', 'KIT_STOCK_LINK');
++      const imposee=type==='uniforme'?(data.boissonId||null):null;
++      const fixe=(p.description||'').split(' · ')[2]?.match(/^\d+ × (.+)$/)?.[1]||p.name.match(/^Kit uniforme — (.+)$/i)?.[1];
++      if(type==='uniforme'&&fixe&&!imposee)throw badRequest('Sélectionnez la boisson de cette formule uniforme.', 'KIT_STOCK_LINK');
++      if(imposee){const b=await db.query('SELECT nom FROM kit76_boissons WHERE venue_id=$1 AND id=$2 AND activer',[venue.id,imposee]);if(!b.rows.length||(fixe&&b.rows[0].nom.toLowerCase()!==fixe.toLowerCase()))throw badRequest('La boisson doit correspondre à la formule existante.', 'KIT_STOCK_LINK');}
++      await db.query(`INSERT INTO kit76_formules(venue_id,produit_id,type,taille,boisson_imposee) VALUES($1,$2,$3,$4,$5) ON CONFLICT(produit_id) DO UPDATE SET type=excluded.type,taille=excluded.taille,boisson_imposee=excluded.boisson_imposee WHERE kit76_formules.venue_id=excluded.venue_id`,[venue.id,data.produitId,type,taille,imposee]);
++    });
++    return lireStockKits76(access);
++  }
++
++  async function enregistrerStockKits76(access, donnees) {
++    const venue = await etablissementActif(access);
++    if (!access.isPlatformAdmin && String(venue.owner_id) !== String(access.userId)) throw forbidden('Seul le marchand peut modifier le stock des kits.', 'KIT_STOCK_ACCESS');
++    const liste = donnees?.boissons;
++    if (!Array.isArray(liste)|| !liste.length || liste.length>100) throw badRequest('Liste de boissons invalide.', 'KIT_STOCK_LIST');
++    const uniques = new Set();
++    const lignes = liste.map(x=>{
++      const nom = typeof x?.nom==='string' ? x.nom.trim().replace(/\s+/g,' ') : '';
++      const estId = x?.id != null;
++      const cle = estId ? String(x.id).toLowerCase() : nom.toLowerCase();
++      if (!nom || nom.length>80 || !Number.isInteger(x?.stock) || x.stock<0 || x.stock>1000000 || uniques.has(cle) || (estId && (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(cle)||!Number.isInteger(x.attendu)||x.attendu<0))) throw badRequest('Nom, quantité ou stock de référence invalide.', 'KIT_STOCK_VALUE');
++      uniques.add(cle);
++      return {id:estId?cle:null,nom,stock:x.stock,attendu:x.attendu};
++    });
++    try {
++      await withTransaction(pool, async client=>{
++        await client.query('SELECT id FROM venues WHERE id=$1 FOR NO KEY UPDATE',[venue.id]);
++        // Même ordre de verrouillage que la réservation ; ne pas écraser une vente arrivée entre lecture et sauvegarde.
++        for (const x of lignes.sort((a,b)=>(a.id||'').localeCompare(b.id||''))) {
++          if(x.id){
++            const r=await client.query('UPDATE kit76_boissons SET nom=$3,stock=$4 WHERE venue_id=$1 AND id=$2 AND stock=$5 RETURNING id',[venue.id,x.id,x.nom,x.stock,x.attendu]);
++            if(!r.rows.length) throw conflict('Le stock a changé. Rechargez la liste avant de réessayer.', 'KIT_STOCK_CHANGED');
++          }else{
++            await client.query('INSERT INTO kit76_boissons(id,venue_id,nom,stock) VALUES($1,$2,$3,$4)',[require('node:crypto').randomUUID(),venue.id,x.nom,x.stock]);
++          }
++        }
++      });
++    }catch(e){if(e.code==='23505')throw conflict('Ce nom est déjà enregistré.', 'KIT_STOCK_DUPLICATE');throw e;}
++    return lireStockKits76(access);
++  }
++
+   async function creerProduit(access, donnees = {}) {
+     const venue = await etablissementActif(access);
+     const { rows: compte } = await pool.query(
+@@ -688,6 +747,7 @@
+   return {
+     etablissementDe, etablissementActif, estActive, cashRights, tableauDeBord, encaissementsJournaliers, configurerEncaissements, lireEtablissement, modifierEtablissement,
+     listerCategories, creerCategorie, modifierCategorie, archiverCategorie, reordonnerCategories,
++    lireStockKits76, enregistrerStockKits76, lierKit76,
+     listerProduits, creerProduit, creerProduitsEnSerie, modifierProduit, archiverProduit, reordonnerProduits,
+     choisirTheme, THEMES, TYPES, MAX_PRODUITS, MAX_CATEGORIES,
+   };
+--- a/src/routes/merchant.routes.js
++++ b/src/routes/merchant.routes.js
+@@ -171,6 +171,10 @@
+     return { data: await workspace.archiverCategorie(access, context.params.id) };
+   });
+ 
++  app.get('/api/merchant/kit-stock', async context => ({ data: await workspace.lireStockKits76(besoin(context)) }));
++  app.post('/api/merchant/kit-stock/formule', async context => ({ data: await workspace.lierKit76(besoin(context),context.body) }));
++  app.post('/api/merchant/kit-stock', async context => ({ data: await workspace.enregistrerStockKits76(besoin(context),context.body) }));
++
+   // Produits -------------------------------------------------------------------
+   app.get('/api/merchant/products', async (context) => ({
+     data: await workspace.listerProduits(besoin(context), {
