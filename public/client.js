@@ -140,7 +140,7 @@
   function composerKit(produit,quantiteInitiale){
     const mix=modeKit(produit)==='mixte', taille=tailleKit(produit), dlg=document.createElement('dialog');dlg.style.cssText='width:min(92vw,500px);border:1px solid #aac4b8;border-radius:14px;padding:18px';
     dlg.innerHTML=`<form><h2></h2><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><label>Nombre de kits <input name="qty" type="number" min="1" max="${plafond(produit)}" required value="1" style="width:65px"></label><output data-kit-count aria-live="polite" style="padding:8px 12px;border:1px solid currentColor;border-radius:8px;font-weight:bold"></output></div><p>${taille} boissons par kit. ${mix?'Répartissez les boissons sur tous les kits.':'Choisissez une seule boisson pour tous les kits.'}</p><div data-lines></div><button type="button" data-add ${mix?'':'hidden'}>+ Ajouter une boisson</button><p data-kit-feedback aria-live="polite" style="color:#a51f21;font-weight:bold"></p><p data-price></p><p role="alert"></p><button type="submit">Mettre au panier</button> <button type="button" data-close>Annuler</button></form>`;
-    const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=mix?'Kit mixte':'Kit uniforme';
+    const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=produit.name;
     if(produit.imageUrl){const photo=document.createElement('img');photo.src=produit.imageUrl;photo.alt='Photo d’exemple du kit choisi';photo.style.cssText='display:block;width:min(100%,250px);border-radius:10px;margin:8px 0';dlg.querySelector('h2').after(photo);}
     f.elements.qty.value=quantiteInitiale??(etat.panier.get(produit.id)||1);
     const preset=String(produit.description||'').split(' · ').slice(2).join(' · ').split(' + ').map(l=>l.match(/^(\d+) × (.+)$/)).filter(Boolean).map(m=>({q:Number(m[1]),n:m[2]}));
@@ -169,10 +169,11 @@
   function produitsAffiches() {
     if (!etat.donnees) return [];
     const tous = etat.donnees.categories.flatMap((categorie) => categorie.products);
-    const kits=new Map();for(const p of tous.filter(p=>estKit(p.categorieNom)&&p.available).sort((a,b)=>String(a.id).localeCompare(String(b.id))))if(!kits.has(modeKit(p)))kits.set(modeKit(p),p);
+    const variante=p=>/^Kit uniforme — /i.test(p.name);
+    const kits=new Map();for(const p of tous.filter(p=>estKit(p.categorieNom)&&p.available&&!variante(p)).sort((a,b)=>String(a.id).localeCompare(String(b.id))))if(!kits.has(modeKit(p)))kits.set(modeKit(p),p);
     const filtre = etat.recherche.trim().toLowerCase();
     return tous.filter((produit) => {
-      if(estKit(produit.categorieNom)&&(etat.categorie!==FILTRE_KITS||kits.get(modeKit(produit))!==produit))return false;
+      if(estKit(produit.categorieNom)&&(etat.categorie!==FILTRE_KITS||(variante(produit)?!produit.available:kits.get(modeKit(produit))!==produit)))return false;
       const dansCategorie = !etat.categorie || (etat.categorie===FILTRE_KITS ? estKit(produit.categorieNom)&&(!typeKit||modeKit(produit)===typeKit) : produit.categorieId === etat.categorie);
       if (!filtre) return dansCategorie;
       const texte = `${produit.name} ${produit.description || ''}`.toLowerCase();
