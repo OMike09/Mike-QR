@@ -200,10 +200,10 @@ window.VUES = (() => {
       const suggestions=['Beaufort','Desperados','Heineken','Budweiser','Castel Beer','Flag Spéciale','Guinness','Tuborg'];
       const lignes=boissons.concat(suggestions.filter(n=>!boissons.some(b=>b.nom.toLowerCase()===n.toLowerCase())).map(n=>({nom:n,stock:0})));
       const rangee=(b,i)=>`<div class="champ" data-stock-ligne="${i}"><label>${echapper(b.nom)} <input type="number" data-stock min="0" max="1000000" step="1" value="${Number(b.stock)}"></label></div>`;
-      const {dialogue}=modale({titre:'Kit(s) — Stock de bouteilles',parent,corps:`<p>Indiquez le nombre de bouteilles disponibles, pas le nombre de kits. Ce même stock sert aux deux formules.</p><div data-stock-liste>${lignes.map(rangee).join('')}</div><button class="bouton secondaire" type="button" data-ajouter-boisson>+ Ajouter un nom</button><div data-nouveau-panneau hidden><label>Nom <input data-nouveau-nom maxlength="80"></label> <button type="button" data-confirmer-nom>Ajouter</button> <button type="button" data-annuler-nom>Annuler</button><p data-erreur-nom aria-live="polite"></p></div><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Fermer' ,auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le stock',attendre:true,auClic:async({dialogue:d,fermer})=>{
+      const {dialogue}=modale({titre:'Kit(s) — Stock de bouteilles',parent,corps:`<p>Indiquez le nombre de bouteilles disponibles, pas le nombre de kits. Sans stock renseigné, la quantité est de 0. Ce même stock sert aux deux formules.</p><div data-stock-liste>${lignes.map(rangee).join('')}</div><button class="bouton secondaire" type="button" data-ajouter-boisson>+ Ajouter un nom</button><div data-nouveau-panneau hidden><label>Nom <input data-nouveau-nom maxlength="80"></label> <button type="button" data-confirmer-nom>Ajouter</button> <button type="button" data-annuler-nom>Annuler</button><p data-erreur-nom aria-live="polite"></p></div><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Fermer' ,auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le stock',attendre:true,auClic:async({dialogue:d,fermer})=>{
         const err=d.querySelector('[role=alert]');err.textContent='';try{
           const champs=[...d.querySelectorAll('[data-stock]')];
-          if(champs.some(c=>!c.value||!c.checkValidity()))throw Error('Chaque quantité doit être un entier entre 0 et 1 000 000.');
+          if(champs.some(c=>!c.checkValidity()))throw Error('Chaque quantité doit être un entier entre 0 et 1 000 000.');
           const changements=champs.map((c,i)=>({...lignes[i],attendu:lignes[i].stock,stock:Number(c.value)})).filter(b=>b.stock!==b.attendu||b.nouveau);
           if(changements.length)await API.post('/api/merchant/kit-stock',{boissons:changements});
           fermer();message('Stock des kits enregistré.','succes');await apres();
@@ -234,7 +234,7 @@ window.VUES = (() => {
       const initBase=types.map(t=>items[t]).find(p=>p?.is_available)||items.uniforme||items.mixte;
       const dejaDifferents=items.uniforme&&items.mixte&&(tailleDe(items.uniforme)!==tailleDe(items.mixte)||prixDe(items.uniforme)!==prixDe(items.mixte));
       const {dialogue}=modale({titre:'Configurer les deux formules Kit',corps:`
-        <p>Choisissez une formule ou les deux. Le nombre de bouteilles et le prix par kit sont communs aux options activées.</p>
+        <p>Choisissez une formule ou les deux. Le nombre de bouteilles et le prix par kit sont communs aux options activées. Vous pouvez enregistrer une formule même si le stock est à zéro.</p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Exemple ${titre(t)}" style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:cover;border-radius:8px"><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
         <p><button type="button" class="bouton secondaire" data-stock-kit>Noms et quantités des boissons pour les kits</button></p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="champ"><label>Nombre de bouteilles par kit <input data-taille type="number" min="1" max="24" value="${tailleDe(initBase)}" style="width:100%"></label></div><div class="champ"><label>Prix par kit (F CFA) <input data-prix type="number" min="1" step="1" value="${prixDe(initBase)||''}" style="width:100%"></label></div></div>
@@ -247,8 +247,6 @@ window.VUES = (() => {
             if(choix.length&&(!Number.isInteger(taille)||taille<(choix.includes('mixte')?2:1)||taille>24||!Number.isSafeInteger(prix)||prix<1))throw Error(choix.includes('mixte')?'Pour le mixte, indiquez de 2 à 24 bouteilles et un prix entier positif.':'Indiquez de 1 à 24 bouteilles et un prix entier positif.');
             let data=await lire();let cat=data.cat;
             if(choix.length){
-              const stock=await API.get('/api/merchant/kit-stock');
-              if(!stock.boissons?.some(b=>b.activer!==false&&b.stock>0))throw Error('Enregistrez d’abord les noms et quantités des boissons pour les kits.');
               if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) dans Catégories.');
               if(!cat){await API.post('/api/merchant/categories',{name:'Kit(s)',serviceMode:'direct'});data=await lire();cat=data.cat;if(!cat?.id)throw Error('Catégorie Kit(s) introuvable.');}
             }
