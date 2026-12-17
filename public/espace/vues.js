@@ -250,6 +250,7 @@ window.VUES = (() => {
   async function modeleKit(apres) {
     const types=['uniforme','mixte'];
     const titre=t=>t==='mixte'?'Kit mixte':'Kit uniforme';
+    const modeles={uniforme:'/kits/uniforme-heineken-33cl.jpg',mixte:'/kits/mixte-heineken-desperados-beaufort-33cl.jpg'};
     const tailleDe=p=>Number((p?.description||'').match(/(\d+) boissons? par kit/i)?.[1]||3);
     const prixDe=p=>Number(p?.price_xof??p?.price)||0;
     const estKit=s=>/^kit(?:s|\(s\))?$/i.test(String(s||'').trim());
@@ -263,7 +264,7 @@ window.VUES = (() => {
       const dejaDifferents=items.uniforme&&items.mixte&&(tailleDe(items.uniforme)!==tailleDe(items.mixte)||prixDe(items.uniforme)!==prixDe(items.mixte));
       const {dialogue}=modale({titre:'Configurer les deux formules Kit',corps:`
         <p>Choisissez une formule ou les deux. Le nombre de bouteilles et le prix par kit sont communs aux options activées. Vous pouvez enregistrer une formule même si le stock est à zéro.</p>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||'/kits/'+t+'.jpg?v=75')}" alt="Photo ${titre(t)}" data-kit-photo style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:contain;border-radius:8px"><button type="button" class="bouton secondaire petit" data-kit-galerie style="width:100%;margin-top:6px">Choisir dans QR Galerie<span class="sr-only"> — ${titre(t)}</span></button><small data-kit-photo-nom aria-live="polite"></small><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${types.map(t=>{const x=items[t];return `<fieldset data-formule="${t}" style="min-width:0;margin:0;padding:8px;border:1px solid #b4cabc;border-radius:10px"><legend>${titre(t)}</legend><img src="${echapper(x?.image_url||modeles[t])}" alt="Photo ${titre(t)}" data-kit-photo style="display:block;width:100%;height:clamp(76px,16vw,145px);object-fit:contain;border-radius:8px"><button type="button" class="bouton secondaire petit" data-kit-galerie style="width:100%;margin-top:6px">Choisir dans QR Galerie<span class="sr-only"> — ${titre(t)}</span></button><small data-kit-photo-nom aria-live="polite">${x?.image_url?'':'Photo par défaut · 33 cl'}</small><label style="display:block;margin-top:8px"><input type="checkbox" data-actif ${x?.is_available?'checked':''}> Proposer au client</label></fieldset>`;}).join('')}</div>
         <p><button type="button" class="bouton secondaire" data-stock-kit>Noms et quantités des boissons pour les kits</button></p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="champ"><label>Nombre de bouteilles par kit <input data-taille type="number" min="1" max="24" value="${tailleDe(initBase)}" style="width:100%"></label></div><div class="champ"><label>Prix par kit (F CFA) <input data-prix type="number" min="1" step="1" value="${prixDe(initBase)||''}" style="width:100%"></label></div></div>
         ${dejaDifferents?'<p class="petit-texte">Vos anciens réglages diffèrent. En enregistrant, vous appliquez les valeurs ci-dessus aux deux options cochées.</p>':''}
@@ -286,7 +287,7 @@ window.VUES = (() => {
               const corps={name:titre(t),price:prix,description:titre(t)+' · '+taille+' boissons par kit',categoryId:cat.id,serviceMode:'direct',...(photos.has(t)?{galleryEntryId:photos.get(t)}:{})};
               if(ex){await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),corps);}
               else{
-                if(!corps.galleryEntryId){const photo=await fetch('/kits/'+t+'.jpg?v=75');if(!photo.ok)throw Error('Photo modèle indisponible.');
+                if(!corps.galleryEntryId){const photo=await fetch(modeles[t]);if(!photo.ok)throw Error('Photo modèle indisponible.');
                 const blob=await photo.blob();corps.image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});}
                 await API.post('/api/merchant/products',{...corps,isAvailable:false,trackStock:false});data=await lire();ex=bases(data,t)[0];
               }
