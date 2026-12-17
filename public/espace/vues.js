@@ -194,13 +194,18 @@ window.VUES = (() => {
   }
 
   // ---------------------------------------------------------------- catégories
+  function lignesJournalKits77(data){
+    const libelles={reapprovisionnement:'Réapprovisionnement',initialisation:'Stock initial',ajustement:'Correction du stock'};
+    return `<p><strong>${echapper(data.jour||'Aujourd’hui')}</strong> · heure de l’établissement</p>${data.mouvements?.length?`<ul>${data.mouvements.map(x=>`<li><strong>${echapper(x.heure)} · ${echapper(x.boisson_nom)} : ${Number(x.variation)>0?'+':''}${Number(x.variation)} bouteille(s)</strong><br><small>Stock ${Number(x.avant)} → ${Number(x.apres)} · ${echapper(libelles[x.nature]||'Mouvement')} · ${echapper(x.acteur_nom)}</small></li>`).join('')}</ul>`:'<p>Aucune saisie de stock pour les kits aujourd’hui.</p>'}${data.limite?'<p>200 mouvements les plus récents affichés.</p>':''}`;
+  }
+
   async function stockKits76(apres,parent=null) {
     try {
       const {boissons}=await API.get('/api/merchant/kit-stock');
       const suggestions=['Beaufort','Desperados','Heineken','Budweiser','Castel Beer','Flag Spéciale','Guinness','Tuborg'];
       const lignes=boissons.concat(suggestions.filter(n=>!boissons.some(b=>b.nom.toLowerCase()===n.toLowerCase())).map(n=>({nom:n,stock:0})));
       const rangee=(b,i)=>`<div class="champ" data-stock-ligne="${i}"><label>${echapper(b.nom)} <input type="number" data-stock min="0" max="1000000" step="1" value="${Number(b.stock)}"></label></div>`;
-      const {dialogue}=modale({titre:'Kit(s) — Stock de bouteilles',parent,corps:`<p>Indiquez le nombre de bouteilles disponibles, pas le nombre de kits. Sans stock renseigné, la quantité est de 0. Ce même stock sert aux deux formules.</p><div data-stock-liste>${lignes.map(rangee).join('')}</div><button class="bouton secondaire" type="button" data-ajouter-boisson>+ Ajouter un nom</button><div data-nouveau-panneau hidden><label>Nom <input data-nouveau-nom maxlength="80"></label> <button type="button" data-confirmer-nom>Ajouter</button> <button type="button" data-annuler-nom>Annuler</button><p data-erreur-nom aria-live="polite"></p></div><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Fermer' ,auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le stock',attendre:true,auClic:async({dialogue:d,fermer})=>{
+      const {dialogue}=modale({titre:'Kit(s) — Stock de bouteilles',parent,corps:`<p>Indiquez le nombre de bouteilles disponibles, pas le nombre de kits. Sans stock renseigné, la quantité est de 0. Ce même stock sert aux deux formules.</p><p><button type="button" class="bouton secondaire" data-reappro-toggle ${boissons.some(b=>b.activer!==false)?'':'disabled'}>Ajouter au stock</button> <button type="button" class="bouton secondaire" data-journal-kit>Journal du jour</button></p><div data-reappro hidden><p>Indiquez seulement le nombre de bouteilles livrées. L’ajout s’applique au stock actuel.</p><label>Boisson <select data-reappro-boisson>${boissons.filter(b=>b.activer!==false).map(b=>`<option value="${echapper(b.id)}">${echapper(b.nom)}</option>`).join('')}</select></label><label>Nombre de bouteilles à ajouter <input data-reappro-quantite type="number" min="1" max="1000000" step="1" required></label> <button type="button" data-reappro-valider>Confirmer l’ajout</button><p data-reappro-etat role="status"></p></div><div data-journal-resultat hidden aria-live="polite"></div><div data-stock-liste>${lignes.map(rangee).join('')}</div><button class="bouton secondaire" type="button" data-ajouter-boisson>+ Ajouter un nom</button><div data-nouveau-panneau hidden><label>Nom <input data-nouveau-nom maxlength="80"></label> <button type="button" data-confirmer-nom>Ajouter</button> <button type="button" data-annuler-nom>Annuler</button><p data-erreur-nom aria-live="polite"></p></div><p role="alert"></p>`,actions:[{cle:'annuler',libelle:'Fermer' ,auClic:({fermer})=>fermer()},{cle:'valider',libelle:'Enregistrer le stock',attendre:true,auClic:async({dialogue:d,fermer})=>{
         const err=d.querySelector('[role=alert]');err.textContent='';try{
           const champs=[...d.querySelectorAll('[data-stock]')];
           if(champs.some(c=>!c.checkValidity()))throw Error('Chaque quantité doit être un entier entre 0 et 1 000 000.');
@@ -209,6 +214,28 @@ window.VUES = (() => {
           fermer();message('Stock des kits enregistré.','succes');await apres();
         }catch(e){err.textContent=e.message;err.scrollIntoView({block:'nearest'});}
       }}]});
+      const bloc=dialogue.querySelector('[data-reappro]'), journal=dialogue.querySelector('[data-journal-resultat]');
+      const affichageJournal=async()=>{journal.hidden=false;journal.textContent='Chargement du journal…';try{journal.innerHTML=lignesJournalKits77(await API.get('/api/merchant/kit-stock/journal-jour'));}catch(e){journal.textContent=e.message;}};
+      dialogue.querySelector('[data-journal-kit]').onclick=()=>journal.hidden?affichageJournal():journal.hidden=true;
+      dialogue.querySelector('[data-reappro-toggle]').onclick=()=>{bloc.hidden=!bloc.hidden;if(!bloc.hidden)bloc.querySelector('[data-reappro-quantite]').focus();};
+      const bouton=bloc.querySelector('[data-reappro-valider]'), nombre=bloc.querySelector('[data-reappro-quantite]'), select=bloc.querySelector('[data-reappro-boisson]'), etat=bloc.querySelector('[data-reappro-etat]');
+      let tentative=null;
+      bouton.onclick=async()=>{
+        if(bouton.disabled)return;
+        const i=lignes.findIndex(b=>b.id===select.value),original=lignes[i], champ=dialogue.querySelector(`[data-stock-ligne="${i}"] [data-stock]`),quantite=nombre.valueAsNumber;
+        if(!original||!nombre.checkValidity()){etat.textContent='Choisissez la boisson et indiquez un nombre entier positif.';return;}
+        if(Number(champ.value)!==original.stock){etat.textContent='Cette boisson a une correction non enregistrée. Enregistrez-la ou remettez la valeur précédente avant un ajout.';return;}
+        if(!tentative||tentative.boissonId!==original.id||tentative.quantite!==quantite)tentative={boissonId:original.id,quantite,requeteId:crypto.randomUUID()};
+        bouton.disabled=true;etat.textContent='Ajout en cours…';
+        try{
+          const {boisson,rejoue}=await API.post('/api/merchant/kit-stock/reapprovisionnement',tentative);
+          const sansCorrection=Number(champ.value)===original.stock;
+          lignes[i]=boisson;if(sansCorrection)champ.value=boisson.stock;
+          nombre.value='';tentative=null;
+          etat.textContent=rejoue?`Ajout déjà enregistré. Stock actuel : ${boisson.stock}.`:`${boisson.nom} : +${quantite}. Stock actuel : ${boisson.stock}.`;
+          await affichageJournal();
+        }catch(e){etat.textContent=e.message;}finally{bouton.disabled=false;}
+      };
       const panneau=dialogue.querySelector('[data-nouveau-panneau]'), champ=panneau.querySelector('[data-nouveau-nom]'), erreur=panneau.querySelector('[data-erreur-nom]');
       dialogue.querySelector('[data-ajouter-boisson]').onclick=()=>{panneau.hidden=false;erreur.textContent='';champ.focus();};
       panneau.querySelector('[data-annuler-nom]').onclick=()=>{panneau.hidden=true;champ.value='';};

@@ -171,6 +171,8 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
     return { data: await workspace.archiverCategorie(access, context.params.id) };
   });
 
+  app.post('/api/merchant/kit-stock/reapprovisionnement', async context => ({data:await workspace.approvisionnerKit77(besoin(context),context.body)}));
+  app.get('/api/merchant/kit-stock/journal-jour', async context => {context.res.setHeader('Cache-Control','no-store');return {data:await workspace.journalStockKits77(besoin(context))};});
   app.get('/api/merchant/kit-stock', async context => ({ data: await workspace.lireStockKits76(besoin(context)) }));
   app.post('/api/merchant/kit-stock/formule', async context => ({ data: await workspace.lierKit76(besoin(context),context.body) }));
   app.post('/api/merchant/kit-stock', async context => ({ data: await workspace.enregistrerStockKits76(besoin(context),context.body) }));

@@ -504,6 +504,44 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
     return lireStockKits76(access);
   }
 
+  async function inscrireMouvementKit77(db,venue,access,b,avant,apres,nature,requete=null) {
+    if(avant===apres)return;
+    await db.query(`INSERT INTO kit77_mouvements(venue_id,boisson_id,boisson_nom,acteur_id,acteur_nom,nature,avant,apres,requete_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[venue.id,b.id,b.nom,access.userId,String(access.displayName||'Marchand').slice(0,120),nature,avant,apres,requete]);
+  }
+
+  async function approvisionnerKit77(access,donnees){
+    const venue=await etablissementActif(access);
+    if(!access.isPlatformAdmin&&String(venue.owner_id)!==String(access.userId))throw forbidden('Seul le marchand peut modifier le stock des kits.','KIT_STOCK_ACCESS');
+    const {boissonId,quantite,requeteId}=donnees||{};
+    const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
+    if(!uuid(boissonId)||!uuid(requeteId)||!Number.isInteger(quantite)||quantite<1||quantite>1000000)throw badRequest('Choisissez une boisson et un nombre entier de bouteilles à ajouter.','KIT_REAPPRO_VALUE');
+    return withTransaction(pool,async db=>{
+      await db.query('SELECT id FROM venues WHERE id=$1 FOR NO KEY UPDATE',[venue.id]);
+      const {rows:[deja]}=await db.query('SELECT boisson_id,acteur_id,apres,avant FROM kit77_mouvements WHERE venue_id=$1 AND requete_id=$2',[venue.id,requeteId]);
+      if(deja&&(deja.boisson_id!==boissonId.toLowerCase()||deja.acteur_id!==access.userId||deja.apres-deja.avant!==quantite))throw conflict('Cette demande correspond à un autre ajout.','KIT_REAPPRO_REPLAY');
+      const {rows:[b]}=await db.query('SELECT id,nom,stock,activer FROM kit76_boissons WHERE venue_id=$1 AND id=$2 FOR UPDATE',[venue.id,boissonId]);
+      if(!b||(!deja&&!b.activer))throw notFound('Boisson introuvable.','KIT_REAPPRO_NOT_FOUND');
+      if(deja)return {boisson:b,rejoue:true};
+      const apres=b.stock+quantite;
+      if(apres>1000000)throw badRequest('Le stock ne peut pas dépasser 1 000 000 de bouteilles.','KIT_REAPPRO_LIMIT');
+      await db.query('UPDATE kit76_boissons SET stock=$3 WHERE venue_id=$1 AND id=$2',[venue.id,b.id,apres]);
+      await inscrireMouvementKit77(db,venue,access,b,b.stock,apres,'reapprovisionnement',requeteId);
+      return {boisson:{...b,stock:apres},rejoue:false};
+    });
+  }
+
+  async function journalStockKits77(access){
+    const venue=await etablissementActif(access);
+    if(!access.isPlatformAdmin&&String(venue.owner_id)!==String(access.userId))throw forbidden('Journal réservé au marchand.','KIT_STOCK_ACCESS');
+    const fuseau=venue.timezone||'Africa/Abidjan';
+    const {rows:[jour]}=await pool.query(`SELECT to_char(now() AT TIME ZONE $1,'YYYY-MM-DD') AS date`,[fuseau]);
+    const {rows}=await pool.query(`SELECT boisson_nom,acteur_nom,nature,avant,apres,apres-avant AS variation,to_char(date_mouvement AT TIME ZONE $2,'HH24:MI') AS heure
+      FROM kit77_mouvements WHERE venue_id=$1 AND date_mouvement>=($3::date::timestamp AT TIME ZONE $2)
+      AND date_mouvement<(($3::date+1)::timestamp AT TIME ZONE $2) ORDER BY date_mouvement DESC,id DESC LIMIT 201`,[venue.id,fuseau,jour.date]);
+    return {jour:jour.date,mouvements:rows.slice(0,200),limite:rows.length>200};
+  }
+
   async function enregistrerStockKits76(access, donnees) {
     const venue = await etablissementActif(access);
     if (!access.isPlatformAdmin && String(venue.owner_id) !== String(access.userId)) throw forbidden('Seul le marchand peut modifier le stock des kits.', 'KIT_STOCK_ACCESS');
@@ -526,8 +564,11 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
           if(x.id){
             const r=await client.query('UPDATE kit76_boissons SET nom=$3,stock=$4 WHERE venue_id=$1 AND id=$2 AND stock=$5 RETURNING id',[venue.id,x.id,x.nom,x.stock,x.attendu]);
             if(!r.rows.length) throw conflict('Le stock a changé. Rechargez la liste avant de réessayer.', 'KIT_STOCK_CHANGED');
+            await inscrireMouvementKit77(client,venue,access,x,x.attendu,x.stock,'ajustement');
           }else{
-            await client.query('INSERT INTO kit76_boissons(id,venue_id,nom,stock) VALUES($1,$2,$3,$4)',[require('node:crypto').randomUUID(),venue.id,x.nom,x.stock]);
+            const b={id:require('node:crypto').randomUUID(),nom:x.nom};
+            await client.query('INSERT INTO kit76_boissons(id,venue_id,nom,stock) VALUES($1,$2,$3,$4)',[b.id,venue.id,b.nom,x.stock]);
+            await inscrireMouvementKit77(client,venue,access,b,0,x.stock,'initialisation');
           }
         }
       });
@@ -747,7 +788,7 @@ function createMerchantWorkspace({ pool, media, stock: stockFourni = null }) {
   return {
     etablissementDe, etablissementActif, estActive, cashRights, tableauDeBord, encaissementsJournaliers, configurerEncaissements, lireEtablissement, modifierEtablissement,
     listerCategories, creerCategorie, modifierCategorie, archiverCategorie, reordonnerCategories,
-    lireStockKits76, enregistrerStockKits76, lierKit76,
+    lireStockKits76, enregistrerStockKits76, lierKit76, approvisionnerKit77, journalStockKits77,
     listerProduits, creerProduit, creerProduitsEnSerie, modifierProduit, archiverProduit, reordonnerProduits,
     choisirTheme, THEMES, TYPES, MAX_PRODUITS, MAX_CATEGORIES,
   };
