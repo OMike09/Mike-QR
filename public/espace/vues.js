@@ -247,6 +247,22 @@ window.VUES = (() => {
     }catch(e){message(e.message,'erreur');}
   }
 
+  async function chargerPhotoModeleKit(url) {
+    const r=await fetch(url);
+    if(!r.ok)throw Error('Photo modèle indisponible. Choisissez une image dans QR Galerie ou réessayez.');
+    const data=await r.arrayBuffer(), o=new Uint8Array(data);
+    // Le serveur statique peut servir un JPG avec application/octet-stream.
+    // Déterminer le vrai format à partir des octets, jamais du Content-Type HTTP.
+    const sig=(debut,valeurs)=>valeurs.every((v,i)=>o[debut+i]===v);
+    const mime=sig(0,[255,216,255])?'image/jpeg':sig(0,[137,80,78,71,13,10,26,10])?'image/png':sig(0,[82,73,70,70])&&sig(8,[87,69,66,80])?'image/webp':'';
+    if(!mime)throw Error('La photo modèle est illisible. Choisissez une image dans QR Galerie.');
+    if(data.byteLength>2*1024*1024)throw Error('La photo modèle dépasse 2 Mo. Choisissez une image dans QR Galerie.');
+    return new Promise((ok,no)=>{
+      const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=()=>no(Error('Impossible de lire la photo modèle. Choisissez une image dans QR Galerie.'));
+      fr.readAsDataURL(new Blob([data],{type:mime}));
+    });
+  }
+
   async function modeleKit(apres) {
     const types=['uniforme','mixte'];
     const titre=t=>t==='mixte'?'Kit mixte':'Kit uniforme';
@@ -287,8 +303,7 @@ window.VUES = (() => {
               const corps={name:titre(t),price:prix,description:titre(t)+' · '+taille+' boissons par kit',categoryId:cat.id,serviceMode:'direct',...(photos.has(t)?{galleryEntryId:photos.get(t)}:{})};
               if(ex){await API.patch('/api/merchant/products/'+encodeURIComponent(ex.id),corps);}
               else{
-                if(!corps.galleryEntryId){const photo=await fetch(modeles[t]);if(!photo.ok)throw Error('Photo modèle indisponible.');
-                const blob=await photo.blob();corps.image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(blob);});}
+                if(!corps.galleryEntryId)corps.image=await chargerPhotoModeleKit(modeles[t]);
                 await API.post('/api/merchant/products',{...corps,isAvailable:false,trackStock:false});data=await lire();ex=bases(data,t)[0];
               }
               if(!ex?.id)throw Error('La formule '+titre(t)+' est introuvable après enregistrement.');
