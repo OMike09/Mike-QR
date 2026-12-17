@@ -194,7 +194,7 @@
     toutes.addEventListener('click', () => { etat.categorie = null; afficherCategories(); afficherMenu(); });
     nav.appendChild(toutes);
     const kits=document.createElement('button');kits.type='button';kits.textContent='Kit';kits.setAttribute('aria-pressed',String(etat.categorie===FILTRE_KITS));
-    kits.onclick=()=>{etat.categorie=FILTRE_KITS;etat.recherche='';$('#recherche').value='';definirMasque('#effacer-recherche',true);afficherCategories();afficherMenu();};nav.append(kits);
+    kits.onclick=()=>{etat.categorie=FILTRE_KITS;etat.recherche='';$('#recherche').value='';definirMasque('#effacer-recherche',true);afficherCategories();afficherMenu();void actualiserMenuOuvert();};nav.append(kits);
     const modes=new Set(etat.donnees.categories.filter(c=>estKit(c.name)).flatMap(c=>c.products.filter(p=>p.available).map(modeKit)));
     if(typeKit&&!modes.has(typeKit))typeKit='';
 
