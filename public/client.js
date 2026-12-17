@@ -143,8 +143,10 @@
     const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=mix?'Kit mixte':'Kit uniforme';
     if(produit.imageUrl){const photo=document.createElement('img');photo.src=produit.imageUrl;photo.alt='Photo d’exemple du kit choisi';photo.style.cssText='display:block;width:min(100%,250px);border-radius:10px;margin:8px 0';dlg.querySelector('h2').after(photo);}
     f.elements.qty.value=quantiteInitiale??(etat.panier.get(produit.id)||1);
+    const preset=String(produit.description||'').split(' · ').slice(2).join(' · ').split(' + ').map(l=>l.match(/^(\d+) × (.+)$/)).filter(Boolean).map(m=>({q:Number(m[1]),n:m[2]}));
+    const fixe=preset.length>0&&preset.reduce((a,r)=>a+r.q,0)===taille;
     const requis=()=>{const n=Number(f.elements.qty.value);return Number.isInteger(n)&&n>=1&&n<=plafond(produit)?n*taille:0;};
-    const lire=()=>[...zone.children].map(r=>({n:r.querySelector('[name=boisson]').value.trim().replace(/\s+/g,' '),q:mix?Number(r.querySelector('[name=nb]').value):requis()})).filter(x=>x.n||mix&&x.q!==0);
+    const lire=()=>fixe?preset.map(r=>({n:r.n,q:r.q*(requis()/taille)})):[...zone.children].map(r=>({n:r.querySelector('[name=boisson]').value.trim().replace(/\s+/g,' '),q:mix?Number(r.querySelector('[name=nb]').value):requis()})).filter(x=>x.n||mix&&x.q!==0);
     const maj=()=>{const max=requis(),c=lire().filter(x=>x.n).reduce((a,x)=>a+(Number.isInteger(x.q)&&x.q>0?x.q:0),0),plein=max>0&&c===max,over=max>0&&c>max;
       const badge=dlg.querySelector('[data-kit-count]');badge.textContent=`${c}/${max} boissons`;badge.style.color=plein||over?'#a51f21':'#175747';
       dlg.querySelector('[data-kit-feedback]').textContent=over?'Nombre dépassé : retirez des boissons.':plein?'Nombre de boissons atteint.':'';
@@ -153,7 +155,7 @@
     };
     function rendreLigne(n='',q=0){const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+(mix?'<label> Quantité <input name="nb" type="number" min="0" step="1" style="width:60px"></label> <button type="button" data-remove aria-label="Retirer cette boisson">−</button>':'');r.querySelector('[name=boisson]').value=n;if(mix){r.querySelector('[name=nb]').value=q||'';r.querySelector('[data-remove]').onclick=()=>{if(zone.children.length>2)r.remove();else{r.querySelector('[name=boisson]').value='';r.querySelector('[name=nb]').value='';}maj();};}zone.append(r);}
     const rows=compositions[produit.id]?.version===2?compositions[produit.id].rows:[];
-    if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q));else{rendreLigne();if(mix)rendreLigne();}
+    if(fixe){const p=document.createElement('p');p.textContent='Bouteilles incluses par kit : '+preset.map(r=>r.q+' × '+r.n).join(' + ');zone.append(p);ajout.hidden=true;f.querySelector('p').textContent=taille+' boissons par kit. Choisissez le nombre de kits.';}else if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q));else{rendreLigne();if(mix)rendreLigne();}
     ajout.onclick=()=>{rendreLigne();maj();};f.oninput=maj;maj();
     dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
     f.onsubmit=e=>{e.preventDefault();const choix=lire(),total=requis();
@@ -249,10 +251,10 @@
     nom.textContent = produit.name;
     infos.appendChild(nom);
     if(produit.popular){const tag=document.createElement('span');tag.className='produit-populaire';tag.textContent='Populaire';infos.appendChild(tag);}
-    if (produit.description) {
+    if (produit.description || estKit(produit.categorieNom)) {
       const desc = document.createElement('p');
       desc.className = 'desc';
-      desc.textContent = produit.description;
+      desc.textContent = estKit(produit.categorieNom) && !/\d+ boissons? par kit/i.test(produit.description||'') ? `${tailleKit(produit)} boissons par kit${produit.description?' · '+produit.description:''}` : produit.description;
       infos.appendChild(desc);
     }
     if (!produit.available) {
