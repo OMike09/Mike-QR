@@ -195,9 +195,9 @@ window.VUES = (() => {
 
   // ---------------------------------------------------------------- catégories
   function modeleKit(apres) {
-    const dialogue=modale({titre:'Créer un kit de bières',corps:`
+    const {dialogue}=modale({titre:'Créer un kit de bières',corps:`
       <div class="champ"><label for="kit-type">Type de kit</label><select id="kit-type"><option value="uniforme">Kit uniforme</option><option value="mixte">Kit mixte</option></select></div>
-      <img id="kit-photo" src="/kits/uniforme.jpg" alt="Visuel d’exemple du kit" style="width:min(100%,260px);border-radius:10px">
+      <img id="kit-photo" src="/kits/uniforme.jpg?v=74" alt="Visuel d’exemple du kit" style="width:min(100%,260px);border-radius:10px">
       <p>Visuel indicatif, remplaçable dans la fiche du produit.</p>
       <div class="champ"><label for="kit-nom">Nom sur votre carte</label><input id="kit-nom" maxlength="120" value="Kit uniforme"></div>
       <div class="champ"><label for="kit-a">Bière (bouteilles identiques)</label><input id="kit-a" maxlength="55" value="Heineken"></div>
@@ -213,7 +213,7 @@ window.VUES = (() => {
         const normaliser=s=>s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/\s+/g,' ');
         if(type==='mixte'&&new Set(bieres.map(normaliser)).size<2){err.textContent='Choisissez au moins deux bières différentes pour le kit mixte.';return;}
         try{
-          const res=await fetch('/kits/'+type+'.jpg');if(!res.ok)throw Error('Photo du modèle indisponible.');const blob=await res.blob();
+          const res=await fetch('/kits/'+type+'.jpg?v=74');if(!res.ok)throw Error('Photo du modèle indisponible.');const blob=await res.blob();
           const image=await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=()=>no(Error('Photo illisible.'));rd.readAsDataURL(blob);});
           const data=await API.get('/api/merchant/categories');let cat=data.categories.find(c=>/^kit(?:s|\(s\))?$/i.test(c.name.trim()));
           if(cat&&!cat.is_active)throw Error('Réactivez la catégorie Kit(s) avant de créer le produit.');
@@ -223,7 +223,7 @@ window.VUES = (() => {
           fermer();message('Kit créé dans votre carte.','succes');await apres();
         }catch(e){err.textContent=e.message;}
       }}]});
-    const type=dialogue.querySelector('#kit-type');type.onchange=()=>{const mix=type.value==='mixte';dialogue.querySelector('#kit-extra').hidden=!mix;dialogue.querySelector('label[for="kit-a"]').textContent=mix?'Bière 1':'Bière (bouteilles identiques)';dialogue.querySelector('#kit-nom').value=mix?'Kit mixte':'Kit uniforme';dialogue.querySelector('#kit-photo').src='/kits/'+type.value+'.jpg';};
+    const type=dialogue.querySelector('#kit-type');type.onchange=()=>{const mix=type.value==='mixte';dialogue.querySelector('#kit-extra').hidden=!mix;dialogue.querySelector('label[for="kit-a"]').textContent=mix?'Bière 1':'Bière (bouteilles identiques)';dialogue.querySelector('#kit-nom').value=mix?'Kit mixte':'Kit uniforme';dialogue.querySelector('#kit-photo').src='/kits/'+type.value+'.jpg?v=74';};
   }
 
   async function categories(conteneur,etat=null,initial=null) {
