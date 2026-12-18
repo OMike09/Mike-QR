@@ -9,7 +9,7 @@ function compositionKit(formule, quantite, selection, catalogue) {
     if (!ligne||typeof ligne.id!=='string'||!catalogue.has(ligne.id)||!Number.isInteger(ligne.nombre)||ligne.nombre<1||ligne.nombre>attendu) erreur();
     quantites.set(ligne.id,(quantites.get(ligne.id)||0)+ligne.nombre);
   }
-  if ([...quantites.values()].reduce((a,b)=>a+b,0)!==attendu|| (formule.type==='mixte'?quantites.size<2:quantites.size!==1)|| (formule.boissonImposee&&!quantites.has(formule.boissonImposee))) erreur();
+  if ([...quantites.values()].reduce((a,b)=>a+b,0)!==attendu|| (formule.type==='mixte'?quantites.size<2:[...quantites.values()].some(n=>n%formule.taille!==0))|| (formule.boissonImposee&&(quantites.size!==1||!quantites.has(formule.boissonImposee)))) erreur();
   const preparation=[...quantites].map(([id,nombre])=>`${nombre} × ${catalogue.get(id).nom}`).join(' + ');
   if (preparation.length>200) erreur();
   return {quantites,preparation};

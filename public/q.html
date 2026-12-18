@@ -12,6 +12,15 @@
 <script defer src="/logo-officiel.js?v=117"></script>
 <link rel="stylesheet" href="/actions.css?v=114">
 <link rel="stylesheet" href="/product-photo.css?v=126">
+<style>
+/* Commande QR : zones tactiles et textes lisibles, sans agrandir les icônes compactes. */
+#recherche,#nom,#telephone,#note,#categories button,#envoyer,#confirme-retour,#copier-code{font-size:clamp(16px,3.8vw,18px)}
+#categories button,#envoyer,#confirme-retour,#copier-code{min-height:42px}
+.qr-kit-dialog{width:min(94vw,520px);max-width:calc(100% - 16px);max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(14px,4vw,22px);border:1px solid #aac4b8;border-radius:16px;color:#17352b;background:#fff;font:18px/1.45 system-ui,sans-serif}
+.qr-kit-dialog *{box-sizing:border-box}.qr-kit-dialog h2{font-size:clamp(22px,5.4vw,28px);margin:.1em 0 .4em}.qr-kit-dialog p{margin:.7em 0}.qr-kit-dialog .qr-kit-photo{display:block;width:min(100%,220px);max-height:26vh;object-fit:contain;border-radius:10px;margin:.35em auto .75em}
+.qr-kit-dialog .qr-kit-entete,.qr-kit-dialog .qr-kit-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.qr-kit-dialog .qr-kit-entete label{display:flex;align-items:center;gap:7px}.qr-kit-dialog output{display:inline-block;padding:7px 10px;border:1px solid currentColor;border-radius:8px;font-weight:750;color:#175747}.qr-kit-dialog output[data-etat="depasse"],.qr-kit-dialog [role="alert"]{color:#a12222}.qr-kit-dialog [role="alert"]:empty,.qr-kit-dialog [data-kit-feedback]:empty{display:none}
+.qr-kit-dialog .kit-ligne{display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #d8e5df}.qr-kit-dialog .kit-ligne label{display:grid;gap:3px}.qr-kit-dialog .kit-ligne label:first-child{flex:1 1 155px;min-width:0}.qr-kit-dialog input,.qr-kit-dialog select,.qr-kit-dialog button{min-height:44px;border:1px solid #85a997;border-radius:9px;padding:8px;font:inherit}.qr-kit-dialog input[type="number"]{width:78px}.qr-kit-dialog select,.qr-kit-dialog .kit-ligne input[name="boisson"]{width:100%;min-width:0;background:#fff;color:inherit}.qr-kit-dialog button{background:#edf5f0;color:#123d2d;font-weight:700}.qr-kit-dialog button[type="submit"]{background:#176247;color:#fff}.qr-kit-dialog .qr-kit-stock{font-size:16px;color:#365748}.qr-kit-dialog .qr-kit-stock:empty{display:none}.qr-kit-dialog [data-add]{margin-top:.55em}.qr-kit-dialog .qr-kit-actions button{flex:1 1 135px}.qr-kit-dialog [data-price]{font-weight:750}
+</style>
 </head>
 <body class="page-client theme-vert_blanc" data-vue="menu">
 
@@ -115,7 +124,7 @@
 <script src="/charte.js"></script>
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
-<script src="/client.js?v=79-1" defer></script>
+<script src="/client.js?v=83-1" defer></script>
 <script src="/annuaire-hotels/entree.js?v=6" defer></script>
 </body>
 </html>

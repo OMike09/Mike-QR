@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v105.64';
+const VERSION = 'md-v105.65';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -35,7 +35,7 @@ const PRECACHE = [
   '/espace/equipe.js?v=73-1', '/espace/app.js?v=73-1',
   // Circuit simplifié (0.7.0) : le noyau temps réel et les trois vues. Sans eux dans le précache,
   // un poste déjà ouvert recevrait une page sans rubrique « Commandes » utilisable.
-  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=75-4',
+  '/espace/circuit.js?v=77', '/espace/vues-circuit.js?v=83-1',
   // Phase 6.5 : QR public, stocks, et l'encodeur QR (sans dépendance).
   '/qr-code.js', '/espace/qr.js?v=128', '/espace/stocks.js', '/espace/approvisionnement.js?v=96',
   '/espace/consignation.js?v=106', '/espace/credits.js?v=96', '/espace/gallery-picker.js?v=111', '/context-vocabulary.js?v=114', '/admin/qr-gallery.js?v=71-1', '/admin/qr-gallery.css?v=71-1', '/maintenance-notice.js',

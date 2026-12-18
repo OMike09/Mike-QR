@@ -61,6 +61,27 @@ window.VUES_CIRCUIT = (() => {
    *   acceptee  → Servie
    *   servie    → aucune action (elle est terminée)
    */
+  function notesCuisine83(note) {
+    const texte=String(note||'').trim();
+    if(!texte)return '';
+    const kits=[], autres=[];
+    for(const partie of texte.split(/\s+\|\s+/)){
+      if(!partie.startsWith('[KIT]')){autres.push(partie);continue;}
+      for(const morceau of partie.replace(/^\[KIT\]\s*/, '').split(/\s*;\s*(?=(?:\[KIT\]\s*)?\d+\s*×\s*Kit\b)/i)){
+        const propre=morceau.replace(/^\[KIT\]\s*/,'');
+        const m=propre.match(/^(\d+)\s*×\s*Kit (uniforme|mixte)\s*—\s*(?:\d+ boissons au total\s*:\s*)?(.+)$/i);
+        if(!m){kits.push(`<li>${echapper(propre)}</li>`);continue;}
+        const lignes=m[3].split(/\s+\+\s+(?=\d+\s*×\s*)/).map(l=>l.trim()).filter(Boolean);
+        const parts=lignes.map(l=>l.match(/^(\d+)\s*×\s*(.+)$/));
+        const taille=parts.every(Boolean)?parts.reduce((n,l)=>n+Number(l[1]),0)/Number(m[1]):0;
+        const uniformes=m[2].toLowerCase()==='uniforme'&&taille>0&&Number.isInteger(taille)&&parts.every(l=>l&&Number(l[1])%taille===0);
+        kits.push(`<li style="margin:.4em 0"><strong>${echapper(m[1]+' × Kit '+m[2])}</strong><ul style="margin:.2em 0 .5em;padding-left:1.3em">${lignes.map((l,i)=>`<li>${echapper(l)}${uniformes?` <span>(${Number(parts[i][1])/taille} kit${Number(parts[i][1])/taille===1?'':'s'})</span>`:''}</li>`).join('')}</ul></li>`);
+      }
+    }
+    const prep=kits.length?`<div class="observation" data-composition-kits style="font-size:1rem;line-height:1.45"><strong>Composition des kits :</strong><ul style="padding-left:1.3em;margin:.3em 0">${kits.join('')}</ul></div>`:'';
+    return prep+(autres.length?`<p class="observation"><strong>Note :</strong> ${echapper(autres.join(' | '))}</p>`:'');
+  }
+
   function carte(commande, vue, { peut = {} } = {}) {
     const id = echapper(commande.id);
     const gestes = [];
@@ -103,7 +124,7 @@ window.VUES_CIRCUIT = (() => {
       </div>
       <ul class="articles-commande">${articles(commande)}</ul>
       ${commande.prise_par?`<p class="observation">Prise par : ${echapper(commande.prise_par)}</p>`:''}
-      ${commande.customer_note ? `<p class="observation"><strong>${commande.customer_note.startsWith('[KIT]')?'Composition des kits :':'Note :'}</strong> ${echapper(commande.customer_note.replace(/\[KIT\]\s*/g,''))}</p>` : ''}
+      ${notesCuisine83(commande.customer_note)}
       ${faits}
       ${gestes.length ? `<div class="actions-commande">${gestes.join('')}</div>`
     : (vue === 'servie' ? '' : '<div class="actions-commande"><span class="petit-texte">Votre compte peut consulter, pas traiter.</span></div>')}
