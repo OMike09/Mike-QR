@@ -73,8 +73,17 @@ function createMediaService({ pool }) {
    * le compte doivent réussir ou échouer ensemble (aucune image orpheline, aucune fiche à moitié créée).
    */
   async function enregistrer({ venueId, ownerId, kind, dataUrl, db = null }) {
-    let image = decoder(dataUrl);
-    if(kind==='logo')try{image=await require('./logo-trim').trimLogo(image);}catch{throw badRequest('Logo illisible ou trop grand.','IMAGE_INVALID');}
+    const image = decoder(dataUrl);
+    if (kind === 'logo') {
+      try {
+        const info = await require('sharp')(image.buffer, { limitInputPixels: 24000000 }).metadata();
+        if (!info.width || !info.height || info.width * info.height > 24000000) throw Error('Dimensions');
+        image.width = info.width;
+        image.height = info.height;
+      } catch {
+        throw badRequest('Logo illisible ou trop grand.','IMAGE_INVALID');
+      }
+    }
     const checksum = crypto.createHash('sha256').update(image.buffer).digest('hex');
     const { rows } = await (db || pool).query(
       `INSERT INTO media (venue_id, owner_id, kind, mime, bytes, width, height, data, checksum)

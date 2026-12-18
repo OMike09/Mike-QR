@@ -25,11 +25,6 @@ function registerMerchantRoutes(app, { registration, workspace, media, sessions,
   // Accessible sans session quand l'établissement est actif (le menu du client affiche les photos).
   app.get('/api/media/:id', async (context) => {
     const image = await media.lire(context.params.id, context.auth?.access || null);
-    if(image.kind==='logo'&&context.query.get('logo')==='transparent'){
-      try{const clean=await require('../modules/media/logo-trim').trimLogo({buffer:image.data,mime:image.mime,bytes:image.bytes});
-        return imageSortie(context.res,{...image,mime:clean.mime,bytes:clean.bytes,data:clean.buffer,variant:true});
-      }catch{return imageSortie(context.res,{...image,variant:true});}
-    }
     imageSortie(context.res, image);
   });
 

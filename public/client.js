@@ -171,7 +171,7 @@
       }
     };
     function rendreLigne(n='',q=0,id=''){
-      const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+((mix||groupes)?`<label>${groupes?'Nombre de kits':'Quantité'} <input name="nb" type="number" min="${groupes?1:0}" step="1"></label> <button type="button" data-remove aria-label="Retirer cette ligne">−</button>`:'');
+      const r=document.createElement('div');r.className='kit-ligne'+(mix||groupes?' kit-ligne-avec-quantite':'');r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+((mix||groupes)?`<label>${groupes?'Nombre de kits':'Quantité'} <input name="nb" type="number" min="${groupes?1:0}" step="1"></label> <button type="button" data-remove aria-label="Retirer cette ligne">−</button>`:'');
       if(regle){const select=document.createElement('select');select.name='boisson';select.append(new Option('Choisir une boisson',''));for(const b of boissons.filter(b=>b.stock>=(mix?1:taille)))select.append(new Option(b.nom,b.id));const label=r.querySelector('[name=boisson]').parentElement;r.querySelector('[name=boisson]').replaceWith(select);select.value=id;const stock=document.createElement('small');stock.className='qr-kit-stock';label.append(stock);const majStock=()=>{const b=boissons.find(x=>x.id===select.value);stock.textContent=b?b.stock+' disponibles':'';};select.addEventListener('input',majStock);majStock();}else r.querySelector('[name=boisson]').value=n;
       if(mix||groupes){r.querySelector('[name=nb]').value=groupes?(q/taille||1):(q||'');r.querySelector('[data-remove]').onclick=()=>{if(zone.children.length>(groupes?1:2))r.remove();else{r.querySelector('[name=boisson]').value='';r.querySelector('[name=nb]').value=groupes?'1':'';r.querySelector('[name=boisson]').dispatchEvent(new Event('input',{bubbles:true}));}dlg.querySelector('[role=alert]').textContent='';maj();};}zone.append(r);
     }
@@ -320,7 +320,7 @@
     pied.appendChild(prix);
 
     if (produit.available) {
-      if(estKit(produit.categorieNom)){const b=document.createElement('button');b.type='button';b.textContent='Composer le kit';b.onclick=()=>composerKit(produit);pied.append(b);}else pied.appendChild(construireCompteur(produit.id));
+      if(estKit(produit.categorieNom)){const b=document.createElement('button');b.type='button';b.className='qr-kit-composer';b.textContent='Composer le lot';b.onclick=()=>composerKit(produit);pied.append(b);}else pied.appendChild(construireCompteur(produit.id));
     }
     infos.appendChild(pied);
     article.append(infos);
