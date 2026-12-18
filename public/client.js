@@ -153,12 +153,22 @@
       const champ=r.querySelector('[name=boisson]'),nb=Number(r.querySelector('[name=nb]')?.value||0);
       return {id:regle?champ.value:undefined,n:regle?(boissons.find(b=>b.id===champ.value)?.nom||''):champ.value.trim().replace(/\s+/g,' '),q:groupes?nb*taille:mix?nb:requis()};
     }).filter(x=>x.n||(mix||groupes)&&x.q!==0);
+    const ligneScindable=()=>[...zone.children].reverse().find(r=>{const champ=r.querySelector('[name=boisson]'),nb=Number(r.querySelector('[name=nb]')?.value);return !!champ?.value.trim()&&Number.isInteger(nb)&&nb>=2;});
     const maj=()=>{const max=requis(),c=lire().filter(x=>x.n).reduce((a,x)=>a+(Number.isInteger(x.q)&&x.q>0?x.q:0),0),plein=max>0&&c===max,over=max>0&&c>max;
       const badge=dlg.querySelector('[data-kit-count]');badge.textContent=groupes?`${c/taille}/${max/taille} kits · ${c}/${max} bouteilles`:`${c}/${max} boissons`;badge.dataset.etat=over?'depasse':plein?'complet':'';
       dlg.querySelector('[data-kit-feedback]').textContent=over?(groupes?'Trop de kits répartis. Réduisez le nombre sur une ligne.':'Nombre dépassé : retirez des boissons.'):plein?(groupes?'Tous les kits sont répartis.':'Nombre de boissons atteint.'):'';
       dlg.querySelector('[data-kit-unit]').textContent=fcfa(produit.price)+' / kit';
       dlg.querySelector('[data-kit-total]').textContent='Total '+fcfa(produit.price*(Number(f.elements.qty.value)||0));
-      if(!fixe&&(mix||groupes))ajout.disabled=plein||over||zone.children.length>=Math.min(8,groupes?(max/taille||1):(max||2));
+      if(!fixe&&(mix||groupes)){
+        const limite=zone.children.length>=Math.min(8,groupes?(max/taille||1):(max||2));
+        ajout.disabled=groupes?(!max||over||limite||(plein&&!ligneScindable())):plein||over||limite;
+        if(groupes){
+          const aide=dlg.querySelector('[data-kit-feedback]');aide.classList.add('qr-kit-aide-rouge');
+          if(max===taille&&!over)aide.textContent='Pour ajouter un kit, augmentez « Nombre de kits » en haut.';
+          else if(!ajout.disabled&&plein)aide.textContent='Pour ajouter un kit, augmentez « Nombre de kits » en haut.';
+          else if(max&&!over&&!plein&&zone.children.length>1)aide.textContent='Choisissez la boisson sur la nouvelle ligne. Le nombre total de kits ne change pas.';
+        }
+      }
     };
     function rendreLigne(n='',q=0,id=''){
       const r=document.createElement('div');r.className='kit-ligne';r.innerHTML='<label>Boisson <input name="boisson" maxlength="32"></label>'+((mix||groupes)?`<label>${groupes?'Nombre de kits':'Quantité'} <input name="nb" type="number" min="${groupes?1:0}" step="1"></label> <button type="button" data-remove aria-label="Retirer cette ligne">−</button>`:'');
@@ -169,7 +179,12 @@
     if(fixe){const p=document.createElement('p');p.textContent='Bouteilles incluses par kit : '+preset.map(r=>r.q+' × '+r.n).join(' + ');zone.append(p);ajout.hidden=true;f.querySelector('p').textContent=taille+' bouteilles par kit. Choisissez le nombre de kits.';}
     else if(rows.length)rows.forEach(r=>rendreLigne(r.n,r.q,r.id));else{rendreLigne();if(mix)rendreLigne();}
     const effacerErreur=()=>{dlg.querySelector('[role=alert]').textContent='';};
-    ajout.onclick=()=>{effacerErreur();rendreLigne();maj();};f.oninput=()=>{effacerErreur();maj();};maj();
+    ajout.onclick=()=>{if(ajout.disabled)return;effacerErreur();
+      if(groupes&&lire().filter(x=>x.n).reduce((n,x)=>n+x.q,0)===requis()){
+        const champ=ligneScindable()?.querySelector('[name=nb]');if(!champ)return;champ.value=Number(champ.value)-1;
+      }
+      rendreLigne();maj();if(groupes)zone.lastElementChild.querySelector('[name=boisson]').focus();
+    };f.oninput=()=>{effacerErreur();maj();};maj();
     dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
     f.onsubmit=e=>{e.preventDefault();const choix=lire(),total=requis();
       if(!total||choix.some(x=>!x.n||!Number.isInteger(x.q)||x.q<1||groupes&&x.q%taille!==0)||choix.reduce((a,x)=>a+x.q,0)!==total||mix&&new Set(choix.map(x=>x.n.toLowerCase())).size<2){dlg.querySelector('[role=alert]').textContent=groupes?`Répartissez exactement ${total/taille} kits entiers entre les boissons.`:`Indiquez exactement ${total} boissons au total${mix?' et au moins deux boissons différentes':''}.`;return;}
