@@ -214,7 +214,9 @@ window.APP = (() => {
     });
     voile.addEventListener('click', fermer);
     document.getElementById('menu').addEventListener('click', e => {
-      if (e.target.closest('a[data-cle]')) fermer();
+      const lien=e.target.closest('a[data-cle]');
+      if (lien) fermer();
+      if (ESPACE==='personnel' && lien?.dataset.cle==='commandes' && ['#/commandes','#/circuit'].includes(location.hash) && lien.hash===location.hash) {e.preventDefault();void afficherVue();}
     });
     document.addEventListener('keydown', e => {if(e.key==='Escape') fermer();});
     window.addEventListener('hashchange', fermer);
@@ -240,9 +242,8 @@ window.APP = (() => {
     const flag=VenueFeatures.state(etat.featureFlags,rubrique.cle);if(flag.admin_disabled||ESPACE==='personnel'&&flag.staff_hidden){conteneur.innerHTML='<p class="message avertissement" role="alert"></p>';conteneur.firstElementChild.textContent=flag.admin_disabled?VenueFeatures.message:'Cette fonctionnalité n’est pas accessible depuis votre compte personnel.';return;}
     marquerMenu(rubrique.cle);
     etat.vueCourante = rubrique.cle;
-    // Remise en haut de page entre deux rubriques : sinon on arrive au milieu d'une liste.
-    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
-    conteneur.innerHTML = UI.chargement('Chargement…');
+    // Conserver l’ancienne vue pendant le chargement évite le saut vers le haut.
+    if(!conteneur.firstElementChild)conteneur.innerHTML = UI.chargement('Chargement…');
 
     // Chaque affichage porte un numéro. Une vue lente (rafraîchissement d'une liste, réseau)
     // ne peut plus écraser la rubrique ouverte entre-temps : seule la dernière gagne.
@@ -259,7 +260,7 @@ window.APP = (() => {
       await rubrique.vue()(cible, etat);
       if (monRendu !== etat.rendu) return;
       conteneur.replaceChildren(cible);
-      window.NavigationRetour?.rendered();
+      // Aucun déplacement programmatique après le rendu de la rubrique.
       // La rubrique ouverte peut avoir changé le contenu du menu (compteurs, droits) : on le
       // reconstruit et on remet la marque « page courante », sinon deux entrées semblent actives.
       construireMenu();

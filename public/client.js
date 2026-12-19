@@ -871,8 +871,9 @@
     if(!automatique){tableManaged=donnees.tableSession===true;tableDeadline=tableManaged?Date.now()+60000:0;}
     appliquerTheme(donnees);
     $('#lieu').textContent = donnees.venue.name;
+    $('#bienvenue-qr').hidden = false;
     $('#statut').textContent = donnees.venue.orderingEnabled
-      ? 'Commandez directement depuis votre table.'
+      ? 'Commandez depuis votre table.'
       : 'Les commandes sont momentanément fermées.';
     const badge = $('#table');
     if (donnees.table) {

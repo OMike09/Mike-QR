@@ -1,7 +1,7 @@
 window.OrderPush=(()=>{
  const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
  let activeVenue='',seq=0;
- async function refresh(venue=activeVenue){if(!venue)return;const revision=++seq;try{const d=await API.get(`/api/venues/${encodeURIComponent(venue)}/order-notifications`,{silencieux:true});if(revision!==seq)return;try{await(d.count?navigator.setAppBadge?.(d.count):navigator.clearAppBadge?.());}catch{}return d;}catch{}}
+ async function refresh(venue=activeVenue){if(!venue)return;const revision=++seq;try{const d=await API.get(`/api/venues/${encodeURIComponent(venue)}/order-notifications`,{silencieux:true});if(revision!==seq)return;const n=Math.max(0,Number(d.count)||0);document.querySelectorAll('[data-app-alert-count]').forEach(b=>{b.hidden=!n;b.textContent=String(n);b.setAttribute('aria-label',n+' notification(s) de commande');});try{await(d.count?navigator.setAppBadge?.(d.count):navigator.clearAppBadge?.());}catch{}return d;}catch{}}
  const track=venue=>{if(!venue)return;activeVenue=venue;void refresh();};
  setInterval(()=>{if(!document.hidden)void refresh();},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
  async function mount(venue, host){

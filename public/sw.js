@@ -21,7 +21,7 @@
 // md-v16 ajoute les codes client et la maintenance ciblée;
 // md-v17 améliore le contraste et l'alignement des actions de déconnexion de l'administration;
 // md-v18 unifie la confirmation de déconnexion dans les espaces Marchand, Équipe et session.
-const VERSION = 'md-v105.81';
+const VERSION = 'md-v105.80';
 const STATIC_CACHE = `${VERSION}-statique`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
@@ -128,7 +128,7 @@ self.addEventListener('push', event => {
     if(!data.count){for(const n of await self.registration.getNotifications({tag}))n.close();return;}
     const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     if(data.newOrder&&!clients.some(c=>c.visibilityState==='visible'&&/\/(espace|equipe)\//.test(new URL(c.url).pathname))){
-      await self.registration.showNotification((typeof data.venueName==='string'&&data.venueName.trim())?data.venueName.slice(0,100):'Klean Services',{body:`${data.count} commande${data.count===1?'':'s'} à prendre en charge.`,tag,icon:`/icons/notifications/commande-${data.count>9?'9plus':data.count}.png`,data:{orderPush:true}});
+      await self.registration.showNotification((typeof data.venueName==='string'&&data.venueName.trim())?data.venueName.slice(0,100):'Klean Services',{body:`Nouvelle commande reçue · ${data.count} commande(s) à prendre en charge.`,tag,icon:'/icons/qria-192.png?v=117',data:{orderPush:true}});
     }
   })());
 });

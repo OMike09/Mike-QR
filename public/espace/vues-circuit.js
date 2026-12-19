@@ -75,7 +75,7 @@ window.VUES_CIRCUIT = (() => {
         const parts=lignes.map(l=>l.match(/^(\d+)\s*×\s*(.+)$/));
         const taille=parts.every(Boolean)?parts.reduce((n,l)=>n+Number(l[1]),0)/Number(m[1]):0;
         const uniformes=m[2].toLowerCase()==='uniforme'&&taille>0&&Number.isInteger(taille)&&parts.every(l=>l&&Number(l[1])%taille===0);
-        kits.push(`<li style="margin:.4em 0"><strong>${echapper(m[1]+' × Kit '+m[2])}</strong><ul style="margin:.2em 0 .5em;padding-left:1.3em">${lignes.map((l,i)=>`<li>${echapper(l)}${uniformes?` <span>(${Number(parts[i][1])/taille} kit${Number(parts[i][1])/taille===1?'':'s'})</span>`:''}</li>`).join('')}</ul></li>`);
+        kits.push(`<li style="margin:.4em 0"><strong style="color:#a74800">${echapper(m[1]+' × Kit '+m[2])}</strong><ul style="margin:.2em 0 .5em;padding-left:1.3em">${lignes.map((l,i)=>`<li>${echapper(l)}${uniformes?` <span>(${Number(parts[i][1])/taille} kit${Number(parts[i][1])/taille===1?'':'s'})</span>`:''}</li>`).join('')}</ul></li>`);
       }
     }
     const prep=kits.length?`<div class="observation" data-composition-kits style="font-size:1rem;line-height:1.45"><strong>Composition des kits :</strong><ul style="padding-left:1.3em;margin:.3em 0">${kits.join('')}</ul></div>`:'';
@@ -154,7 +154,7 @@ window.VUES_CIRCUIT = (() => {
 
   /**
    * Vue principale du service. Une seule rubrique « Commandes », trois vues en onglets.
-   * L'onglet ouvert est mémorisé pour que le personnel retrouve son poste après une reconnexion.
+   * L’accès normal ouvre les nouvelles commandes ; une notification peut cibler une étape.
    */
   function service() {
     return async (conteneur, etat) => {
@@ -175,7 +175,7 @@ window.VUES_CIRCUIT = (() => {
       };
 
       const demandee = new URLSearchParams(location.hash.split('?')[1] || '').get('etape');
-      let vue = demandee || sessionStorage.getItem('md-circuit-vue') || 'nouvelle';
+      let vue = demandee || 'nouvelle';
       if (!ETAPES.some((e) => e.cle === vue)) vue = 'nouvelle';
 
       conteneur.innerHTML = `
@@ -268,9 +268,11 @@ window.VUES_CIRCUIT = (() => {
 
       const changerVue = async (nouvelleVue) => {
         vue = nouvelleVue;
-        sessionStorage.setItem('md-circuit-vue', vue);
-        zone.innerHTML = chargement('Chargement…');
-        await charger();
+        if(window.scrollY>0)zone.style.minHeight=Math.ceil(zone.getBoundingClientRect().height)+'px';
+        else zone.style.minHeight='';
+        conteneur.querySelectorAll('.onglet-etape').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.etape===vue)));
+        zone.setAttribute('aria-busy','true');
+        try{await charger();}finally{zone.removeAttribute('aria-busy');}
       };
 
       conteneur.querySelectorAll('.onglet-etape').forEach((bouton) => {

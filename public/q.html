@@ -27,7 +27,7 @@
 button.qr-kit-composer{background:var(--nav-mike-fond,#0e766d);color:#fff;border:1px solid transparent;border-radius:11px;padding:9px 14px;min-height:46px;font:750 1rem/1.2 system-ui,sans-serif;cursor:pointer;text-align:center}button.qr-kit-composer:hover{background:#0b6058}button.qr-kit-composer:focus-visible{outline:3px solid #94d6c9;outline-offset:2px}.pied:has(.qr-kit-composer){gap:8px;flex-wrap:wrap}
 .qr-kit-dialog .kit-ligne-avec-quantite{display:grid;grid-template-columns:minmax(0,1fr) max-content 34px;align-items:start;gap:8px}.qr-kit-dialog .kit-ligne-avec-quantite label{grid-template-rows:auto 44px auto;font-size:clamp(13px,4vw,17px);line-height:1.25;gap:5px}.qr-kit-dialog .kit-ligne-avec-quantite [name=nb]{width:72px}.qr-kit-dialog .kit-ligne-avec-quantite [data-remove]{margin-top:calc(1.25 * clamp(13px,4vw,17px) + 5px);min-width:0;width:34px;padding:0}.qr-kit-dialog .kit-ligne-avec-quantite select{height:44px;text-overflow:ellipsis}.qr-kit-dialog .kit-ligne-avec-quantite .qr-kit-stock{font-size:14px}
 </style>
-</head>
+<style>.entete-etab,.entete-etab .couverture,.entete-etab .couverture img{border-top:0!important;outline:0;box-shadow:none}.entete-etab .couverture{background:#111719}.identite-contenu-98{width:100%;min-width:0}.identite-nom-98{display:flex;align-items:center;gap:10px}.identite-nom-98 .logo{flex:0 0 54px}.identite-nom-98 #lieu{margin:0;overflow-wrap:anywhere}.entete-etab .accueil-qr-98,.entete-etab #statut{font-size:clamp(18px,4.5vw,23px);font-style:italic;line-height:1.27;margin:.3rem 0;color:#29423c}.entete-etab .accueil-qr-98{font-weight:650;margin-top:.5rem}</style></head>
 <body class="page-client theme-vert_blanc" data-vue="menu">
 
 <!-- bandeau réseau : ne bloque jamais la commande, mais dit la vérité -->
@@ -38,9 +38,9 @@ button.qr-kit-composer{background:var(--nav-mike-fond,#0e766d);color:#fff;border
   <header class="entete-etab" id="entete-etab">
     <div class="couverture" id="couverture" hidden><img alt="" id="couverture-img" fetchpriority="high"><p id="signature-couverture" class="signature-couverture" hidden></p></div>
     <div class="identite">
-      <img class="logo" id="logo" alt="" hidden>
-      <div>
-        <h1 id="lieu">Chargement…</h1>
+      <div class="identite-contenu-98">
+        <div class="identite-nom-98"><img class="logo" id="logo" alt="" hidden><h1 id="lieu">Chargement…</h1></div>
+        <p class="accueil-qr-98" id="bienvenue-qr" hidden>Bienvenue cher client</p>
         <p class="sous-titre" id="statut">Lecture de votre QR code…</p>
         <div class="qr-hotel-actions"><div class="table-badge" id="table" hidden></div><span class="table-badge" id="qr-public-badge" hidden>QR public</span><button type="button" class="table-badge" id="hotel-directory-entry" hidden>Rési/Hotel</button></div><p id="hotel-directory-entry-status" role="status"></p>
       </div>
@@ -130,7 +130,7 @@ button.qr-kit-composer{background:var(--nav-mike-fond,#0e766d);color:#fff;border
 <script src="/charte.js"></script>
 <script src="/client-typographie.js?v=69" defer></script>
 <script src="/product-photo.js?v=125" defer></script>
-<script src="/client.js?v=92-1" defer></script>
+<script src="/client.js?v=98-1" defer></script>
 <script src="/annuaire-hotels/entree.js?v=6" defer></script>
 </body>
 </html>
