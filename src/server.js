@@ -187,6 +187,7 @@ function createApplication({ pool }) {
     a.workspaceHotelId=id;
   });
   require('./routes/jeko-setup.routes').registerJekoSetup(app,{venues});
+  require('./routes/feexpay-pilot.routes').registerFeexpayPilot(app,{pool});
   require('./routes/venue-features.routes').registerVenueFeatures(app,{pool,venues,workspace});
   require('./routes/ticker.routes').registerTicker(app, pool);
   require("./modules/notifications/order-push").registerOrderPush(app, pool, venues);
