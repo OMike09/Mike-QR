@@ -15,7 +15,7 @@ function registerFeexpayPilot(app,{pool,env=process.env,adapter=createSandbox}){
   return rows[0].id;
  }
  const client=()=>{try{return adapter({apiKey:env.FEEXPAY_SANDBOX_KEY,shop:env.FEEXPAY_SANDBOX_SHOP});}catch{throw conflict('Variables sandbox absentes ou non valides.');}};
- function registerScenario(path,scenario){
+ function registerScenario(path,scenario,fixture='success'){
  const read=async id=>(await pool.query('SELECT description,reference,status FROM feexpay_sandbox_pilot WHERE venue_id=$1 AND scenario=$2',[id,scenario])).rows[0];
  const view=r=>({data:{status:r?.status||'READY',description:r?.description||null,amount:500}});
  app.get(path,async c=>view(await read(await allowed(c))));
@@ -24,7 +24,7 @@ function registerFeexpayPilot(app,{pool,env=process.env,adapter=createSandbox}){
   const reservation=await pool.query(`INSERT INTO feexpay_sandbox_pilot(venue_id,description,scenario) VALUES($1,$2,$3) ON CONFLICT(venue_id,scenario) DO NOTHING RETURNING venue_id`,[id,description,scenario]);
   if(!reservation.rows.length)return view(await read(id));
   try{
-   const {reference}=await feex.startFixture({description});
+   const {reference}=await feex.startFixture({description,fixture});
    await pool.query(`UPDATE feexpay_sandbox_pilot SET reference=$2,status='PENDING' WHERE venue_id=$1 AND scenario=$3 AND status='SENDING'`,[id,reference,scenario]);
   }catch{
    await pool.query(`UPDATE feexpay_sandbox_pilot SET status='UNKNOWN' WHERE venue_id=$1 AND scenario=$2 AND status='SENDING'`,[id,scenario]);
@@ -42,5 +42,7 @@ function registerFeexpayPilot(app,{pool,env=process.env,adapter=createSandbox}){
  }
  registerScenario(path,'merchant');
  registerScenario(path+'/client','client');
+ registerScenario(path+'/refused','refused','refused');
+ registerScenario(path+'/pending','pending','pending');
 }
 module.exports={registerFeexpayPilot};

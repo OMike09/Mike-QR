@@ -12,9 +12,11 @@ function createSandbox({apiKey,shop,fetchImpl=globalThis.fetch}){
   if(!r.ok)throw Error(`FeexPay sandbox : HTTP ${r.status}`);
   const j=await r.json();return typeof j?.status==='string'?j:j?.data||j;
  }
- async function startFixture({description}){
+ async function startFixture({description,fixture='success'}){
+  const phoneNumber=new Map([['success','2250500000000'],['refused','2250500000001'],['pending','2250500000006']]).get(fixture);
+  if(!phoneNumber)throw Error('Scénario sandbox invalide');
   if(!TAG.test(description||''))throw Error('Description pilote invalide');
-  const j=await call('/api/transactions/public/requesttopay/mtn_ci',{shop,amount:500,phoneNumber:'2250500000000',description});
+  const j=await call('/api/transactions/public/requesttopay/mtn_ci',{shop,amount:500,phoneNumber,description});
   if(!REF.test(j?.reference||''))throw Error('Référence FeexPay absente ou invalide');
   return {reference:j.reference,amount:500,description};
  }
