@@ -1,0 +1,10 @@
+const {test}=require('node:test'), a=require('node:assert/strict');
+const {createSandbox,newDescription}=require('../src/modules/payments/feexpay-sandbox.cjs');
+const config={apiKey:'test_key_fixture',shop:'shop-fixture'};
+const desc=newDescription(), ref='test-reference';
+const data={reference:ref,status:'SUCCESSFUL',amount:500,description:desc,currency:'XOF'};
+const mock=j=>async()=>({ok:true,status:202,json:async()=>j});
+test('Création limitée à l’exemple officiel et à l’hôte sandbox',async()=>{const x=createSandbox({...config,fetchImpl:async(url,opt)=>{a.equal(url,'https://sandbox-api.feexpay.me/api/transactions/public/requesttopay/mtn_ci');a.equal(opt.redirect,'error');a.equal(opt.method,'POST');a.deepEqual(JSON.parse(opt.body),{shop:config.shop,amount:500,phoneNumber:'2250500000000',description:desc});return mock(data)();}});a.ok(desc.length<=40);a.deepEqual(await x.startFixture({description:desc}),{reference:ref,amount:500,description:desc});});
+test('Lecture GET sans nouveau paiement, succès confirmé sur données concordantes',async()=>{const x=createSandbox({...config,fetchImpl:async(url,opt)=>{a.equal(url,'https://sandbox-api.feexpay.me/api/transactions/public/single/status/'+ref);a.equal(opt.method,'GET');a.equal(opt.body,undefined);return mock(data)();}});a.deepEqual(await x.verify({reference:ref,amount:500,description:desc}),{status:'SUCCESSFUL',confirmed:true});});
+test('Incohérences, refus et attente ne confirment rien',async()=>{for(const patch of [{status:'PENDING'},{status:'FAILED'},{amount:499},{reference:'other-reference'},{description:'different'},{currency:'EUR'},{reference:undefined}]){const x=createSandbox({...config,fetchImpl:mock({...data,...patch})});a.equal((await x.verify({reference:ref,amount:500,description:desc})).confirmed,false);}});
+test('Clé de production et référence non sûre rejetées avant fetch',async()=>{const fetchImpl=async()=>{throw Error('fetch inattendu');};a.throws(()=>createSandbox({...config,apiKey:'fp_live',fetchImpl}),/sandbox/);await a.rejects(createSandbox({...config,fetchImpl}).read('../foo'),/invalide/);});
