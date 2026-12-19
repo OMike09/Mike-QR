@@ -279,6 +279,12 @@
     const nom = document.createElement('div');
     nom.className = 'nom';
     nom.textContent = produit.name;
+    if (estKit(produit.categorieNom) && produit.imageUrl) {
+      const exemple = document.createElement('em');
+      exemple.className = 'kit-exemple-carte';
+      exemple.textContent = '(À titre d’exemple)';
+      nom.append(' ', exemple);
+    }
     infos.appendChild(nom);
     if(produit.popular){const tag=document.createElement('span');tag.className='produit-populaire';tag.textContent='Populaire';infos.appendChild(tag);}
     if (produit.description || estKit(produit.categorieNom)) {
