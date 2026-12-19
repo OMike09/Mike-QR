@@ -10,3 +10,16 @@
 .fiche-bandeau__actions{display:grid;gap:.45rem;justify-items:start}
 
 .fiche-bandeau__logo[hidden]{display:none}
+
+/* Le recadrage concerne seulement le logo du tableau de bord, pas le fichier importé. */
+.fiche-bandeau__logo{border-radius:50%;clip-path:circle(46% at 50% 50%);background:transparent}
+@media(max-width:680px){
+  .entete-page.fiche-bandeau--couverture{display:grid;min-height:0;gap:0;padding:0;background:#102d31}
+  .fiche-bandeau--couverture::before{content:none}
+  .fiche-bandeau--couverture .fiche-bandeau__cover{position:static;display:block;width:100%;height:auto;max-height:58vw;object-fit:contain;z-index:auto;background:#102d31}
+  .fiche-bandeau--couverture .fiche-bandeau__profil{padding:.85rem 1rem .55rem;align-items:center}
+  .fiche-bandeau--couverture .fiche-bandeau__logo{width:3.4rem}
+  .fiche-bandeau--couverture .fiche-bandeau__identite h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .fiche-bandeau--couverture .fiche-bandeau__identite .fil{margin-top:.3rem}
+  .fiche-bandeau--couverture .fiche-bandeau__actions{padding:0 1rem .85rem}
+}
