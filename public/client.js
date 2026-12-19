@@ -141,7 +141,7 @@
     const mix=modeKit(produit)==='mixte', taille=tailleKit(produit), regle=produit.kit76;
     const groupes=!!regle&&!mix&&!regle.imposee;
     const dlg=document.createElement('dialog');dlg.className='qr-kit-dialog';
-    dlg.innerHTML=`<form><h2></h2><div class="qr-kit-entete"><label>Nombre de kits <input name="qty" type="number" min="1" max="${plafond(produit)}" required value="1"></label><output data-kit-count aria-live="polite"></output></div><p class="qr-kit-note"><strong>NB :</strong> ${taille} bouteilles par kit. ${mix?'Répartissez les boissons sur tous les kits.':groupes?'Chaque kit contient des bouteilles identiques.':'Choisissez la boisson de votre kit uniforme.'}</p><div data-lines></div><button type="button" data-add ${mix||groupes?'':'hidden'}>${groupes?'+ Ajouter un autre kit uniforme':'+ Ajouter une boisson'}</button><p data-kit-feedback aria-live="polite"></p><p data-price><span data-kit-unit></span><strong data-kit-total></strong></p><p role="alert"></p><div class="qr-kit-actions"><button type="submit">Mettre au panier</button><button type="button" data-close>Annuler</button></div></form>`;
+    dlg.innerHTML=`<form><h2></h2><div class="qr-kit-entete"><label>Nombre de kits <input name="qty" type="number" min="1" max="${plafond(produit)}" required value="1"></label><output data-kit-count aria-live="polite"></output></div><p class="qr-kit-note"><strong>NB :</strong> ${taille} bouteilles par kit. ${mix?'Répartissez les boissons sur tous les kits.':groupes?'Chaque kit contient des bouteilles identiques.':'Choisissez la boisson de votre kit uniforme.'}</p><div data-lines></div><button type="button" data-add ${mix||groupes?'':'hidden'}>${groupes?'+ Ajouter un autre kit uniforme':'+ Ajouter une boisson'}</button><p data-kit-feedback aria-live="polite"></p><p data-price><span data-kit-unit></span><strong>Total : <span data-kit-total></span></strong></p><p role="alert"></p><div class="qr-kit-actions"><button type="submit">Mettre au panier</button><button type="button" data-close>Annuler</button></div></form>`;
     const f=dlg.querySelector('form'),zone=dlg.querySelector('[data-lines]'),ajout=dlg.querySelector('[data-add]');dlg.querySelector('h2').textContent=produit.name;
     if(produit.imageUrl){const photo=document.createElement('img');photo.src=produit.imageUrl;photo.alt='Photo d’exemple du kit choisi';photo.className='qr-kit-photo';dlg.querySelector('h2').after(photo);}
     f.elements.qty.value=quantiteInitiale??(etat.panier.get(produit.id)||1);
@@ -158,7 +158,7 @@
       const badge=dlg.querySelector('[data-kit-count]');badge.textContent=groupes?`${c/taille}/${max/taille} kits · ${c}/${max} bouteilles`:`${c}/${max} boissons`;badge.dataset.etat=over?'depasse':plein?'complet':'';
       dlg.querySelector('[data-kit-feedback]').textContent=over?(groupes?'Trop de kits répartis. Réduisez le nombre sur une ligne.':'Nombre dépassé : retirez des boissons.'):plein?(groupes?'Tous les kits sont répartis.':'Nombre de boissons atteint.'):'';
       dlg.querySelector('[data-kit-unit]').textContent=fcfa(produit.price)+' / kit';
-      dlg.querySelector('[data-kit-total]').textContent='Total '+fcfa(produit.price*(Number(f.elements.qty.value)||0));
+      dlg.querySelector('[data-kit-total]').textContent=fcfa(produit.price*(Number(f.elements.qty.value)||0));
       if(!fixe&&(mix||groupes)){
         const limite=zone.children.length>=Math.min(8,groupes?(max/taille||1):(max||2));
         ajout.disabled=groupes?(!max||over||limite||(plein&&!ligneScindable())):plein||over||limite;
