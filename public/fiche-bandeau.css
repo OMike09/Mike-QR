@@ -23,3 +23,5 @@
   .fiche-bandeau--couverture .fiche-bandeau__identite .fil{margin-top:.3rem}
   .fiche-bandeau--couverture .fiche-bandeau__actions{padding:0 1rem .85rem}
 }
+
+@media(max-width:680px){.fiche-bandeau--couverture .fiche-bandeau__cover{grid-area:1/1}.fiche-bandeau--couverture .fiche-bandeau__profil{grid-area:1/1;align-self:end;justify-content:flex-start;gap:.55rem;padding:.45rem .35rem .45rem .8rem;align-items:center;background:linear-gradient(transparent,rgba(8,26,29,.92));z-index:1}.fiche-bandeau--couverture .fiche-bandeau__logo{width:2.7rem}.fiche-bandeau--couverture .fiche-bandeau__identite>.fil{margin:0;text-align:left;font-weight:bold}.fiche-bandeau--couverture .fiche-bandeau__identite>:not(h1):not(.fil),.fiche-bandeau--couverture .fiche-bandeau__actions{display:none}}
