@@ -188,12 +188,9 @@ window.APP = (() => {
   function afficherEtablissement() {
     const etab = etat.etablissement || {};
     const carte = document.getElementById('etab-carte');
-    const logo = etab.logo
-      ? `<img src="${echapper(etab.logo)}" alt="">`
-      : '<div class="vignette-vide" style="display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--sur-accent);font-weight:700">'
-        + echapper((etab.name || '?').slice(0, 1).toUpperCase()) + '</div>';
-    carte.innerHTML = `${logo}<div style="min-width:0"><div class="nom">${echapper(etab.name || 'Établissement')}</div>
-      <div class="type">${echapper(UI.TYPES_ETABLISSEMENT[etab.type] || '')}</div></div>`;
+    const sousTitre = [UI.TYPES_ETABLISSEMENT[etab.type], etab.city || etab.ville].filter(Boolean).join(' · ');
+    carte.innerHTML = `<div style="min-width:0"><div class="nom">${echapper(etab.name || 'Établissement')}</div>
+      ${sousTitre ? `<div class="type">${echapper(sousTitre)}</div>` : ''}</div>`;
     document.getElementById('nom-etab-mobile').textContent = etab.name || 'Espace marchand';
     document.title = `${etab.name || 'Espace marchand'} — Klean Services`;
 

@@ -25,7 +25,7 @@
  let stopBadge;
  async function render(){
  stopBadge?.();
- const h=hotels.find(x=>x.id===select.value),base='/api/venues/'+encodeURIComponent(h.id)+'/hotel';document.querySelector('#etab-carte').innerHTML=`${h.logo_url?`<img src="${e(h.logo_url)}" alt="" width="40" height="40">`:`<div class="vignette-vide" style="display:grid;place-items:center;background:var(--accent);color:var(--sur-accent);font-weight:700">${e(h.name.slice(0,1).toUpperCase())}</div>`}<div style="min-width:0"><div id="hotel-name" class="nom">${e(h.name)}</div><div class="type">Hôtellerie</div></div>`;document.querySelector('#nom-etab-mobile').textContent=h.name;document.title=h.name+' — Klean Services';
+ const h=hotels.find(x=>x.id===select.value),base='/api/venues/'+encodeURIComponent(h.id)+'/hotel';document.querySelector('#etab-carte').innerHTML=`<div style="min-width:0"><div id="hotel-name" class="nom">${e(h.name)}</div><div class="type">${e(['Hôtellerie',h.city||h.ville].filter(Boolean).join(' · '))}</div></div>`;document.querySelector('#nom-etab-mobile').textContent=h.name;document.title=h.name+' — Klean Services';
  const flags=await VenueFeatures.load(h.id);
  const role=h.owner?'Marchand propriétaire':h.staff_title||(h.reservations?'Réceptionniste':h.gate?'Vigile':h.cleaning?'Entretien':'Personnel hôtelier');
  document.querySelector('#hotel-account-role').textContent='Rôle : '+role;
