@@ -13,7 +13,7 @@ function createSandbox({apiKey,shop,fetchImpl=globalThis.fetch}){
   const j=await r.json();return typeof j?.status==='string'?j:j?.data||j;
  }
  async function startFixture({description,fixture='success'}){
-  const phoneNumber=new Map([['success','2250500000000'],['refused','2250500000001'],['pending','2250500000006']]).get(fixture);
+  const phoneNumber=new Map([['success','2250500000000'],['refused','2250500000001'],['pending','2250500000006'],['webhook','2250500000005']]).get(fixture);
   if(!phoneNumber)throw Error('Scénario sandbox invalide');
   if(!TAG.test(description||''))throw Error('Description pilote invalide');
   const j=await call('/api/transactions/public/requesttopay/mtn_ci',{shop,amount:500,phoneNumber,description});

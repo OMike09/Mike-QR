@@ -49,7 +49,7 @@ function serialiseCookie(name, value, options = {}) {
   return parts.join('; ');
 }
 
-function readBody(req, limitBytes = 4_000_000) {
+function readBody(req, limitBytes = 4_000_000, rawSink) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -67,7 +67,9 @@ function readBody(req, limitBytes = 4_000_000) {
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
-      const raw = Buffer.concat(chunks).toString('utf8');
+      const bytes = Buffer.concat(chunks);
+      if(rawSink)rawSink(bytes);
+      const raw = bytes.toString('utf8');
       const type = String(req.headers['content-type'] || '');
       if (!type.includes('application/json')) return resolve({});
       try { resolve(JSON.parse(raw)); } catch (_) { reject(badRequest('Corps JSON invalide.', 'INVALID_JSON')); }
@@ -140,7 +142,10 @@ class App {
       const values = match.regex.exec(url.pathname).slice(1);
       match.keys.forEach((key, index) => { context.params[key] = decodeURIComponent(values[index]); });
       // DELETE peut porter un corps (motif obligatoire d'une suppression) : on le lit aussi.
-      if (!['GET', 'HEAD'].includes(req.method)) context.body = await readBody(req);
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        const feexHook=req.method==='POST'&&url.pathname==='/api/feexpay-sandbox-pilot/webhook';
+        context.body = feexHook?await readBody(req,32768,bytes=>{context.rawBody=bytes;}):await readBody(req);
+      }
       let result;
       for (const handler of match.handlers) {
         result = await handler(context);
