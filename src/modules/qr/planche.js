@@ -56,7 +56,7 @@ function pageTable(venue, ligne, numero) {
   const cote = 320;
   const origineX = centre - cote / 2;
   const origineY = A4.hauteur - 250 - cote;
-  const { modules, taille } = encoder(ligne.url, { niveau: ligne.roomService?'M':'H' });
+  const { modules, taille } = encoder(ligne.url, { niveau: 'H' });
   const margeModules = 4;
   const total = taille + margeModules * 2;
   const module = cote / total;
@@ -108,7 +108,7 @@ function pageTable(venue, ligne, numero) {
   }), 'f');
 
   // Consigne + URL (utile si l'appareil photo ne fonctionne pas).
-  const [consigne1,consigne2]=consignes(libelle,false,venue.ordering_enabled!==false);
+  const [consigne1,consigne2]=consignes(libelle,false,venue.ordering_enabled!==false,ligne.roomService?'room':undefined);
   operateurs.push(centreTexte(consigne1,226,23),centreTexte(consigne2,198,23));
   if(ligne.logo){
     const {size,offset,width}=ligne.logo, side=cote*size/width;

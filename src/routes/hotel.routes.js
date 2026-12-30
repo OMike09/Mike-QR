@@ -5,6 +5,9 @@ const {withTransaction}=require('../db/pool');
 const {hashPassword,validatePassword,verifyPassword}=require('../modules/security/passwords');
 const {encoder}=require('../modules/qr/encodeur');
 const {planchePdf}=require('../modules/qr/planche');
+const sharp=require('sharp');
+const zlib=require('node:zlib');
+const {habillerQr}=require('../modules/qr/plaquette');
 const {rendreQr}=require('../modules/qr/logo');
 const scope=require('../modules/admin/merchant-scope');
 const tableLeases=require('../modules/qr/table-leases');
@@ -457,9 +460,18 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   const url=new URL('/chambre/',config.publicBaseUrl);url.searchParams.set('r',Buffer.from((room.service_qr_token||id).replaceAll('-',''),'hex').toString('base64url'));
   const format=c.query.get('format')||'png';if(!['png','svg','pdf'].includes(format))throw badRequest('Format de QR invalide.');
   const headers={'Cache-Control':'private, no-store'};
-  if(format==='pdf')return {raw:planchePdf(v,[{label:room.name,url:url.href,roomService:true}]),contentType:'application/pdf',headers};
-  const image=await rendreQr({pool,venueId:v.id,url:url.href,matrice:encoder(url.href,{niveau:'M'}),format,mode:'simple',taillePixels:720});
-  return {raw:image.raw,contentType:format==='svg'?'image/svg+xml; charset=utf-8':'image/png',headers};
+  const label=room.name;
+  const image=await rendreQr({pool,venueId:v.id,url:url.href,matrice:encoder(url.href,{niveau:'H'}),format:'png',mode:'logo',badgeRond:true,taillePixels:720});
+  if(format==='pdf'){
+    const ligne={label,url:url.href,roomService:true};
+    if(image.logo){
+      const [rgb,alpha]=await Promise.all([sharp(image.tile).toColourspace('srgb').removeAlpha().raw().toBuffer(),sharp(image.tile).extractChannel('alpha').raw().toBuffer()]);
+      ligne.logo={size:image.cover,offset:image.offset,width:image.width,compressed:zlib.deflateSync(rgb),alpha:zlib.deflateSync(alpha)};
+    }
+    return {raw:planchePdf(v,[ligne]),contentType:'application/pdf',headers};
+  }
+  const raw=await habillerQr({sharp,raw:image.raw,label,format,kind:'room'});
+  return {raw,contentType:format==='svg'?'image/svg+xml; charset=utf-8':'image/png',headers};
  });
  app.get('/api/public/hotel-room/:room/menu',async c=>{
   c.res.setHeader('Cache-Control','no-store');const id=await chambreDepuisQr(c.params.room);
@@ -577,7 +589,8 @@ function registerHotelRoutes(app,{pool,venues,media,config,orders}){
   const source=preview||branding?.qr_image_source;if(source&&!['simple','logo','photo'].includes(source))throw badRequest('Aperçu QR invalide.');
   const url=target.href,missing=source==='photo'&&!branding.data,image=await rendreQr({pool,venueId:v.id,matrice:encoder(url,{niveau:'H'}),url,taillePixels:720,format:'png',badgeRond:true,mode:missing?'simple':source==='photo'?'logo':source||'',imageData:source==='photo'?branding.data:null});
   if(missing)image.reason='missing-photo';
-  return {raw:image.raw,contentType:'image/png',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple','X-QR-Logo-Reason':image.reason||'applied'}};});
+  const raw=await habillerQr({sharp,raw:image.raw,label:room?.name||v.name||'Hébergement',format:'png',kind:'hotel'});
+  return {raw,contentType:'image/png',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple','X-QR-Logo-Reason':image.reason||'applied'}};});
  app.get('/api/public/hotel/arrival/:marker',async c=>{c.res.setHeader('Cache-Control','no-store');const marker=c.params.marker;if(!/^[A-Za-z0-9_-]{22}$/.test(marker))throw notFound('QR hôtel introuvable.');
    const bytes=Buffer.from(marker,'base64url');if(bytes.length!==16||bytes.toString('base64url')!==marker)throw notFound('QR hôtel introuvable.');
    const id=bytes.toString('hex').replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5');
