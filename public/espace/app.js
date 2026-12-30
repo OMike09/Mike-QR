@@ -105,7 +105,34 @@ window.APP = (() => {
   }
   let RUBRIQUES = [];
 
-  const ICONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+  const dessinsMenu = Object.freeze({
+    'tableau-de-bord': '<path d="M3 11 12 3l9 8M5 10v10h14V10M10 20v-6h4v6"/>',
+    etablissement: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10h18M9 20v-6h6v6"/>',
+    categories: '<path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2h7v2"/>',
+    produits: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M8 5l9 4v3"/>',
+    tables: '<path d="M3 9h18v4H3zM6 13v7m12-7v7M6 9V6h12v3"/>',
+    'tables-stats': '<path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/>',
+    commandes: '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM8 11h8m-8 4h8m-8 3h5"/>',
+    historique: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    equipe: '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v2"/>',
+    'qr-public': '<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM13 12h3v4h5m-8 1v4h4v-2m4 1v1"/>',
+    stocks: '<path d="M3 9h18v11H3zM2 5h20v4H2zM9 13h6"/>',
+    consignations: '<path d="M4 6h15l2 3v10H4zM4 6V4h13m4 7h-7v5h7m-4-2h.1"/>',
+    'encaissements-manuels': '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.1m12 0h.1"/>',
+    messages: '<path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h6"/>',
+    'service-reglages': '<path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/>',
+    parametres: '<path d="M10 3h4l.6 2.6 2 .9L19 5.3l2 3.4-1.9 1.8v2.9l1.9 1.8-2 3.4-2.4-1.2-2 .9L14 21h-4l-.6-2.6-2-.9L5 18.7l-2-3.4 1.9-1.8v-2.9L3 8.8l2-3.4 2.4 1.2 2-.9z"/><circle cx="12" cy="12" r="3"/>',
+    compte: '<circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+    cadeaux: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8H8a2.5 2.5 0 1 1 2.2-3.7L12 8zm0 0h4a2.5 2.5 0 1 0-2.2-3.7L12 8z"/>',
+    reservations: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4"/>',
+    'prise-commande': '<path d="M4 6h12M4 11h9M4 16h5m7 0h6m-3-3v6"/>',
+  });
+  const iconeMenu = cle => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex-shrink:0">${Object.hasOwn(dessinsMenu, cle) ? dessinsMenu[cle] : '<path d="M5 6h14M5 12h14M5 18h14"/>'}</svg>`;
+
+  window.KleanIconeLienMenu = (lien, cle) => {
+    lien.classList.add('menu-lien-illustre');
+    lien.insertAdjacentHTML('afterbegin', iconeMenu(cle));
+  };
 
   function marquerMenu(cle) {
     document.querySelectorAll('#menu a[data-cle]').forEach((lien) => {
@@ -150,7 +177,7 @@ window.APP = (() => {
     const travail = visibles.filter(r=>!bas.includes(r));
     const familles = famillesDuProfil(travail);
     const ligne = (rubrique) => `
-      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${ICONE}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>${rubrique.cle==='commandes'&&prisesSurPlace()?`<a href="#/commandes" data-prise-commande>${ICONE}<span>Prendre une commande</span></a>`:''}`;
+      <a href="#/${rubrique.cle}" data-cle="${rubrique.cle}"${rubrique.famille ? ` data-famille="${rubrique.famille}"` : ''}>${iconeMenu(rubrique.cle)}<span>${echapper(rubrique.titre)}</span>${rubrique.cle === 'messages' ? '<span data-badge-messages hidden style="background:#b91c1c;color:white;border-radius:999px;padding:0 6px"></span>' : rubrique.cle === 'annonces' ? '<span class="badge-annonces" hidden aria-label="0 message non lu">0</span>' : ''}</a>${rubrique.cle==='commandes'&&prisesSurPlace()?`<a href="#/commandes" data-prise-commande>${iconeMenu('prise-commande')}<span>Prendre une commande</span></a>`:''}`;
     // Le compteur rouge n'est PAS écrit ici : le noyau (CIRCUIT) le pose sur le lien, depuis
     // n'importe quelle rubrique. Un menu reconstruit ne peut donc pas perdre le compteur ni en
     // afficher un périmé.
@@ -304,7 +331,7 @@ window.APP = (() => {
     const texte = textes[statut] || textes.pending;
     const sansEtablissement = ['active', 'activated'].includes(statut) && !etat.etablissement;
     document.getElementById('demarrage').innerHTML = `
-      <div class="marque" style="margin-bottom:20px">${ICONE} Klean Services · Espace marchand</div>
+      <div class="marque" style="margin-bottom:20px">${iconeMenu('etablissement')} Klean Services · Espace marchand</div>
       <div class="carte-publique">
         <h1>${echapper(texte.titre)}</h1>
         <div class="message ${texte.classe}">${echapper(texte.texte)}</div>

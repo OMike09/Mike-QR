@@ -7,3 +7,5 @@
 
 /* Les chiffres des messages non lus restent rouges dans tous les espaces. */
 [data-badge-messages],.md-chat-unread,.og-message-badge{background:#fff1f2!important;color:#991b1b!important;font-weight:800}
+
+#menu a.menu-lien-illustre{display:flex;align-items:center;gap:.55rem}
