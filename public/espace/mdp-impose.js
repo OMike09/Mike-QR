@@ -28,7 +28,7 @@ window.MDP_IMPOSE = (() => {
    * Affiche l'écran. Renvoie une promesse résolue quand le mot de passe a été changé.
    * `conteneur` reçoit l'écran ; `options.refaire` est appelé pour réamorcer l'espace.
    */
-  function afficher(conteneur, { nom = '', refaire = null, gestionnaire = false } = {}) {
+  function afficher(conteneur, { nom = '', refaire = null, gestionnaire = false, ouvrirApres = null } = {}) {
     const REGLES = gestionnaire ? REGLES_GESTIONNAIRE : REGLES_PIN;
     const liste = REGLES.map(([cle, libelle]) => `
       <li data-regle="${cle}" class="regle"><span class="coche" aria-hidden="true">○</span> ${echapper(libelle)}</li>`).join('');
@@ -145,7 +145,8 @@ window.MDP_IMPOSE = (() => {
           await API.post('/api/auth/change-password', { currentPassword: actuel, newPassword: nouveau });
           // Le serveur ferme les sessions et en ouvre une neuve : on réamorce l'espace avec la
           // session valide plutôt que de renvoyer l'utilisateur à la page de connexion.
-          confirmerPuisReprendre();
+          if (ouvrirApres) ouvrirApres();
+          else confirmerPuisReprendre();
           resolve(true);
         } catch (ex) {
           bouton.disabled = false;
@@ -176,5 +177,5 @@ window.MDP_IMPOSE = (() => {
     });
   }
 
-  return { afficher, force, REGLES };
+  return { afficher, force: valeur => REGLES_PIN.filter(([, , test]) => test(valeur)).length, REGLES: REGLES_PIN };
 })();

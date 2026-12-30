@@ -234,7 +234,10 @@ window.Vues = (() => {
    * Le gestionnaire doit détenir merchants.validate ; le serveur le vérifie de toute façon.
    */
   async function formulaireNouveauMarchand() {
-    let pays=[];if(Admin.etat.isAdmin){try{const r=await API.get('/api/public/registration/options');if(r.countryRequired)pays=r.countries;}catch(e){window.alert(e.message);return;}}
+    let options;
+    try { options = await API.get('/api/public/registration/options'); } catch (e) { window.alert(e.message); return; }
+    const pays = Admin.etat.isAdmin && options.countryRequired ? options.countries : [];
+    const types = options.venueTypes || [];
     const existante = document.getElementById('modale-nouveau-marchand');
     if (existante) existante.remove();
     const boite = document.createElement('dialog');
@@ -243,7 +246,7 @@ window.Vues = (() => {
     boite.innerHTML = `
       <form class="modale-corps" id="form-nouveau-marchand">
         <h2>Nouveau marchand</h2>
-        <p class="aide">Si vous renseignez un établissement, il ouvre immédiatement, sans demande de validation. Le responsable devra changer son mot de passe provisoire à la première connexion. Sans établissement, le compte reste en attente.</p>
+        <p class="aide">L’établissement est ouvert dès la création. À sa première connexion, le marchand change son mot de passe provisoire, puis accède à l’espace correspondant au type choisi.</p>
         <div class="duo">
           <label class="champ"><span>Nom du responsable *</span><input name="displayName" required minlength="3" maxlength="80" autocomplete="name"></label>
           <label class="champ"><span>Téléphone</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="07 07 00 00 00"></label>
@@ -253,9 +256,12 @@ window.Vues = (() => {
           <label class="champ"><span>E-mail</span><input name="email" type="email" maxlength="120" autocomplete="email"></label>
         </div>
         <div class="duo">
-          <label class="champ"><span>Nom de l’établissement</span><input name="venueName" maxlength="120" placeholder="Maquis Le Baobab"></label>
+          <label class="champ"><span>Nom de l’établissement *</span><input name="venueName" required maxlength="120" placeholder="Ex. Hôtel Le Baobab"></label>
           <label class="champ"><span>Ville</span><input name="city" maxlength="60" value="Abidjan"></label>
         </div>
+        <label class="champ"><span>Type d’établissement *</span><select name="venueType" required>
+          <option value="">Choisir un type</option>${types.map(t=>`<option value="${echapper(t.code)}">${echapper(t.label)}</option>`).join('')}
+        </select></label>
         ${pays.length?`<label class="champ"><span>Pays *</span><select name="countryCode" required><option value="">Choisir le pays</option>${pays.map(p=>`<option value="${echapper(p.code)}">${echapper(p.name)}</option>`).join('')}</select></label>`:''}
         <label class="champ"><span>Mot de passe initial *</span>
           <input name="password" type="password" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="new-password">
@@ -369,6 +375,7 @@ window.Vues = (() => {
         <div class="bloc-entete"><h2>Établissements &amp; QR codes</h2></div>
         ${tableau([
           { titre: 'Établissement', cle: 'name', rendu: (l) => `<strong>${echapper(l.name)}</strong><br><span class="mono" style="color:#94a3b8">${echapper(l.slug)}</span>` },
+          { titre: 'Type', cle: 'type_label', rendu: (l) => echapper(l.type_label || l.venue_type) },
           { titre: 'Ville', cle: 'city' },
           { titre: 'Statut', cle: 'status', rendu: (l) => etat(l.status) },
           { titre: 'QR', cle: 'qr_count', classe: 'nombre', rendu: (l) => `${l.qr_active} / ${l.qr_count}` },

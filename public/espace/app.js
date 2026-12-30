@@ -348,19 +348,12 @@ window.APP = (() => {
       return;
     }
     const donnees = reponse.data;
-    etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif,
+    etat.compte = { statut: donnees.compte.statut, motif: donnees.compte.motif, displayName: donnees.compte.nom,
       peut: donnees.peut || {} };
     etat.etablissement = donnees.etablissement;
     window.OrderPush?.track(etat.etablissement?.id);
     etat.acces = Boolean(donnees.acces);
     etat.activation = donnees.activation || null;
-
-    // L'état complet du compte (nom, permissions) vient de /api/merchant/me pour l'affichage.
-    try {
-      const moi = await API.get('/api/merchant/me', { silencieux: true });
-      etat.compte.displayName = moi.display_name;
-      etat.compte.username = moi.username;
-    } catch (_) { /* facultatif : l'écran fonctionne sans */ }
 
     // La charte du PDG s'applique même quand l'accès est fermé : l'écran d'attente fait partie
     // de l'application et doit être aux mêmes couleurs que le reste.
@@ -369,10 +362,13 @@ window.APP = (() => {
     // Mot de passe provisoire : on demande le nouveau AVANT toute autre chose, y compris avant
     // l'écran d'état. Un compte sans accès ouvert doit lui aussi changer son mot de passe : sinon
     // il verrait l'écran d'activation au lieu de l'écran de changement, et resterait bloqué.
+    const accueilHotel = etat.acces && etat.etablissement?.type === 'hotel' && !restaurationActive()
+      ? '/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id) : null;
     if (donnees.compte && donnees.compte.motDePasseProvisoire) {
       demarrage.hidden = false;
       await MDP_IMPOSE.afficher(demarrage, {
         nom: donnees.compte.nom || '',
+        ouvrirApres: accueilHotel ? () => location.replace(accueilHotel) : null,
         refaire: () => demarrer(),
       });
       return;
@@ -384,7 +380,13 @@ window.APP = (() => {
       return;
     }
 
-    if (etat.etablissement?.type === 'hotel' && !restaurationActive()) { location.replace('/hotellerie/?hotel='+encodeURIComponent(etat.etablissement.id)); return; }
+    if (accueilHotel) { location.replace(accueilHotel); return; }
+
+    // L'identifiant d'affichage est facultatif et ne doit pas bloquer l'ouverture de l'espace.
+    void API.get('/api/merchant/me', { silencieux: true }).then(moi => {
+      etat.compte.displayName = moi.display_name;
+      etat.compte.username = moi.username;
+    }).catch(() => {});
 
     // Thème enregistré, appliqué avant d'afficher quoi que ce soit.
     if (window.CHARTE) window.CHARTE.charger().then(() => window.CHARTE.surveiller());
@@ -492,7 +494,14 @@ window.APP = (() => {
     afficherEtablissement();
   }
 
-  document.addEventListener('DOMContentLoaded', demarrer);
+  document.addEventListener('DOMContentLoaded', () => {
+    void demarrer().catch(() => {
+      const accueil = document.getElementById('demarrage');
+      if (!accueil || accueil.hidden) return;
+      accueil.innerHTML = '<div class="carte-publique"><h1>Impossible d’ouvrir votre espace</h1><p>Rechargez la page ou revenez à la connexion.</p><button type="button" class="bouton" data-recharger>Réessayer</button> <a href="/">Connexion</a></div>';
+      accueil.querySelector('[data-recharger]').onclick = () => location.reload();
+    });
+  });
 
   return { etat, demarrer, afficherVue, majEtablissement, RUBRIQUES };
 })();

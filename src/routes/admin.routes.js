@@ -157,7 +157,7 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
       const resultat = await merchants.create({
         displayName: nom, email, username, countryCode:corps.countryCode, phone: String(corps.phone || '').slice(0, 30),
         passwordHash: await hashPassword(mdp), city: String(corps.city || 'Abidjan').slice(0, 60),
-        venueName: String(corps.venueName || '').trim().slice(0, 120),
+        venueName: String(corps.venueName || '').trim().slice(0, 120), venueType: corps.venueType,
         actor: { userId: access.userId, displayName: access.displayName, roles: [...access.roles],isPlatformAdmin:access.isPlatformAdmin },
         branding: access.isPlatformAdmin||manager(access)?{publicContacts:corps.publicContacts,logo:corps.logo,cover:corps.cover}:{},
         requestId: context.requestId,

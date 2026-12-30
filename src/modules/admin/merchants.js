@@ -79,7 +79,7 @@ function createMerchantService({ pool }) {
     const merchant = rows[0];
 
     const { rows: venues } = await pool.query(
-      `SELECT v.id, v.name, v.slug, v.venue_type, v.city, v.status, v.ordering_enabled, v.created_at,
+      `SELECT v.id, v.name, v.slug, v.venue_type, (SELECT label FROM venue_types WHERE code=v.venue_type) AS type_label, v.city, v.status, v.ordering_enabled, v.created_at,
               (SELECT count(*)::int FROM qr_codes q WHERE q.venue_id = v.id AND q.deleted_at IS NULL) AS qr_count,
               (SELECT count(*)::int FROM qr_codes q WHERE q.venue_id = v.id AND q.is_active AND q.deleted_at IS NULL) AS qr_active,
               (SELECT COALESCE(sum(q.scan_count),0)::int FROM qr_codes q WHERE q.venue_id = v.id) AS scans,
@@ -211,8 +211,11 @@ function createMerchantService({ pool }) {
   }
 
   /** Création d'un marchand par l'administration (inscription assistée). */
-  async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', actor, countryCode, branding={}, requestId = '' }) {
+  async function create({ displayName, email, username, phone, passwordHash, city = 'Abidjan', venueName = '', venueType, actor, countryCode, branding={}, requestId = '' }) {
     return withTransaction(pool, async (client) => {
+      if (!venueName && venueType) throw badRequest('Indiquez le nom de l’établissement.', 'VENUE_NAME_REQUIRED');
+      const type = venueName ? await require('../venues/type-registry').findType(client, venueType) : null;
+      if (venueName && !type?.registration_enabled) throw badRequest('Choisissez un type d’établissement proposé.', 'VENUE_TYPE');
       const pays=require('../countries/service');let code;const assigned=actor.roles?.includes('platform_agent')?(await require('./platform-agents').grant(client,actor,'create_merchant',true)).supervisor_id:manager(actor);
       if(pays.modeRecette()){
         if(actor.isPlatformAdmin)code=(await pays.paysObligatoire(client,countryCode)).code;
@@ -233,8 +236,8 @@ function createMerchantService({ pool }) {
         const slug = `${venueName}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
           .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || `etablissement-${user.id.slice(0, 8)}`;
         venue = (await client.query(
-          `INSERT INTO venues (owner_id, name, slug, city, status) VALUES ($1,$2,$3,$4,'active') RETURNING id, name, status`,
-          [user.id, venueName, `${slug}-${user.id.slice(0, 4)}`, city])).rows[0];
+          `INSERT INTO venues (owner_id, name, slug, city, venue_type, status) VALUES ($1,$2,$3,$4,$5,'active') RETURNING id, name, status, venue_type`,
+          [user.id, venueName, `${slug}-${user.id.slice(0, 4)}`, city, type.code])).rows[0];
       }
       if(venue)await require('../venues/public-contacts').save(client,venue.id,user.id,branding);
       else if(branding.logo||branding.cover||Object.values(branding.publicContacts||{}).some(Boolean))throw badRequest('Renseignez le nom de l’établissement pour ajouter ses coordonnées ou images.');
