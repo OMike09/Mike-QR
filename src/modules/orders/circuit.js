@@ -54,6 +54,8 @@ async function journaliserStatut(client, { venueId, orderId, statut, acteurId, a
       String(motif || (avant ? `${avant} → ${statut}` : '')).slice(0, 300)]);
 }
 
+const {occuperAuService}=require('./occupation');
+
 function createCircuitService({ pool, stock = null }) {
   /**
    * Accepte une commande. Idempotent : appeler deux fois ne crée pas d'erreur, renvoie l'état.
@@ -122,6 +124,7 @@ function createCircuitService({ pool, stock = null }) {
                 payment_confirmed_by = COALESCE(payment_confirmed_by, $3::uuid),
                 updated_at = now()
           WHERE venue_id = $1 AND id = $2 RETURNING *`, [venueId, orderId, acteurId]);
+      await occuperAuService(client,maj[0],acteurId);
       const recu = await client.query(
         `INSERT INTO cash_receipts (order_id, venue_id, amount_xof, received_by, received_at, source)
          VALUES ($1,$2,$3,$4,COALESCE($5::timestamptz, now()),'served')

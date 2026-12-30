@@ -15,6 +15,8 @@ const { libelleTable } = require('../tables/libelle');
 
 const DELIVERY_METHODS = new Set(['cash', 'mobile_money', 'card', 'transfer', 'other']);
 
+const {occuperAuService}=require('./occupation');
+
 function createOrderService({ pool, stock = null }) {
   // Le numéro lisible (CMD-00001) et la référence sont attribués par la BASE (déclencheur de la
   // migration 011), par établissement et sous verrou : deux commandes simultanées ne peuvent pas
@@ -126,18 +128,6 @@ function createOrderService({ pool, stock = null }) {
     // et le verrou de ligne empêchent deux ventes simultanées de survendre le même article.
     if (stock) await stock.reserver(client, { venueId, lignes: lines, orderId: order.id, acteurId: createdBy });
 
-    // La table n'est occupée QUE par une commande réellement enregistrée : un simple scan ne
-    // change rien. Table désactivée ou archivée : la commande est refusée ici, en base.
-    if (servicePointId) {
-      const { rows: ouverte } = await client.query(
-        'SELECT id FROM table_occupations WHERE service_point_id = $1 AND closed_at IS NULL', [servicePointId]);
-      if (!ouverte.length) {
-        await client.query(
-          `INSERT INTO table_occupations (venue_id, service_point_id, opened_by, order_id) VALUES ($1,$2,$3,$4)`,
-          [venueId, servicePointId, createdBy, order.id]);
-      }
-    }
-
     await client.query(
       `INSERT INTO audit_log (venue_id, actor_id, action, entity_type, entity_id, summary)
        VALUES ($1,$2,'order.received','order',$3,$4)`,
@@ -244,6 +234,7 @@ function createOrderService({ pool, stock = null }) {
         `UPDATE orders SET status = $3${stamps[status] ? `, ${stamps[status]} = now()` : ''}, cancel_reason = $4, updated_at = now()
           WHERE venue_id = $1 AND id = $2 RETURNING *`,
         [venueId, orderId, status, status === 'cancelled' ? String(reason).slice(0, 300) : '']);
+      if(status==='served')await occuperAuService(client,updated[0],actorUserId);
       await client.query(
         `INSERT INTO audit_log (venue_id, actor_id, action, entity_type, entity_id, summary)
          VALUES ($1,$2,'order.status_changed','order',$3,$4)`,
@@ -661,6 +652,7 @@ function createOrderService({ pool, stock = null }) {
       await client.query(
         `UPDATE orders SET status = $3${horodatage}, updated_at = now()
           WHERE venue_id = $1 AND id = $2`, parametres);
+      if(status==='served')await occuperAuService(client,commande,actorId);
       // Les paramètres changent selon le statut : on relit pour renvoyer l'état exact.
       const { rows: finales } = await client.query('SELECT * FROM orders WHERE venue_id = $1 AND id = $2', [venueId, orderId]);
       await journaliser(client, { venueId, orderId, status, fromStatus: commande.status, actorId, actorLabel,

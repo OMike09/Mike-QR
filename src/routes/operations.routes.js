@@ -28,33 +28,12 @@ async function commandeDejaRecue(pool, venueId, idempotencyKey) {
   } catch { return false; }
 }
 
-/**
- * Un numéro de téléphone saisi par un client tolère beaucoup de formes (« 0700000000 »,
- * « +225 07 00 00 00 00 », « 07-00-00-00-00 »). On ne juge pas la forme : on vérifie qu'il reste
- * ASSEZ DE CHIFFRES pour être joignable, et que ce n'est pas un chiffre répété.
- */
-function telephoneValide(valeur) {
-  const chiffres = String(valeur || '').replace(/[^0-9]/g, '');
-  if (chiffres.length < 8 || chiffres.length > 15) return false;
-  return new Set(chiffres).size >= 3;
-}
-
-/**
- * Le téléphone est-il obligatoire ? Réglage GLOBAL (`orders.phone_required`) ET réglage de
- * l'établissement (`venues.settings.phoneRequired`). Les deux doivent dire oui : un marchand ne
- * peut pas rendre le téléphone facultatif si le PDG l'a imposé, et inversement.
- * Base incomplète ou réglage absent → obligatoire (la règle la plus sûre).
- */
-async function reglagePhoneRequis(pool, venueId = null) {
-  try {
-    const { rows } = await pool.query("SELECT value FROM platform_settings WHERE key = 'orders.phone_required'");
-    const global = !rows.length ? true : (rows[0].value === true || rows[0].value === 'true');
-    if (!global) return false;
-    if (!venueId) return true;
-    const { rows: etab } = await pool.query('SELECT settings FROM venues WHERE id = $1', [venueId]);
-    const local = etab[0]?.settings?.phoneRequired;
-    return typeof local === 'boolean' ? local : true;
-  } catch { return true; }
+const contact=require('../../public/qr-contact');
+const plans=require('../modules/client/phone-lengths.json');
+async function phonePlan(pool,id){
+  const {rows:[venue]}=await pool.query('SELECT country_code FROM venues WHERE id=$1',[id]);
+  const pays=String(venue?.country_code||'CI').toUpperCase();
+  return plans[pays]||null;
 }
 
 const browser = require('../modules/client/tracking-browser');
@@ -130,10 +109,8 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   }
 
   app.post('/api/venues/:venueId/tables/:tableId/occupy', async (context) => {
-    const venue = await venueFor(context, 'tables.occupy');
-    const result = await tables.occupy(venue.id, context.params.tableId, {
-      openedBy: context.auth.access.userId, guestCount: context.body?.guestCount ?? null });
-    return { data: result };
+    await venueFor(context, 'tables.occupy');
+    throw badRequest('La table devient occupée lorsque le personnel marque une commande servie.', 'TABLE_OCCUPANCY_ON_SERVE');
   });
 
   app.post('/api/venues/:venueId/tables/:tableId/release', async (context) => {
@@ -370,7 +347,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
         data.boissonsKits=boissons;
       }
     }
-    return {data:{...data,tableSession:!!id}};
+    return {data:{...data,tableSession:!!id,phonePlan:await phonePlan(app.pool,scan.venue_id)}};
   });
 
   // Flux public des annonces : EventSource se reconnecte seul après une coupure. À la reprise,
@@ -385,20 +362,12 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     const idempotencyKey = String(context.body?.idempotencyKey || '').trim();
     if (!idempotencyKey) throw badRequest('Clé d’envoi manquante : rechargez la page.', 'IDEMPOTENCY_KEY_REQUIRED');
 
-    // TÉLÉPHONE OBLIGATOIRE (demande du 1er décembre, point 4).
-    // Le personnel doit pouvoir appeler le client : sans numéro, une commande de table est
-    // impossible à rattacher en cas de litige. Le réglage peut être désactivé par le PDG.
-    //
-    // ORDRE VOLONTAIRE : le REJEU est vérifié d'abord. Un client qui renvoie son panier parce que
-    // la première réponse s'est perdue ne doit jamais recevoir « téléphone manquant » pour une
-    // commande qui EXISTE déjà. Défaut trouvé en vérifiant le colis sur une base neuve.
-    const phoneRequis = await reglagePhoneRequis(context.app.pool, scan.venue_id);
-    const telephone = String(context.body?.customerPhone || '').trim();
-    const dejaRecue = phoneRequis && !telephoneValide(telephone)
-      ? await commandeDejaRecue(app.pool, scan.venue_id, idempotencyKey) : false;
-    if (phoneRequis && !telephoneValide(telephone) && !dejaRecue) {
-      throw badRequest('Un numéro de téléphone valide est obligatoire pour envoyer la commande.',
-        'PHONE_REQUIRED');
+    const plan=await phonePlan(app.pool,scan.venue_id);
+    const telephone=String(context.body?.customerPhone||'').trim();
+    const nom=typeof context.body?.customerName==='string'?context.body.customerName.trim():'';
+    const invalide=!contact.phone(telephone,plan)?'PHONE_REQUIRED':!contact.name(nom)?'NAME_REQUIRED':'';
+    if(invalide && !await commandeDejaRecue(app.pool,scan.venue_id,idempotencyKey)) {
+      throw badRequest(invalide==='PHONE_REQUIRED'?contact.message(plan):'Indiquez votre nom avant d’envoyer la commande.',invalide);
     }
 
     // LE MODE DE PAIEMENT N'EST PLUS DEMANDÉ AU CLIENT (point 4). Le champ reste ACCEPTÉ s'il est
@@ -414,7 +383,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
       const leaseId=leases.table(scan),lease=leaseId?await leases.beforeOrder(db,leaseId,context.cookies.md_visitor,idempotencyKey):null;
       const creee = await orders.createOrderWithClient(db, {
         venueId: scan.venue_id, items: context.body?.items || [], servicePointId: scan.service_point_id,
-        qrCodeId: scan.id, customerName: context.body?.customerName, customerPhone: context.body?.customerPhone,
+        qrCodeId: scan.id, customerName: nom, customerPhone: telephone,
         customerNote: context.body?.customerNote, createdBy: null, idempotencyKey });
       // Le jeton n'est créé qu'avec la commande : un rejeu (duplicated) le retrouve tel quel.
       const jeton = await client.creerJeton(db, creee.order.id);

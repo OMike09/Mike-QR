@@ -654,8 +654,11 @@
     liste.innerHTML = '';
     lignes.forEach(({ produit, quantite, total }) => {
       const li = document.createElement('li');
-      li.innerHTML = `<div><div>${produit.name}</div><div class="unite">${fcfa(produit.price)} × ${quantite}</div></div>
-        <div class="montant">${fcfa(total)}</div>`;
+      const desc=document.createElement('div'),nom=document.createElement('div'),unite=document.createElement('div'),montant=document.createElement('div');
+      nom.textContent=produit.name;unite.className='unite';unite.textContent=`${fcfa(produit.price)} × ${quantite}`;
+      desc.append(nom,unite);
+      if(estKit(produit.categorieNom)&&compositions[produit.id]?.texte){const kit=document.createElement('small');kit.className='unite';kit.textContent=compositions[produit.id].texte;desc.append(kit);}
+      montant.className='montant';montant.textContent=fcfa(total);li.append(desc,montant);
       liste.appendChild(li);
     });
     definirTexte('#recap-sous-total', fcfa(totalPanier()));
@@ -685,10 +688,17 @@
     } catch (_) { /* stockage indisponible : le lien reste affiché à l'écran */ }
   }
 
-  /** Un numéro joignable : au moins 8 chiffres, pas un chiffre répété. Même règle que le serveur. */
-  function telephoneValide(valeur) {
-    const chiffres = String(valeur || '').replace(/[^0-9]/g, '');
-    return chiffres.length >= 8 && chiffres.length <= 15 && new Set(chiffres).size >= 3;
+  function signalerChamp(id,texte){
+    definirTexte('#erreur-'+id,texte);
+    const champ=$('#'+id);if(texte)champ.setAttribute('aria-invalid','true');else champ.removeAttribute('aria-invalid');
+  }
+  function verifierContact(){
+    const plan=etat.donnees?.phonePlan;
+    const tel=QRContact.phone($('#telephone').value,plan)?'':QRContact.message(plan);
+    const nom=QRContact.name($('#nom').value)?'':'Indiquez votre nom avant d’envoyer la commande.';
+    signalerChamp('telephone',tel);signalerChamp('nom',nom);
+    if(tel||nom){definirTexte('#etat-envoi','Vérifiez vos informations avant d’envoyer la commande.');$('#'+(tel?'telephone':'nom')).focus();return false;}
+    definirTexte('#etat-envoi','');return true;
   }
 
   let tableManaged=false, tableFinished=false, tableDeadline=0, lastTouch=0, touching=false, pendingTouch=null;
@@ -710,18 +720,7 @@
     if (etat.envoiEnCours || tableFinished) return;           // anti-double-appui
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
 
-    // TÉLÉPHONE OBLIGATOIRE (point 4) : on le vérifie ICI, avant tout appel réseau, pour que le
-    // client reçoive une consigne claire et puisse corriger sans perdre son panier.
-    const champTelephone = $('#telephone');
-    if (champTelephone && !telephoneValide(champTelephone.value)) {
-      const texte = 'Un numéro de téléphone valide est obligatoire (au moins 8 chiffres).';
-      definirTexte('#etat-envoi', texte);
-      message(texte, 'erreur');
-      champTelephone.setAttribute('aria-invalid', 'true');
-      champTelephone.focus();
-      return;
-    }
-    if (champTelephone) champTelephone.removeAttribute('aria-invalid');
+    if(!verifierContact())return;
     if (navigator.onLine === false) {
       definirTexte('#etat-envoi', 'Vous êtes hors ligne : la commande n’a pas été envoyée.');
       return;
@@ -752,7 +751,7 @@
 
     try {
       const donnees = await api(`/api/public/qr/${encodeURIComponent(code)}/orders`, { method: 'POST', body: corps });
-      if(tableManaged){tableFinished=true;clearTimeout(pendingTouch);tableState(false);$('#confirme-retour').hidden=true;definirMasque('#confirme-table-fin',false);}
+      if(tableManaged){tableFinished=true;clearTimeout(pendingTouch);tableState(false);$('#confirme-retour').hidden=false;definirMasque('#confirme-table-fin',true);}
       // Succès UNIQUEMENT sur réponse du serveur. La commande EXISTE : un défaut d'affichage ne doit
       // jamais faire croire à un échec ni permettre un second envoi (la clé reste posée jusque-là).
       try {
@@ -787,6 +786,7 @@
     const lien = donnees.trackingToken ? `/suivi/${donnees.trackingToken}` : '#';
     const retour=retourPersonnel(), boutonRetour=$('#retour-personnel');
     if(retour&&boutonRetour){boutonRetour.hidden=false;boutonRetour.href=retour;if(donnees.trackingToken)try{sessionStorage.setItem('md_staff_suivi_'+donnees.trackingToken,retour);}catch(_){}}
+    else if(donnees.trackingToken)try{sessionStorage.setItem('md_public_suivi_'+donnees.trackingToken,'/q/'+encodeURIComponent(code));}catch(_){}
     const lienSuivi = $('#confirme-suivi');
     if (lienSuivi) {
       lienSuivi.setAttribute('href', lien);
@@ -823,7 +823,6 @@
       QR_NOT_FOUND: 'Ce QR code n’est plus valable.',
       PRICE_CHANGED: 'Les prix ont changé : vérifiez votre récapitulatif avant de renvoyer.',
       IDEMPOTENCY_KEY_REQUIRED: 'Envoi refusé : rechargez la page puis recommencez.',
-      PHONE_REQUIRED: 'Le téléphone est obligatoire : indiquez un numéro joignable, puis renvoyez.',
       NETWORK: 'Connexion perdue pendant l’envoi. Votre commande n’a PAS été confirmée.',
       // Refus serveur qui laissaient le client devant une erreur brute :
       VENUE_UNAVAILABLE: 'Cet établissement n’accepte pas de commandes pour le moment. Adressez-vous au personnel.',
@@ -843,6 +842,7 @@
     const etat = $('#etat-envoi');
     if (etat) etat.textContent = texte;
     message(texte);
+    if(['PHONE_REQUIRED','NAME_REQUIRED'].includes(erreur.code)){const id=erreur.code==='PHONE_REQUIRED'?'telephone':'nom';signalerChamp(id,texte);$('#'+id).focus();}
 
     if (erreur.code === 'PRODUCT_UNAVAILABLE' || erreur.code === 'INSUFFICIENT_STOCK' || erreur.code === 'PRICE_CHANGED') {
       // Le serveur fait foi : on recharge le menu puis on réaffiche le récapitulatif à confirmer.
@@ -1011,10 +1011,12 @@
       afficherMenu();
     });
     $('#retour-recap').addEventListener('click', () => { afficher('ecran-menu'); afficherBarrePanier(); });
+    $('#modifier-panier').onclick=()=>{afficher('ecran-menu');ouvrirTiroir();};
+    for(const id of ['telephone','nom'])$('#'+id).addEventListener('input',()=>signalerChamp(id,''));
     $('#envoyer').addEventListener('click', envoyerCommande);
     $('#table-session-retry').onclick=()=>location.reload();
     $('#confirme-retour').addEventListener('click', () => {
-      if(tableFinished)return;
+      if(tableFinished){location.assign('/q/'+encodeURIComponent(code));return;}
       afficher('ecran-menu');
       rechargerMenu().catch(() => {});
     });

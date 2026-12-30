@@ -103,9 +103,7 @@ window.TABLES = (() => {
         <div class="actions-table">
           ${table.statut === 'occupee'
     ? `<button class="bouton principale-libre" type="button" data-action="liberer">RENDRE DISPONIBLE</button>`
-    : table.statut === 'disponible'
-      ? `<button class="bouton secondaire petit" type="button" data-action="occuper">Marquer occupée</button>`
-      : ''}
+    : ''}
           ${peutQr ? `<button class="bouton secondaire petit" type="button" data-action="qr">${qrActif ? 'Voir le QR' : 'Générer le QR'}</button>` : ''}
           ${(permis.attribuerTables || permis.stats || peutGerer) ? `<details class="menu-plus">
             <summary class="bouton discret petit" aria-label="Autres actions pour ${echapper(nomTable(table))}">Plus ▾</summary>
@@ -188,7 +186,6 @@ window.TABLES = (() => {
       if (!table) return;
       const action = async (nom) => {
         if (nom === 'liberer') return liberer(table, conteneur);
-        if (nom === 'occuper') return occuper(table, conteneur);
         if (nom === 'qr') return ouvrirQr(table, conteneur);
         if (nom === 'stats') return ouvrirStatsTable(table);
         if (nom === 'assigner') return assigner(table, conteneur);
@@ -286,18 +283,6 @@ window.TABLES = (() => {
     if (!daccord) return;
     await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/release`, { reason: 'service_termine' });
     message(`${nomTable(table)} est de nouveau disponible. L’historique est conservé.`, 'succes');
-    await recharger(conteneur);
-  }
-
-  async function occuper(table, conteneur) {
-    const daccord = await confirmer({
-      titre: `Marquer ${nomTable(table)} occupée ?`,
-      texte: 'La table passera en « Occupée » sans commande associée. Le statut se met ensuite à jour automatiquement à chaque commande.',
-      libelle: 'Marquer occupée',
-    });
-    if (!daccord) return;
-    await API.post(`${base(etatLocal.venueId)}/tables/${table.id}/occupy`, {});
-    message(`${nomTable(table)} est maintenant occupée.`, 'succes');
     await recharger(conteneur);
   }
 
