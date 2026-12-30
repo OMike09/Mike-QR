@@ -33,111 +33,71 @@ function caracLatin(caractere) {
   return table[caractere] || 0;
 }
 
-/** Contenu d'une page : nom de l'établissement, numéro, QR, consigne, URL lisible. */
-function pageTable(venue, ligne, numero, {plaquetteSeule=false}={}) {
-  const operateurs = [];
-  const marge = 56;
-  const centre = A4.largeur / 2;
+// Géométrie du modèle 03. Dans le PDF, le QR reste vectoriel et seule son image
+// de marque, si elle est prévue et lisible, est un objet image transparent.
+const CARTE={largeur:340,hauteur:404,bas:81,zoneQr:273};
+const origin={x:(A4.largeur-CARTE.largeur)/2,y:198};
+const chiffres='0123456789';
+const majuscules='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const minuscules='abcdefghijklmnopqrstuvwxyz';
+const largeurs=[{lettres:chiffres,unites:Array(10).fill(556)},
+  {lettres:majuscules,unites:[722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611]},
+  {lettres:minuscules,unites:[556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500]}];
+const coefficients=Object.assign({' ':278,'’':278,"'":238,'-':333,'/':278,'.':278,',':278,':':333,'&':722},
+  ...largeurs.map(({lettres,unites})=>Object.fromEntries([...lettres].map((l,i)=>[l,unites[i]]))));
+const largeurTexte=t=>[...t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].reduce((n,c)=>n+(coefficients[c]??556),0)/1000;
 
-  // Bandeau d'en-tête.
-  if(!plaquetteSeule){
-    operateurs.push('0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 96} ${A4.largeur - marge * 2} 3 re f`, '0 0 0 rg');
-    operateurs.push('BT /F2 20 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 76} Td (${textePdf(venue.name)}) Tj ET`);
-    operateurs.push('BT /F1 11 Tf 0.42 0.45 0.52 rg', `${marge} ${A4.hauteur - 116} Td (${textePdf(ligne.roomService||ligne.kind==='room'?'Demandes pendant le séjour':ligne.kind==='hotel'?'Accueil de l’hôtel':ligne.kind==='public'?'QR public de l’établissement':'Menu et commande à table')}) Tj ET`);
-  }
-
-  const libelle = libelleTable(ligne.label, ligne.number);
-  const centreTexte=(texte,y,max)=>{
-    const taille=Math.min(max,320/(Math.max(1,[...texte].length)*.70));
-    const largeur=[...texte].reduce((n,x)=>n+(x===' '?.28:/[iIl]/.test(x)?.29:/[MW]/.test(x)?.83:.59),0)*taille;
-    return `BT /F2 ${taille} Tf 1 1 1 rg ${centre-largeur/2} ${y} Td (${textePdf(texte)}) Tj ET`;
+function pageTable(venue,ligne,numero,{plaquetteSeule=false,nomLogo='Logo'}={}){
+  const {x,y}=origin, {largeur:w,hauteur:h,bas,zoneQr:cote}=CARTE;
+  const xQr=x+(w-cote)/2,yQr=y+bas,centre=x+w/2;
+  const texteCentre=(texte,ligneY,max)=>{
+    const unite=Math.max(.001,largeurTexte(texte)), taille=Math.min(max,(w-32)/unite);
+    return `BT /F2 ${taille.toFixed(3)} Tf 1 1 1 rg ${(centre-unite*taille/2).toFixed(3)} ${ligneY} Td (${textePdf(texte)}) Tj ET`;
   };
-  operateurs.push('0 0 0 rg',`${centre-170} 183 340 462 re f`,centreTexte(libelle.toLocaleUpperCase('fr'),616,28));
-
-  // QR : côté 340 points, centré, avec marge silencieuse intégrée (4 modules).
-  const cote = 320;
-  const origineX = centre - cote / 2;
-  const origineY = A4.hauteur - 250 - cote;
-  const { modules, taille } = encoder(ligne.url, { niveau: 'H' });
-  const margeModules = 4;
-  const total = taille + margeModules * 2;
-  const module = cote / total;
-  const rects = [];
-  for (let y = 0; y < taille; y += 1) {
-    let debut = null;
-    for (let x = 0; x <= taille; x += 1) {
-      const sombre = x < taille && modules[y][x];
-      if (sombre && debut === null) debut = x;
-      if (!sombre && debut !== null) {
-        // Un seul rectangle par suite horizontale : fichier léger et tracé plus rapide.
-        // Rectangles volontairement soudés : un module noir ne doit jamais laisser de filet
-        // blanc entre lui et son voisin, sinon les repères du QR deviennent illisibles.
-        const px = origineX + (margeModules + debut) * module;
-        const py = origineY + cote - (margeModules + y + 1) * module;
-        rects.push(`${px.toFixed(3)} ${py.toFixed(3)} ${(Math.ceil(((x - debut) * module) * 10) / 10).toFixed(1)} `
-          + `${(Math.ceil(module * 10) / 10).toFixed(1)} re`);
-        debut = null;
+  const libelle=libelleTable(ligne.label,ligne.number);
+  const [a,b]=consignes(libelle,ligne.kind==='public',venue.ordering_enabled!==false,ligne.roomService?'room':ligne.kind);
+  const contenu=['0 0 0 rg',`${x} ${y} ${w} ${h} re f`,
+    '1 1 1 rg',`${x+9} ${yQr} ${w-18} ${cote} re f`,
+    texteCentre(libelle.toLocaleUpperCase('fr'),y+h-33,28),
+    texteCentre(a,y+52,26),texteCentre(b,y+22,26)];
+  const {modules,taille}=encoder(ligne.url,{niveau:'H'});
+  const pas=cote/(taille+8);
+  contenu.push('0 0 0 rg');
+  for(let j=0;j<taille;j++){
+    let debut=-1;
+    for(let i=0;i<=taille;i++){
+      if(i<taille&&modules[j][i]){if(debut<0)debut=i;}
+      else if(debut>=0){
+        const px=xQr+(4+debut)*pas,py=yQr+cote-(5+j)*pas;
+        contenu.push(`${px.toFixed(4)} ${py.toFixed(4)} ${((i-debut)*pas+.014).toFixed(4)} ${(pas+.014).toFixed(4)} re`);
+        debut=-1;
       }
     }
   }
-  operateurs.push('1 1 1 rg', `${origineX} ${origineY} ${cote} ${cote} re f`); // fond blanc du QR
-  // UN SEUL chemin rempli pour tout le QR : des remplissages séparés laisseraient des filets
-  // blancs entre modules à l'impression, ce qui rend les repères illisibles.
-  operateurs.push('0 0 0 rg', ...rects, 'f');
-  // Les trois repères de coin sont redessinés d'un seul tenant : c'est ce que le lecteur
-  // reconnaît en premier, il ne doit jamais dépendre de la jointure de petits rectangles.
-  const coins = [];
-  for (const [cx, cy] of [[0, 0], [taille - 7, 0], [0, taille - 7]]) {
-    const px = origineX + (margeModules + cx) * module;
-    const py = origineY + cote - (margeModules + cy + 7) * module;
-    // Carré plein 7×7...
-    coins.push(`${px.toFixed(3)} ${py.toFixed(3)} ${(module * 7).toFixed(3)} ${(module * 7).toFixed(3)} re`);
-  }
-  operateurs.push('0 0 0 rg', ...coins, 'f');
-  const anneaux = [];
-  for (const [cx, cy] of [[0, 0], [taille - 7, 0], [0, taille - 7]]) {
-    const px = origineX + (margeModules + cx) * module;
-    const py = origineY + cote - (margeModules + cy + 7) * module;
-    // ... évité au centre (5×5) puis noyau noir 3×3 : le repère devient un anneau net.
-    anneaux.push(`${(px + module).toFixed(3)} ${(py + module).toFixed(3)} ${(module * 5).toFixed(3)} ${(module * 5).toFixed(3)} re`);
-  }
-  operateurs.push('1 1 1 rg', ...anneaux, 'f');
-  operateurs.push('0 0 0 rg', ...anneaux.map((_, index) => {
-    const [cx, cy] = [[0, 0], [taille - 7, 0], [0, taille - 7]][index];
-    const px = origineX + (margeModules + cx) * module;
-    const py = origineY + cote - (margeModules + cy + 7) * module;
-    return `${(px + module * 2).toFixed(3)} ${(py + module * 2).toFixed(3)} ${(module * 3).toFixed(3)} ${(module * 3).toFixed(3)} re`;
-  }), 'f');
-
-  // Consigne + URL (utile si l'appareil photo ne fonctionne pas).
-  const [consigne1,consigne2]=consignes(libelle,ligne.kind==='public',venue.ordering_enabled!==false,ligne.roomService?'room':ligne.kind);
-  operateurs.push(centreTexte(consigne1,226,23),centreTexte(consigne2,198,23));
+  contenu.push('f');
   if(ligne.logo){
-    const {size,offset,width}=ligne.logo, side=cote*size/width;
-    operateurs.push(`q ${side} 0 0 ${side} ${origineX+cote*offset/width} ${origineY+cote-(cote*offset/width)-side} cm /Logo Do Q`);
+    const {size,offset,width}=ligne.logo,side=cote*size/width;
+    contenu.push(`q ${side} 0 0 ${side} ${xQr+cote*offset/width} ${yQr+cote-cote*offset/width-side} cm /${nomLogo} Do Q`);
   }
   if(!plaquetteSeule){
-    operateurs.push('BT /F1 10 Tf 0.42 0.45 0.52 rg', `${marge} ${158} Td (${textePdf(ligne.url)}) Tj ET`);
-    operateurs.push('BT /F1 9 Tf 0.55 0.58 0.64 rg',
-      `${marge} ${marge - 12} Td (${textePdf(`Document généré par Klean Services — ${venue.name} — page ${numero}`)}) Tj ET`);
+    contenu.push(`BT /F2 18 Tf 0.06 0.09 0.16 rg 56 765 Td (${textePdf(venue.name)}) Tj ET`,
+      `BT /F1 10 Tf 0.42 0.45 0.52 rg 56 158 Td (${textePdf(ligne.url)}) Tj ET`,
+      `BT /F1 9 Tf 0.55 0.58 0.64 rg 56 44 Td (${textePdf(`Document généré par Klean Services — ${venue.name} — page ${numero}`)}) Tj ET`);
   }
-
-  return operateurs.join('\n');
+  return contenu.join('\n');
 }
 
-function pageMultiple(venue, lignes, numero, perPage) {
-  // Chaque case reprend la plaquette vectorielle. On centre le motif sans écraser
-  // ni la matrice ni sa marge silencieuse, y compris quand la dernière feuille est partielle.
+function pageMultiple(venue,lignes,numero,perPage){
   const colonnes=perPage<=2?1:perPage<=6?2:3;
   const rangs=Math.ceil(perPage/colonnes),marge=26,gap=12;
   const largeur=(A4.largeur-marge*2-gap*(colonnes-1))/colonnes;
   const hauteur=(A4.hauteur-marge*2-gap*(rangs-1))/rangs;
-  const echelle=Math.min(largeur/340,hauteur/462);
+  const echelle=Math.min(largeur/CARTE.largeur,hauteur/CARTE.hauteur);
   return lignes.map((ligne,i)=>{
-    const x=marge+(i%colonnes)*(largeur+gap)+(largeur-340*echelle)/2;
-    const y=A4.hauteur-marge-(Math.floor(i/colonnes)+1)*hauteur-Math.floor(i/colonnes)*gap+(hauteur-462*echelle)/2;
-    const contenu=pageTable(venue,{...ligne,logo:null},numero,{plaquetteSeule:true});
-    return `q ${echelle} 0 0 ${echelle} ${x-(A4.largeur/2-170)*echelle} ${y-183*echelle} cm\n${contenu}\nQ`;
+    const x=marge+(i%colonnes)*(largeur+gap)+(largeur-CARTE.largeur*echelle)/2;
+    const y=A4.hauteur-marge-(Math.floor(i/colonnes)+1)*hauteur-Math.floor(i/colonnes)*gap+(hauteur-CARTE.hauteur*echelle)/2;
+    const contenu=pageTable(venue,ligne,numero,{plaquetteSeule:true,nomLogo:`Logo${i}`});
+    return `q ${echelle} 0 0 ${echelle} ${x-origin.x*echelle} ${y-origin.y*echelle} cm\n${contenu}\nQ`;
   }).join('\n');
 }
 
@@ -151,17 +111,21 @@ function planchePdf(venue, lignes, {perPage=1}={}) {
   const police1 = ajouter('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const police2 = ajouter('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const idsPages = [];
-  const groupes=[];
+  const groupes=[], images=new Map();
+  function ajouterLogo(image){
+    const key=`${image.size}:${image.compressed.toString('base64')}:${image.alpha?.toString('base64')||''}`;
+    if(images.has(key))return images.get(key);
+    const masque=image.alpha?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.alpha.length} >>\nstream\n${image.alpha.toString('latin1')}\nendstream`):null;
+    const id=ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${masque?`/SMask ${masque} 0 R`:''} /Filter /FlateDecode /Length ${image.compressed.length} >>\nstream\n${image.compressed.toString('latin1')}\nendstream`);
+    images.set(key,id);return id;
+  }
   for(let i=0;i<lignes.length;i+=perPage)groupes.push(lignes.slice(i,i+perPage));
-  groupes.forEach((groupe, index) => {
-    const ligne=groupe[0];
-    const contenu=perPage===1?pageTable(venue,ligne,index+1):pageMultiple(venue,groupe,index+1,perPage);
-    const idContenu = ajouter(`<< /Length ${Buffer.byteLength(contenu, 'latin1')} >>\nstream\n${contenu}\nendstream`);
-    const image=perPage===1?ligne.logo:null;
-    const masqueId=image?.alpha?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.alpha.length} >>\nstream\n${image.alpha.toString('latin1')}\nendstream`):null;
-    const imageId=image?ajouter(`<< /Type /XObject /Subtype /Image /Width ${image.size} /Height ${image.size} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${masqueId?`/SMask ${masqueId} 0 R`:''} /Filter /FlateDecode /Length ${image.compressed.length} >>\nstream\n${image.compressed.toString('latin1')}\nendstream`):null;
+  groupes.forEach((groupe,index)=>{
+    const contenu=perPage===1?pageTable(venue,groupe[0],index+1):pageMultiple(venue,groupe,index+1,perPage);
+    const idContenu=ajouter(`<< /Length ${Buffer.byteLength(contenu,'latin1')} >>\nstream\n${contenu}\nendstream`);
+    const refs=groupe.flatMap((ligne,i)=>ligne.logo?[`/${perPage===1?'Logo':`Logo${i}`} ${ajouterLogo(ligne.logo)} 0 R`]:[]);
     const idPage = ajouter(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${A4.largeur} ${A4.hauteur}] `
-      + `/Resources << /Font << /F1 ${police1} 0 R /F2 ${police2} 0 R >> ${imageId ? `/XObject << /Logo ${imageId} 0 R >>` : ''} >> /Contents ${idContenu} 0 R >>`);
+      + `/Resources << /Font << /F1 ${police1} 0 R /F2 ${police2} 0 R >> ${refs.length?`/XObject << ${refs.join(' ')} >>`:''} >> /Contents ${idContenu} 0 R >>`);
     idsPages.push(idPage);
   });
   objets[catalogue - 1] = `<< /Type /Catalog /Pages ${pages} 0 R >>`;

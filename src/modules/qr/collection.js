@@ -1,8 +1,9 @@
 'use strict';
 const sharp=require('sharp');
+const {deflateSync}=require('node:zlib');
 const { badRequest, forbidden, notFound }=require('../../http/http');
 const { encoder }=require('./encodeur');
-const { rendreQr }=require('./logo');
+const { rendreQr,lireLogo }=require('./logo');
 const { habillerQr }=require('./plaquette');
 const { planchePdf }=require('./planche');
 const { libelleTable }=require('../tables/libelle');
@@ -43,6 +44,38 @@ async function lister(pool,v,base,{standard,hotel}) {
   return lignes.map(l=>({...l,key:`${l.kind}:${l.id}`,type:types[l.kind]}));
 }
 
+async function imageQr(pool,v,item,taillePixels,cache={},uniquementLogo=false){
+  let mode=item.source,imageData=null;
+  if(mode==='photo'){
+    cache.photo??=pool.query(`SELECT m.data FROM hotel_activities h JOIN media m ON m.id=h.photo_1 AND m.venue_id=h.venue_id WHERE h.venue_id=$1`,[v.id]);
+    const {rows:[r]}=await cache.photo;
+    imageData=r?.data||null;mode=imageData?'logo':'simple';
+  }
+  let logoRecord;
+  if(uniquementLogo&&!imageData){
+    if(mode==='simple')return null;
+    cache.logo??=lireLogo(pool,v.id).catch(()=>null);
+    logoRecord=await cache.logo;
+    if(!logoRecord?.data||(mode!=='logo'&&!logoRecord.qr_logo_enabled))return null;
+  }
+  return rendreQr({pool,venueId:v.id,url:item.url,matrice:encoder(item.url,{niveau:'H'}),taillePixels,format:'png',badgeRond:true,mode,imageData,logoRecord});
+}
+
+async function ajouterLogos(pool,v,items){
+  const cache={};
+  for(const item of items){
+    if(item.source==='simple')continue;
+    const image=await imageQr(pool,v,item,720,cache,true);
+    if(!image?.logo)continue;
+    const [rgb,alpha]=await Promise.all([
+      sharp(image.tile).toColourspace('srgb').removeAlpha().raw().toBuffer(),
+      sharp(image.tile).extractChannel('alpha').raw().toBuffer(),
+    ]);
+    item.logo={size:image.cover,offset:image.offset,width:image.width,compressed:deflateSync(rgb),alpha:deflateSync(alpha)};
+  }
+  return items;
+}
+
 function registerQrCollection(app,{getVenue,exigerActivation,config}){
   const root='/api/venues/:venueId/qr-collection';
   const pool=app.pool;
@@ -77,12 +110,7 @@ function registerQrCollection(app,{getVenue,exigerActivation,config}){
     const item=lignes.find(l=>l.key===key&&l.state==='active');
     if(!item)throw notFound('Ce QR n’est pas disponible.');
     const apercu=c.query.get('preview')==='1';
-    let mode=item.source, imageData=null;
-    if(mode==='photo'){
-      const {rows:[r]}=await pool.query(`SELECT m.data FROM hotel_activities h JOIN media m ON m.id=h.photo_1 AND m.venue_id=h.venue_id WHERE h.venue_id=$1`,[v.id]);
-      imageData=r?.data||null;mode=imageData?'logo':'simple';
-    }
-    const image=await rendreQr({pool,venueId:v.id,url:item.url,matrice:encoder(item.url,{niveau:'H'}),taillePixels:apercu?320:900,format:'png',badgeRond:true,mode,imageData});
+    const image=await imageQr(pool,v,item,apercu?320:900);
     const pngOuSvg=await habillerQr({sharp,raw:image.raw,format:format==='jpeg'?'png':format,label:item.label,kind:item.kind,publicQr:item.kind==='public',ordering:v.ordering_enabled!==false});
     const raw=format==='jpeg'?await sharp(pngOuSvg).flatten({background:'#ffffff'}).jpeg({quality:98,chromaSubsampling:'4:4:4'}).toBuffer():pngOuSvg;
     const slug=String(item.label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||item.kind;
@@ -94,7 +122,7 @@ function registerQrCollection(app,{getVenue,exigerActivation,config}){
     const {v,lignes}=await collection(c);
     const choisis=new Set(keys), items=lignes.filter(l=>choisis.has(l.key)&&l.state==='active');
     if(items.length!==choisis.size)throw badRequest('Un QR de la sélection n’est plus actif. Rouvrez la liste et réessayez.');
-    return {raw:planchePdf(v,items,{perPage}),contentType:'application/pdf',headers:{...headers,'Content-Disposition':'attachment; filename="codes-qr-etablissement.pdf"'}};
+    return {raw:planchePdf(v,await ajouterLogos(pool,v,items),{perPage}),contentType:'application/pdf',headers:{...headers,'Content-Disposition':'attachment; filename="codes-qr-etablissement.pdf"'}};
   });
 }
-module.exports={lister,registerQrCollection};
+module.exports={lister,registerQrCollection,ajouterLogos};

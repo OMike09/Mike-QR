@@ -4,13 +4,18 @@ const decode = require('jsqr');
 const {trimLogo}=require('../media/logo-trim');
 const {versPng,versSvg} = require('./rendu');
 
-async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode='', badgeRond=false, imageData=null}) {
+async function lireLogo(pool,venueId){
+  const {rows:[logo]}=await pool.query(`SELECT v.qr_logo_enabled, m.data FROM venues v LEFT JOIN media m
+    ON v.logo_url='/api/media/'||m.id::text AND m.venue_id=v.id AND m.kind='logo'
+    WHERE v.id=$1`,[venueId]);
+  return logo||null;
+}
+
+async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='svg', mode='', badgeRond=false, imageData=null, logoRecord}) {
   const simple = (reason = 'simple-requested') => ({ logo:false, reason, raw:format==='png'?versPng(matrice,{taillePixels}):Buffer.from(versSvg(matrice,{taillePixels})) });
   if(mode==='simple')return simple();
   try {
-    const logo = imageData ? {data:imageData,qr_logo_enabled:true} : (await pool.query(`SELECT v.qr_logo_enabled, m.data FROM venues v LEFT JOIN media m
-      ON v.logo_url='/api/media/'||m.id::text AND m.venue_id=v.id AND m.kind='logo'
-      WHERE v.id=$1`, [venueId])).rows[0];
+    const logo = imageData ? {data:imageData,qr_logo_enabled:true} : (logoRecord===undefined?await lireLogo(pool,venueId):logoRecord);
     if(mode!=='logo' && !logo?.qr_logo_enabled)return simple('disabled');
     if(!logo?.data)return simple('missing-logo');
     const source=(!imageData ? await trimLogo({buffer:logo.data}) : {buffer:logo.data}).buffer;
@@ -36,4 +41,4 @@ async function rendreQr({pool, venueId, matrice, url, taillePixels=600, format='
     return simple('unreadable');
   } catch {return simple('render-error');}
 }
-module.exports={rendreQr};
+module.exports={rendreQr,lireLogo};
