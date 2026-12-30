@@ -667,7 +667,7 @@
     if (envoyer) {
       envoyer.disabled = ferme;
       envoyer.title = ferme ? 'Les commandes en ligne sont fermées pour cet établissement.' : '';
-      envoyer.textContent = ferme ? 'COMMANDES FERMÉES' : 'ENVOYER MA COMMANDE';
+      envoyer.textContent = ferme ? 'COMMANDES FERMÉES' : 'VÉRIFIER AVANT ENVOI';
     }
     if (!automatique) afficher('ecran-recap');
   }
@@ -703,7 +703,7 @@
 
   let tableManaged=false, tableFinished=false, tableDeadline=0, lastTouch=0, touching=false, pendingTouch=null;
   function tableState(active){document.documentElement.dataset.qrMenuReady=active?'1':'0';document.dispatchEvent(new Event('qr-menu-state'));}
-  function stopTable(text,retry=false){tableFinished=true;clearTimeout(pendingTouch);tableState(false);definirTexte('#table-session-message',text);definirMasque('#table-session-retry',!retry);afficher('ecran-session-table');}
+  function stopTable(text,retry=false){if($('#validation-commande')?.open)$('#validation-commande').close();tableFinished=true;clearTimeout(pendingTouch);tableState(false);definirTexte('#table-session-message',text);definirMasque('#table-session-retry',!retry);afficher('ecran-session-table');}
   function checkIdle(){if(tableManaged&&!tableFinished&&tableDeadline&&Date.now()>=tableDeadline&&!etat.envoiEnCours)stopTable('Session terminée après une minute sans activité. Scannez à nouveau le QR de votre table pour commander.');}
   function noteActivity(){if(!tableManaged||tableFinished||document.hidden)return;checkIdle();if(tableFinished)return;
     tableDeadline=Date.now()+60000;clearTimeout(pendingTouch);pendingTouch=setTimeout(async()=>{
@@ -716,7 +716,27 @@
   for(const event of ['pointerdown','touchstart','keydown','input','wheel'])document.addEventListener(event,noteActivity,{passive:true});
   setInterval(checkIdle,1000);document.addEventListener('visibilitychange',checkIdle);
 
+  let revisionValidation='';
+  function signatureValidation(){return JSON.stringify([lignesPanier().map(({produit,quantite,total})=>[produit.id,quantite,total,compositions[produit.id]?.texte]),$('#telephone').value.trim(),$('#nom').value.trim(),$('#note').value.trim()]);}
+  function ouvrirValidation(){
+    if(etat.envoiEnCours||tableFinished||!etat.panier.size||!etat.donnees?.venue.orderingEnabled||!verifierContact())return;
+    revisionValidation=signatureValidation();
+    definirTexte('#validation-lieu',[$('#recap-etab').textContent,$('#recap-table').textContent].filter(Boolean).join(' · '));
+    definirTexte('#validation-total','Total à payer : '+fcfa(totalPanier()));
+    definirTexte('#validation-tel',$('#telephone').value.trim());
+    definirTexte('#validation-nom',$('#nom').value.trim());
+    definirTexte('#validation-note',$('#note').value.trim()||'Aucune note');
+    const liste=$('#validation-articles');liste.replaceChildren();
+    for(const {produit,quantite,total} of lignesPanier()){
+      const li=document.createElement('li');li.textContent=`${quantite} × ${produit.name} — ${fcfa(total)}`;
+      if(estKit(produit.categorieNom)&&compositions[produit.id]?.texte){const detail=document.createElement('div');detail.textContent=compositions[produit.id].texte;li.append(detail);}
+      liste.append(li);
+    }
+    const dialogue=$('#validation-commande');if(!dialogue.open)dialogue.showModal();
+  }
+
   async function envoyerCommande() {
+    if(!etat.donnees?.venue.orderingEnabled)return;
     if (etat.envoiEnCours || tableFinished) return;           // anti-double-appui
     if (!etat.panier.size) { message('Votre panier est vide.'); return; }
 
@@ -737,7 +757,7 @@
     const lignes=lignesPanier();const kitsChoisis=lignes.filter(x=>estKit(x.produit.categorieNom));
     const noteKit=kitsChoisis.filter(x=>!x.produit.kit76).map(x=>`[KIT] ${x.quantite} × Kit ${modeKit(x.produit)} — ${compositions[x.produit.id]?.total||0} boissons au total : ${compositions[x.produit.id]?.texte||''}`).join(' ; ');
     const noteComplete=[noteKit,($('#note')?.value||'').trim()].filter(Boolean).join(' | ');
-    if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite||x.produit.kit76&&compositions[x.produit.id]?.rows?.some(r=>!r.id))||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='ENVOYER MA COMMANDE';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
+    if(kitsChoisis.some(x=>!compositions[x.produit.id]?.texte||compositions[x.produit.id]?.version!==2||compositions[x.produit.id]?.total!==tailleKit(x.produit)*x.quantite||x.produit.kit76&&compositions[x.produit.id]?.rows?.some(r=>!r.id))||noteComplete.length>500){etat.envoiEnCours=false;$('#envoyer').disabled=false;$('#envoyer').textContent='VÉRIFIER AVANT ENVOI';definirTexte('#etat-envoi','Vérifiez la composition des kits ou raccourcissez votre note.');return;}
     const corps = {
       idempotencyKey: cle,
       ...(retourPersonnel()?{staffOrder:true}:{}),
@@ -768,7 +788,7 @@
     } finally {
       etat.envoiEnCours = false;
       bouton.disabled = false;
-      bouton.textContent = 'ENVOYER MA COMMANDE';
+      bouton.textContent = 'VÉRIFIER AVANT ENVOI';
     }
   }
 
@@ -1011,9 +1031,12 @@
       afficherMenu();
     });
     $('#retour-recap').addEventListener('click', () => { afficher('ecran-menu'); afficherBarrePanier(); });
-    $('#modifier-panier').onclick=()=>{afficher('ecran-menu');ouvrirTiroir();};
+    $('#modifier-panier').onclick=()=>{$('#validation-commande').close();afficher('ecran-menu');ouvrirTiroir();};
+    $('#modifier-infos').onclick=()=>{$('#validation-commande').close();$('#telephone').focus();};
+    $('#confirmer-envoi').onclick=()=>{if(signatureValidation()!==revisionValidation){ouvrirValidation();return;}$('#validation-commande').close();void envoyerCommande();};
     for(const id of ['telephone','nom'])$('#'+id).addEventListener('input',()=>signalerChamp(id,''));
-    $('#envoyer').addEventListener('click', envoyerCommande);
+    $('#envoyer').addEventListener('click', ouvrirValidation);
+    $('#formulaire').addEventListener('submit',e=>{e.preventDefault();ouvrirValidation();});
     $('#table-session-retry').onclick=()=>location.reload();
     $('#confirme-retour').addEventListener('click', () => {
       if(tableFinished){location.assign('/q/'+encodeURIComponent(code));return;}
