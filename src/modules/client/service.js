@@ -157,13 +157,13 @@ function createClientService({ pool, orders, qr }) {
         id: p.id,
         name: p.name,
         description: p.description || '',
-        price: Number(p.price_xof),
+        price: p.price_xof == null ? null : Number(p.price_xof),
         imageUrl: p.image_url || '',imageFraming:{x:p.image_focus_x,y:p.image_focus_y,fit:p.image_fit},
         // Deux notions distinctes, comme dans le reste de l'application :
         //   • masqué/archivé par le marchand (is_available = false) → ABSENT du menu (filtré en SQL) ;
         //   • épuisé (suivi de stock à zéro) → PRÉSENT, marqué « Épuisé », non commandable.
         // Le stock exact n'est jamais exposé : seul le manque est signalé.
-        available: !(p.track_stock && Number(p.stock_quantity) <= 0),
+        available: p.price_xof != null && !(p.track_stock && Number(p.stock_quantity) <= 0),
         soldOut: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
         // Rupture de stock : jamais commandable, quel que soit le mode d'affichage.
         rupture: Boolean(p.track_stock) && Number(p.stock_quantity) <= 0,
@@ -203,9 +203,9 @@ function createClientService({ pool, orders, qr }) {
       };
       index.get(cle).products.push(produit);
       // Format historique : un tableau plat, avec les noms de colonnes d'origine.
-      plat.push({ id: p.id, name: p.name, description: p.description || '', price_xof: Number(p.price_xof),
+      plat.push({ id: p.id, name: p.name, description: p.description || '', price_xof: produit.price,
         image_url: p.image_url || '', category: p.category, category_image: p.category_image,
-        is_available: p.is_available, category_id: p.cat_id });
+        is_available: produit.available, category_id: p.cat_id });
     }
     const {rows:vocabulary}=await pool.query(`SELECT category,singular,plural FROM context_vocabulary WHERE scope IN ('platform',$1) AND activity IN ('',lower($2)) AND task IN ('','menu') ORDER BY (scope=$1) DESC,(activity<>'') DESC,(task<>'') DESC`,[scan.venue_id,scan.venue_type||'']);
     for(const c of categories){const row=vocabulary.find(x=>x.category===c.name.toLowerCase())||vocabulary.find(x=>x.category==='');if(row)c.vocabulary={singular:row.singular,plural:row.plural};}

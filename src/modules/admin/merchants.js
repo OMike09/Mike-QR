@@ -239,6 +239,7 @@ function createMerchantService({ pool }) {
           `INSERT INTO venues (owner_id, name, slug, city, venue_type, status) VALUES ($1,$2,$3,$4,$5,'active') RETURNING id, name, status, venue_type`,
           [user.id, venueName, `${slug}-${user.id.slice(0, 4)}`, city, type.code])).rows[0];
       }
+      if(venue)await require('../catalog/starter').ajouterCarteDeDepart(client,venue.id,type.code);
       if(venue)await require('../venues/public-contacts').save(client,venue.id,user.id,branding);
       else if(branding.logo||branding.cover||Object.values(branding.publicContacts||{}).some(Boolean))throw badRequest('Renseignez le nom de l’établissement pour ajouter ses coordonnées ou images.');
       if(code&&venue)await client.query("UPDATE venues SET country_code=$2 WHERE id=$1",[venue.id,code]);

@@ -245,7 +245,7 @@
 
   function blocProduit(produit, conserverPhoto, immediate=false) {
     const article = document.createElement('article');
-    article.className = `produit${produit.available ? '' : ' indisponible'}`;
+    article.className = `produit${produit.available || produit.price == null ? '' : ' indisponible'}`;
     article.dataset.produit = produit.id;
 
     if(!conserverPhoto){
@@ -293,7 +293,7 @@
       desc.textContent = estKit(produit.categorieNom) && !/\d+ boissons? par kit/i.test(produit.description||'') ? `${tailleKit(produit)} boissons par kit${produit.description?' · '+produit.description:''}` : produit.description;
       infos.appendChild(desc);
     }
-    if (!produit.available) {
+    if (!produit.available && produit.price != null) {
       const etiquette = document.createElement('span');
       etiquette.className = 'etiquette';
       etiquette.textContent = produit.kitStockInsuffisant ? 'Stock insuffisant pour ce kit' : produit.soldOut ? 'Épuisé' : 'Indisponible';
@@ -322,7 +322,7 @@
     pied.className = 'pied';
     const prix = document.createElement('span');
     prix.className = 'prix';
-    prix.textContent = fcfa(produit.price);
+    prix.textContent = produit.price == null ? 'Prix non renseigné' : fcfa(produit.price);
     pied.appendChild(prix);
 
     if (produit.available) {

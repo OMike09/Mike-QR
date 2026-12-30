@@ -510,7 +510,7 @@ window.VUES = (() => {
               <div class="sous">${echapper(produit.category_name || 'Sans catégorie')}${produit.description ? ` · ${echapper(produit.description)}` : ''}</div>
             </div>
             <div>
-              <div class="prix" style="text-align:right">${fcfa(produit.price_xof)}</div>
+              <div class="prix" style="text-align:right">${produit.price_xof == null ? 'Prix à renseigner' : fcfa(produit.price_xof)}</div>
               <div class="actions" style="margin-top:8px">
                 ${Number(reserveParProduit.get(produit.id)?.reserve_quantity) > 0 ? `<button class="bouton secondaire petit" type="button" data-transferer="${echapper(produit.id)}">Transférer vers la vente</button>` : ''}
                 <button class="bouton secondaire petit" type="button" data-modifier-produit="${produit.id}">Modifier</button>
@@ -610,7 +610,7 @@ window.VUES = (() => {
             <input id="p-nom" list="p-noms-valides" autocomplete="off" type="text" maxlength="100" value="${echapper(produit?.name || '')}" placeholder="Ex. Poulet braisé"><datalist id="p-noms-valides"></datalist><small>Les noms validés dans votre pays sont proposés pendant la saisie.</small></div>
           <div class="grille-deux">
             <div class="champ"><label for="p-prix">Prix (FCFA)</label>
-              <input id="p-prix" type="number" inputmode="numeric" min="0" step="1" value="${produit ? produit.price_xof : ''}" placeholder="2500">
+              <input id="p-prix" type="number" inputmode="numeric" min="0" step="1" value="${produit?.price_xof ?? ''}" placeholder="2500">
               <span class="aide">Nombre entier, sans virgule.</span></div>
             <div class="champ"><label for="p-categorie">Catégorie</label>
               <select id="p-categorie"><option value="">Sans catégorie</option>
@@ -691,8 +691,8 @@ window.VUES = (() => {
           </fieldset>
           <div class="champ"><label style="display:flex;gap:8px;align-items:center">
             <input type="checkbox" id="p-disponible" ${produit ? (produit.is_available ? 'checked' : '') : 'checked'}>
-            Disponible à la commande</label>
-            <span class="aide">Un produit masqué reste dans votre carte, mais n’est plus proposé au menu QR.</span></div>
+            Visible sur le menu public</label>
+            <span class="aide">Masquez les articles que vous ne vendez pas. Sans prix, un article visible reste consultable, mais ne peut pas être commandé.</span></div>
           <div class="erreur-champ" id="erreur-produit" hidden></div>`,
         actions: [
           { cle: 'annuler', libelle: 'Annuler', classe: 'secondaire', auClic: ({ fermer }) => fermer() },
@@ -701,7 +701,8 @@ window.VUES = (() => {
             const nom = d.querySelector('#p-nom').value.trim();
             const prixBrut = d.querySelector('#p-prix').value;
             if (nom.length < 2) { erreur.textContent = 'Indiquez un nom d’au moins 2 caractères.'; erreur.hidden = false; return; }
-            if (!/^\d+$/.test(String(prixBrut))) { erreur.textContent = 'Le prix doit être un nombre entier de francs CFA.'; erreur.hidden = false; return; }
+            const sansPrix = prixBrut === '' && estEdition && produit.price_xof == null;
+            if (!sansPrix && !/^\d+$/.test(String(prixBrut))) { erreur.textContent = 'Le prix doit être un nombre entier de francs CFA.'; erreur.hidden = false; return; }
             const suivi = d.querySelector('#p-suivi').checked;
             const seuilFaible = Number(d.querySelector('#p-seuil-faible').value || 0);
             const seuilCritique = Number(d.querySelector('#p-seuil-critique').value || 0);
@@ -713,7 +714,7 @@ window.VUES = (() => {
               erreur.textContent = 'Le seuil « dernières unités » ne peut pas dépasser le seuil « stock faible ».';
               erreur.hidden = false; return;
             }
-            const corps = { name: nom, price: Number(prixBrut), description: d.querySelector('#p-description').value.trim(),
+            const corps = { name: nom, ...(sansPrix ? {} : {price: Number(prixBrut)}), description: d.querySelector('#p-description').value.trim(),
               categoryId: d.querySelector('#p-categorie').value || null, isAvailable: d.querySelector('#p-disponible').checked,
               serviceMode: d.querySelector('#p-mode').value, trackStock: suivi,
               stockVisible: d.querySelector('#p-stock-visible').checked,

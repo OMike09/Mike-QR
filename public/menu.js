@@ -83,7 +83,8 @@
         </div>`;
       bloc.querySelector('.nom').textContent = article.name;
       bloc.querySelector('.desc').textContent = article.description || '';
-      bloc.querySelector('.prix').textContent = euros(article.price_xof);
+      bloc.querySelector('.prix').textContent = article.price_xof == null ? 'Prix non renseigné' : euros(article.price_xof);
+      if (article.price_xof == null) { bloc.querySelector('.compteur').remove(); conteneur.append(bloc); continue; }
       bloc.querySelector('.moins').addEventListener('click', () => changerQuantite(article.id, -1));
       bloc.querySelector('.plus').addEventListener('click', () => changerQuantite(article.id, 1));
       conteneur.append(bloc);

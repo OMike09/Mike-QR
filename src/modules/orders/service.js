@@ -59,6 +59,7 @@ function createOrderService({ pool, stock = null }) {
       const product = byId.get(String(item.productId));
       if (!product) throw badRequest('Un article de la commande n’existe pas dans cet établissement.');
       if (!product.is_available) throw conflict(`« ${product.name} » n’est plus disponible.`, 'PRODUCT_UNAVAILABLE');
+      if (product.price_xof == null) throw conflict(`Le prix de « ${product.name} » n’est pas renseigné.`, 'PRODUCT_PRICE_MISSING');
       const quantity = Number(item.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) throw badRequest('Quantité invalide (1 à 50).');
       if (product.track_stock && product.stock_quantity < quantity) {

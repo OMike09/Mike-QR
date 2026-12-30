@@ -101,6 +101,7 @@ function createRegistrationService({ pool, media }) {
          VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id, name, slug, status`,
         [utilisateur.id, nomEtablissement, slug, type, ville.slice(0, 60), adresse.slice(0, 300), telephone]);
       const etablissement = creees[0];
+      await require('../catalog/starter').ajouterCarteDeDepart(client,etablissement.id,type);
       if(pays){await client.query('UPDATE users SET country_code=$2,merchant_manager_id=$3 WHERE id=$1',[utilisateur.id,pays.code,responsablePays]);await client.query('UPDATE venues SET country_code=$2 WHERE id=$1',[etablissement.id,pays.code]);}
 
       for(const photo of photos)await client.query(`INSERT INTO registration_venue_photos(venue_id,slot,width,height,webp,checksum) VALUES($1,$2,$3,$4,$5,$6)`,[etablissement.id,photo.slot,photo.width,photo.height,photo.data,photo.checksum]);
