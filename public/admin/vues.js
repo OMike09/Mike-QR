@@ -10,6 +10,8 @@ window.Vues = (() => {
 
   const zone = () => Admin.zone();
   // Relit la vue courante avec les mêmes filtres et les permissions de l’API.
+  const motDePasseGestionnaireValide = v => typeof v === 'string' && v.length === 8 && /^[!-~]{8}$/.test(v) && /[A-Z]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v);
+
   function suivreVue(ancre,lire,initial,appliquer){
     let actif=false,signature=JSON.stringify(initial),dirty=false;
     const hash=location.hash,bloc=ancre.closest('.bloc');
@@ -689,13 +691,13 @@ window.Vues = (() => {
           <div>
             <label class="champ"><span>Identifiant de connexion</span><input name="username" autocapitalize="none" spellcheck="false" ${creation ? 'required' : ''} value="${creation ? '' : echapper(g.username || '')}"></label>
             ${!creation && Admin.etat.isAdmin && g.id !== Admin.etat.moi.id && !g.is_platform_admin ? `<fieldset><legend>Définir un mot de passe</legend>
-              ${champMotDePasse({id:'mdp-gestionnaire-manuel',label:'Nouveau mot de passe',aide:'Exactement 6 chiffres. Laissez vide pour conserver le mot de passe actuel.'})}
+              ${champMotDePasse({id:'mdp-gestionnaire-manuel',label:'Nouveau mot de passe',aide:'8 caractères : majuscule, chiffre et symbole, sans espace. Laissez vide pour conserver le mot de passe actuel.'})}
               ${champMotDePasse({id:'mdp-gestionnaire-confirmation',label:'Confirmer le mot de passe'})}</fieldset>` : ''}
           </div>
         </div>
         <label class="champ"><span>E-mail (facultatif)</span><input name="email" type="email" value="${creation ? '' : echapper(g.email || '')}"></label>
         ${creation ? champMotDePasse({ id: 'mot-de-passe-gestionnaire', label: 'Mot de passe initial',
-          aide: 'Exactement 6 chiffres. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
+          aide: '8 caractères : majuscule, chiffre et symbole, sans espace. Le gestionnaire devra le changer à sa première connexion.' }) : ''}
         ${pays.length?`<label class="champ"><span>Pays *</span><select name="countryCode" required><option value="">Choisir le pays</option>${pays.map(p=>`<option value="${echapper(p.code)}">${echapper(p.name)}</option>`).join('')}</select></label>`:''}
         ${creation ? `<label class="champ"><span>Statut du compte</span>
           <select name="status"><option value="active">Actif</option><option value="pending">En attente</option><option value="suspended">Suspendu</option></select></label>` : ''}
@@ -718,7 +720,7 @@ window.Vues = (() => {
       effacerMessage(zoneMessage);
       if (!valeurs.firstName?.trim() || !valeurs.lastName?.trim()) { message(zoneMessage, 'Nom et prénom sont obligatoires.'); return; }
       if (creation && !valeurs.username && !valeurs.email) { message(zoneMessage, 'Indiquez un identifiant de connexion ou un e-mail.'); return; }
-      if (creation && !/^[0-9]{6}$/.test(valeurs.password || '')) { message(zoneMessage, 'Le mot de passe doit faire exactement 6 chiffres.'); return; }
+      if (creation && !motDePasseGestionnaireValide(valeurs.password)) { message(zoneMessage, 'Utilisez 8 caractères : une majuscule, un chiffre et un symbole au minimum.'); return; }
       const bouton = formulaire.querySelector('button[type=submit]');
       bouton.disabled = true;
       try {
@@ -733,7 +735,7 @@ window.Vues = (() => {
         } else {
           const newPassword=panneau.querySelector('#mdp-gestionnaire-manuel')?.value||'', confirmPassword=panneau.querySelector('#mdp-gestionnaire-confirmation')?.value||'';
           if(newPassword||confirmPassword){
-            if(!/^[0-9]{6}$/.test(newPassword)||newPassword!==confirmPassword){message(zoneMessage,'Saisissez deux fois le même mot de passe de 6 chiffres.');return;}
+            if(!motDePasseGestionnaireValide(newPassword)||newPassword!==confirmPassword){message(zoneMessage,'Saisissez deux fois le même mot de passe conforme de 8 caractères.');return;}
             if(!await confirmer({titre:'Définir le mot de passe ?',texte:'Ce mot de passe sera immédiatement actif. Les anciennes sessions et codes provisoires seront invalidés.',libelle:'Confirmer et enregistrer'}))return;
           }
           const changements={};

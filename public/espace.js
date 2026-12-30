@@ -29,7 +29,10 @@
     $('#role').textContent = data.user.isPlatformAdmin
       ? 'Administrateur général de la plateforme'
       : `Rôles : ${(data.user.roles || []).join(', ') || 'aucun'}`;
-    $('#session').textContent = `Session valable jusqu’à ${new Date(data.sessionExpiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (déconnexion automatique après 30 minutes d’inactivité).`;
+    const gestionnaire = data.user.roles?.includes('platform_manager');
+    const dix = gestionnaire || data.user.roles?.includes('merchant');
+    if (gestionnaire) $('#regles').textContent = '8 caractères : au moins une majuscule, un chiffre et un symbole.';
+    $('#session').textContent = `Session valable jusqu’à ${new Date(data.sessionExpiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} ${dix ? "(déconnexion après 10 minutes sans interaction)" : ""}.`;
     $('#session').textContent += ` ${data.permissions.length} permission(s) accordée(s).`;
     try {
       const lieux = await (await fetch('/api/venues', { credentials: 'same-origin' })).json();

@@ -21,4 +21,11 @@ async function verifyPassword(password, hash) {
   try { return await bcrypt.compare(String(password), hash); } catch (_) { return false; }
 }
 
-module.exports = { validatePassword, hashPassword, verifyPassword, MIN_LENGTH, MAX_LENGTH };
+function validateManagerPassword(password) {
+  return typeof password === 'string' && password.length === 8 && /^[!-~]{8}$/.test(password) &&
+    /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password)
+    ? { ok: true }
+    : { ok: false, message: 'Utilisez exactement 8 caractères : au moins une majuscule, un chiffre et un symbole, sans espace.' };
+}
+
+module.exports = { validatePassword, validateManagerPassword, hashPassword, verifyPassword, MIN_LENGTH, MAX_LENGTH };

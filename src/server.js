@@ -122,7 +122,7 @@ function createApplication({ pool }) {
     // changement est imposé à la connexion, et toute action de gestion est refusée).
     if (context.auth?.access?.mustChangePassword) {
       const libres = new Set(['/api/auth/me', '/api/auth/change-password', '/api/auth/logout',
-        '/api/auth/login', '/api/auth/session']);
+        '/api/auth/login', '/api/auth/session', '/api/auth/idle']);
       // GESTES QUOTIDIENS : ce dont un écran de travail a besoin pour s'OUVRIR et fonctionner.
       // `/api/merchant/state` et `/api/merchant/me` manquaient ici : l'espace marchand recevait 403
       // au démarrage et affichait « Espace indisponible », sans aucun accès au formulaire de

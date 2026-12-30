@@ -11,7 +11,7 @@
 const crypto = require('crypto');
 const { withTransaction } = require('../../db/pool');
 const { badRequest, unauthorized, tooMany, forbidden } = require('../../http/http');
-const { validatePassword, hashPassword, verifyPassword } = require('../security/passwords');
+const { validatePassword, validateManagerPassword, hashPassword, verifyPassword } = require('../security/passwords');
 const { loadUserAccess } = require('../permissions/service');
 
 function createAuthService({ pool, sessions, config }) {
@@ -216,11 +216,12 @@ function createAuthService({ pool, sessions, config }) {
     if (rows[0].password_hash && !(await verifyPassword(currentPassword, rows[0].password_hash))) {
       throw unauthorized('Le mot de passe actuel est incorrect.', 'WRONG_CURRENT_PASSWORD');
     }
-    const check = validatePassword(newPassword, { pin });
+    const gestionnaire = (await pool.query("SELECT 1 FROM user_roles WHERE user_id=$1 AND role_code='platform_manager'", [userId])).rowCount > 0;
+    const check = gestionnaire ? validateManagerPassword(newPassword) : validatePassword(newPassword);
     if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
     const hash = await hashPassword(newPassword);
     await pool.query('UPDATE users SET password_hash = $2, password_algo = $3, password_updated_at = now(), must_change_password = false WHERE id = $1',
-      [userId, hash, pin ? 'bcrypt-pin6' : 'bcrypt']);
+      [userId, hash, pin && !gestionnaire ? 'bcrypt-pin6' : 'bcrypt']);
     const revoked = await sessions.revokeAllSauf(userId, sessionCouranteId, 'password_changed');
     // Le jeton de la session courante est remplacé : vol de cookie antérieur inutilisable, mais
     // l'utilisateur reste dans son espace sans se reconnecter.

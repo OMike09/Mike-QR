@@ -567,9 +567,9 @@ function registerAdminRoutes(app, { merchants, managers, settings, activity, sta
     changerMotDePasseDAbord(context);
     const access = need(context, 'platform.manage_users');
     if(manager(access))adminOnly(context);
-    const { hashPassword: hacher, validatePassword: valider } = require('../modules/security/passwords');
+    const { hashPassword: hacher, validatePassword: valider, validateManagerPassword } = require('../modules/security/passwords');
     const corps = context.body || {};
-    const controle = valider(corps.password);
+    const controle = (Array.isArray(corps.roles) && corps.roles.includes('platform_manager') ? validateManagerPassword : valider)(corps.password);
     if (!controle.ok) throw badRequest(controle.message, 'WEAK_PASSWORD');
     if (!corps.displayName) throw badRequest('Le nom affiché est obligatoire.');
     const roles = Array.isArray(corps.roles) ? corps.roles : [];

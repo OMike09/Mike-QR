@@ -16,17 +16,20 @@ window.MDP_IMPOSE = (() => {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** Règles annoncées AVANT la saisie : deviner après coup est la première cause d'abandon. */
-  const REGLES = [['six', 'Exactement 6 chiffres', (v) => /^[0-9]{6}$/.test(v)]];
-
-  function force(valeur) {
-    return REGLES.filter(([, , test]) => test(valeur)).length;
-  }
+  const REGLES_PIN = [['six', 'Exactement 6 chiffres', (v) => v.length === 6 && /^[0-9]+$/.test(v)]];
+  const REGLES_GESTIONNAIRE = [
+    ['longueur', 'Exactement 8 caractères sans espace', v => v.length === 8 && /^[!-~]+$/.test(v)],
+    ['maj', 'Au moins une lettre majuscule', v => /[A-Z]/.test(v)],
+    ['chiffre', 'Au moins un chiffre', v => /[0-9]/.test(v)],
+    ['symbole', 'Au moins un symbole', v => /[!-~]/.test(v.replace(/[A-Za-z0-9]/g, ''))],
+  ];
 
   /**
    * Affiche l'écran. Renvoie une promesse résolue quand le mot de passe a été changé.
    * `conteneur` reçoit l'écran ; `options.refaire` est appelé pour réamorcer l'espace.
    */
-  function afficher(conteneur, { nom = '', refaire = null } = {}) {
+  function afficher(conteneur, { nom = '', refaire = null, gestionnaire = false } = {}) {
+    const REGLES = gestionnaire ? REGLES_GESTIONNAIRE : REGLES_PIN;
     const liste = REGLES.map(([cle, libelle]) => `
       <li data-regle="${cle}" class="regle"><span class="coche" aria-hidden="true">○</span> ${echapper(libelle)}</li>`).join('');
 
@@ -111,9 +114,9 @@ window.MDP_IMPOSE = (() => {
         element.classList.toggle('ok', ok);
         element.querySelector('.coche').textContent = ok ? '✓' : '○';
       });
-      const niveau = force(valeur);
+      const niveau = REGLES.filter(([, , test]) => test(valeur)).length;
       jauge.style.width = `${(niveau / REGLES.length) * 100}%`;
-      const niveauTexte = niveau <= 2 ? 'faible' : niveau <= 4 ? 'moyen' : 'fort';
+      const niveauTexte = niveau === REGLES.length ? 'conforme' : niveau < REGLES.length/2 ? 'faible' : 'incomplet';
       jauge.dataset.niveau = niveauTexte;
       const texte = conteneur.querySelector('#jauge-texte');
       if (texte) texte.textContent = 'Robustesse : ' + niveauTexte;

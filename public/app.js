@@ -51,6 +51,7 @@
   // ---------------------------------------------------------------- connexion
   // Message d'arrivée : déconnexion volontaire ou mot de passe changé. Rien n'est inventé.
   const parametres = new URLSearchParams(window.location.search);
+  if (parametres.has('inactivite')) afficherMessage('Votre session est terminée. Reconnectez-vous pour continuer.');
   if (parametres.get('deconnexion')) {
     afficherMessage('Vous êtes déconnecté. Votre session a été fermée sur le serveur.', 'succes');
   } else if (parametres.get('mot-de-passe') === 'change') {
@@ -104,7 +105,7 @@
     try {
       if(renouvellement){
         const password=$('#nouveau-gestionnaire-mdp').value;
-        if(!/^[0-9]{6}$/.test(password)||password!==$('#confirmer-gestionnaire-mdp').value){afficherMessage('Saisissez deux fois le même nouveau mot de passe de 6 chiffres.');return;}
+        if(password!==$('#confirmer-gestionnaire-mdp').value){afficherMessage('Saisissez deux fois le même nouveau mot de passe.');return;}
         const changement=await fetch('/api/auth/manager-reset/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:identifiant,code:motDePasse,password})});
         if(!changement.ok){const erreur=await changement.json().catch(()=>({}));afficherMessage(erreur.error||'Réinitialisation impossible.');return;}
         fermerRenouvellement();champMotDePasse.value='';afficherMessage('Mot de passe enregistré. Connectez-vous avec votre nouveau mot de passe.','succes');champMotDePasse.focus();return;
@@ -131,7 +132,7 @@
         return;
       }
 
-      if(donnees.data?.managerResetRequired){renouvellement=true;blocRenouvellement.hidden=false;$('#nouveau-gestionnaire-mdp').focus();return;}
+      if(donnees.data?.managerResetRequired){renouvellement=true;blocRenouvellement.hidden=false;$('#regle-renouvellement').textContent=donnees.data.managerPassword?'8 caractères, dont une majuscule, un chiffre et un symbole, sans espace.':'Choisissez un nouveau mot de passe personnel de 6 chiffres.';$('#nouveau-gestionnaire-mdp').focus();return;}
       // Succès confirmé par le serveur uniquement.
       afficherMessage(`Bienvenue ${donnees.data?.user?.displayName || ''}.`.trim(), 'succes');
       window.location.assign(donnees.data?.redirectTo || '/espace/');

@@ -247,6 +247,7 @@ window.Admin = (() => {
     document.querySelectorAll('#nav a').forEach((lien) => { lien.hidden = true; });
     await MDP_IMPOSE.afficher(zone(), {
       nom: etat.moi?.display_name || etat.moi?.displayName || '',
+      gestionnaire: etat.moi?.roles?.includes('platform_manager'),
       refaire: () => demarrer(),
     });
   }

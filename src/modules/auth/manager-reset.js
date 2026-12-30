@@ -1,7 +1,7 @@
 'use strict';
 const {randomInt,randomBytes,createHmac}=require('node:crypto');
 const {withTransaction}=require('../../db/pool');
-const {hashPassword,verifyPassword,validatePassword}=require('../security/passwords');
+const {hashPassword,verifyPassword,validatePassword,validateManagerPassword}=require('../security/passwords');
 const {badRequest,forbidden,notFound,tooMany}=require('../../http/http');
 const config=require('../../config');
 const role="EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role_code='platform_manager')";
@@ -37,9 +37,9 @@ async function issue(pool,{id,actor,requestId,merchant=false}){
  });
 }
 async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false}){
- if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||typeof code!=='string'||!/^\d{6}$/.test(code)||(!verifyOnly&&!validatePassword(password).ok))throw badRequest('Indiquez votre identifiant, le code et un nouveau mot de passe de six chiffres.');
+ if(typeof identifier!=='string'||!identifier.trim()||identifier.length>160||typeof code!=='string'||!/^\d{6}$/.test(code)||(!verifyOnly&&(typeof password!=='string'||password.length>72)))throw badRequest('Indiquez votre identifiant et le code provisoire à six chiffres.');
  const result=await withTransaction(pool,async db=>{
-  const {rows:[u]}=await db.query(`SELECT id, ${marchand} AS merchant FROM users u WHERE deleted_at IS NULL AND NOT is_platform_admin AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures')) AND (lower(username)=lower($1) OR lower(email)=lower($1)) AND (${role}${modePays()?` OR (${marchand} AND EXISTS(SELECT 1 FROM manager_password_resets t WHERE t.user_id=u.id AND t.used_at IS NULL))`: ''}) ORDER BY id LIMIT 1 FOR UPDATE`,[identifier.trim()]);
+  const {rows:[u]}=await db.query(`SELECT id, ${marchand} AS merchant, ${role} AS manager FROM users u WHERE deleted_at IS NULL AND NOT is_platform_admin AND (status IN ('active','activated') OR (status='blocked' AND status_reason='login_failures')) AND (lower(username)=lower($1) OR lower(email)=lower($1)) AND (${role}${modePays()?` OR (${marchand} AND EXISTS(SELECT 1 FROM manager_password_resets t WHERE t.user_id=u.id AND t.used_at IS NULL))`: ''}) ORDER BY id LIMIT 1 FOR UPDATE`,[identifier.trim()]);
   if(!u)return verifyOnly?'normal':'invalid';
   const {rows:[r]}=await db.query(`SELECT *,blocked_until>now() AS blocked,expires_at<=now() AS expired FROM manager_password_resets WHERE user_id=$1`,[u.id]);
   if(!r||r.used_at)return verifyOnly?'normal':'invalid';
@@ -51,7 +51,9 @@ async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false
    if(n>=5)await audit(db,null,u.id,'manager.reset_locked','Procédure temporairement bloquée après cinq échecs.',requestId);
    return n>=5?'blocked':'invalid';
   }
-  if(verifyOnly)return 'verified';
+  if(verifyOnly)return {managerResetRequired:true, managerPassword:u.manager};
+  const check=(u.manager?validateManagerPassword:validatePassword)(password);
+  if(!check.ok)throw badRequest(check.message,'WEAK_PASSWORD');
   if(code===password)return 'same';
   await db.query("UPDATE users SET password_hash=$2,password_algo='bcrypt',password_updated_at=now(),must_change_password=false,failed_login_count=0,locked_until=NULL,status=CASE WHEN status='blocked' AND status_reason='login_failures' THEN 'active' ELSE status END,status_reason=CASE WHEN status='blocked' AND status_reason='login_failures' THEN '' ELSE status_reason END WHERE id=$1",[u.id,await hashPassword(password)]);
   await db.query('UPDATE manager_password_resets SET used_at=now() WHERE user_id=$1',[u.id]);
@@ -60,7 +62,7 @@ async function confirm(pool,{identifier,code,password,requestId,verifyOnly=false
   return 'ok';
  });
  if(result==='normal')return null;
- if(result==='verified')return {managerResetRequired:true};
+ if(result?.managerResetRequired)return result;
  if(result==='blocked')throw tooMany('Trop de tentatives. Réessayez dans 15 minutes.');
  if(result==='same')throw badRequest('Choisissez un mot de passe différent du code provisoire.');
  if(result!=='ok')throw badRequest('Identifiant ou code incorrect, expiré ou déjà utilisé.');

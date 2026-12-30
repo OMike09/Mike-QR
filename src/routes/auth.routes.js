@@ -54,6 +54,18 @@ function registerAuthRoutes(app, { auth, sessions, audit, config }) {
     return { data: { ok: true } };
   });
 
+  const idleState = async (context, touch = false) => {
+    context.res.setHeader('Cache-Control','private, no-store');
+    const session = context.auth?.session;
+    if (!session) throw unauthorized();
+    if (!session.interaction_idle) return { data: { enabled: false } };
+    const deadline = touch ? await sessions.recordInteraction(session.id) : session.interaction_deadline;
+    if (!deadline) throw unauthorized();
+    return { data: { enabled: true, remainingMs: Math.max(0, new Date(deadline).getTime()-Date.now()) } };
+  };
+  app.get('/api/auth/idle', context => idleState(context));
+  app.post('/api/auth/idle', context => idleState(context, true));
+
   app.get('/api/auth/me', async (context) => {
     // `context.auth` est posé par le middleware d'authentification (voir server.js).
     if (!context.auth) throw unauthorized();

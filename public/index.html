@@ -66,9 +66,9 @@
       </div>
 
       <div id="renouvellement-gestionnaire" hidden>
-        <p>Choisissez un nouveau mot de passe personnel de 6 chiffres.</p>
-        <label for="nouveau-gestionnaire-mdp">Nouveau mot de passe</label><input id="nouveau-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
-        <label for="confirmer-gestionnaire-mdp">Confirmer le mot de passe</label><input id="confirmer-gestionnaire-mdp" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <p id="regle-renouvellement"></p>
+        <label for="nouveau-gestionnaire-mdp">Nouveau mot de passe</label><input id="nouveau-gestionnaire-mdp" type="password" maxlength="8" autocomplete="new-password">
+        <label for="confirmer-gestionnaire-mdp">Confirmer le mot de passe</label><input id="confirmer-gestionnaire-mdp" type="password" maxlength="8" autocomplete="new-password">
       </div>
       <button type="submit" id="valider" class="principal">Se connecter</button>
 
@@ -108,7 +108,7 @@
 </div>
 
 <script src="/pwa-install.js" defer></script>
-<script src="/app.js?v=125" defer></script>
+<script src="/app.js?v=111a" defer></script>
 <div id="public-ticker"></div>
 <script src="/ticker.js" defer></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{const m=document.querySelector("#mode-connexion");if(m?.value==="initial"&&!document.documentElement.classList.contains("orgevent-actif")){m.selectedIndex=0;m.dispatchEvent(new Event("change"));}});</script></body>

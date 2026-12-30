@@ -9,7 +9,7 @@
 
 const { badRequest, conflict, forbidden, notFound } = require('../../http/http');
 const { withTransaction } = require('../../db/pool');
-const { hashPassword, validatePassword } = require('../security/passwords');
+const { hashPassword, validateManagerPassword } = require('../security/passwords');
 
 const PERMISSIONS_GESTIONNAIRE = [
   'merchants.view', 'merchants.validate', 'merchants.refuse', 'merchants.suspend', 'merchants.archive',
@@ -66,7 +66,7 @@ function createManagerService({ pool }) {
     const displayName = `${String(firstName || '').trim()} ${String(lastName || '').trim()}`.trim();
     if (displayName.length < 3) throw badRequest('Nom et prénom sont obligatoires.');
     if (!username && !email) throw badRequest('Un identifiant de connexion ou un e-mail est obligatoire.');
-    const check = validatePassword(password);
+    const check = validateManagerPassword(password);
     if (!check.ok) throw badRequest(check.message, 'WEAK_PASSWORD');
     if (!['active', 'pending', 'suspended'].includes(status)) throw badRequest('Statut invalide à la création.');
     // Le PDG conserve la possibilité de retirer ces droits après la création.
@@ -109,7 +109,7 @@ function createManagerService({ pool }) {
 
   async function update({ managerId, fields, actor, requestId = '' }) {
     const definir=Object.hasOwn(fields,'newPassword')||Object.hasOwn(fields,'confirmPassword');
-    if(definir&&(!validatePassword(fields.newPassword).ok||fields.newPassword!==fields.confirmPassword))throw badRequest('Saisissez deux fois le même mot de passe de six chiffres.');
+    if(definir&&(!validateManagerPassword(fields.newPassword).ok||fields.newPassword!==fields.confirmPassword))throw badRequest('Saisissez deux fois le même mot de passe de 8 caractères, avec une majuscule, un chiffre et un symbole.');
     const hash=definir?await hashPassword(fields.newPassword):null;
     const allowed = ['display_name', 'email', 'username', 'phone', 'status'];
     const mapping = { displayName: 'display_name', lastName: null };
