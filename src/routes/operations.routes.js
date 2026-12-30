@@ -10,6 +10,7 @@ const { encoder } = require('../modules/qr/encodeur');
 const sharp = require('sharp');
 const zlib = require('node:zlib');
 const { rendreQr } = require('../modules/qr/logo');
+const {habillerQr}=require('../modules/qr/plaquette');
 const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
 const { libelleTable } = require('../modules/tables/libelle');
@@ -224,16 +225,19 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     const venue = await venueFor(context, 'venue.manage_qr');
     const code = String(context.params.tableId);
     const { rows } = await app.pool.query(
-      `SELECT q.public_code, q.is_active FROM qr_codes q
+      `SELECT q.public_code, q.is_active, sp.label, sp.number FROM qr_codes q
+        JOIN service_points sp ON sp.id=q.service_point_id AND sp.venue_id=q.venue_id
         WHERE q.service_point_id = $1 AND q.venue_id = $2 AND q.is_active AND q.deleted_at IS NULL`,
       [code, venue.id]);
     if (!rows.length) throw notFound('Aucun QR actif pour cette table.', 'QR_NOT_FOUND');
     const url = qr.publicUrl(rows[0].public_code);
     const matrice = encoder(url, { niveau: 'H' });
-    const format = String(context.query.get('format') || 'svg').toLowerCase();
+    const format = context.query.get('format')==='png'?'png':'svg';
     const largeur = Math.max(120, Math.min(2000, Number(context.query.get('taille')) || 600));
-    const image = await rendreQr({pool:app.pool,venueId:venue.id,matrice,url,taillePixels:largeur,format,mode:context.query.get('mode'),badgeRond:true});
-    return {raw:image.raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
+    const image = await rendreQr({pool:app.pool,venueId:venue.id,matrice,url,taillePixels:largeur,format:'png',mode:context.query.get('mode'),badgeRond:true});
+    const brut=context.query.get('plaquette')==='0';
+    const raw=brut&&format==='png'?image.raw:await habillerQr({sharp,raw:image.raw,format,label:libelleTable(rows[0].label,rows[0].number),ordering:venue.ordering_enabled!==false});
+    return {raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
   });
 
   /**

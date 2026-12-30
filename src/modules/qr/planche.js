@@ -6,6 +6,7 @@
 //
 // Aucune donnée personnelle : nom de l'établissement, numéro de table, URL publique.
 
+const {consignes}=require('./plaquette');
 const { encoder } = require('./encodeur');
 const { libelleTable } = require('../tables/libelle');
 
@@ -43,13 +44,13 @@ function pageTable(venue, ligne, numero) {
   operateurs.push('BT /F2 20 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 76} Td (${textePdf(venue.name)}) Tj ET`);
   operateurs.push('BT /F1 11 Tf 0.42 0.45 0.52 rg', `${marge} ${A4.hauteur - 116} Td (${textePdf(ligne.roomService?'Demandes pendant le séjour':'Menu et commande à table')}) Tj ET`);
 
-  // Numéro de table, très gros : convention visible « TABLE 01 », « TABLE 02 », etc.
-  const libelle = ligne.roomService?String(ligne.label).slice(0,28):libelleTable(ligne.label, ligne.number);
-  operateurs.push('BT /F2 44 Tf 0.06 0.09 0.16 rg', `${marge} ${A4.hauteur - 190} Td (${textePdf(libelle)}) Tj ET`);
-  const numeroTable = `TABLE ${String(ligne.number).padStart(2, '0')}`;
-  const sousTitre = ligne.roomService?'QR des demandes de la chambre':libelle === numeroTable ? numeroTable : `${numeroTable} — ${libelle}`;
-  operateurs.push('BT /F1 13 Tf 0.42 0.45 0.52 rg',
-    `${marge} ${A4.hauteur - 214} Td (${textePdf(sousTitre)}) Tj ET`);
+  const libelle = libelleTable(ligne.label, ligne.number);
+  const centreTexte=(texte,y,max)=>{
+    const taille=Math.min(max,320/(Math.max(1,[...texte].length)*.70));
+    const largeur=[...texte].reduce((n,x)=>n+(x===' '?.28:/[iIl]/.test(x)?.29:/[MW]/.test(x)?.83:.59),0)*taille;
+    return `BT /F2 ${taille} Tf 1 1 1 rg ${centre-largeur/2} ${y} Td (${textePdf(texte)}) Tj ET`;
+  };
+  operateurs.push('0 0 0 rg',`${centre-170} 183 340 462 re f`,centreTexte(libelle.toLocaleUpperCase('fr'),616,28));
 
   // QR : côté 340 points, centré, avec marge silencieuse intégrée (4 modules).
   const cote = 320;
@@ -107,14 +108,15 @@ function pageTable(venue, ligne, numero) {
   }), 'f');
 
   // Consigne + URL (utile si l'appareil photo ne fonctionne pas).
-  operateurs.push('BT /F2 15 Tf 0.06 0.09 0.16 rg', `${marge} ${origineY - 48} Td (${textePdf(ligne.roomService?'Scannez pour contacter la réception':'Scannez pour consulter le menu et commander')}) Tj ET`);
+  const [consigne1,consigne2]=consignes(libelle,false,venue.ordering_enabled!==false);
+  operateurs.push(centreTexte(consigne1,226,23),centreTexte(consigne2,198,23));
   if(ligne.logo){
     const {size,offset,width}=ligne.logo, side=cote*size/width;
     operateurs.push(`q ${side} 0 0 ${side} ${origineX+cote*offset/width} ${origineY+cote-(cote*offset/width)-side} cm /Logo Do Q`);
   }
-  operateurs.push('BT /F1 10 Tf 0.42 0.45 0.52 rg', `${marge} ${origineY - 68} Td (${textePdf(ligne.url)}) Tj ET`);
+  operateurs.push('BT /F1 10 Tf 0.42 0.45 0.52 rg', `${marge} ${158} Td (${textePdf(ligne.url)}) Tj ET`);
   operateurs.push('BT /F1 9 Tf 0.55 0.58 0.64 rg',
-    `${marge} ${marge - 12} Td (${textePdf(`Document généré par MikeDigital — ${venue.name} — page ${numero}`)}) Tj ET`);
+    `${marge} ${marge - 12} Td (${textePdf(`Document généré par Klean Services — ${venue.name} — page ${numero}`)}) Tj ET`);
 
   return operateurs.join('\n');
 }

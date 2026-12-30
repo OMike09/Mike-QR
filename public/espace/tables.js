@@ -91,7 +91,7 @@ window.TABLES = (() => {
         ${detailOccupation}
         <div class="ligne-qr">
           ${qrActif && peutQr
-    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}" alt="Aperçu du QR de ${echapper(nomTable(table))}" width="48" height="48" loading="lazy" data-masquer-si-erreur>`
+    ? `<img class="vignette-qr" src="${urlImageQr(venueId, table.id, 240, 'png')}&plaquette=0" alt="Aperçu du QR de ${echapper(nomTable(table))}" width="48" height="48" loading="lazy" data-masquer-si-erreur>`
     // Sans droit sur les QR, on n'affiche AUCUN cadre : un carré hachuré vide laissait croire à une
     // image en panne. Le texte à côté dit déjà qui gère le QR.
     : ''}
@@ -438,11 +438,10 @@ window.TABLES = (() => {
     const corps = `
       <div class="qr-apercu">
         <img ${qr.is_active===false?'hidden':''} id="apercu-qr" src="${urlImageQr(venueId, table.id, 640, 'png')}&v=${encodeURIComponent(qr.public_code)}"
-             alt="QR code de ${echapper(table.label)}" width="260" height="260">
+             alt="QR code de ${echapper(table.label)}" width="260" style="height:auto">
         <div class="qr-infos">
           <div class="nom-etab">${echapper((window.APP && APP.etat.etablissement && APP.etat.etablissement.name) || 'Votre établissement')}</div>
           <div class="numero-qr">${echapper(nomTable(table))}</div>
-          <div class="petit-texte">TABLE ${echapper(String(table.number).padStart(2, '0'))}</div>
           <div class="champ" style="margin-top:12px">
             <label for="lien-qr">Lien public encodé</label>
             <input type="text" id="lien-qr" readonly value="${echapper(lien)}">
@@ -534,16 +533,13 @@ window.TABLES = (() => {
         .sous { color: #64748b; font-size: 13px; margin-bottom: 18px; }
         .num { font-size: 38px; font-weight: 800; margin: 10px 0 2px; }
         .num-sous { color: #64748b; font-size: 14px; margin-bottom: 16px; }
-        img { width: 120mm; height: 120mm; image-rendering: pixelated; }
+        img { width: 120mm; height: auto; image-rendering: pixelated; }
         .consigne { font-size: 17px; font-weight: 700; margin-top: 14px; }
         .lien { font-size: 11px; color: #64748b; margin-top: 6px; word-break: break-all; }
       </style></head><body>
       <h1>${echapper(nom)}</h1>
       <div class="sous">Menu et commande à table</div>
-      <div class="num">${echapper(nomTable(table))}</div>
-      <div class="num-sous">TABLE ${echapper(String(table.number).padStart(2, '0'))}</div>
       <img src="${source}" alt="QR code">
-      <div class="consigne">Scannez pour consulter le menu et commander</div>
       <div class="lien">${echapper(lien)}</div>
       <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };
       <\/script></body></html>`);
