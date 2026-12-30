@@ -181,6 +181,7 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
   });
 
   // ------------------------------------------------------------------ QR codes
+  require('../modules/qr/collection').registerQrCollection(app,{getVenue:venueFor,exigerActivation,config});
   app.get('/api/venues/:venueId/qr-codes', async (context) => {
     const venue = await venueFor(context, 'venue.manage_qr');
     await exigerActivation(venue, context);

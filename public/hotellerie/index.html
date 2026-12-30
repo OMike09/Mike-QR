@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/product-photo.css?v=126">
 <link rel="stylesheet" href="/hotel/hotel.css?v=3">
 <script defer src="/espace/api.js?v=28"></script>
+<script defer src="/qr-collection.js?v=115"></script>
 <script defer src="/espace/ui.js?v=129"></script>
 <script defer src="/hotel/date.js?v=1"></script>
 <script defer src="/hotel/reservation-push.js?v=1"></script>
@@ -36,7 +37,7 @@
 <script defer src="/hotellerie/team.js?v=28"></script>
 <script defer src="/hotellerie/reservation-sound.js?v=1"></script>
 <script defer src="/hotellerie/reservation-badge.js?v=2"></script>
-<script defer src="/hotellerie/workspace.js?v=105"></script>
+<script defer src="/hotellerie/workspace.js?v=115"></script>
 <link rel="stylesheet" href="/hotellerie/interface-marchand.css?v=33">
 <style>.hotel-reservation-badge:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;padding:0 .35em;border-radius:1em;background:#b91c1c;color:#fff;font-size:.8em;font-weight:700;margin-inline-start:auto;flex-shrink:0}.hotel-actions .hotel-reservation-badge{margin-inline-start:.5em}</style>
 <link rel="stylesheet" href="/fiche-bandeau.css?v=2">
@@ -45,7 +46,8 @@
 <style>.hotel-room-state{display:flex;flex-wrap:wrap;gap:.4rem;flex-basis:100%;margin:.3rem 0}.hotel-room-state button[aria-pressed=true]{outline:2px solid currentColor;opacity:1}.hotel-room-state button{min-height:44px}</style>
 <link rel="stylesheet" href="/hotellerie/cartes-chambres.css?v=2">
 <link rel="stylesheet" href="/compte/menu.css?v=3"><script defer src="/messages.js?v=69"></script><script src="/venue-features.js?v=1"></script><script defer src="/jeko-setup.js?v=1"></script><link rel="stylesheet" href="/confirmation-action.css?v=1"><script src="/confirmation-action.js?v=1"></script><style>@media(max-width:960px){#barre-mobile{background:transparent!important;border:0!important;pointer-events:none}#barre-mobile #ouvrir-menu{pointer-events:auto;margin-left:auto}}#ouvrir-menu .ks-menu-close,#ouvrir-menu[aria-expanded=true] .ks-menu-open{display:none}#ouvrir-menu[aria-expanded=true] .ks-menu-close{display:inline;font-size:1.5rem}#ouvrir-menu .ks-menu-open{font-size:.75rem}</style>
-<script defer src="/reservation-codes-nav.js?v=3"></script><script defer src="/cadeaux/nav.js?v=1"></script></head>
+<script defer src="/reservation-codes-nav.js?v=3"></script><script defer src="/cadeaux/nav.js?v=1"></script><link rel="stylesheet" href="/qr-collection.css?v=115">
+</head>
 <body>
   <a href="#contenu" class="evitement">Aller au contenu</a>
 
@@ -89,6 +91,7 @@
         <div id="pwa-tools" class="zone-installation" aria-live="polite"></div>
         <div id="messages" aria-live="polite"></div>
         <div id="maintenance-notice" class="maintenance-notice" role="status" aria-live="polite" hidden></div>
+        <div id="hotel-qr-collection" class="qr-collection-entry" hidden></div>
         <div id="hotel-main" aria-live="polite"></div>
       </main>
     </div>

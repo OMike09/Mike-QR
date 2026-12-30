@@ -26,6 +26,8 @@
  async function render(){
  stopBadge?.();
  const h=hotels.find(x=>x.id===select.value),base='/api/venues/'+encodeURIComponent(h.id)+'/hotel';document.querySelector('#etab-carte').innerHTML=`<div style="min-width:0"><div id="hotel-name" class="nom">${e(h.name)}</div><div class="type">${e(['Hôtellerie',h.city||h.ville].filter(Boolean).join(' · '))}</div></div>`;document.querySelector('#nom-etab-mobile').textContent=h.name;document.title=h.name+' — Klean Services';
+ const qrCollection=document.querySelector('#hotel-qr-collection');
+ if(qrCollection){qrCollection.replaceChildren();qrCollection.hidden=!h.rooms;if(h.rooms&&window.QrCollection)qrCollection.append(QrCollection.bouton(h.id));}
  const flags=await VenueFeatures.load(h.id);
  const role=h.owner?'Marchand propriétaire':h.staff_title||(h.reservations?'Réceptionniste':h.gate?'Vigile':h.cleaning?'Entretien':'Personnel hôtelier');
  document.querySelector('#hotel-account-role').textContent='Rôle : '+role;

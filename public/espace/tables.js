@@ -141,7 +141,7 @@ window.TABLES = (() => {
          ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>`);
     }
     if (permis.stats) actions.push('<a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>');
-    return `<div class="barre-outils">${actions.join('')}</div>`;
+    return `<div class="barre-outils" data-barre-tables>${actions.join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- actions
@@ -608,6 +608,7 @@ window.TABLES = (() => {
         ${permis.qr ? ` · <a href="${base(etablissement.id)}/qr-planche.pdf" target="_blank" rel="noopener">Planche PDF de tous les QR</a>` : ''}
       </p>`;
     afficherListe(conteneur, tables, permis);
+    if(permis.qr&&window.QrCollection)conteneur.querySelector('[data-barre-tables]').append(QrCollection.bouton(etablissement.id));
     const target=conteneur.querySelector('#liste-tables');let running=false;
     const blocked=()=>target.contains(document.activeElement)||target.querySelector('details[open],button:disabled')||document.querySelector('dialog[open]');
     const tick=async()=>{

@@ -88,6 +88,7 @@ window.QR_PUBLIC = (() => {
              </ul>
            </div>`);
 
+      if(window.QrCollection){ const barre=document.createElement('div');barre.className='qr-collection-entry';barre.append(QrCollection.bouton(id));conteneur.prepend(barre); }
       const cible = conteneur.querySelector('#qr-affiche');
       if (cible && donnees.actif) {
         // Le QR est réellement dessiné (module QR) : ce n'est pas une image décorative.
