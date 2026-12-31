@@ -14,7 +14,7 @@ const app={get:(p,f)=>routes.set('GET '+p,f),post:(p,f)=>routes.set('POST '+p,f)
  if(sql.includes('FROM venues v LEFT JOIN media'))return {rows:[]};
  if(sql.includes('FROM hotel_activities'))return {rows:[{arrival_qr_state:'active',arrival_qr_token:'1234567',qr_image_source:'simple'}]};
  if(sql.includes('FROM hotel_rooms'))return {rows:[{id:roomId,service_qr_token:codeRoom,service_qr_state:'active',name:'101'}]};
- if(sql.includes('FROM qr_codes'))return {rows:[{id:tableId,kind:'table',point_label:'Terrasse 3',number:3,is_active:true,point_active:true,public_code:'table111'},{id:qrPublic,kind:'venue',is_active:true,public_code:'venue111'},{id:blocked,kind:'table',point_label:'Table 9',number:9,blocked_at:true,public_code:'table999'}]};
+ if(sql.includes('FROM qr_codes'))return {rows:[{id:tableId,kind:'table',point_label:'Terrasse 3',number:3,is_active:true,point_active:true,public_code:'table111'},{id:qrPublic,kind:'venue',label:'QR PUBLIC RECETTE',is_active:true,public_code:'venue111'},{id:blocked,kind:'table',point_label:'Table 9',number:9,blocked_at:true,public_code:'table999'}]};
  throw Error(sql);
 }}};
 registerQrCollection(app,{config:{publicBaseUrl:'https://example.test'},getVenue:async(c,p)=>{
@@ -27,8 +27,8 @@ const ctx=(q={},opts={})=>({owner:true,params:{venueId},auth:{access:{can:()=>tr
 const call=(method,suffix='',c=ctx())=>routes.get(method+' '+path+suffix)(c);
 
 test('collection : QR courants, états et droits propres à chaque périmètre',async()=>{
- const {data}=await call('GET');A.equal(data.items.length,5);A.deepEqual(data.items.map(x=>x.kind),['table','public','table','hotel','room']);
- A.equal(data.items[2].state,'blocked');A.ok(!('url' in data.items[4]));
+ const {data}=await call('GET');A.equal(data.items.length,5);A.deepEqual(data.items.map(x=>x.kind),['public','hotel','table','table','room']);
+ A.equal(data.items[3].state,'blocked');A.ok(!('url' in data.items[4]));
  const hotelSeul=ctx({},{owner:false,rooms:true,auth:{access:{can:()=>false,roles:['hotel_employee']}}});
  A.deepEqual((await call('GET','',hotelSeul)).data.items.map(x=>x.kind),['hotel','room']);
  await A.rejects(call('GET','',ctx({},{params:{venueId:roomId}})),{status:404});
@@ -60,5 +60,9 @@ test('PDF : nombre de QR par feuille, sélection respectée et refus des QR bloq
   A.match(pdf.raw.toString('latin1'),/\(101\)/);
   A.doesNotMatch(pdf.raw.toString('latin1'),/venue111/);
  }
+ const tous=await call('POST','/pdf',ctx({},{body:{keys:[`room:${roomId}`,`table:${tableId}`,'hotel:hotel',`public:${qrPublic}`],perPage:4}}));
+ const texte=tous.raw.toString('latin1');
+ const positions=['(QR PUBLIC RECETTE)','(H\\324TEL RECETTE)','(TERRASSE 03)','(101)'].map(label=>texte.indexOf(label));
+ A.ok(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])),JSON.stringify(positions));
  await A.rejects(call('POST','/pdf',ctx({},{body:{keys:[`table:${blocked}`],perPage:4}})),{status:400});
 });

@@ -22,26 +22,27 @@ async function lister(pool,v,base,{standard,hotel}) {
       FROM qr_codes q LEFT JOIN service_points sp ON sp.id=q.service_point_id AND sp.venue_id=q.venue_id
       WHERE q.venue_id=$1 AND q.deleted_at IS NULL AND (q.is_active OR q.blocked_at IS NOT NULL)
        AND (q.kind<>'table' OR (sp.id IS NOT NULL AND sp.deleted_at IS NULL))
-      ORDER BY CASE WHEN q.kind='table' THEN 1 ELSE 0 END,sp.number NULLS LAST,sp.label,q.created_at`,[v.id]);
+      ORDER BY sp.number NULLS LAST,sp.label,q.created_at,q.id`,[v.id]);
     for(const row of rows){
       const kind=row.kind==='table'?'table':'public';
       const state=row.blocked_at?'blocked':row.expired?'expired':row.point_active===false?'disabled':'active';
-      lignes.push({id:row.id,kind,state,label:kind==='table'?libelleTable(row.point_label,row.number):(row.label||v.name),url:new URL('/q/'+encodeURIComponent(row.public_code),base).href});
+      lignes.push({id:row.id,kind,state,ordre:row.kind==='venue'?0:kind==='public'?2:3,label:kind==='table'?libelleTable(row.point_label,row.number):(row.label||v.name),url:new URL('/q/'+encodeURIComponent(row.public_code),base).href});
     }
   }
   if(hotel){
     if(hotel.arrival_qr_state!=='deleted'){
       const url=new URL('/hotel/',base);url.searchParams.set('e',v.slug);url.searchParams.set('a',hotel.arrival_qr_token||'1');
-      lignes.push({id:'hotel',kind:'hotel',label:v.name,state:hotel.arrival_qr_state==='blocked'?'blocked':hotel.suspended_at?'disabled':'active',url:url.href,source:hotel.qr_image_source});
+      lignes.push({id:'hotel',kind:'hotel',ordre:1,label:v.name,state:hotel.arrival_qr_state==='blocked'?'blocked':hotel.suspended_at?'disabled':'active',url:url.href,source:hotel.qr_image_source});
     }
     const {rows}=await pool.query(`SELECT id,name,service_qr_token,service_qr_state FROM hotel_rooms
       WHERE venue_id=$1 AND archived_at IS NULL AND service_qr_state IN ('active','blocked') ORDER BY name,id`,[v.id]);
     for(const r of rows){
       const url=new URL('/chambre/',base);url.searchParams.set('r',marker(r.service_qr_token||r.id));
-      lignes.push({id:r.id,kind:'room',label:r.name,state:r.service_qr_state==='blocked'?'blocked':hotel.suspended_at?'disabled':'active',url:url.href,source:'logo'});
+      lignes.push({id:r.id,kind:'room',ordre:4,label:r.name,state:r.service_qr_state==='blocked'?'blocked':hotel.suspended_at?'disabled':'active',url:url.href,source:'logo'});
     }
   }
-  return lignes.map(l=>({...l,key:`${l.kind}:${l.id}`,type:types[l.kind]}));
+  // Même ordre pour la liste et le PDF : QR public principal, accueil hôtelier, puis QR par point/chambre.
+  return lignes.sort((a,b)=>a.ordre-b.ordre||(a.ordre===0?Number(b.state==='active')-Number(a.state==='active'):0)).map(l=>({...l,key:`${l.kind}:${l.id}`,type:types[l.kind]}));
 }
 
 async function imageQr(pool,v,item,taillePixels,cache={},uniquementLogo=false){
