@@ -132,13 +132,12 @@ window.TABLES = (() => {
     </div>`;
   }
 
-  function barreOutils(tables, venueId, permis = {}) {
+  function barreOutils(venueId, permis = {}) {
     const actions = [];
     actions.push(`<button class="bouton discret" type="button" id="filtrer-mes-tables">${etatLocal.mesTables ? 'Afficher toutes les tables' : 'Afficher mes tables'}</button>`);
     if (permis.gererTables) actions.push('<button class="bouton" type="button" id="ajouter-table">+ Ajouter une table</button>');
     if (permis.qr) {
-      actions.push(`<a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener"
-         ${tables.some((table) => table.public_code) ? '' : 'aria-disabled="true" data-sans-qr="1"'}>Imprimer tous les QR (PDF)</a>`);
+      actions.push(`<a class="bouton secondaire" href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener">Imprimer tous les QR (PDF)</a>`);
     }
     if (permis.stats) actions.push('<a class="bouton discret" href="#/tables-stats">Voir les statistiques de scans</a>');
     return `<div class="barre-outils" data-barre-tables>${actions.join('')}</div>`;
@@ -461,7 +460,7 @@ window.TABLES = (() => {
         <strong>Imprimer :</strong> la planche imprimable ci-dessous contient le nom de l’établissement, le numéro de table
         et la consigne « Scannez pour consulter le menu et commander ». Le QR est vectoriel, donc net à l’impression.
         <a href="${urlImageQr(venueId, table.id, 1000, 'svg')}" target="_blank" rel="noopener">Ouvrir le QR en grand</a> ·
-        <a href="${base(venueId)}/qr-planche.pdf" target="_blank" rel="noopener">Planche de toutes les tables</a>
+        <a href="${base(venueId)}/qr-planche.pdf?scope=tables" target="_blank" rel="noopener">Planche de toutes les tables</a>
       </div>
       <p class="petit-texte">Aucune donnée personnelle n’est encodée dans ce QR : uniquement l’adresse publique de votre menu et le repère de la table.</p>`;
 
@@ -601,7 +600,7 @@ window.TABLES = (() => {
         </div>
       </div>
       <div id="resume-tables">${resume(tables)}</div>
-      ${barreOutils(tables, etablissement.id, permis)}
+      ${barreOutils(etablissement.id, permis)}
       <div id="liste-tables" class="grille-tables"></div>
       <p class="petit-texte" style="margin-top:18px">
         ${permis.stats ? '<a href="#/tables-stats">Statistiques de scans par table</a>' : ''}
@@ -631,12 +630,7 @@ window.TABLES = (() => {
       } catch (erreur) { message(erreur.message, 'erreur'); }
     });
     conteneur.querySelector('#ajouter-table')?.addEventListener('click', () => ajouter(conteneur));
-    conteneur.querySelectorAll('[data-sans-qr]').forEach((lien) => {
-      lien.addEventListener('click', (evenement) => {
-        evenement.preventDefault();
-        message('Générez d’abord le QR d’au moins une table.', 'info');
-      });
-    });
+
   }
 
   // ---------------------------------------------------------------- statistiques globales

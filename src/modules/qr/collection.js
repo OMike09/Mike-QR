@@ -117,13 +117,24 @@ function registerQrCollection(app,{getVenue,exigerActivation,config}){
     const slug=String(item.label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||item.kind;
     return {raw,contentType:formats[format],headers:{...headers,...(!apercu?{'Content-Disposition':`attachment; filename="qr-${slug}.${format==='jpeg'?'jpg':format}"`}:{})}};
   });
+  async function exporter(v,items,perPage,disposition='attachment'){
+    return {raw:planchePdf(v,await ajouterLogos(pool,v,items),{perPage}),contentType:'application/pdf',headers:{...headers,'Content-Disposition':`${disposition}; filename="codes-qr-etablissement.pdf"`}};
+  }
+  // Le lien d'impression historique et l'export de la galerie utilisent désormais la même liste.
+  app.get('/api/venues/:venueId/qr-planche.pdf',async c=>{
+    const {v,lignes}=await collection(c);
+    const tablesSeulement=c.query.get('scope')==='tables';
+    const items=lignes.filter(l=>l.state==='active'&&(!tablesSeulement||l.kind==='table'));
+    if(!items.length)throw notFound('Aucun QR actif à imprimer.', 'NO_QR');
+    return exporter(v,items,1,'inline');
+  });
   app.post(root+'/pdf',async c=>{
     const {keys,perPage}=c.body||{};
     if(!formatPage.includes(perPage)||!Array.isArray(keys)||keys.length<1||keys.length>1000||keys.some(k=>typeof k!=='string'||k.length>46))throw badRequest('Sélectionnez 1 à 1 000 QR et un nombre de QR par feuille entre 1 et 9.');
     const {v,lignes}=await collection(c);
     const choisis=new Set(keys), items=lignes.filter(l=>choisis.has(l.key)&&l.state==='active');
     if(items.length!==choisis.size)throw badRequest('Un QR de la sélection n’est plus actif. Rouvrez la liste et réessayez.');
-    return {raw:planchePdf(v,await ajouterLogos(pool,v,items),{perPage}),contentType:'application/pdf',headers:{...headers,'Content-Disposition':'attachment; filename="codes-qr-etablissement.pdf"'}};
+    return exporter(v,items,perPage);
   });
 }
 module.exports={lister,registerQrCollection,ajouterLogos};

@@ -66,3 +66,15 @@ test('PDF : nombre de QR par feuille, sélection respectée et refus des QR bloq
  A.ok(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])),JSON.stringify(positions));
  await A.rejects(call('POST','/pdf',ctx({},{body:{keys:[`table:${blocked}`],perPage:4}})),{status:400});
 });
+
+test('le lien Imprimer tous les QR met le QR public en tête ; le lien « tables uniquement » reste distinct',async()=>{
+ const imprimer=routes.get('GET /api/venues/:venueId/qr-planche.pdf');
+ const tous=await imprimer(ctx()), masque=await imprimer(ctx({scope:'tables'}));
+ const t=tous.raw.toString('latin1'), m=masque.raw.toString('latin1');
+ A.match(tous.headers['Content-Disposition'],/^inline/);
+ A.match(t,/\/Type \/Pages \/Count 4 /);
+ A.ok(t.indexOf('(QR PUBLIC RECETTE)')>=0 && t.indexOf('(QR PUBLIC RECETTE)')<t.indexOf('(TERRASSE 03)'));
+ A.match(m,/\/Type \/Pages \/Count 1 /);A.match(m,/TERRASSE 03/);A.doesNotMatch(m,/QR PUBLIC RECETTE/);
+ const sansTable=ctx({},{owner:false,rooms:true,auth:{access:{can:()=>false,roles:['hotel_employee']}}});
+ A.match((await imprimer(sansTable)).raw.toString('latin1'),/\/Type \/Pages \/Count 2 /);
+});

@@ -8,10 +8,8 @@ const leases=require('../modules/qr/table-leases');
 const { withTransaction } = require('../db/pool');
 const { encoder } = require('../modules/qr/encodeur');
 const sharp = require('sharp');
-const zlib = require('node:zlib');
 const { rendreQr } = require('../modules/qr/logo');
 const {habillerQr}=require('../modules/qr/plaquette');
-const { planchePdf } = require('../modules/qr/planche');
 const { createClientService } = require('../modules/client/service');
 const { libelleTable } = require('../modules/tables/libelle');
 
@@ -239,37 +237,6 @@ function registerOperationsRoutes(app, { venues, tables, tableAssignments = null
     const brut=context.query.get('plaquette')==='0';
     const raw=brut&&format==='png'?image.raw:await habillerQr({sharp,raw:image.raw,format,label:libelleTable(rows[0].label,rows[0].number),ordering:venue.ordering_enabled!==false});
     return {raw,contentType:format==='png'?'image/png':'image/svg+xml; charset=utf-8',headers:{'Cache-Control':'private, no-store','X-QR-Logo':image.logo?'applied':'simple',...(image.reason?{'X-QR-Logo-Reason':image.reason}:{})}};
-  });
-
-  /**
-   * Planche PDF de tous les QR de l'établissement : une page par table, QR + numéro + consigne.
-   * Le PDF est construit ici, sans bibliothèque : un QR vectoriel, net à l'impression.
-   */
-  app.get('/api/venues/:venueId/qr-planche.pdf', async (context) => {
-    const venue = await venueFor(context, 'venue.manage_qr');
-    const { rows } = await app.pool.query(
-      `SELECT sp.number, sp.label, q.public_code
-         FROM service_points sp
-         JOIN qr_codes q ON q.service_point_id = sp.id AND q.is_active AND q.deleted_at IS NULL
-        WHERE sp.venue_id = $1 AND sp.kind = 'table' AND sp.deleted_at IS NULL
-        ORDER BY sp.number NULLS LAST, sp.label`, [venue.id]);
-    if (!rows.length) throw notFound('Générez au moins un QR avant d’imprimer la planche.', 'NO_QR');
-    const lignes=[];
-    for(const ligne of rows){
-      const url=qr.publicUrl(ligne.public_code);
-      const image=await rendreQr({pool:app.pool,venueId:venue.id,url,matrice:encoder(url,{niveau:'H'}),taillePixels:600,format:'png',badgeRond:true});
-      if(image.logo){
-        const [rgb,alpha]=await Promise.all([
-          sharp(image.tile).toColourspace('srgb').removeAlpha().raw().toBuffer(),
-          sharp(image.tile).extractChannel('alpha').raw().toBuffer(),
-        ]);
-        ligne.logo={size:image.cover,offset:image.offset,width:image.width,compressed:zlib.deflateSync(rgb),alpha:zlib.deflateSync(alpha)};
-      }
-      lignes.push({...ligne,url});
-    }
-    const pdf=planchePdf(venue,lignes);
-    return { raw: pdf, contentType: 'application/pdf',
-      headers: { 'Content-Disposition': `inline; filename="qr-tables-${venue.slug || venue.id}.pdf"` } };
   });
 
   // ------------------------------------------------------------------ commandes
