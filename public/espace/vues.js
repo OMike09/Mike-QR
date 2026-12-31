@@ -810,37 +810,83 @@ window.VUES = (() => {
     }));
 
     conteneur.querySelector('#ajout-serie').addEventListener('click', () => {
-      let ligne = 1;
+      let ligne = 0;
       const ligneHtml = () => `
-        <div class="grille-serie" data-ligne="${ligne}">
+        <div class="grille-serie" data-ligne="${++ligne}">
           <label class="champ">Nom du produit<input type="text" data-nom maxlength="100"></label>
           <label class="champ">Prix (F CFA)<input type="number" data-prix min="0" step="1" inputmode="numeric"></label>
+          <label class="champ">Quantité disponible<input type="number" data-quantite min="0" max="1000000" step="1" inputmode="numeric" placeholder="Ex. 20"></label>
           <label class="champ">Catégorie<select data-categorie><option value="">Sans catégorie</option>
             ${categoriesActives.map((c) => `<option value="${c.id}">${echapper(c.name)}</option>`).join('')}</select></label>
           <button type="button" class="bouton secondaire" data-series-gallery>QR Gallerie</button><button class="bouton danger petit" type="button" data-retirer-ligne aria-label="Retirer cette ligne">✕</button>
+          <details data-details-serie style="grid-column:1/-1;border-top:1px solid var(--bord,#d6e2df);padding-top:8px">
+            <summary style="cursor:pointer;font-weight:700">Détails du produit et du stock</summary>
+            <div style="display:grid;gap:10px;margin-top:10px">
+              <label class="champ">Description (facultative)<textarea data-description maxlength="600" placeholder="Accompagnement, portion, précisions…"></textarea></label>
+              <div class="grille-deux">
+                <label class="champ">Mode de service<select data-mode><option value="">Suivre la catégorie</option><option value="direct">Service direct (boisson)</option><option value="prepared">À préparer (plat, grillade)</option></select></label>
+                <label class="champ">Suivre le stock<select data-suivi><option value="auto">Oui si une quantité est renseignée</option><option value="oui">Toujours suivre le stock</option><option value="non">Ne pas suivre le stock</option></select></label>
+              </div>
+              <div class="grille-deux">
+                <label><input type="checkbox" data-visible-menu checked style="width:auto;min-height:0"> Visible sur le menu public</label>
+                <label><input type="checkbox" data-stock-visible checked style="width:auto;min-height:0"> Afficher la quantité aux clients</label>
+              </div>
+              <div class="grille-deux">
+                <label class="champ">Seuil « stock faible »<input type="number" data-seuil-faible min="0" step="1" inputmode="numeric" value="5"><small>0 = pas d’alerte de stock faible.</small></label>
+                <label class="champ">Seuil « dernières unités »<input type="number" data-seuil-critique min="0" step="1" inputmode="numeric" value="2"><small>Ne doit pas dépasser le seuil de stock faible.</small></label>
+              </div>
+              <label class="champ">Message « stock faible » (facultatif)<input type="text" data-msg-faible maxlength="160" placeholder="Laisser vide pour utiliser le message par défaut"></label>
+              <label class="champ">Message « dernières unités » (facultatif)<input type="text" data-msg-critique maxlength="160" placeholder="Dernières unités disponibles"></label>
+              <label class="champ">Message quand le produit est épuisé (facultatif)<input type="text" data-msg-epuise maxlength="160" placeholder="Produit momentanément indisponible"></label>
+            </div>
+          </details>
         </div>`;
       const { dialogue } = modale({
         titre: 'Ajouter plusieurs produits d’un coup',
-        taille: 'min(760px, calc(100vw - 24px))',
-        corps: `<p class="petit-texte">Saisissez jusqu’à 50 produits. Chaque ligne est enregistrée séparément : un refus n’empêche pas les autres.</p>
+        taille: 'min(940px, calc(100vw - 24px))',
+        corps: `<p class="petit-texte">Saisissez jusqu’à 50 produits. Chaque ligne est enregistrée séparément : un refus n’empêche pas les autres. Par défaut, saisir une quantité active le suivi du stock. Ouvrez les détails pour changer ce comportement et régler les alertes de chaque produit.</p>
           <div id="lignes-serie">${ligneHtml()}${ligneHtml()}</div>
           <button class="bouton secondaire petit" type="button" id="ajouter-ligne">+ Ajouter une ligne</button>
           <div id="bilan-serie" style="margin-top:12px"></div>`,
         actions: [
           { cle: 'fermer', libelle: 'Fermer', classe: 'secondaire', auClic: ({ fermer }) => { dialogue.close(); rafraichir(); } },
           { cle: 'enregistrer', attendre: true, libelle: 'Enregistrer les produits', auClic: async ({ dialogue: d }) => {
-            const corps = [...d.querySelectorAll('[data-ligne]')].map((rangee) => ({
-              name: rangee.querySelector('[data-nom]').value.trim(),
-              price: rangee.querySelector('[data-prix]').value,
-              categoryId: rangee.querySelector('[data-categorie]').value || null, galleryEntryId:rangee.dataset.galleryId||undefined,
-              
-            })).filter((l) => l.name && l.price !== '');
+            const lignes = [...d.querySelectorAll('[data-ligne]')].map((rangee,index) => {
+              const champQuantite=rangee.querySelector('[data-quantite]');
+              const quantite=champQuantite.validity.badInput?'invalide':champQuantite.value;
+              const champ=cle=>rangee.querySelector(`[data-${cle}]`);
+              const suivi=champ('suivi').value;
+              const seuil=cle=>champ(cle).validity.badInput?'invalide':(champ(cle).value||'0');
+              return {rangee,numero:index+1,produit:{
+                name:rangee.querySelector('[data-nom]').value.trim(),price:rangee.querySelector('[data-prix]').value,
+                categoryId:rangee.querySelector('[data-categorie]').value||null,galleryEntryId:rangee.dataset.galleryId||undefined,
+                ...(quantite===''?{}:{stockQuantity:quantite}),
+                trackStock:suivi==='oui'||(suivi==='auto'&&quantite!==''),
+                description:champ('description').value.trim(),serviceMode:champ('mode').value,
+                isAvailable:champ('visible-menu').checked,stockVisible:champ('stock-visible').checked,
+                seuilFaible:seuil('seuil-faible'),seuilCritique:seuil('seuil-critique'),
+                messageFaible:champ('msg-faible').value.trim()||null,messageCritique:champ('msg-critique').value.trim()||null,
+                messageEpuise:champ('msg-epuise').value.trim()||null,
+              }};
+            }).filter(({produit})=>produit.name&&produit.price!=='');
+            const corps=lignes.map(({produit})=>produit);
             if (!corps.length) { d.querySelector('#bilan-serie').innerHTML = '<div class="message erreur">Aucune ligne complète à enregistrer.</div>'; return; }
             try {
               const bilan = await API.post('/api/merchant/products', { produits: corps });
               d.querySelector('#bilan-serie').innerHTML = `<div class="message succes">${bilan.crees.length} produit(s) créé(s).</div>`
-                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map((r) => `Ligne ${r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '');
-              d.querySelectorAll('[data-ligne] input').forEach((entree) => { entree.value = ''; });
+                + (bilan.refuses.length ? `<div class="message erreur">${bilan.refuses.map((r) => `Ligne ${lignes[r.ligne-1]?.numero ?? r.ligne} (${echapper(r.nom)}) : ${echapper(r.message)}`).join('<br>')}</div>` : '');
+              const refusees=new Set(bilan.refuses.map(r=>r.ligne));
+              lignes.forEach(({rangee},index)=>{
+                if(refusees.has(index+1))return;
+                rangee.querySelectorAll('input, textarea, select').forEach(champ=>{
+                  if(champ.type==='checkbox')champ.checked=champ.defaultChecked;
+                  else if(champ.tagName==='SELECT')champ.selectedIndex=0;
+                  else champ.value=champ.defaultValue||'';
+                });
+                rangee.querySelector('[data-details-serie]').open=false;
+                delete rangee.dataset.galleryId;
+                rangee.querySelector('[data-series-gallery]').textContent='QR Gallerie';
+              });
             } catch (erreur) {
               d.querySelector('#bilan-serie').innerHTML = `<div class="message erreur">${echapper(erreur.message)}</div>`;
             }
@@ -849,7 +895,7 @@ window.VUES = (() => {
       });
       dialogue.addEventListener('click',ev=>{const button=ev.target.closest('[data-series-gallery]');if(!button)return;const row=button.closest('[data-ligne]');GalleryPicker.open(item=>{row.dataset.galleryId=item.id;button.textContent=item.name;const nom=row.querySelector('[data-nom]');if(!nom.value.trim())nom.value=item.name;},{parent:dialogue,name:row.querySelector('[data-nom]').value});});
       dialogue.querySelector('#ajouter-ligne').addEventListener('click', () => {
-        ligne += 1;
+        if(dialogue.querySelectorAll('[data-ligne]').length>=50)return;
         dialogue.querySelector('#lignes-serie').insertAdjacentHTML('beforeend', ligneHtml());
       });
       dialogue.addEventListener('click', () => {});
